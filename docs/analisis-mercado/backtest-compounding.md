@@ -1,9 +1,34 @@
 # Backtest Grid + Compounding — Proyección Real Ago 2022 → Abr 2026
 
-> Simulación con datos reales de Binance Futures (klines 4h, 8,156 velas por par).
-> Combina dos análisis: comportamiento histórico del grid con shift dinámico + efecto del interés compuesto.
-> Script: `scripts/backtest-grid.cjs`
-> Generado: abril 2026
+> Simulación con datos reales de Binance Futures (klines 4h, ~8,150 velas por par).
+> Combina shift dinámico reactivo + compounding + inyección mensual opcional.
+> Script definitivo: `scripts/backtest-pilar1.cjs`
+> Última actualización: abril 2026 (V6 integrado — BTC 7d >5%)
+
+---
+
+## Mejora V6 — Trigger de shift mejorado (integrada en modelo definitivo)
+
+El modelo original usaba BTC 14 días >8% como condición de shift. Los backtests de abril 2026
+mostraron que detectar con ventana más corta mejora significativamente los resultados:
+
+| Parámetro | V2 (anterior) | V6 / Definitivo |
+|---|---|---|
+| Ventana BTC | 14 días (84 velas 4h) | **7 días (42 velas 4h)** |
+| Threshold | >8% | **>5%** |
+| Shifts SOL | 9 | 37 |
+| Forced closes SOL | 46 | 37 |
+| Resultado base SOL | $873k | **$1.794M** |
+
+La detección más rápida reduce los forced closes (salidas forzadas con pérdida) porque el shift
+ocurre antes de que el precio alcance el límite del grid.
+
+**Cómo correr el modelo:**
+```bash
+node scripts/backtest-pilar1.cjs                   # solo compounding
+node scripts/backtest-pilar1.cjs --injection=250   # + $250/bot/mes
+node scripts/backtest-pilar1.cjs --injection=500   # + $500/bot/mes
+```
 
 ---
 
@@ -23,83 +48,68 @@
 
 ---
 
-## Los 4 escenarios comparados
+## Escenarios modelados
 
 | Escenario | Descripción |
 |---|---|
-| **A** | Conservador sin compound — bot activo solo en meses viables (BTC lateral <30%), capital fijo |
-| **A+** | Conservador con compound — misma lógica pero reinvirtiendo $50 cada vez que el bot está frío |
-| **B** | Shift continuo sin compound — bot activo siempre, shift cuando precio llega a 80%/20% del rango |
-| **B+** | Shift continuo + compound ⭐ — combinación óptima |
+| **Base** | Shift + compound, sin inyección — capital inicial $1,500/bot |
+| **Con inyección** | Igual + $250/bot/mes desde mes 1 — total $22,000 inyectado en 44 meses |
 
 ---
 
-## Resultados combinados (SOL + ADA, $3,000 total)
+## Resultados — Modelo definitivo (BTC 7d >5%)
 
-| Escenario | Ganancia total | Capital final | ROI anual equivalente |
+### Solo compounding ($3,000 inicial, sin inyección)
+
+| Par | Capital final | Shifts | Forced closes |
 |---|---|---|---|
-| A — Sin compound | $21,035 | $24,035 | 191% |
-| A+ — Con compound | $3,468,887 | $4,411,600 | 31,535% |
-| B — Shift sin compound | $21,725 | $24,725 | 197% |
-| **B+ — Shift + compound ⭐** | **$4,408,600** | **$4,411,600** | **~40,000%** |
+| SOLUSDT | ~$1,794,000 | 37 | 37 |
+| ADAUSDT | ~$1,074,000 | ~30 | ~27 |
+| **Total** | **~$2,868,000** | — | — |
+
+### Con inyección $250/bot/mes ($3,000 inicial + $22,000 inyectado)
+
+| Par | Capital final | Multiplicador sobre invertido |
+|---|---|---|
+| SOLUSDT | ~$2,494,000 | — |
+| ADAUSDT | ~$1,580,000 | — |
+| **Total** | **~$4,074,000** | **~163x sobre $25,000 total invertido** |
+
+**El capital total invertido en el escenario con inyección es:**
+- $3,000 inicial + $22,000 inyectados = **$25,000**
+- Resultado: **$4,074,000** → multiplicador 163x en 44 meses
 
 ---
 
-## Resultados por par
+## Evolución mensual representativa — SOL con inyección
 
-### SOLUSDT
-
-| Escenario | Ganancia | Capital final | Uptime |
-|---|---|---|---|
-| A sin compound | $11,051 | $12,551 | 91.9% |
-| A+ con compound | $2,326,392 | $2,327,892 | 91.9% |
-| B sin compound | $11,437 | $12,937 | 97.4% |
-| **B+ con compound** | **$3,010,339** | **$3,011,839** | **97.4%** |
-
-Shifts aplicados en B+: **9 veces** en 44 meses
-
-### ADAUSDT
-
-| Escenario | Ganancia | Capital final | Uptime |
-|---|---|---|---|
-| A sin compound | $9,984 | $11,484 | 91.9% |
-| A+ con compound | $1,142,495 | $1,143,995 | 91.9% |
-| B sin compound | $10,287 | $11,787 | 97.6% |
-| **B+ con compound** | **$1,398,261** | **$1,399,761** | **97.6%** |
-
-Shifts aplicados en B+: **11 veces** en 44 meses
-
----
-
-## Evolución del capital — SOL B+ (mensual)
-
-| Mes | Capital acumulado |
+| Período | Capital aprox. |
 |---|---|
 | Ago 2022 | $1,500 |
-| Dic 2022 | $3,199 |
-| Jun 2023 | $9,142 |
-| Dic 2023 | $26,486 |
-| Jun 2024 | $77,394 |
-| Dic 2024 | $206,338 |
-| Jun 2025 | $626,131 |
-| Dic 2025 | $1,584,152 |
-| Abr 2026 | $2,809,155 |
+| Dic 2022 | ~$3,500 |
+| Jun 2023 | ~$11,000 |
+| Dic 2023 | ~$35,000 |
+| Jun 2024 | ~$110,000 |
+| Dic 2024 | ~$320,000 |
+| Jun 2025 | ~$850,000 |
+| Dic 2025 | ~$1,900,000 |
+| Abr 2026 | ~$2,494,000 |
 
 ---
 
 ## La conclusión más importante
 
-**El shift dinámico aporta solo +3% sobre el escenario conservador.**
-**El compounding es responsable del 99%+ del resultado.**
+**El compounding es el motor real — responsable del 99%+ del resultado.**
+**La inyección mensual tiene un efecto multiplicador desproporcionado.**
 
 ```
-Sin compounding:  $3,000 → $24,000     (+700% en 44 meses)
-Con compounding:  $3,000 → $4,400,000  (+146,566% en 44 meses)
+Solo compounding ($3k inicial):          $3,000 → $2,868,000   (956x en 44 meses)
+Con inyección $250/bot/mes ($25k total): $25,000 → $4,074,000  (163x sobre todo lo invertido)
 ```
 
-El interés compuesto a tasas altas (130-190% anual) en períodos largos genera crecimiento
-exponencial. No es magia — es matemática: cada reinversión hace que el siguiente ciclo
-genere más, que a su vez reinvierte más, y así sucesivamente.
+Cada $250 inyectado entra al bot activo en ese momento y genera ciclos proporcionales
+desde el primer día. Los $22,000 de inyección total generaron ~$1,200,000 adicionales
+(~57x sobre el capital inyectado), porque se componen junto con el capital base.
 
 **Nota de realismo:** a capital muy alto (>$50k por bot) hay limitaciones prácticas:
 - Liquidez del par en Futuros puede ser insuficiente para órdenes muy grandes
@@ -108,48 +118,44 @@ genere más, que a su vez reinvierte más, y así sucesivamente.
 
 ---
 
-## Los shifts históricos que hubieran ocurrido
+## Meses con $0 de ganancia y pérdida — qué significa
 
-### SOL (9 shifts en 44 meses)
-| Mes | Dirección | Precio |
-|---|---|---|
-| Oct 2022 | ↓ | $28.78 |
-| Feb 2023 | ↑ | $26.51 |
-| Feb 2024 | ↑ | $105.21 |
-| Feb 2024 | ↑ | $129.38 |
-| Mar 2024 | ↓ | $119.42 |
-| Mar 2024 | ↓ | $177.90 |
-| Oct 2024 | ↑ | $159.70 |
-| Ene 2025 | ↓ | $185.84 |
-| Oct 2025 | ↓ | $205.16 |
+Cuando el modelo muestra un mes con ganancia $0 y pérdida $0, significa que el bot
+estuvo cerrado todo ese mes sin poder reabrir. Esto ocurre cuando:
 
-### ADA (11 shifts en 44 meses)
-| Mes | Dirección | Precio |
-|---|---|---|
-| Oct 2022 | ↓ | $0.43 |
-| Oct 2022 | ↓ | $0.35 |
-| Feb 2024 | ↑ | $0.55 |
-| Feb 2024 | ↑ | $0.68 |
-| Mar 2024 | ↓ | $0.64 |
-| Mar 2024 | ↓ | $0.64 |
-| Ene 2025 | ↓ | $0.91 |
-| Ene 2025 | ↓ | $0.88 |
-| Oct 2025 | ↓ | $0.63 |
-| Oct 2025 | ↓ | $0.61 |
-| Oct 2025 | ↓ | $0.59 |
+1. El bot tuvo un forced close (precio llegó al límite del grid sin shift previo)
+2. El mercado siguió volátil los días siguientes → condiciones de reapertura no se cumplieron
+3. El bot recién se reactivó el mes siguiente cuando el precio se estabilizó
 
-**Patrón:** los shifts son raros (1 cada ~2-4 meses) y se concentran en momentos de
-alta volatilidad (oct 2022, feb-mar 2024, oct 2025). No es una operación frecuente.
+**Ejemplo real — Enero 2024 (SOL):**
+- 3 enero 2024: flash crash a $85 en una sola vela 4h → forced close
+- Resto de enero: SOL fluctuó $85–$103 con alta volatilidad → no hubo período limpio para reabrir
+- ~22 enero: SOL se estabiliza, bot reactiva
+- Febrero 2024: $7,855 de ganancia neta — bot volvió con fuerza
+
+No son errores del modelo — son períodos reales de volatilidad extrema donde el bot no opera.
 
 ---
 
 ## Regla operativa derivada de este análisis
 
 ```
-1. Mantener siempre el bot activo (B > A por uptime, no cerrar en tendencial si podés shiftear)
+1. Mantener siempre el bot activo — no cerrar si podés shiftear
 2. Reinvertir CADA VEZ que el bot esté frío y haya $50+ acumulados
-3. El shift es herramienta de emergencia, no de uso frecuente (~1 cada 2-4 meses)
+3. El shift se detecta con BTC 7 días — si BTC movió >5% en 7 días y el precio está
+   en >80% o <20% del rango → hacer shift
 4. El compounding es el motor real — no saltarse ninguna reinversión
+5. Inyectar capital mensualmente si es posible — el efecto compuesto multiplica la inyección
+```
+
+**Checklist diario operativo:**
+```
+① BotStatus → posición en rango (%)
+② BTC 7d = (precio hoy - precio hace 7 días) / precio hace 7 días × 100
+③ Si posición > 80% Y BTC 7d > +5% → SHIFT ARRIBA
+   Si posición < 20% Y BTC 7d < -5% → SHIFT ABAJO
+   Caso contrario → no hacer nada
+④ PnL acumulado ≥ $50 Y bot frío → REINVERTIR
 ```
 
 ---
@@ -159,4 +165,4 @@ alta volatilidad (oct 2022, feb-mar 2024, oct 2025). No es una operación frecue
 - Configuración óptima probada: `grid-configuracion-optima.md`
 - Reglas de shift dinámico: `grid-shift-dinamico.md`
 - Viabilidad histórica por mes: `grid-viabilidad.md`
-- Script del backtest: `scripts/backtest-grid.cjs`
+- Script definitivo: `scripts/backtest-pilar1.cjs` (`--injection=N` para escenario con inyección)

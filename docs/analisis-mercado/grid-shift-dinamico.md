@@ -23,21 +23,23 @@ Ejemplo SOL — Shift hacia arriba:
 
 ## Reglas de activación — Shift ARRIBA (bull run)
 
-Hacer shift hacia arriba cuando se cumplan **los 3 criterios simultáneamente**:
+Hacer shift hacia arriba cuando se cumplan **los 2 criterios simultáneamente**:
 
 ```
 1. POSICIÓN EN RANGO > 80%
    El precio superó el 80% del rango (queda menos del 20% de techo).
    El bot casi no genera ciclos — no hay costo real en reiniciar.
 
-2. BTC CON TENDENCIA ALCISTA CONFIRMADA
-   BTC subió >15% en el mes actual O >10% en las últimas 2 semanas.
+2. BTC CON TENDENCIA ALCISTA CONFIRMADA (ventana 7 días)
+   BTC 7d = (precio BTC hoy - precio BTC hace 7 días) / precio BTC hace 7 días
+   Si BTC 7d > +5% → condición cumplida.
    No hacer shift por movimiento aislado de la altcoin.
-
-3. CONTEXTO DE CICLO FAVORABLE
-   No estamos en agosto-septiembre (lateralización — mantener rango actual).
-   Señal más fuerte en octubre-noviembre de año post-halving (bull run histórico).
+   Ventana 7d detecta tendencias antes que la ventana 14d anterior (validado en backtest).
 ```
+
+> **Por qué 7 días en vez de 14:** el backtest con datos 2022–2026 mostró que la ventana
+> de 7 días con threshold 5% reduce los forced closes (46→37 en SOL) y duplica el capital
+> final versus la ventana de 14 días con threshold 8% que se usaba anteriormente.
 
 **Cuánto shiftear:**
 ```
@@ -59,21 +61,23 @@ Si el precio sigue subiendo y sale del nuevo rango sin estabilizarse → esperar
 
 ## Reglas de activación — Shift ABAJO (bear market)
 
-Hacer shift hacia abajo cuando se cumplan **los 3 criterios simultáneamente**:
+Hacer shift hacia abajo cuando se cumplan **los 2 criterios simultáneamente**:
 
 ```
 1. POSICIÓN EN RANGO < 20%
    El precio cayó al 20% inferior del rango (queda menos del 20% de piso).
    Riesgo real de que el bot salga por el stop loss.
 
-2. BTC CON TENDENCIA BAJISTA CONFIRMADA
-   BTC cayó >15% en el mes actual O >10% en las últimas 2 semanas.
+2. BTC CON TENDENCIA BAJISTA CONFIRMADA (ventana 7 días)
+   BTC 7d = (precio BTC hoy - precio BTC hace 7 días) / precio BTC hace 7 días
+   Si BTC 7d < -5% → condición cumplida.
    No hacer shift por corrección menor o ruido.
-
-3. NO HAY CATALIZADOR DE REBOTE INMEDIATO
-   Sin evento macro positivo próximo (anuncio, ETF, upgrade de red).
-   RSI mensual del par no está en sobreventa extrema (<25).
+   Misma ventana 7d/5% que el shift arriba — simétricas por diseño.
 ```
+
+> Nota: el criterio "sin catalizador de rebote" se mantiene como filtro de contexto
+> pero no como condición hard — si los 2 criterios principales se cumplen, el shift
+> procede salvo evidencia muy clara de rebote inminente (ej: RSI mensual <20).
 
 **Cuánto shiftear:**
 ```

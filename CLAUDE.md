@@ -85,7 +85,7 @@ Si no hay pendientes → no mencionar. Si hay → mostrar el link siempre, aunqu
 - ✅ **Mover lo menos posible** — el shift y las salidas tempranas interrumpen el compounding que es el 99% del resultado
 - ✅ **Compounding cada $50** — cuando el bot está frío y acumuló $50+, cerrar y reabrir con capital nuevo. Es la palanca más poderosa disponible.
 - ✅ **Las pérdidas son el costo del seguro** — ~12% del bruto. Intentar evitarlas siempre cuesta más en compounding perdido.
-- ✅ **Shift solo en condiciones extremas** — BTC 14d >8% + precio en 80%/20% del rango. No más frecuente.
+- ✅ **Shift solo en condiciones extremas** — BTC 7d >5% + precio en 80%/20% del rango. No más frecuente. (Backtest 2022–2026 validó 7d/5% vs anterior 14d/8%: reduce forced closes y duplica resultado.)
 → Análisis completo con datos reales: `docs/analisis-mercado/backtest-compounding.md`
 
 ### Pilar 2 — Estrategias activas (capital de riesgo ~$100-200)
@@ -156,12 +156,12 @@ Al inicio de sesión, si no hay contexto de quién opera → preguntar antes de 
 
    SHIFT ARRIBA — alertar si se cumplen los 3:
    □ Posición en rango > 80% (precio cerca del techo)
-   □ BTC subió >15% en el mes actual o >10% en las últimas 2 semanas
+   □ BTC 7d > +5%  (BTC 7d = (precio hoy - precio hace 7 días) / precio hace 7 días)
    □ No estamos en agosto-septiembre (ventana de lateralización)
 
    SHIFT ABAJO — alertar si se cumplen los 3:
    □ Posición en rango < 20% (precio cerca del piso)
-   □ BTC cayó >15% en el mes actual o >10% en las últimas 2 semanas
+   □ BTC 7d < -5%  (misma fórmula, sentido contrario)
    □ Sin catalizador de rebote inmediato (no RSI mensual <25, no evento macro positivo)
 
    Si se activa shift → calcular nuevo rango y presentar checklist operativo.
