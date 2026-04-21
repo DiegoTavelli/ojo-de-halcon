@@ -41,14 +41,15 @@ export function registerBinanceFuturesAlgoOrder(server: McpServer) {
             symbol: z.string().describe("Trading pair, e.g. ETHUSDT"),
             side: z.enum(["BUY", "SELL"]).describe("Order direction. SELL to close a LONG, BUY to close a SHORT."),
             type: z.enum(["STOP_MARKET", "TAKE_PROFIT_MARKET", "STOP", "TAKE_PROFIT", "TRAILING_STOP_MARKET"]).describe("Conditional order type"),
-            triggerPrice: z.number().positive().describe("Price at which the order triggers"),
+            triggerPrice: z.number().positive().describe("Price at which the order triggers. For TRAILING_STOP_MARKET, this is the activation price."),
             quantity: z.number().positive().optional().describe("Quantity. Omit if using closePosition."),
-            closePosition: z.boolean().optional().describe("If true, closes the entire position when triggered. Cannot use with quantity."),
+            closePosition: z.boolean().optional().describe("If true, closes the entire position when triggered. Cannot use with quantity. Not supported for TRAILING_STOP_MARKET."),
+            callbackRate: z.number().optional().describe("Required for TRAILING_STOP_MARKET. Callback rate in % (e.g. 0.5 = 0.5%). Range: 0.1–10."),
             price: z.number().positive().optional().describe("Limit price (only for STOP and TAKE_PROFIT, not MARKET variants)"),
             positionSide: z.enum(["LONG", "SHORT", "BOTH"]).optional().describe("Required in Hedge Mode. Default BOTH for One-way Mode."),
             workingType: z.enum(["MARK_PRICE", "CONTRACT_PRICE"]).optional().describe("Trigger based on mark or contract price. Default CONTRACT_PRICE."),
         },
-        async ({ symbol, side, type, triggerPrice, quantity, closePosition, price, positionSide, workingType }) => {
+        async ({ symbol, side, type, triggerPrice, quantity, closePosition, callbackRate, price, positionSide, workingType }) => {
             try {
                 const params: Record<string, string | number | boolean> = {
                     algoType: "CONDITIONAL",
@@ -56,6 +57,7 @@ export function registerBinanceFuturesAlgoOrder(server: McpServer) {
                 };
                 if (quantity !== undefined) params.quantity = quantity;
                 if (closePosition) params.closePosition = "true";
+                if (callbackRate !== undefined) params.callbackRate = callbackRate;
                 if (price !== undefined) params.price = price;
                 if (positionSide) params.positionSide = positionSide;
                 if (workingType) params.workingType = workingType;

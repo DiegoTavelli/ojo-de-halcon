@@ -28,6 +28,22 @@ Al comenzar cada sesión Claude ejecuta en background `BinanceCustomFuturesAccou
 
 Si hay alertas activas (bot cerca de límite, funding negativo, posición abierta no esperada) → mencionarlas explícitamente aunque el usuario haya preguntado otra cosa.
 
+**Alertas de ciclo de mercado — Pilar 1:**
+Al inicio de sesión o en cualquier análisis diario, verificar y alertar si:
+1. **Cambio de mes inminente (<5 días)** → mencionar el pronóstico del mes entrante según `docs/analisis-mercado/grid-viabilidad.md`
+2. **Comportamiento brusco de BTC** (>8% en 24h o rango semanal >20%) → alertar riesgo para grids activos
+3. **Meses de alta alerta** → al entrar en octubre o noviembre, emitir alerta preventiva de cierre de grids
+4. **Agosto–Septiembre** → recordar que es la ventana óptima para activar o escalar grids
+
+Calendario de riesgo resumido:
+- 🟢 Feb–Mar–Abr: bajo riesgo histórico
+- 🟡 May–Jun–Jul: monitorear BTC semanal
+- 🟢 Ago–Sep: **ventana óptima para grids**
+- 🔴 Oct–Nov: **alto riesgo — evaluar cierre preventivo**
+- 🟡 Dic–Ene: variable
+
+→ Análisis completo: `docs/analisis-mercado/`
+
 ---
 
 ## El equipo
@@ -64,6 +80,13 @@ Si no hay pendientes → no mencionar. Si hay → mostrar el link siempre, aunqu
 - **Instrumento:** Futuros USD-M, grid neutral, ~60 grids, ~1% entre niveles, 3x leverage, margen aislado, rango 30-40%
 - **Criterio de entrada:** mercado lateral confirmado, precio en zona media, sin catalizadores macro
 - **Regla clave:** los grids se crean desde la UI de Binance (API no disponible). Claude calcula parámetros y detecta el momento.
+
+**Principios validados por backtesting (ago 2022 → abr 2026):**
+- ✅ **Mover lo menos posible** — el shift y las salidas tempranas interrumpen el compounding que es el 99% del resultado
+- ✅ **Compounding cada $50** — cuando el bot está frío y acumuló $50+, cerrar y reabrir con capital nuevo. Es la palanca más poderosa disponible.
+- ✅ **Las pérdidas son el costo del seguro** — ~12% del bruto. Intentar evitarlas siempre cuesta más en compounding perdido.
+- ✅ **Shift solo en condiciones extremas** — BTC 14d >8% + precio en 80%/20% del rango. No más frecuente.
+→ Análisis completo con datos reales: `docs/analisis-mercado/backtest-compounding.md`
 
 ### Pilar 2 — Estrategias activas (capital de riesgo ~$100-200)
 
@@ -128,15 +151,50 @@ Al inicio de sesión, si no hay contexto de quién opera → preguntar antes de 
    ¿Algún bot está al <15% de un límite? → avisar con acción sugerida
    ¿Funding rate se volvió negativo en alguno? → avisar
 
-3. CONTEXTO FUNDAMENTAL
+3. EVALUACIÓN DE SHIFT DINÁMICO (OBLIGATORIO en cada chequeo)
+   Para cada bot evaluar los 3 criterios de shift:
+
+   SHIFT ARRIBA — alertar si se cumplen los 3:
+   □ Posición en rango > 80% (precio cerca del techo)
+   □ BTC subió >15% en el mes actual o >10% en las últimas 2 semanas
+   □ No estamos en agosto-septiembre (ventana de lateralización)
+
+   SHIFT ABAJO — alertar si se cumplen los 3:
+   □ Posición en rango < 20% (precio cerca del piso)
+   □ BTC cayó >15% en el mes actual o >10% en las últimas 2 semanas
+   □ Sin catalizador de rebote inmediato (no RSI mensual <25, no evento macro positivo)
+
+   Si se activa shift → calcular nuevo rango y presentar checklist operativo.
+   IMPORTANTE: alertar siempre sobre posiciones negativas antes del shift:
+   → Cerrar posiciones negativas con orden LIMIT en breakeven (nunca MARKET)
+   → Esperar llenado máximo 2 velas 4h, luego ajustar límite al precio actual
+   → Recién después cerrar el bot y reabrir con nuevo rango
+   → Protocolo completo: docs/analisis-mercado/grid-shift-dinamico.md
+
+4. ALERTA DE CICLO DE MERCADO
+   ¿Estamos a <5 días de cambio de mes? → mencionar pronóstico del mes entrante
+   ¿BTC movimiento brusco >8% en 24h? → alertar riesgo para grids
+   ¿Entramos en octubre o noviembre? → alerta preventiva de cierre de grids
+   ¿Estamos en agosto-septiembre? → recordar que es ventana óptima para escalar
+   → Calendario completo: docs/analisis-mercado/ciclos-btc.md
+
+5. CONTEXTO FUNDAMENTAL
    Buscar noticias recientes de cada par (WebSearch)
    Eventos clave próximos: regulación, ETFs, upgrades, fechas macro (FOMC, CPI)
    Señal: ¿la noticia confirma lateralización o introduce riesgo de ruptura?
 
-4. VEREDICTO
+6. COMPOUNDING (OBLIGATORIO en cada chequeo)
+   Leer watchlist → campo "PnL acumulado pendiente de reinvertir" por bot
+   ¿Algún bot acumuló $50+ de PnL realizado?
+   → Si el bot está "frío" (pocas órdenes abiertas, posición mínima): alertar para reinvertir
+   → Acción: cerrar bot → reabrir mismo bot con capital original + ganancia acumulada
+   → Regla: no saltarse ninguna reinversión — es el motor principal del resultado
+   → Proyección validada: $1,500 → $593k en 44 meses con reinversión cada $50
+
+7. VEREDICTO
    ✅ Todo en orden — no hacer nada
    ⚠️ Atención en [par] por [motivo]
-   🔴 Acción sugerida: [qué hacer]
+   🔴 Acción sugerida: [qué hacer] — shift / cierre / mantener / reinvertir
 ```
 
 Tools: `BinanceCustomFuturesBotStatus` por cada bot + `BinanceCustomFuturesAccount` para balance general.

@@ -1,7 +1,7 @@
 # Watchlist — Seguimiento Activo de Mercado
 
 > Archivo vivo. Se actualiza en cada sesión cuando hay cambios relevantes.
-> Última actualización: 2026-04-18
+> Última actualización: 2026-04-21
 > ⚠️ Los datos de precio/PNL de los bots son snapshots — refrescarlos con la API antes de tomar decisiones.
 
 ---
@@ -12,27 +12,57 @@
 | Parámetro | Valor |
 |---|---|
 | Iniciado | 2026-04-13 23:25 |
-| Margen | **1,500 USDT** (Isolated) — aumentado 2026-04-18 |
-| Rango | $68.00 – $110.00 (amplitud 61.7%) |
+| Margen | **1,500 USDT** (Isolated) |
+| Rango | $68.00 – $110.00 (amplitud ~61%) |
 | Stop loss | $65.00 |
 | Grids | 60 — Geométrico |
-| Ganancia/trade | ~$0.28–$0.30 |
+| Cant. por orden | 0.67 SOL |
+| Órdenes abiertas | 28 compras ($72.50–$84.43) + 32 ventas ($85.79–$99.91) |
 
-**Estado al 2026-04-18** — Bot operando correctamente. Capital aumentado de $1,000 → $1,500 al cerrar DOGE.
+**PnL acumulado pendiente de reinvertir: $13.04** (trigger: $50 → reinvertir cuando bot esté frío)
+
+**Snapshot 2026-04-21** (7d de operación):
+| Métrica | Valor |
+|---|---|
+| PnL total | **+$13.04 USDT (0.86%)** |
+| PnL realizado | $13.05 USDT |
+| PnL no realizado | -$0.07 USDT |
+| Rendimiento anual | **134.48%** |
+| Trades totales | 41 (5.85/día) |
+| Posición actual | 0.67 SOL |
+| Margen utilizado | $677.15 USDT |
+| Margen libre | $835.88 USDT |
 
 ---
 
 ### ADAUSDT — Neutral 3x
 | Parámetro | Valor |
 |---|---|
-| Iniciado | 2026-04-17 |
-| Margen | **1,500 USDT** (Isolated) — aumentado 2026-04-18 |
-| Rango | $0.203 – $0.325 (amplitud 60.1%) |
+| Iniciado | 2026-04-17 00:56 |
+| Margen | **1,500 USDT** (Isolated) |
+| Rango | $0.203 – $0.325 (amplitud ~60%) |
 | Stop loss | $0.194 |
 | Grids | 60 — Geométrico |
-| Ganancia/trade | ~$0.29 USDT |
+| Cant. por orden | 227 ADA |
+| Órdenes abiertas | 25 compras ($0.2111–$0.2450) + 35 ventas ($0.2489–$0.2889+) |
 
-**Estado al 2026-04-18** — Bot operando. Capital aumentado de $1,000 → $1,500 al cerrar DOGE.
+**PnL acumulado pendiente de reinvertir: $8.62** (trigger: $50 → reinvertir cuando bot esté frío)
+
+**Snapshot 2026-04-21** (4d de operación):
+| Métrica | Valor |
+|---|---|
+| PnL total | **+$8.62 USDT (0.57%)** |
+| PnL realizado | $8.70 USDT |
+| PnL no realizado | -$0.14 USDT |
+| Ganancias coincidentes | $10.46 USDT |
+| Rendimiento anual | **78.38%** ⚠️ (más bajo que SOL por posición no emparejada -$1.90) |
+| Trades totales | 29 (7.25/día) |
+| Posición actual | 756 ADA @ $0.24717 entrada |
+| Precio actual | $0.2469 USDT |
+| Margen utilizado | $680.41 USDT |
+| Margen libre | $828.21 USDT |
+| Riesgo del bot | 2.2 — Bajo ✅ |
+
 ⚠️ Protocol 11 hard fork confirmado para junio 2026 — revisar en mayo.
 
 ---

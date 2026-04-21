@@ -4,7 +4,9 @@
       "Bash(node \"d:\\\\PROGRAMACION\\\\binance bot\\\\binance-mcp\\\\build\\\\monitor-ordi.js\")",
       "Bash(node \"d:\\\\PROGRAMACION\\\\binance bot\\\\binance-mcp\\\\build\\\\monitor-ordi.cjs\")",
       "mcp__binance__BinanceCustomFuturesAnalyze",
-      "Bash(node -e ' *)"
+      "Bash(node -e ' *)",
+      "mcp__binance__BinanceCustomFuturesAccount",
+      "mcp__binance__BinanceKlines"
     ]
   }
 }

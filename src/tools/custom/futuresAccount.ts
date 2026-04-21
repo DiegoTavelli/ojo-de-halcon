@@ -38,9 +38,11 @@ export function registerBinanceFuturesAccount(server: McpServer) {
                         const size = parseFloat(p.positionAmt);
                         const entry = parseFloat(p.entryPrice);
                         const mark = parseFloat(p.markPrice);
-                        const pnl = parseFloat(p.unrealizedProfit);
-                        const roi = entry > 0 ? ((mark - entry) / entry * 100 * (size < 0 ? -1 : 1)).toFixed(2) : "0";
+                        const pnl = parseFloat(p.unRealizedProfit ?? p.unrealizedProfit ?? "0");
+                        const leverage = parseFloat(p.leverage ?? "1");
                         const dir = size < 0 ? "SHORT" : "LONG";
+                        const roiRaw = entry > 0 ? (mark - entry) / entry * 100 * leverage * (size < 0 ? -1 : 1) : 0;
+                        const roi = roiRaw.toFixed(2);
                         return `  ${p.symbol} ${dir} ${Math.abs(size)} | Entrada: $${entry} | Mark: $${mark} | PnL: ${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)} USDT (${roi}%) | Liq: $${parseFloat(p.liquidationPrice).toFixed(4)}`;
                     }).join("\n");
 

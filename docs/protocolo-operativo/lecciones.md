@@ -24,6 +24,9 @@
 
 | Fecha | Lección |
 |---|---|
+| Abr 2026 | **SHORT en pump: entrar cerca del pico, no en medio de la caída.** GUAUSDT pump +51% — entramos a $0.772 cuando ya había caído -12% del pico ($0.884). Eso comprime el espacio entre entrada y SL. La entrada ideal es con RSI 1h >75 cerca del pico, no cuando ya "parece que está bajando". |
+| Abr 2026 | **SL debe respetar el ATR, no ser un % fijo arbitrario.** GUAUSDT tenía ATR $0.05 = 6.4% por hora. Pusimos SL a 8.7% — apenas 1.4 ATRs. Cualquier rebote normal lo alcanzaba. Regla: SL mínimo = entrada + 2×ATR. Si eso implica pérdida inaceptable, reducir el tamaño de posición, no ajustar el SL. |
+| Abr 2026 | **En pumps volátiles el precio puede subir +15% antes de caer.** La tesis era correcta (funding positivo, volumen muerto, MACD negativo) pero el precio rebotó al pico antes de revertir. En altcoins con ATR >5%, una posición con SL ajustado no sobrevive esa volatilidad. Alternativa: entrar más chico y aguantar más rango, o esperar quiebre de soporte confirmado. |
 | Abr 2026 | **Trailing Stop SHORT: activar entre el pico y la primera entrada, no en la entrada.** Si se activa en el precio de entrada y el precio sube antes de bajar, el TS cierra sin ganancia (lección ORDI). → Ver [03-estrategias.md](03-estrategias.md) |
 | Abr 2026 | **Pump de vela única (PRLUSDT): LIMIT en el rebote nunca se llena.** Vela 4h +54% con 46M vs 1-2M promedio → colapso directo sin rebote. Estrategia: B1 (LIMIT en el pico con RSI >90) o B2 (MARKET en primera vela roja). |
 | Abr 2026 | **Mecha larga en el pico = señal de agotamiento más clara que RSI.** Lección ENAUSDT: el precio llegó arriba y rechazó rápido sin cierre alto → liquidación de longs confirmada. Entrar B2 (MARKET) en vez de esperar rebote para LIMIT. |
@@ -46,6 +49,7 @@
 
 | Fecha | Lección |
 |---|---|
+| Abr 2026 | **SHORT en pump — 4 pilares de entrada (versión refinada post-GUAUSDT):** (1) Precio ≥ 93% del pico (máx -7%), (2) RSI 1h >72 **O** RSI 15m >68 — al menos uno en sobrecompra, (3) Volumen 15m cayendo vs velas previas, (4) Funding >0.05% positivo. SL mínimo = entrada + 2×ATR. TS activa cuando estés claramente en ganancia (-8% desde entrada). Versión anterior exigía los dos RSI simultáneos >75/>70 — demasiado rígido para condiciones reales. |
 | Abr 2026 | **Long rebote válido: RSI 15m ≤ 22 + funding positivo + volumen real.** ORDIUSDT cayó -26% con 1900M vol, RSI 15m tocó 21, funding +0.005%. Señal de entrada: RSI 15m cruza 35 + vela verde con >5M vol. Resultado: +$7.34 en ~30 min. |
 | Abr 2026 | **Grid DOGE: CV 2.75% más lateral del top 25, pero ciclos cortos = ganancia menor.** $0.21/trade vs $0.28-0.30 esperado. Capital mejor aprovechado en SOL/ADA con más amplitud de rango. |
 | Abr 2026 | **Grid geométrico vs aritmético: geométrico = % fijo entre niveles, aritmético = $ fijo.** Todos los grids implementados en este sistema son geométricos. La diferencia importa al calcular spacing y capital por nivel. |
