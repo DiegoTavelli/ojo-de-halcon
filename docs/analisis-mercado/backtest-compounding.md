@@ -18,7 +18,7 @@ mostraron que detectar con ventana más corta mejora significativamente los resu
 | Threshold | >8% | **>5%** |
 | Shifts SOL | 9 | 37 |
 | Forced closes SOL | 46 | 37 |
-| Resultado base SOL | $873k | **$1.794M** |
+| Resultado base SOL | $873k | **$1.798M** |
 
 La detección más rápida reduce los forced closes (salidas forzadas con pérdida) porque el shift
 ocurre antes de que el precio alcance el límite del grid.
@@ -165,6 +165,27 @@ No son errores del modelo — son períodos reales de volatilidad extrema donde 
 ```
 
 ---
+
+## Estructura de scripts de backtesting
+
+```
+scripts/
+├── backtest-pilar1.cjs                          ← entry point definitivo (usar este)
+└── backtesting/
+    ├── pilar1-neutral/
+    │   ├── consolidated/
+    │   │   └── pilar1-v6-shift7d-compound50-2026-04.cjs   ← snapshot del modelo validado
+    │   └── experiments/
+    │       ├── backtest-grid-v1 .. v6-*.cjs               ← evolución histórica del modelo
+    │       ├── pilar1-v2-exp-daily-btc-trigger-*.cjs
+    │       ├── pilar1-v3-exp-compound-optimizer-*.cjs      ← validó trigger $50 óptimo
+    │       ├── pilar1-v5-stable-base-*.cjs
+    │       └── pilar1-exp-shift-or-condition-*.cjs         ← OR vs AND (OR destruye resultado)
+    └── pilar1-direccional/
+        └── experiments/
+            ├── detect-bullrun-transitions-*.cjs            ← detector de señales bull run
+            └── backtest-grid-long-v1-*.cjs                 ← experimento grid long (en desarrollo)
+```
 
 ## Referencias
 
