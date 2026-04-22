@@ -25,10 +25,16 @@ ocurre antes de que el precio alcance el límite del grid.
 
 **Cómo correr el modelo:**
 ```bash
-node scripts/backtest-pilar1.cjs                   # solo compounding
-node scripts/backtest-pilar1.cjs --injection=250   # + $250/bot/mes
-node scripts/backtest-pilar1.cjs --injection=500   # + $500/bot/mes
+node scripts/backtest-pilar1.cjs                              # SOL + ADA, solo compounding
+node scripts/backtest-pilar1.cjs --injection=250              # + $250/bot/mes
+node scripts/backtest-pilar1.cjs --single=AVAXUSDT            # un símbolo solo
+node scripts/backtest-pilar1.cjs --symbolA=AVAXUSDT           # reemplaza SOL por AVAX
+node scripts/backtest-pilar1.cjs --symbolA=AVAXUSDT --symbolB=DOTUSDT  # dos custom
 ```
+
+Los símbolos default son `SOLUSDT` (bot A) y `ADAUSDT` (bot B) — los bots activos de Pilar 1.
+Para probar un candidato nuevo solo agregar `--single=XXXUSDT` o `--symbolA=XXXUSDT`.
+El punto de entrada se detecta automáticamente (primer período análogo al actual).
 
 ---
 
@@ -61,23 +67,23 @@ node scripts/backtest-pilar1.cjs --injection=500   # + $500/bot/mes
 
 ### Solo compounding ($3,000 inicial, sin inyección)
 
-| Par | Capital final | Shifts | Forced closes |
+| Par | Capital final | Shifts | Compounds |
 |---|---|---|---|
-| SOLUSDT | ~$1,794,000 | 37 | 37 |
-| ADAUSDT | ~$1,074,000 | ~30 | ~27 |
-| **Total** | **~$2,868,000** | — | — |
+| SOLUSDT | $1,153,000 | 74 | ~4,375 |
+| ADAUSDT | $644,559 | 70 | ~3,537 |
+| **Total** | **$1,798,000** | — | — |
 
 ### Con inyección $250/bot/mes ($3,000 inicial + $22,000 inyectado)
 
-| Par | Capital final | Multiplicador sobre invertido |
-|---|---|---|
-| SOLUSDT | ~$2,494,000 | — |
-| ADAUSDT | ~$1,580,000 | — |
-| **Total** | **~$4,074,000** | **~163x sobre $25,000 total invertido** |
+| Par | Capital final |
+|---|---|
+| SOLUSDT | $2,500,000 |
+| ADAUSDT | $1,584,000 |
+| **Total** | **$4,084,000** |
 
 **El capital total invertido en el escenario con inyección es:**
 - $3,000 inicial + $22,000 inyectados = **$25,000**
-- Resultado: **$4,074,000** → multiplicador 163x en 44 meses
+- Resultado: **$4,084,000** → multiplicador 163x en 44 meses
 
 ---
 
@@ -103,13 +109,13 @@ node scripts/backtest-pilar1.cjs --injection=500   # + $500/bot/mes
 **La inyección mensual tiene un efecto multiplicador desproporcionado.**
 
 ```
-Solo compounding ($3k inicial):          $3,000 → $2,868,000   (956x en 44 meses)
-Con inyección $250/bot/mes ($25k total): $25,000 → $4,074,000  (163x sobre todo lo invertido)
+Solo compounding ($3k inicial):          $3,000 → $1,798,000   (599x en 44 meses)
+Con inyección $250/bot/mes ($25k total): $25,000 → $4,084,000  (163x sobre todo lo invertido)
 ```
 
 Cada $250 inyectado entra al bot activo en ese momento y genera ciclos proporcionales
-desde el primer día. Los $22,000 de inyección total generaron ~$1,200,000 adicionales
-(~57x sobre el capital inyectado), porque se componen junto con el capital base.
+desde el primer día. Los $22,000 de inyección total generaron ~$2,286,000 adicionales
+(~104x sobre el capital inyectado), porque se componen junto con el capital base.
 
 **Nota de realismo:** a capital muy alto (>$50k por bot) hay limitaciones prácticas:
 - Liquidez del par en Futuros puede ser insuficiente para órdenes muy grandes
@@ -141,7 +147,7 @@ No son errores del modelo — son períodos reales de volatilidad extrema donde 
 
 ```
 1. Mantener siempre el bot activo — no cerrar si podés shiftear
-2. Reinvertir CADA VEZ que el bot esté frío y haya $50+ acumulados
+2. Reinvertir CADA VEZ que haya $50+ acumulados — sin importar si hay órdenes abiertas
 3. El shift se detecta con BTC 7 días — si BTC movió >5% en 7 días y el precio está
    en >80% o <20% del rango → hacer shift
 4. El compounding es el motor real — no saltarse ninguna reinversión
@@ -155,7 +161,7 @@ No son errores del modelo — son períodos reales de volatilidad extrema donde 
 ③ Si posición > 80% Y BTC 7d > +5% → SHIFT ARRIBA
    Si posición < 20% Y BTC 7d < -5% → SHIFT ABAJO
    Caso contrario → no hacer nada
-④ PnL acumulado ≥ $50 Y bot frío → REINVERTIR
+④ PnL acumulado ≥ $50 → REINVERTIR (no esperar momento "frío")
 ```
 
 ---

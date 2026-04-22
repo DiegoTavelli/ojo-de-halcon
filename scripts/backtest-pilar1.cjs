@@ -2,9 +2,12 @@
  * Backtest Pilar 1 — Modelo definitivo
  *
  * Uso:
- *   node backtest-pilar1.cjs                   → solo compounding (sin inyección)
- *   node backtest-pilar1.cjs --injection=250   → compounding + $250/bot/mes
- *   node backtest-pilar1.cjs --injection=500   → compounding + $500/bot/mes
+ *   node backtest-pilar1.cjs                          → SOL + ADA, solo compounding
+ *   node backtest-pilar1.cjs --injection=250          → + $250/bot/mes
+ *   node backtest-pilar1.cjs --symbolA=AVAXUSDT       → reemplaza SOL por AVAX
+ *   node backtest-pilar1.cjs --symbolB=AVAXUSDT       → reemplaza ADA por AVAX
+ *   node backtest-pilar1.cjs --symbolA=AVAXUSDT --symbolB=DOTUSDT  → dos símbolos custom
+ *   node backtest-pilar1.cjs --single=AVAXUSDT        → corre solo un símbolo
  *
  * Lógica (validada ago 2022 → presente):
  *   - Grid neutro 40% rango / 60 grids / 3x leverage / Isolated
@@ -39,6 +42,19 @@ const BTC_7D_MIN     = 0.05;    // BTC debe haber movido >5% en 7 días para act
 
 const BTC_BULL_MAX   = 0.35;    // BTC +35% mensual → cierre forzado (demasiado rápido)
 const BTC_BEAR_MAX   = -0.28;   // BTC -28% mensual → cierre forzado (riesgo sistémico)
+
+// ─── Símbolos activos (Pilar 1 — cambiar aquí para probar otros pares) ────────
+//   Default: los dos bots activos de Diego
+//   Override por CLI: --symbolA=AVAXUSDT  --symbolB=DOTUSDT  --single=AVAXUSDT
+const argSymA   = process.argv.find(a => a.startsWith('--symbolA='));
+const argSymB   = process.argv.find(a => a.startsWith('--symbolB='));
+const argSingle = process.argv.find(a => a.startsWith('--single='));
+const SYMBOL_A  = argSingle ? argSingle.split('=')[1].toUpperCase()
+                : argSymA   ? argSymA.split('=')[1].toUpperCase()
+                : 'SOLUSDT';
+const SYMBOL_B  = argSingle ? null
+                : argSymB   ? argSymB.split('=')[1].toUpperCase()
+                : 'ADAUSDT';
 
 // ─── Inyección mensual y capital inicial (configurables por CLI) ──────────────
 const argInj = process.argv.find(a => a.startsWith('--injection='));
@@ -352,15 +368,17 @@ function printTable(label, rows, injection) {
   );
 }
 
-function printCombined(solRows, adaRows, injection) {
-  const months = [...new Set([...solRows.map(r => r.month), ...adaRows.map(r => r.month)])].sort();
-  const solMap = Object.fromEntries(solRows.map(r => [r.month, r]));
-  const adaMap = Object.fromEntries(adaRows.map(r => [r.month, r]));
+function printCombined(rowsA, rowsB, symA, symB, injection) {
+  const months = [...new Set([...rowsA.map(r => r.month), ...rowsB.map(r => r.month)])].sort();
+  const mapA = Object.fromEntries(rowsA.map(r => [r.month, r]));
+  const mapB = Object.fromEntries(rowsB.map(r => [r.month, r]));
   const INJ_COL = injection > 0;
   const W = INJ_COL ? 115 : 103;
+  const labelA = symA.replace('USDT', '');
+  const labelB = symB.replace('USDT', '');
 
   console.log(`\n${'═'.repeat(W)}`);
-  console.log(' TABLA COMBINADA — SOLUSDT + ADAUSDT');
+  console.log(` TABLA COMBINADA — ${symA} + ${symB}`);
   console.log('═'.repeat(W));
   console.log(
     lp('MES', 8) +
@@ -368,24 +386,24 @@ function printCombined(solRows, adaRows, injection) {
     rp('GANANCIA', 12) +
     rp('PÉRDIDA', 11) +
     rp('NETO MES', 12) +
-    rp('CAP.SOL', 14) +
-    rp('CAP.ADA', 14) +
+    rp(`CAP.${labelA}`, 14) +
+    rp(`CAP.${labelB}`, 14) +
     rp('COMBINADO', 14)
   );
   console.log('─'.repeat(W));
 
-  let totGain = 0, totLoss = 0, totInj = 0, lastSol = 0, lastAda = 0;
+  let totGain = 0, totLoss = 0, totInj = 0, lastA = 0, lastB = 0;
 
   for (const m of months) {
-    const s = solMap[m], a = adaMap[m];
+    const s = mapA[m], a = mapB[m];
     if (!s && !a) continue;
 
     const gain = (s?.gain ?? 0) + (a?.gain ?? 0);
     const loss = (s?.loss ?? 0) + (a?.loss ?? 0);
     const inj  = (s?.injected ?? 0) + (a?.injected ?? 0);
-    const capSol = s?.capEnd ?? lastSol;
-    const capAda = a?.capEnd ?? lastAda;
-    lastSol = capSol; lastAda = capAda;
+    const capSol = s?.capEnd ?? lastA;
+    const capAda = a?.capEnd ?? lastB;
+    lastA = capSol; lastB = capAda;
 
     totGain += gain; totLoss += loss; totInj += inj;
 
@@ -401,7 +419,7 @@ function printCombined(solRows, adaRows, injection) {
     );
   }
 
-  const totalCap = lastSol + lastAda;
+  const totalCap = lastA + lastB;
   console.log('─'.repeat(W));
   console.log(
     lp('TOTAL', 8) +
@@ -429,72 +447,83 @@ async function main() {
   if (MONTHLY_INJECTION === 0)
     console.log(' Para correr con inyección: node backtest-pilar1.cjs --injection=250\n');
 
-  process.stdout.write('Descargando SOLUSDT 4h... ');
-  const solKlines = await fetchAll('SOLUSDT', '4h', START);
-  console.log(`${solKlines.length} velas`);
+  process.stdout.write(`Descargando ${SYMBOL_A} 4h... `);
+  const klinesA = await fetchAll(SYMBOL_A, '4h', START);
+  console.log(`${klinesA.length} velas`);
 
-  process.stdout.write('Descargando ADAUSDT 4h... ');
-  const adaKlines = await fetchAll('ADAUSDT', '4h', START);
-  console.log(`${adaKlines.length} velas`);
+  const klinesB = SYMBOL_B ? await (async () => {
+    process.stdout.write(`Descargando ${SYMBOL_B} 4h... `);
+    const k = await fetchAll(SYMBOL_B, '4h', START);
+    console.log(`${k.length} velas`);
+    return k;
+  })() : null;
 
   process.stdout.write('Descargando BTCUSDT 4h... ');
   const btcKlines = await fetchAll('BTCUSDT', '4h', START);
   console.log(`${btcKlines.length} velas`);
 
   process.stdout.write('Descargando mensuales... ');
-  const [btcM, solM, adaM] = await Promise.all([
+  const monthlyFetches = [
     fetchAll('BTCUSDT', '1M', START),
-    fetchAll('SOLUSDT', '1M', START),
-    fetchAll('ADAUSDT', '1M', START),
-  ]);
+    fetchAll(SYMBOL_A,  '1M', START),
+    ...(SYMBOL_B ? [fetchAll(SYMBOL_B, '1M', START)] : []),
+  ];
+  const [btcM, monthlyA, monthlyB] = await Promise.all(monthlyFetches);
   console.log('OK');
 
   const btcMonthMap = buildBtcMonthMap(btcM);
-  const solStart    = findAnalogousEntries(btcM, solM)[0]?.ts;
-  const adaStart    = findAnalogousEntries(btcM, adaM)[0]?.ts;
+  const startA      = findAnalogousEntries(btcM, monthlyA)[0]?.ts;
+  const startB      = SYMBOL_B ? findAnalogousEntries(btcM, monthlyB)[0]?.ts : null;
 
-  if (!solStart || !adaStart) { console.error('Sin puntos de entrada análogos.'); return; }
+  if (!startA) { console.error(`Sin punto de entrada análogo para ${SYMBOL_A}.`); return; }
+  if (SYMBOL_B && !startB) { console.error(`Sin punto de entrada análogo para ${SYMBOL_B}.`); return; }
 
-  const solPrice = parseFloat(solKlines.find(k => parseInt(k[0]) >= solStart)?.[1] ?? '0');
-  const adaPrice = parseFloat(adaKlines.find(k => parseInt(k[0]) >= adaStart)?.[1] ?? '0');
-  const months   = Math.round((Date.now() - Math.min(solStart, adaStart)) / (30.5 * 24 * 3600 * 1000));
+  const priceA = parseFloat(klinesA.find(k => parseInt(k[0]) >= startA)?.[1] ?? '0');
+  const priceB = SYMBOL_B ? parseFloat(klinesB.find(k => parseInt(k[0]) >= startB)?.[1] ?? '0') : 0;
+  const months = Math.round((Date.now() - (SYMBOL_B ? Math.min(startA, startB) : startA)) / (30.5 * 24 * 3600 * 1000));
 
-  console.log(`\nEntrada SOL: ${monthKey(solStart)} @ $${solPrice.toFixed(2)}`);
-  console.log(`Entrada ADA: ${monthKey(adaStart)} @ $${adaPrice.toFixed(4)}`);
+  const priceFmt = (p) => p >= 10 ? p.toFixed(2) : p >= 1 ? p.toFixed(4) : p.toFixed(6);
+  console.log(`\nEntrada ${SYMBOL_A}: ${monthKey(startA)} @ $${priceFmt(priceA)}`);
+  if (SYMBOL_B) console.log(`Entrada ${SYMBOL_B}: ${monthKey(startB)} @ $${priceFmt(priceB)}`);
   console.log(`Grid: ${GRIDS} niveles | ${RANGE_PCT*100}% rango | ${LEVERAGE}x | Compounding $${COMPOUND_TRIG} | Shift BTC 7d >${BTC_7D_MIN*100}% | Período: ~${months} meses`);
 
-  const solRows = simulate(solKlines, btcKlines, btcMonthMap, solStart, MONTHLY_INJECTION);
-  const adaRows = simulate(adaKlines, btcKlines, btcMonthMap, adaStart, MONTHLY_INJECTION);
+  const rowsA = simulate(klinesA, btcKlines, btcMonthMap, startA, MONTHLY_INJECTION);
+  const rowsB = SYMBOL_B ? simulate(klinesB, btcKlines, btcMonthMap, startB, MONTHLY_INJECTION) : null;
 
-  const solLabel = MONTHLY_INJECTION > 0
-    ? `SOLUSDT — Compounding + $${MONTHLY_INJECTION}/mes inyección`
-    : 'SOLUSDT — Solo compounding';
-  const adaLabel = MONTHLY_INJECTION > 0
-    ? `ADAUSDT — Compounding + $${MONTHLY_INJECTION}/mes inyección`
-    : 'ADAUSDT — Solo compounding';
+  const labelA = MONTHLY_INJECTION > 0
+    ? `${SYMBOL_A} — Compounding + $${MONTHLY_INJECTION}/mes inyección`
+    : `${SYMBOL_A} — Solo compounding`;
+  const labelB = SYMBOL_B
+    ? MONTHLY_INJECTION > 0
+      ? `${SYMBOL_B} — Compounding + $${MONTHLY_INJECTION}/mes inyección`
+      : `${SYMBOL_B} — Solo compounding`
+    : null;
 
-  printTable(solLabel, solRows, MONTHLY_INJECTION);
-  printTable(adaLabel, adaRows, MONTHLY_INJECTION);
-  printCombined(solRows, adaRows, MONTHLY_INJECTION);
+  printTable(labelA, rowsA, MONTHLY_INJECTION);
+  if (rowsB) {
+    printTable(labelB, rowsB, MONTHLY_INJECTION);
+    printCombined(rowsA, rowsB, SYMBOL_A, SYMBOL_B, MONTHLY_INJECTION);
+  }
 
   // Resumen
-  const solFin  = solRows[solRows.length - 1]?.capEnd ?? 0;
-  const adaFin  = adaRows[adaRows.length - 1]?.capEnd ?? 0;
-  const totInj  = solRows.reduce((s, r) => s + r.injected, 0) + adaRows.reduce((s, r) => s + r.injected, 0);
-  const totInvested = INITIAL_CAPITAL * 2 + totInj;
+  const finA = rowsA[rowsA.length - 1]?.capEnd ?? 0;
+  const finB = rowsB ? rowsB[rowsB.length - 1]?.capEnd ?? 0 : 0;
+  const totInj = rowsA.reduce((s, r) => s + r.injected, 0) + (rowsB?.reduce((s, r) => s + r.injected, 0) ?? 0);
+  const numBots = SYMBOL_B ? 2 : 1;
+  const totInvested = INITIAL_CAPITAL * numBots + totInj;
 
   console.log(`\n${'━'.repeat(55)}`);
   console.log(' RESUMEN');
   console.log('━'.repeat(55));
-  console.log(` Capital inicial (2 bots):     $${(INITIAL_CAPITAL * 2).toLocaleString()}`);
+  console.log(` Capital inicial (${numBots} bot${numBots > 1 ? 's' : ''}):     $${(INITIAL_CAPITAL * numBots).toLocaleString()}`);
   if (MONTHLY_INJECTION > 0) {
     console.log(` Capital inyectado:            $${totInj.toLocaleString()}`);
     console.log(` Total invertido:              $${totInvested.toLocaleString()}`);
   }
-  console.log(` Capital final SOL:            ${fmtUSD(solFin)}`);
-  console.log(` Capital final ADA:            ${fmtUSD(adaFin)}`);
-  console.log(` Capital final COMBINADO:      ${fmtUSD(solFin + adaFin)}`);
-  console.log(` Multiplicador sobre invertido: ${((solFin + adaFin) / totInvested).toFixed(1)}x`);
+  console.log(` Capital final ${SYMBOL_A}:${' '.repeat(Math.max(1, 14 - SYMBOL_A.length))}${fmtUSD(finA)}`);
+  if (SYMBOL_B) console.log(` Capital final ${SYMBOL_B}:${' '.repeat(Math.max(1, 14 - SYMBOL_B.length))}${fmtUSD(finB)}`);
+  if (SYMBOL_B) console.log(` Capital final COMBINADO:      ${fmtUSD(finA + finB)}`);
+  console.log(` Multiplicador sobre invertido: ${((finA + finB || finA) / totInvested).toFixed(1)}x`);
   console.log(` Período:                       ${months} meses`);
   console.log('━'.repeat(55));
 }

@@ -83,7 +83,7 @@ Si no hay pendientes → no mencionar. Si hay → mostrar el link siempre, aunqu
 
 **Principios validados por backtesting (ago 2022 → abr 2026):**
 - ✅ **Mover lo menos posible** — el shift y las salidas tempranas interrumpen el compounding que es el 99% del resultado
-- ✅ **Compounding cada $50** — cuando el bot está frío y acumuló $50+, cerrar y reabrir con capital nuevo. Es la palanca más poderosa disponible.
+- ✅ **Compounding cada $50** — cuando acumuló $50+, cerrar y reabrir con capital nuevo. Sin importar si hay órdenes abiertas — esperar momento "frío" retrasa el compound y cuesta más de lo que ahorra. Es la palanca más poderosa disponible.
 - ✅ **Las pérdidas son el costo del seguro** — ~12% del bruto. Intentar evitarlas siempre cuesta más en compounding perdido.
 - ✅ **Shift solo en condiciones extremas** — BTC 7d >5% + precio en 80%/20% del rango. No más frecuente. (Backtest 2022–2026 validó 7d/5% vs anterior 14d/8%: reduce forced closes y duplica resultado.)
 → Análisis completo con datos reales: `docs/analisis-mercado/backtest-compounding.md`
@@ -186,10 +186,10 @@ Al inicio de sesión, si no hay contexto de quién opera → preguntar antes de 
 6. COMPOUNDING (OBLIGATORIO en cada chequeo)
    Leer watchlist → campo "PnL acumulado pendiente de reinvertir" por bot
    ¿Algún bot acumuló $50+ de PnL realizado?
-   → Si el bot está "frío" (pocas órdenes abiertas, posición mínima): alertar para reinvertir
+   → Alertar para reinvertir — NO esperar momento "frío", reinvertir apenas se llega a $50
    → Acción: cerrar bot → reabrir mismo bot con capital original + ganancia acumulada
    → Regla: no saltarse ninguna reinversión — es el motor principal del resultado
-   → Proyección validada: $1,500 → $593k en 44 meses con reinversión cada $50
+   → Proyección validada: $3,000 → $1,798,000 (599x) en 44 meses | Con inyección: $25,000 → $4,084,000 (163x)
 
 7. VEREDICTO
    ✅ Todo en orden — no hacer nada

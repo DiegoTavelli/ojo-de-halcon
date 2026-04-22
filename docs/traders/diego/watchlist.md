@@ -86,10 +86,22 @@ Capital reasignado a XRP y SOL por rendimiento inferior.
 
 ## En seguimiento — Posibles grids (Pilar 1)
 
-| Par | Precio ref. | Rango sugerido | Rendimiento estimado | Prioridad | Notas |
-|---|---|---|---|---|---|
-| AVAXUSDT | ~$9.50 | $7.78–$11.08 (42%) | ~$35/mes con $500 (84% anual) | ⭐ Alta | ATR 5.36%, lateral 30/30d, CV 3.4%, precio zona media 58%. Arrancar con $500, escalar a $1,000. Analizado 2026-04-16. |
-| BNBUSDT | ~$624 | $530–$723 (36%) | ~$19/mes con $500 (47% anual) | Media | Más estable que AVAX pero menos activo. Opción conservadora si AVAX da señales de salir del rango. |
+> Decisión abr 2026: seguir depositando capital nuevo en SOL y ADA existentes.
+> No abrir 3er bot hasta que un candidato mejore en los puntos críticos abajo.
+
+| Par | Score | Corr.BTC | Problema actual | Cuándo revisar |
+|---|---|---|---|---|
+| **TONUSDT** | 62 | **0.446** ⭐ | En tendencia ahora (Kaufman 0.218, precio alcista) | Cuando lateralice — es el más descorrelado de BTC con volumen aceptable ($20M). Primer candidato real para 3er bot. |
+| **DOTUSDT** | 68 | 0.517 | Volumen muy bajo ($5.8M/día) — riesgo slippage en compounds grandes | Si volumen sube a >$15M sostenido. Buenos fundamentos: Kaufman 0.034 (casi tan lateral como ADA), retorno +25.5% en 30d. |
+| **AVAXUSDT** | 61 | 0.879 | Solo 5 meses historial lateral (modelo entró nov 2025). Correlación BTC igual a SOL. | Backtest disponible con `--single=AVAXUSDT`. Revisar en 6 meses si sigue lateral. No aporta descorrelación. |
+
+**Descartados con razón clara — no revisar:**
+| Par | Razón |
+|---|---|
+| ETHUSDT | Correlación BTC 0.951 — más que SOL. Descorrelación inexistente. |
+| XRPUSDT | En tendencia (Kaufman 0.248), narrativa ETF hace grid subóptimo. |
+| TRXUSDT | AVOID: tendencia pura (Kaufman 0.590), retorno +9% vs +20% ADA. La baja corr. BTC (-0.11) no compensa. |
+| BNBUSDT | Se mueve muy poco — rendimiento insuficiente para grid. |
 
 ---
 
