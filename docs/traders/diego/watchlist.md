@@ -1,7 +1,7 @@
 # Watchlist — Seguimiento Activo de Mercado
 
 > Archivo vivo. Se actualiza en cada sesión cuando hay cambios relevantes.
-> Última actualización: 2026-04-21
+> Última actualización: 2026-04-22
 > ⚠️ Los datos de precio/PNL de los bots son snapshots — refrescarlos con la API antes de tomar decisiones.
 
 ---
@@ -11,57 +11,54 @@
 ### SOLUSDT — Neutral 3x
 | Parámetro | Valor |
 |---|---|
-| Iniciado | 2026-04-13 23:25 |
-| Margen | **1,500 USDT** (Isolated) |
+| Iniciado | 2026-04-22 (reabierto en Isolated + capital adicional) |
+| Margen | **1,765.40 USDT** ✅ Aislado |
 | Rango | $68.00 – $110.00 (amplitud ~61%) |
 | Stop loss | $65.00 |
 | Grids | 60 — Geométrico |
-| Cant. por orden | 0.67 SOL |
-| Órdenes abiertas | 28 compras ($72.50–$84.43) + 32 ventas ($85.79–$99.91) |
+| Cantidad por orden | 0.79 SOL (era 0.67 — +18% por capital adicional) |
+| Precio inicio grid | $85.79 |
+| Estrategia # | 411529702 |
+| Órdenes pendientes | 29 compras / 31 ventas |
+| Margin en órdenes | $753.11 USDT |
+| Margin total | $775.67 USDT |
 
-**PnL acumulado pendiente de reinvertir: $13.04** (trigger: $50 → reinvertir cuando bot esté frío)
+**PnL acumulado pendiente de reinvertir: ~$0** (bot recién reabierto)
+**Ganancia por ciclo estimada: ~$0.50** (escala con capital +18% vs $0.41 anterior)
 
-**Snapshot 2026-04-21** (7d de operación):
+**Snapshot 2026-04-23:**
 | Métrica | Valor |
 |---|---|
-| PnL total | **+$13.04 USDT (0.86%)** |
-| PnL realizado | $13.05 USDT |
-| PnL no realizado | -$0.07 USDT |
-| Rendimiento anual | **134.48%** |
-| Trades totales | 41 (5.85/día) |
-| Posición actual | 0.67 SOL |
-| Margen utilizado | $677.15 USDT |
-| Margen libre | $835.88 USDT |
+| Beneficios obtenidos | -$0.02 (normal al inicio) |
+| Precio actual | ~$85.63 |
 
 ---
 
 ### ADAUSDT — Neutral 3x
 | Parámetro | Valor |
 |---|---|
-| Iniciado | 2026-04-17 00:56 |
-| Margen | **1,500 USDT** (Isolated) |
-| Rango | $0.203 – $0.325 (amplitud ~60%) |
-| Stop loss | $0.194 |
+| Iniciado | 2026-04-22 16:58 (reabierto en Isolated + capital adicional) |
+| Margen | **1,763.70 USDT** ✅ Aislado |
+| Rango | $0.2030 – $0.3250 (amplitud ~60%) |
+| Stop loss | $0.1940 |
 | Grids | 60 — Geométrico |
-| Cant. por orden | 227 ADA |
-| Órdenes abiertas | 25 compras ($0.2111–$0.2450) + 35 ventas ($0.2489–$0.2889+) |
+| Cantidad por orden | 267 ADA (era 227 — +18% por capital adicional) |
+| Precio inicio grid | $0.2482 |
+| Estrategia # | 411524381 |
+| Órdenes pendientes | 25 compras / 35 ventas |
+| Margin en órdenes | $766.36 USDT |
+| Margin total | $822.74 USDT |
 
-**PnL acumulado pendiente de reinvertir: $8.62** (trigger: $50 → reinvertir cuando bot esté frío)
+**PnL acumulado pendiente de reinvertir: ~$0** (bot recién reabierto)
+**Ganancia por ciclo estimada: ~$0.50** (escala con capital +18% vs $0.41 anterior)
 
-**Snapshot 2026-04-21** (4d de operación):
+**Snapshot 2026-04-23** (~8h de operación):
 | Métrica | Valor |
 |---|---|
-| PnL total | **+$8.62 USDT (0.57%)** |
-| PnL realizado | $8.70 USDT |
-| PnL no realizado | -$0.14 USDT |
-| Ganancias coincidentes | $10.46 USDT |
-| Rendimiento anual | **78.38%** ⚠️ (más bajo que SOL por posición no emparejada -$1.90) |
-| Trades totales | 29 (7.25/día) |
-| Posición actual | 756 ADA @ $0.24717 entrada |
-| Precio actual | $0.2469 USDT |
-| Margen utilizado | $680.41 USDT |
-| Margen libre | $828.21 USDT |
-| Riesgo del bot | 2.2 — Bajo ✅ |
+| Beneficios totales | -$1.58 (-0.08%) |
+| Ganancias emparejadas | +$0.43 |
+| PnL sin emparejar | -$2.01 (posición abierta) |
+| Precio actual | ~$0.2461 |
 
 ⚠️ Protocol 11 hard fork confirmado para junio 2026 — revisar en mayo.
 
@@ -120,7 +117,7 @@ Capital reasignado a XRP y SOL por rendimiento inferior.
 | SKLUSDT | Short pump | 2026-04-18 | ~$0.0090–$0.0098 | SHORT LIMIT escalonado + SL + TS | 👁️ En radar | +48% 24h, spike +54% desde mínimo. RSI 1h 85. Funding −0.371% ahora → VETO hasta que gire positivo (reset 16:00 UTC). Además capital insuficiente (<$1000 notional UI). Alarma: $0.0095 ↑ + verificar funding antes de entrar. |
 | MOVRUSDT | Short pump | 2026-04-18 | — | — | 👁️ En radar | +140% 24h pero funding −0.037% → vetado. Mejor momento ya pasó. Monitorear si funding gira positivo. |
 | LYNUSDT | Short pump | 2026-04-16 | — | — | 👁️ En radar | +35% 24h. Funding ✅ +0.05%. Pero RSI 43 (neutral) y pump solo 55% — no sobreextendido. Esperar rebote a zona $0.082–$0.087 con RSI >75 para evaluar entrada short. Fase 4-5 actual. |
-| GUAUSDT | Short pump | 2026-04-15 | $0.57–$0.62 | Short grid LIMIT + stop | 📋 Desactualizado | Re-analizar si el usuario lo solicita. |
+| GUAUSDT | Short pump | 2026-04-15 | ~$0.772 avg entrada | SHORT activo — posición abierta | ✅ Activo | Float ~12.5%. Funding positivo pero en baja (0.12%→0.024% en 4 períodos). Funding cobrado: ~$9.77 en 9 períodos. Unrealized PnL ~+$16 al 21-abr. Colchón total ~$25.87 (~17 días de funding negativo si gira). Tesis: sin nuevo catalizador, volumen -70-97% del pico. Mantener. |
 | TRADOORUSDT | Short pump | 2026-04-16 | $7.20–$7.60 | 2 entradas SHORT LIMIT + 2 TPs + SL manual | ❌ Descartado | Precio bajó a $6.23. Pump total solo 24% desde mínimos — lejos de las condiciones (≥80%). Sin setup. |
 | BASEDUSDT | Short pump | 2026-04-16 | $0.225–$0.265 | 3 entradas SHORT LIMIT + SL + TS | ⛔ Descartado | Órdenes colocadas y canceladas. Precio cayó de $0.327 a $0.156 sin rebote. Pump terminado. |
 | ORDIUSDT | Short pump | 2026-04-16 | $9.20–$9.75 | 3 entradas SHORT LIMIT + SL + TS | 👁️ En radar | Pump +215%. Precio $8.47, pico $9.70. En corrección. Si rebota a $9.20+ con RSI >80 → reentrada. |
@@ -177,6 +174,7 @@ Capital reasignado a XRP y SOL por rendimiento inferior.
 
 ## Pendientes próxima sesión
 
+- [x] **SOL y ADA: cambiados a Isolated** ✅ — 2026-04-22. Capital adicional ~$250/bot incorporado.
+- [ ] GUAUSDT: seguir monitoreando — alertar si funding gira negativo o si el precio vuelve al pico.
 - [ ] MOVRUSDT: revisar si funding se vuelve positivo (ahora -0.047%, vetado). Si gira → analizar short.
 - [ ] Escaneo general de futuros cuando el usuario lo solicite
-- [ ] Re-analizar GUAUSDT si el usuario lo solicita

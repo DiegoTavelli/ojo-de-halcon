@@ -27,6 +27,7 @@ Esta documentación responde dos preguntas:
 | [grid-shift-dinamico.md](grid-shift-dinamico.md) | Reglas de shift dinámico del rango cuando precio se acerca a límites |
 | [backtest-compounding.md](backtest-compounding.md) | Backtest V1 Ago 2022→Abr 2026 con shift + compounding (sin pérdidas) |
 | [estrategia-pilar1-validada.md](estrategia-pilar1-validada.md) | **⭐ Resumen ejecutivo — todos los principios validados + checklist diario** |
+| [posicion-ciclo-actual.md](posicion-ciclo-actual.md) | **Dónde estamos en el ciclo (2026), escenarios, señales de cambio de fase** |
 
 ---
 

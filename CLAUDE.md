@@ -43,6 +43,79 @@ Calendario de riesgo resumido:
 - 🟡 Dic–Ene: variable
 
 → Análisis completo: `docs/analisis-mercado/`
+→ **Contexto estructural del ciclo actual (2026):** `docs/analisis-mercado/posicion-ciclo-actual.md`
+
+**Contexto de ciclo — SIEMPRE activo, no solo cuando se pregunta explícitamente:**
+Leer `docs/analisis-mercado/posicion-ciclo-actual.md` al inicio de sesión y aplicarlo como fondo
+en CUALQUIER análisis de precio, dip, movimiento de BTC o decisión sobre los bots.
+
+Regla: cada vez que el precio de BTC o de los pares de los bots se mueva significativamente,
+o cuando se analice cualquier situación de mercado, aplicar este filtro de lectura:
+
+```
+LECTURA DE CONTEXTO (aplicar siempre, aunque no se pida):
+
+1. ¿Qué fase del ciclo estamos? (año X post-halving, mes del año)
+2. ¿Este movimiento es CONSISTENTE o CONTRADICTORIO con el escenario base?
+3. ¿Es un dip correctivo o una señal de cambio de tendencia?
+
+   DIP CORRECTIVO (no actuar, mantener grids):
+   ✓ Dentro del rango histórico del ciclo actual
+   ✓ BTC 7d negativo pero <-10%
+   ✓ Sin catalizador macro (no es regulación, no es hack, no es liquidez global)
+   ✓ RSI mensual BTC aún por encima de 40
+   ✓ Recuperación parcial en las siguientes 1-2 velas semanales
+
+   SEÑAL DE CAMBIO DE TENDENCIA (evaluar acción):
+   ✗ BTC cae >20% en menos de 2 semanas
+   ✗ Dos meses consecutivos BTC mensual < -10%
+   ✗ Catalizador macro real (regulación sistémica, crisis financiera)
+   ✗ RSI mensual BTC debajo de 30 sin rebote
+   ✗ Precio de los bots en zona <20% del rango + BTC 7d < -5% → evaluar shift
+
+4. ¿Activa alguna señal del Pilar 1 Direccional?
+   → Señal bull run: 1 shift ↑ ese mes + BTC mensual >8% → ver pilar1-transicion-long.md
+   → Señal bear: dos shifts ↓ + BTC mensual < -10% → evaluar cierre preventivo de grids
+```
+
+**Datos de clima que incluir siempre** (obtener con `BinanceKlines` si no están en contexto):
+
+```
+📊 DATOS ESTRUCTURALES (incluir en cada análisis de clima):
+
+  BTC este mes:     +X.X%  (cierre hoy vs apertura del mes — señal LONG si >+8%)
+  BTC última semana: +X.X%  (rolling 7d — salida LONG si <-5%, salida SHORT si >+5%)
+
+  RSI semanal:   SOL XX  |  ADA XX   (zona <35 = acumulación, >70 = sobrecomprado)
+  RSI mensual:   SOL XX  |  ADA XX   (referencia estructural de largo plazo)
+
+  Fase del ciclo: [lateralización / recuperación / bull run / corrección]
+  Próxima señal:  LONG si BTC mensual >+8% + shift ↑  |  SHORT si <-8%
+  Distancia:      BTC lleva X.X% este mes — faltan Y.Y% para señal LONG/SHORT
+```
+
+Para calcular RSI en el momento: usar `BinanceKlines` con interval=`1w` o `1M`, limit=20,
+calcular RSI Wilder de 14 períodos sobre los cierres. No usar `BinanceCustomFuturesAnalyze`
+para Pilar 1 — ese tool reporta RSI 1h/15m que son timeframes de Pilar 2.
+
+**Cómo interpretar el RSI en timeframes altos (regla clave):**
+
+El RSI semanal/mensual NO es una señal de timing — es un termómetro de zona.
+Puede estar en piso durante semanas o meses antes de que el precio rebote (2022: RSI mensual BTC <30 por 6 meses consecutivos).
+
+| RSI semanal/mensual | Lectura para Pilar 1 |
+|---|---|
+| < 35 | Zona de acumulación — grids seguros, bajo riesgo bajista adicional |
+| 35–65 | Zona neutral — condición normal |
+| > 70 | Zona de distribución — no escalar capital, posible corrección próxima |
+
+Lo que SÍ tiene valor predictivo en timeframes largos:
+- **Divergencia alcista:** precio hace nuevo mínimo pero RSI no → señal de giro real, fondo probablemente formado
+- **Cruce del RSI semanal por encima de 50:** tendencia bajista terminó, comienza alcista → acerca la señal LONG
+- La señal primaria sigue siendo BTC mensual >+8% + shift ↑ — el RSI es confirmación de contexto, no gatillo
+
+Cuando se pregunta "¿cómo está el clima?" o "¿cómo ves el mercado?" o cualquier variante:
+Combinar: datos del día (BotStatus) + datos estructurales anteriores + contexto de ciclo (posicion-ciclo-actual.md).
 
 ---
 
@@ -71,6 +144,10 @@ Los pendientes viven en dos archivos según quién los dejó:
 
 Si no hay pendientes → no mencionar. Si hay → mostrar el link siempre, aunque el usuario haya preguntado otra cosa.
 
+**Pendientes del sistema (desarrollo, modelos, mejoras):**
+Al inicio de sesión leer también `docs/pendientes.md` — contiene el estado del modelo integrado
+y los próximos pasos de desarrollo. Mencionarlo si es relevante para la sesión.
+
 ---
 
 ## El sistema — Dos pilares
@@ -87,6 +164,17 @@ Si no hay pendientes → no mencionar. Si hay → mostrar el link siempre, aunqu
 - ✅ **Las pérdidas son el costo del seguro** — ~12% del bruto. Intentar evitarlas siempre cuesta más en compounding perdido.
 - ✅ **Shift solo en condiciones extremas** — BTC 7d >5% + precio en 80%/20% del rango. No más frecuente. (Backtest 2022–2026 validó 7d/5% vs anterior 14d/8%: reduce forced closes y duplica resultado.)
 → Análisis completo con datos reales: `docs/analisis-mercado/backtest-compounding.md`
+
+**Extensión — Pilar 1 Direccional:**
+Cuando el modelo detecta inicio de bull run, cierra el grid y entra en LONG para capturar la tendencia.
+- Señal: 1 shift ↑ en el mes + BTC mensual >8% → verificar BTC 7d>0% al entrar
+- Salida: BTC 7d<-5% (primaria) | Trailing 20% desde pico (después de 7 días) | Stop -30%
+- Resultado backtest: $6.38M combinado (SOL+ADA) vs $2.42M neutral puro (+164%)
+→ Protocolo completo LONG: `docs/estrategias/pilar1-transicion-long.md`
+→ Protocolo completo SHORT: `docs/estrategias/pilar1-transicion-short.md`
+→ **Modelo integrado validado:** `scripts/backtesting/pilar1-integrado/consolidated/pilar1-integrado-v1-2026-04.cjs`
+   SOL: $1,765 → $24.95M (+1480% vs neutral) | ADA: $1,764 → $3.32M (+293% vs neutral)
+→ Perfil por símbolo (parámetros específicos): `docs/simbolos/`
 
 ### Pilar 2 — Estrategias activas (capital de riesgo ~$100-200)
 
@@ -171,12 +259,18 @@ Al inicio de sesión, si no hay contexto de quién opera → preguntar antes de 
    → Recién después cerrar el bot y reabrir con nuevo rango
    → Protocolo completo: docs/analisis-mercado/grid-shift-dinamico.md
 
-4. ALERTA DE CICLO DE MERCADO
+4. ALERTA DE CICLO DE MERCADO + LECTURA DE CONTEXTO
    ¿Estamos a <5 días de cambio de mes? → mencionar pronóstico del mes entrante
    ¿BTC movimiento brusco >8% en 24h? → alertar riesgo para grids
    ¿Entramos en octubre o noviembre? → alerta preventiva de cierre de grids
    ¿Estamos en agosto-septiembre? → recordar que es ventana óptima para escalar
    → Calendario completo: docs/analisis-mercado/ciclos-btc.md
+
+   LECTURA DE CICLO (incluir siempre en el veredicto, en 1-2 líneas):
+   → ¿El movimiento del día es consistente con el escenario base del ciclo?
+   → ¿Es un dip correctivo (mantener) o señal de cambio (actuar)?
+   → ¿Se está armando alguna señal del Pilar 1 Direccional?
+   → Contexto completo: docs/analisis-mercado/posicion-ciclo-actual.md
 
 5. CONTEXTO FUNDAMENTAL
    Buscar noticias recientes de cada par (WebSearch)
@@ -338,6 +432,18 @@ Parámetros clave:
 
 ```
 /
+├── scripts/backtesting/
+│   ├── pilar1-neutral/
+│   │   ├── experiments/               ← experimentos V1–V6
+│   │   └── consolidated/
+│   │       └── pilar1-v6-shift7d-compound50-2026-04.cjs  ← neutral validado
+│   ├── pilar1-long/
+│   │   └── experiments/               ← V1–V3 LONG (V3 = modelo validado)
+│   ├── pilar1-short/
+│   │   └── experiments/               ← V1–V3 SHORT (V3a SOL / V3b ADA = validados)
+│   └── pilar1-integrado/
+│       └── consolidated/
+│           └── pilar1-integrado-v1-2026-04.cjs  ← ⭐ NEUTRAL+LONG+SHORT unificado
 ├── CLAUDE.md                              ← Este archivo — contexto y reglas esenciales
 ├── docs/
 │   ├── protocolo-operativo/               ← Flujo completo, estructuras SHORT/LONG, checklists
@@ -349,9 +455,20 @@ Parámetros clave:
 │   │   └── lecciones.md                   ← Todas las lecciones por tema
 │   ├── estrategias/
 │   │   ├── ojo-de-halcon.md               ← Estrategia autónoma Ojo de Halcón
+│   │   ├── pilar1-transicion-long.md      ← Grid → LONG en bull run (backtest validado)
+│   │   ├── pilar1-transicion-short.md     ← Grid → SHORT en bear market (V3 validado + integrado)
 │   │   ├── estrategias-limit-orders.md
 │   │   ├── grid-futuros-conservador.md
 │   │   └── ...
+│   ├── simbolos/                          ← ⭐ Perfil por par — parámetros óptimos y diferencias
+│   │   ├── README.md                      ← Cómo usar y cómo agregar nuevo símbolo
+│   │   ├── SOLUSDT.md                     ← Solana: resultados, SHORT sin hold, notas LONG
+│   │   └── ADAUSDT.md                     ← Cardano: resultados, SHORT hold 7d, notas LONG
+│   ├── analisis-mercado/
+│   │   ├── ciclos-btc.md                  ← Fases del ciclo BTC, patrones por mes
+│   │   ├── posicion-ciclo-actual.md       ← ⭐ Fase actual 2026, escenarios, dip vs reversal
+│   │   ├── backtest-compounding.md        ← Backtest Pilar 1 neutral validado
+│   │   └── grid-shift-dinamico.md         ← Reglas de shift
 │   ├── api-reference/
 │   │   └── capacidades-mcp.md             ← Qué funciona y qué no en la API
 │   ├── colaboracion/

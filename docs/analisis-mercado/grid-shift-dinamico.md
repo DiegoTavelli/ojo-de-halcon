@@ -133,8 +133,11 @@ Antes de cerrar el bot, revisar la pestaña **Posiciones** en la UI:
 □ 4. Verificar que el precio quedaría en zona 35-55% del nuevo rango
 □ 5. Cerrar el bot desde la UI de Binance (anotar PnL realizado)
 □ 6. Esperar 1-2 velas 4h para confirmar que el precio se estabiliza
-□ 7. Abrir nuevo grid con misma estructura: 40% rango / 60 grids / 3x / Isolated
-□ 8. Actualizar watchlist: nuevo rango, stop loss, PnL acumulado reiniciado
+□ 7. Verificar que el par está en Isolated ANTES de abrir el grid
+      ⚠️ Binance no guarda el tipo de margen en la config del bot — al reabrir puede quedar en Cross.
+      Futuros → par → tipo de margen → cambiar a Isolated si hace falta. Hacerlo antes de configurar el bot.
+□ 8. Abrir nuevo grid con misma estructura: 40% rango / 60 grids / 3x / Isolated
+□ 9. Actualizar watchlist: nuevo rango, stop loss, PnL acumulado reiniciado
 ```
 
 **Regla fija:** siempre cerrar posiciones con orden LIMIT, nunca MARKET.
