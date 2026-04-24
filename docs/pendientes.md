@@ -70,7 +70,28 @@ cómo integrarlo al flujo de búsqueda de oportunidades Pilar 2.
 
 ---
 
-### 4. Lambda de notificación — BAJA (para Manuel, no prioritario)
+### 4. Pilar 1 — Monitoreo de velocidad de caída como protección adicional — MEDIA
+En vez de un stop por PnL (que dispara en fluctuaciones normales del grid), la protección extra
+que tiene sentido es monitorear velocidad: si BTC cae >5% en una vela 4h, revisar bots
+inmediatamente y evaluar cierre manual antes de que el precio llegue al límite.
+Es más flexible que un stop automático y evita cierres por movimiento normal.
+Implementación: cron que alerte cuando se cumpla la condición → acción manual de Diego/Manuel.
+
+---
+
+### 5. Pilar 2 — Stop por PnL en grids laterales ajustados (ej. GUAUSDT) — MEDIA
+Para grids de rango reducido sobre activos manipulados/lateralizados en Pilar 2, un stop
+por PnL tiene sentido (al contrario de Pilar 1):
+- Rango ajustado = fluctuación normal de PnL pequeña y predecible
+- Si PnL cae X% → el rango se rompió o el activo salió de la zona lateral → cerrar
+- Complementa al grid bajista intradiario (pendiente #3)
+- **Binance lo soporta nativamente** en la config del grid: stop por precio, PnL (ganancia/pérdida) y ROI (bajo/alto)
+- No requiere lambda ni cron — se configura al crear el bot
+Explorar: qué umbral de PnL/ROI usar para Pilar 2 según el rango del grid y el activo.
+
+---
+
+### 6. Lambda de notificación — BAJA (para Manuel, no prioritario)
 Cron que detecta cierre de mes, evalúa señal LONG o SHORT, y notifica para ejecución manual.
 Bloqueo: Integrado V2 consolidado primero. Diego no lo ve como prioridad inmediata.
 
