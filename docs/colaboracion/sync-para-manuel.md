@@ -107,6 +107,40 @@ Incluye: arquitectura Lambda, endpoints Binance necesarios, cálculo RSI en JS, 
 
 ---
 
+## Monitor post-entrada — Nueva necesidad (2026-04-27)
+
+Diego quiere extender el motor autónomo para cubrir también **monitoreo post-entrada** de operaciones Pilar 2 direccionales (LONG/SHORT con limit orders).
+
+### Flujo adicional al ya documentado
+
+```
+[Cron cada 5min — costo ~0 tokens]
+  → Script/Lambda consulta precio + RSI 15m (2 llamados Binance, sin Claude)
+  → Evalúa localmente contra parámetros de la operación activa:
+      ¿Precio > X% adverso + RSI confirma dirección contraria?
+        → ALERTA: salida anticipada para achicar pérdida
+      ¿PnL > umbral Y + volumen cayendo + RSI divergencia?
+        → ALERTA: salida anticipada para asegurar ganancia
+  → Sin condición: silencio total (0 tokens)
+  → Con condición: notifica → Claude evalúa con contexto fresco → ejecuta si procede
+```
+
+### Parámetros que necesita recibir el cron al iniciarse
+
+```bash
+--symbol=SOLUSDT --direction=SHORT --entry=90.50
+--sl=94.20 --tp1=82.00 --tp2=76.00 --interval=5
+```
+
+### Dos condiciones clave a detectar
+
+1. **Salida anticipada por pérdida**: precio adverso + RSI estructuralmente en contra → setup falló, no es ruido
+2. **Salida anticipada por ganancia**: en profit + mercado dando vuelta antes de que TP/TS se active
+
+Esto se integra naturalmente al motor Lambda ya especificado — mismo patrón, diferente trigger (post-entrada vs pre-entrada).
+
+---
+
 ## Historial resuelto
 
 | Fecha | Ítem | Resultado |

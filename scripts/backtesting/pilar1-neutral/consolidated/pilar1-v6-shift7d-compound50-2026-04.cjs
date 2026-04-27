@@ -24,7 +24,7 @@ const https = require('https');
 const fs    = require('fs');
 const path  = require('path');
 
-const envRaw  = fs.readFileSync(path.join(__dirname, '../build/.env'), 'utf8');
+const envRaw  = fs.readFileSync(path.join(__dirname, "../../../../build/.env"), 'utf8');
 const API_KEY = envRaw.match(/BINANCE_API_KEY=(.+)/)?.[1]?.trim();
 
 // ─── Parámetros del grid (no modificar — validados por backtesting) ───────────

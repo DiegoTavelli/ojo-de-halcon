@@ -1,7 +1,7 @@
 # Watchlist — Seguimiento Activo de Mercado
 
 > Archivo vivo. Se actualiza en cada sesión cuando hay cambios relevantes.
-> Última actualización: 2026-04-22
+> Última actualización: 2026-04-26
 > ⚠️ Los datos de precio/PNL de los bots son snapshots — refrescarlos con la API antes de tomar decisiones.
 
 ---
@@ -12,11 +12,11 @@
 | Parámetro | Valor |
 |---|---|
 | Iniciado | 2026-04-22 (reabierto en Isolated + capital adicional) |
-| Margen | **1,765.40 USDT** ✅ Aislado |
+| Margen | **1,500.00 USDT** ✅ Aislado (se retiraron $274 para BNB Pilar 2) |
 | Rango | $68.00 – $110.00 (amplitud ~61%) |
 | Stop loss | $65.00 |
 | Grids | 60 — Geométrico |
-| Cantidad por orden | 0.79 SOL (era 0.67 — +18% por capital adicional) |
+| Cantidad por orden | 0.67 SOL |
 | Precio inicio grid | $85.79 |
 | Estrategia # | 411529702 |
 | Órdenes pendientes | 29 compras / 31 ventas |
@@ -76,8 +76,41 @@ Resultado: **+$3 USDT** en 4 días. Cierre voluntario — contexto alcista XRP c
 
 ---
 
-### BNBUSDT — ⛔ Cerrado
+### BNBUSDT — ⛔ Cerrado (Pilar 1)
 Capital reasignado a XRP y SOL por rendimiento inferior.
+
+---
+
+## Bots activos (Pilar 2 — Grid Volatilidad V7)
+
+### BNBUSDT — Grid Volatilidad 10x
+| Parámetro | Valor |
+|---|---|
+| Iniciado | 2026-04-26 23:29:57 |
+| Modelo | V7 — SL por precio ±1% + cierre manual 48h (sin TP automático) |
+| Margen | **475.00 USDT** — Isolated |
+| Apalancamiento | 10x |
+| Notional | $4,750 |
+| Tipo grid | Geométrico |
+| Grids | 30 — 0.46% beneficio/grid |
+| Rango | $596.00 – $694.00 (~16.4%, sesgo alcista leve) |
+| Precio entrada | ~$639 (43.5% del rango — zona baja-media) |
+| Cantidad por orden | 0.19 BNB |
+| SL inferior | $590 (1% bajo el piso del rango) — Price trigger |
+| SL superior | $701 (1% sobre el techo del rango) — Price trigger |
+| Cerrar posiciones en SL | ✅ Activado (ambos stops) |
+| Sin TP automático | Cierre manual a las ~48h |
+| Estrategia # | 411621562 |
+| Liquidación aprox. | ~$578 (-9.5% desde entrada, $12 de colchón desde SL inferior) |
+
+**Rendimiento esperado (backtest V7 3.7 años BNB):**
+- 80% win rate | +$65/mes | +$2,888 total histórico
+- 91% de trades terminan por tiempo (bot se queda en rango)
+- 9% terminan en SL precio (avg pérdida ~$24 a 10x)
+
+**PnL acumulado pendiente de reinvertir: $0** (bot recién abierto)
+
+**Próximo cierre manual:** ~2026-04-28 23:29 (48h desde apertura)
 
 ---
 

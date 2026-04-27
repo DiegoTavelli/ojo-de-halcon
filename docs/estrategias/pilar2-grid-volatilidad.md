@@ -3,6 +3,9 @@
 > Estrategia de grid neutral sobre activos lateralizando con alto volumen intradiario.
 > El grid captura oscilaciones repetidas dentro de un rango — no importa si el precio sube
 > o baja, cada ciclo completo genera ganancia.
+>
+> **Modelo validado: V7** — ver sección "Config V7 (modelo activo)" más abajo.
+> Scripts: `scripts/backtesting/pilar2-grid-volatilidad/experiments/pilar2-grid-volatilidad-v7-2026-04.cjs`
 
 ---
 
@@ -301,6 +304,90 @@ cuando el PnL total (realizado + no realizado) toca cualquiera de los dos límit
 - Si el bot cierra con ganancia → acumular en fondo Pilar 2
 - Máximo 3–5 bots simultáneos (cada uno $200 independiente)
 - Config B (12x) solo en mercado lateral confirmado, no en alta volatilidad macro
+
+---
+
+---
+
+## ⭐ Config V7 — Modelo activo validado (2026-04)
+
+> Investigación completa: sesión 2026-04-26. Todos los modelos anteriores con SL/TP por PnL fueron descartados.
+> V7 es el único modelo con resultado positivo histórico.
+
+### Por qué los modelos PnL-based no funcionan
+
+Con leverage alto (7x–20x), el PnL total = realized + unrealized. El unrealized oscila violentamente dentro del rango — una vela adversa genera unrealized negativo grande antes de que el realized lo compense. Resultado: el SL por PnL se dispara en falso constantemente.
+
+Modelos descartados (todos negativos en 3.7 años de backtest):
+
+| Config | $/mes | WR | Problema |
+|---|---|---|---|
+| 20x SL-$20 TP+$50 PnL | -$164 | 19% | Unrealized liquida antes de acumular |
+| 7x SL-$30 TP+$50 PnL | -$52 | 27% | Mismo problema a menor escala |
+| Híbrido 20x (SL precio + TP PnL) | -$122 | 60% | SL precio correcto, pero con 20x el unrealized al romper = -$100+ |
+| Híbrido 12x (SL precio + TP PnL) | -$60 | 59% | Mejor, pero ratio avg_win/avg_loss = 0.44x — insuficiente |
+
+**Limitación de la UI de Binance:** el bot de grid permite elegir un tipo de trigger (Price, PnL, o ROI%) que se aplica igual a SL y TP. No es posible combinar SL por precio con TP por PnL en el mismo bot.
+
+### Cómo funciona V7
+
+- **SL: por precio** — cuando la vela cierra fuera del rango ±1% buffer → bot para
+- **TP: ninguno automático** — el usuario cierra manualmente a las ~48h
+- El bot solo acumula **realized PnL** de ciclos completados dentro del rango
+- Sin TP, el bot no interrumpe el compounding de realized en momentos temporalmente malos de unrealized
+
+### Resultados V7 por leverage (BNBUSDT, 3.7 años, $200 capital)
+
+| Leverage | Notional | WR | $/mes | Liq. distancia |
+|---|---|---|---|---|
+| 7x | $1,400 | 80% | +$45 | -13.8% |
+| 10x | $2,000 | 80% | +$65 | -9.5% ✅ recomendado |
+| 12x | $2,400 | 80% | +$78 | -7.8% (límite) |
+
+El 80% de win rate se mantiene igual en todos — el leverage no afecta cuántas veces el precio rompe el rango, solo la magnitud de ganancia/pérdida.
+
+**10x es el punto óptimo:** colchón de liquidación razonable (-9.5%) sin sacrificar demasiado retorno vs 12x.
+
+### Parámetros del bot activo (BNB 2026-04-26)
+
+| Parámetro | Valor |
+|---|---|
+| Capital | $475 — Isolated |
+| Leverage | 10x |
+| Notional | $4,750 |
+| Tipo | Geométrico |
+| Grids | 30 (0.46% spacing) |
+| Rango | $596 – $694 (~16.4%) |
+| SL inferior | $590 (Price trigger — Last Price) |
+| SL superior | $701 (Price trigger — Last Price) |
+| TP | Sin automático — cierre manual ~48h |
+| Cerrar posiciones en stop | ✅ Activado |
+
+### Configuración en Binance UI (V7)
+
+```
+1. Futuros → BNBUSDT → Bot → Grid de Contratos
+2. Modo: Neutral
+3. Tipo: Geométrico
+4. Rango inferior: entrada × 0.925
+5. Rango superior: entrada × 1.075  (ajustar ±2% según sesgo BTC)
+6. Grids: 30
+7. Capital: según config | Leverage: 10x | Isolated
+8. Avanzado → Stop trigger: PRECIO (no PnL)
+   → Precio inferior de stop: rango_min × 0.99
+   → Precio superior de stop: rango_max × 1.01
+   → Cerrar todas las posiciones en stop: ✅ ACTIVADO
+   → Sin TP automático
+9. Cerrar manualmente a las ~48h desde la apertura
+```
+
+### Por qué el SL superior también es necesario
+
+En un grid neutral, cuando el precio supera el techo el bot ejecutó todas las órdenes de venta y acumula posiciones short descubiertas si sigue subiendo. El riesgo es simétrico — tanto por abajo como por arriba. El backtest muestra ~25 sl_high y ~32 sl_low en 3.7 años: prácticamente iguales.
+
+### Nota sobre trigger en la UI vs backtest
+
+El backtest usa cierre de vela 15m para detectar ruptura (más conservador). La UI de Binance usa Last Price en tiempo real (más reactivo). Esto puede hacer que el SL se dispare ligeramente antes en la UI real. En la práctica la diferencia es mínima.
 
 ---
 

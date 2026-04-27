@@ -91,7 +91,67 @@ Explorar: qué umbral de PnL/ROI usar para Pilar 2 según el rango del grid y el
 
 ---
 
-### 6. Lambda de notificación — BAJA (para Manuel, no prioritario)
+### 6. monitor.cjs — Script autónomo Pilar 2 — ALTA (próxima sesión)
+
+Script genérico `scripts/monitor/monitor.cjs` que maneja el ciclo completo de una operación
+Pilar 2 direccional sin consumir tokens de Claude entre eventos.
+
+**Flujo de 4 fases con intervalos dinámicos:**
+
+```
+FASE 1 — SCAN (5min): RSI + ER + CHG24 cada 5min → ¿entrada cerca? → pasa a FASE 2
+FASE 2 — WATCH (1min): condiciones más frecuentes → ¿setup confirmado? → FASE 3
+FASE 3 — ENTRY (30s): detecta momento exacto → imprime alerta a stdout
+FASE 4 — MONITOR (5min): post-entrada → detecta salida anticipada → imprime alerta
+```
+
+**Costo:** 0 tokens entre alertas. Claude solo se activa cuando el script imprime algo.
+
+**Flujo completo desde VS Code (sin salir de la extensión):**
+1. Diego pide análisis → Claude detecta setup próximo → Diego activa protocolo
+2. Claude genera el script con parámetros exactos de esa operación → lo lanza en background
+3. Claude activa Monitor tool escuchando stdout del script → silencio hasta alerta
+4. Script detecta entrada → Claude analiza (~500 tokens) → ejecuta órdenes via MCP (LIMIT + SL + TP + TS)
+5. Claude lanza script FASE 4 → Monitor escucha → silencio
+6. Script detecta condición de salida → Claude analiza → decide: falsa alarma (vuelve a escuchar) o cierra
+
+**Parámetros CLI:**
+```bash
+node monitor.cjs --symbol=SOLUSDT --direction=SHORT \
+  --entry-max=90.50 --sl=94.20 --tp1=82.00 --tp2=76.00 \
+  --ts-activation=85.00 --ts-callback=6 \
+  --capital=100 --leverage=3 --rsi-min=35 --rsi-max=65 --er-max=0.15
+```
+
+**Limitación conocida:** requiere VS Code abierto. Para overnight → integrar con Lambda de Manuel (pendiente #7).
+
+**Pendiente mañana:** construir script + testear flujo completo en testnet.
+
+---
+
+### 7. Lambda de notificación — BAJA (para Manuel, no prioritario)
+
+Script autónomo que corre cada 5 minutos SIN consumir tokens de Claude.
+Detecta dos condiciones en operaciones LONG/SHORT activas:
+
+1. **Salida anticipada por pérdida**: precio adverso X% + RSI confirma dirección contraria → setup falló estructuralmente
+2. **Salida anticipada por ganancia**: en profit Y% + mercado revirtiendo antes de que TP/TS se active → cerrar mejor que el TS
+
+Flujo:
+```bash
+node monitor-trade.cjs --symbol=SOLUSDT --direction=SHORT \
+  --entry=90.50 --sl=94.20 --tp1=82.00 --interval=5
+```
+- Costo por tick: ~0 tokens (solo Node.js + Binance API)
+- Claude entra solo cuando el script alerta → contexto fresco, decisión limpia
+- Se integra con Motor Lambda de Manuel cuando esté listo
+
+**Pendiente mañana:** construir `scripts/monitor/monitor-trade.cjs` + validar con una operación de prueba.
+Coordinar con Manuel: esta funcionalidad encaja directamente en el motor autónomo spec `docs/colaboracion/manuel/motor-autonomo-spec.md`.
+
+---
+
+### 7. Lambda de notificación — BAJA (para Manuel, no prioritario)
 Cron que detecta cierre de mes, evalúa señal LONG o SHORT, y notifica para ejecución manual.
 Bloqueo: Integrado V2 consolidado primero. Diego no lo ve como prioridad inmediata.
 
