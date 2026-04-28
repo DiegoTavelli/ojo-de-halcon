@@ -178,6 +178,12 @@ Cuando el modelo detecta inicio de bull run, cierra el grid y entra en LONG para
 
 ### Pilar 2 — Estrategias activas (capital de riesgo ~$100-200)
 
+**🤖 Modelo SMART validado — SMC + Double BB + Claude en el loop:**
+Flujo completo: detector 15m BB → filtro SMC 1h → bias BTC 4h macro → Claude evalúa snapshot → entrada / espera / skip.
+Backtest 365d SOLUSDT: mecánico puro -$89 → con filtro Claude +$460.
+→ **Referencia completa, comandos y parámetros: `docs/modelos/pilar2-smc-bb.md`**
+→ Visualización interactiva: `/pilar2-smart` (frontend)
+
 **A) Shorts en monedas pumpeadas**
 - Pumps 100-300%+ sin fundamento | horizonte 1-1.5 días máximo
 - Entradas SELL LIMIT escalonadas por encima del precio actual (esperando spike)
@@ -456,6 +462,8 @@ Parámetros clave:
 │   │   ├── 03-estrategias.md              ← SHORT (Tipo A/B) y LONG completo
 │   │   ├── 04-ejecucion.md                ← Testnet, revisión final, producción, monitor
 │   │   └── lecciones.md                   ← Todas las lecciones por tema
+│   ├── modelos/
+│   │   └── pilar2-smc-bb.md               ← ⭐ SMC+BB validado: comandos, parámetros, hallazgos, cómo cambiar TF
 │   ├── estrategias/
 │   │   ├── ojo-de-halcon.md               ← Estrategia autónoma Ojo de Halcón
 │   │   ├── pilar1-transicion-long.md      ← Grid → LONG en bull run (backtest validado)

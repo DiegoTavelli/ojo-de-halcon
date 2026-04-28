@@ -34,6 +34,7 @@ const LEVERAGE    = parseFloat(args.leverage    || 7);
 const DAYS        = parseInt(args.days          || 365);
 const DIRECTION   = (args.direction  || 'BOTH').toUpperCase(); // SHORT | LONG | BOTH
 const EXPORT      = 'export' in args;
+const POPULATE    = 'populate' in args; // --populate → corre populate-claude-responses.cjs automáticamente
 // --to=YYYY-MM-DD  → fecha de fin del backtest (default: ahora)
 const END_TS      = args.to ? new Date(args.to).getTime() : Date.now();
 
@@ -56,6 +57,7 @@ const SL_PCT        = parseFloat(args['sl']          || 2);
 const TS_ACTIVATION = parseFloat(args['ts-act']      || 50);
 const TS_CALLBACK   = parseFloat(args['ts-cb']       || 1.5);
 const MAX_CANDLES   = parseInt(args['max-candles']   || 96); // 24h en 15m
+const NO_MAX_TIME   = 'no-max-time' in args; // --no-max-time → trades corren hasta TP/SL sin límite
 
 // ─── API ──────────────────────────────────────────────────────────────────────
 function fetchJSON(urlPath) {
@@ -68,7 +70,8 @@ function fetchJSON(urlPath) {
 }
 
 async function fetchAllKlines(symbol, interval, days) {
-  const msPerCandle = interval === '1h' ? 3600000 : 900000;
+  const msPerInterval = { '15m': 900000, '1h': 3600000, '4h': 14400000 };
+  const msPerCandle = msPerInterval[interval] || 3600000;
   const total   = Math.ceil(days * 86400000 / msPerCandle);
   const batches = Math.ceil(total / 1000);
   let all = [], endTime = END_TS;
@@ -297,7 +300,8 @@ function simulateTrade(candles15m, entryIdx, side, capital) {
   const notional = capital * LEVERAGE;
   let tsActive = false, tsPeak = entry;
 
-  for (let i = entryIdx + 1; i < candles15m.length && i <= entryIdx + MAX_CANDLES; i++) {
+  const limitIdx = NO_MAX_TIME ? candles15m.length : entryIdx + MAX_CANDLES;
+  for (let i = entryIdx + 1; i < candles15m.length && i <= limitIdx; i++) {
     const low   = parseFloat(candles15m[i][3]);
     const high  = parseFloat(candles15m[i][2]);
     const close = parseFloat(candles15m[i][4]);
@@ -338,21 +342,39 @@ function simulateTrade(candles15m, entryIdx, side, capital) {
       }
     }
   }
-  const exitClose = parseFloat(candles15m[Math.min(entryIdx+MAX_CANDLES, candles15m.length-1)][4]);
+  const exitIdx   = Math.min(limitIdx, candles15m.length - 1);
+  const exitClose = parseFloat(candles15m[exitIdx][4]);
   const pnl = side === 'SHORT'
     ? (entry - exitClose) / entry * notional
     : (exitClose - entry) / entry * notional;
-  return { result:'MAX_TIME', pnl, candles:MAX_CANDLES, entry, exit:exitClose };
+  return { result: NO_MAX_TIME ? 'OPEN' : 'MAX_TIME', pnl, candles: exitIdx - entryIdx, entry, exit: exitClose };
 }
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
 async function main() {
-  console.log(`\nDescargando ${SYMBOL} — ${DAYS} días (15m + 1h para SMC)...\n`);
-  const [raw15m, raw1h] = await Promise.all([
+  console.log(`\nDescargando ${SYMBOL} — ${DAYS} días (15m + 1h para SMC + BTC 4h macro)...\n`);
+  const [raw15m, raw1h, rawBtc4h] = await Promise.all([
     fetchAllKlines(SYMBOL, '15m', DAYS),
     fetchAllKlines(SYMBOL, '1h',  DAYS),
+    fetchAllKlines('BTCUSDT', '4h', DAYS),
   ]);
-  console.log(`  15m: ${raw15m.length} velas | 1h: ${raw1h.length} velas\n`);
+  console.log(`  15m: ${raw15m.length} velas | 1h: ${raw1h.length} velas | BTC 4h: ${rawBtc4h.length} velas\n`);
+
+  // BTC 4h en formato SMC
+  const btc4hCandles = rawBtc4h.map(k => ({
+    o: parseFloat(k[1]), h: parseFloat(k[2]),
+    l: parseFloat(k[3]), c: parseFloat(k[4]),
+    ts: parseInt(k[0]),
+  }));
+
+  // Helper: bias BTC 4h en el momento de la señal
+  function btcBias4h(ts) {
+    const relevant = btc4hCandles.filter(c => c.ts <= ts).slice(-60);
+    if (relevant.length < SMC_PIVOT_SIZE * 2 + 1) return 'NEUTRAL';
+    const pivots = smcDetectPivots(relevant, SMC_PIVOT_SIZE);
+    const breaks = smcDetectStructureBreaks(pivots);
+    return smcCurrentBias(pivots, breaks);
+  }
 
   // Convertir 1h a formato SMC interno
   const h1Candles = raw1h.map(k => ({
@@ -364,7 +386,7 @@ async function main() {
   const WARMUP = 100;
   const trades = [];
   let rejBB = 0, rejSMC = 0, rejBias = 0;
-  let runningCapital = CAPITAL;
+  let cumulativePnl = 0; // capital fijo por trade — P&L se acumula aparte
 
   for (let i = WARMUP; i < raw15m.length - 1; i++) {
     const ts      = parseInt(raw15m[i][0]);
@@ -422,7 +444,7 @@ async function main() {
 
     if (!side) { rejBias++; continue; }
 
-    const trade = simulateTrade(raw15m, i, side, runningCapital);
+    const trade = simulateTrade(raw15m, i, side, CAPITAL);
     const obInfo = nearOB ? `OB@${((nearOB.high+nearOB.low)/2).toFixed(2)}` : `CHoCH`;
 
     // Calcular indicadores extra para el detector snapshot
@@ -438,6 +460,7 @@ async function main() {
 
     const obZone    = nearOB ? `${nearOB.low.toFixed(3)}-${nearOB.high.toFixed(3)}` : null;
     const chochDir  = recentCHoCH.length ? recentCHoCH.at(-1).dir : null;
+    const btcBias   = btcBias4h(ts);
 
     const dt = new Date(ts).toISOString().slice(0,16).replace('T',' ');
     const detectorSnapshot =
@@ -445,19 +468,20 @@ async function main() {
 sym=${SYMBOL} ts=${dt} price=${curClose.toFixed(3)}
 rsi15m=${rsiVal?.toFixed(1) ?? 'N/A'} pump24h=${pump24h}% vol=${volRatio}x
 bb_${side.toLowerCase()}=TOUCH mecha=${side==='SHORT'?(wickTop/range*100).toFixed(1):(wickBot/range*100).toFixed(1)}%
-sym_bias=${bias}${obZone ? `\nob_zone=${obZone}` : ''}${chochDir ? ` choch=${chochDir}` : ''}`;
+sym_bias=${bias}${obZone ? `\nob_zone=${obZone}` : ''}${chochDir ? ` choch=${chochDir}` : ''}
+btc_4h=${btcBias}`;
 
     trades.push({
       date: new Date(ts).toISOString().slice(0,10),
       side, bias,
       smcDetail: obInfo,
       _entryIdx: i,
-      capitalUsed: runningCapital,
+      capitalUsed: CAPITAL,
       detectorSnapshot,
       claudeResponse: '',
       ...trade,
     });
-    runningCapital = Math.max(runningCapital + trade.pnl, 1);
+    cumulativePnl += trade.pnl;
     i += trade.candles;
   }
 
@@ -500,8 +524,9 @@ sym_bias=${bias}${obZone ? `\nob_zone=${obZone}` : ''}${chochDir ? ` choch=${cho
    Avg loss:    $${avgLoss.toFixed(2)}
    R:R:         ${rr}x
    Expectancy:  ${exp>=0?'+':''}$${exp}/trade
-   Salidas:     ${trades.filter(t=>t.result==='TP').length} TP | ${trades.filter(t=>t.result==='SL').length} SL | ${trades.filter(t=>t.result==='TS').length} TS | ${trades.filter(t=>t.result==='MAX_TIME').length} MAX_TIME
-   Capital:     $${CAPITAL.toFixed(2)} → $${runningCapital.toFixed(2)} (${runningCapital >= CAPITAL ? '+' : ''}${((runningCapital/CAPITAL - 1)*100).toFixed(1)}%)
+   Salidas:     ${trades.filter(t=>t.result==='TP').length} TP | ${trades.filter(t=>t.result==='SL').length} SL | ${trades.filter(t=>t.result==='TS').length} TS | ${trades.filter(t=>t.result==='MAX_TIME').length} MAX_TIME | ${trades.filter(t=>t.result==='OPEN').length} OPEN${NO_MAX_TIME?' (sin límite)':''}
+   Capital fijo: $${CAPITAL.toFixed(2)}/trade × ${LEVERAGE}x
+   P&L neto:    ${cumulativePnl >= 0 ? '+' : ''}$${cumulativePnl.toFixed(2)} acumulado
 ${shorts.length > 0 ? `
  SHORTS (${shorts.length} trades):
    Win rate: ${(shorts.filter(t=>t.pnl>0).length/shorts.length*100).toFixed(1)}% | PnL: ${shorts.reduce((a,t)=>a+t.pnl,0)>=0?'+':''}$${shorts.reduce((a,t)=>a+t.pnl,0).toFixed(2)}` : ''}
@@ -554,6 +579,13 @@ ${trades.map(t =>
       const exitTs  = parseInt(raw15m[Math.min(t._entryIdx + t.candles, raw15m.length-1)]?.[0] ?? 0);
       const tpPrice = t.side === 'SHORT' ? t.entry*(1-TP_PCT/100) : t.entry*(1+TP_PCT/100);
       const slPrice = t.side === 'SHORT' ? t.entry*(1+SL_PCT/100) : t.entry*(1-SL_PCT/100);
+      // Liquidación en isolated margin: distancia = (1 - maintenanceRate) / leverage
+      // Binance tier 1 SOLUSDT: maintenanceRate ≈ 0.4%
+      const MAINT = 0.004;
+      const liqDistancePct = parseFloat(((1 - MAINT) / LEVERAGE * 100).toFixed(2));
+      const liqPrice = t.side === 'SHORT'
+        ? parseFloat((t.entry * (1 + (1 - MAINT) / LEVERAGE)).toFixed(3))
+        : parseFloat((t.entry * (1 - (1 - MAINT) / LEVERAGE)).toFixed(3));
       return {
         id: idx + 1,
         direction: t.side,
@@ -563,7 +595,7 @@ ${trades.map(t =>
         entryPrice: t.entry,
         exitTime:   Math.floor(exitTs / 1000),
         exitPrice:  t.exit,
-        tpPrice, slPrice,
+        tpPrice, slPrice, liqPrice, liqDistancePct,
         result: t.result,
         pnl: parseFloat(t.pnl.toFixed(2)),
         win: t.pnl > 0,
@@ -590,6 +622,13 @@ ${trades.map(t =>
     };
     fs.writeFileSync(path.join(outDir, `smcbb-${SYMBOL}-trades.json`), JSON.stringify(exportJson, null, 2));
     console.log(`\n✅ Exportado a ${outDir}`);
+
+    if (POPULATE) {
+      console.log('\n⚙️  Corriendo populate-claude-responses...\n');
+      const { execSync } = require('child_process');
+      const populateScript = path.join(__dirname, 'populate-claude-responses.cjs');
+      execSync(`node "${populateScript}" --symbol=${SYMBOL}`, { stdio: 'inherit' });
+    }
   }
 }
 
