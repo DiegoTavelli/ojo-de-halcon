@@ -5,6 +5,14 @@
 
 ---
 
+## Completado en esta sesión ✅ (abril 2026 — sesión 3)
+
+- [x] Script `pilar2-midcap-scoring-bb-2026-04.cjs` construido — modelo scoring ponderado (BB×3 + RSI×2 + Bear+Wick×2 + Funding×1 + Pump×1)
+- [x] Filtro de contexto macro BTC 7d integrado (`--btc-7d-max`)
+- [x] Validación multi-símbolo: AVAXUSDT único positivo (+$186 / 37.2% WR / R:R 2.34x con SL2/TP5)
+- [x] Aprendizaje clave: estrategia SHORT funciona en tendencia bajista del activo, no en bull run
+- [x] `pilar2-largecap-rsi-funding-bb-2026-04.cjs` completado — modelo large cap con funding histórico real
+
 ## Completado en esta sesión ✅ (abril 2026 — sesión 2)
 - [x] Mitigación falso positivo evaluada — delay descartado, exit SHORT por símbolo validado
 - [x] SOL: exit SHORT +4% (V3b) → $29.0M vs $24.9M V1 (+$4M, +16%)
@@ -20,6 +28,54 @@
 ---
 
 ## En curso / próxima sesión
+
+### 0. Pilar 2 — Modelo scoring mid-cap + reversal LONG — ALTA (2026-04-27)
+
+**Script base:** `scripts/backtesting/pilar2-direccional/experiments/pilar2-midcap-scoring-bb-2026-04.cjs`
+
+**Estado del modelo SHORT:**
+- Scoring (max 9): BB dual×3 + RSI≥72×2 + Bear+Wick×2 + Funding≥0.01%×1 + Pump≥5%×1
+- Umbral entrada: ≥7 pts | Filtro macro: BTC 7d < 5% | SL 2% / TP 5% / sin TS
+- AVAXUSDT: único símbolo positivo — +$186/año, 37.2% WR, R:R 2.34x (6.4 trades/mes)
+- LINK/AAVE/INJ negativos — win rate ~24-29%, debajo del break-even para este R:R
+- **El win rate en general sigue siendo bajo para operar con confianza — necesita más trabajo**
+
+**Próximos pasos:**
+1. Agregar filtro de tendencia propia del activo (coin 30d < -10%) para operar solo con el viento a favor
+2. Validación visual en tiempo real: el script ya genera señales — en la próxima sesión buscar activos candidatos y validar el ojo a ojo si el patrón es reconocible
+3. **Modelo LONG reversal**: misma lógica invertida (RSI<28, BB lower touch, vela alcista con mecha inferior) — prometedor para detectar fondos en mid-caps
+4. Testear SOL/DOT como símbolos adicionales
+5. Si AVAX mantiene resultados positivos en validación visual → considerar producción pequeña ($50, 5x)
+
+### 0b. Pilar 2 SHORT — Modelo small/large cap previo — referencia
+
+Backtest inicial construido en `scripts/backtesting/pilar2-direccional/experiments/`:
+- `pilar2-direccional-rsi-vol-2026-04.cjs` — baseline RSI+VOL
+- `pilar2-direccional-rsi-vol-bb-2026-04.cjs` — con Double Bollinger (BB 4,4 open + BB 20,2 close)
+
+**Aprendizajes clave de la sesión:**
+
+**Small caps (pumps explosivos tipo AGT, DAM):**
+- RSI 90+ y funding positivo NO garantizan reversión — el precio sigue subiendo en múltiples legs
+- 5 SL consecutivos en AGT a pesar de RSI>75 y pump>30% en cada entrada
+- BB tampoco ayuda — toca ambas bandas en cada leg del pump
+- El diferenciador real es la **estructura de vela en el pico**: mecha larga + volumen decayendo + vela siguiente confirma bajista
+- Estrategia a desarrollar: modelo `pilar2-smallcap-reversal` con confirmación de agotamiento estructural
+
+**Large caps (SOL, BNB, monedas estables):**
+- BB(4,4 open) + BB(20,2 close) toca simultáneamente = evento raro y significativo
+- Pump 24h moderado (5-10%) con RSI 75+ + mecha de rechazo = setup válido
+- Muestra insuficiente por ahora (4 trades en 90 días SOL) — bajar pump a 8% para más señales
+- Estrategia a desarrollar: modelo `pilar2-largecap-bb` con funding real integrado
+
+**Próximos pasos por separado:**
+1. `pilar2-smallcap-reversal`: agregar filtro de confirmación estructural (vela post-pico roja + vol <50% del pico)
+2. `pilar2-largecap-bb`: integrar funding histórico real via `/fapi/v1/fundingRate` + bajar pump-24h a 8%
+3. Para ambos: testear con 20+ señales antes de considerar integración a Ojo de Halcón
+
+**Script de referencia de funding histórico:** `node -e "...fetch('/fapi/v1/fundingRate?symbol=X&limit=50')"` — confirmado funcional en esta sesión.
+
+---
 
 ### 1. Consolidar Integrado V2 final — ALTA
 > Pendiente: decidir si ADA participa en LONG (→ $4.969M) o se queda NEUTRAL durante bull runs (→ $2.731M).
@@ -91,41 +147,24 @@ Explorar: qué umbral de PnL/ROI usar para Pilar 2 según el rango del grid y el
 
 ---
 
-### 6. monitor.cjs — Script autónomo Pilar 2 — ALTA (próxima sesión)
+### 6. monitor.cjs — Script autónomo Pilar 2 — ✅ COMPLETADO (2026-04-27)
 
-Script genérico `scripts/monitor/monitor.cjs` que maneja el ciclo completo de una operación
-Pilar 2 direccional sin consumir tokens de Claude entre eventos.
+Script genérico `scripts/monitor/monitor.cjs` creado. Integrado como FASE 3 del flujo Ojo de Halcón.
+Ver spec completa en `docs/estrategias/ojo-de-halcon.md`.
 
-**Flujo de 4 fases con intervalos dinámicos:**
+**Lo que hace:** corre post-entrada sin tokens entre alertas. Detecta salida anticipada por pérdida
+(precio adverso + RSI confirma) o ganancia (profit + RSI divergencia). Detecta cierre por TP/TS
+nativo de Binance y termina solo. Salidas stdout interceptadas por Monitor tool de Claude Code.
 
+**Estructura de instancias:**
 ```
-FASE 1 — SCAN (5min): RSI + ER + CHG24 cada 5min → ¿entrada cerca? → pasa a FASE 2
-FASE 2 — WATCH (1min): condiciones más frecuentes → ¿setup confirmado? → FASE 3
-FASE 3 — ENTRY (30s): detecta momento exacto → imprime alerta a stdout
-FASE 4 — MONITOR (5min): post-entrada → detecta salida anticipada → imprime alerta
-```
-
-**Costo:** 0 tokens entre alertas. Claude solo se activa cuando el script imprime algo.
-
-**Flujo completo desde VS Code (sin salir de la extensión):**
-1. Diego pide análisis → Claude detecta setup próximo → Diego activa protocolo
-2. Claude genera el script con parámetros exactos de esa operación → lo lanza en background
-3. Claude activa Monitor tool escuchando stdout del script → silencio hasta alerta
-4. Script detecta entrada → Claude analiza (~500 tokens) → ejecuta órdenes via MCP (LIMIT + SL + TP + TS)
-5. Claude lanza script FASE 4 → Monitor escucha → silencio
-6. Script detecta condición de salida → Claude analiza → decide: falsa alarma (vuelve a escuchar) o cierra
-
-**Parámetros CLI:**
-```bash
-node monitor.cjs --symbol=SOLUSDT --direction=SHORT \
-  --entry-max=90.50 --sl=94.20 --tp1=82.00 --tp2=76.00 \
-  --ts-activation=85.00 --ts-callback=6 \
-  --capital=100 --leverage=3 --rsi-min=35 --rsi-max=65 --er-max=0.15
+scripts/monitor/
+├── monitor.cjs          ← modelo genérico base (no modificar)
+└── runs/                ← instancias por operación (generadas por Claude al activar Ojo de Halcón)
+    └── YYYY-MM-DD-SYMBOL-DIRECTION/monitor.cjs
 ```
 
-**Limitación conocida:** requiere VS Code abierto. Para overnight → integrar con Lambda de Manuel (pendiente #7).
-
-**Pendiente mañana:** construir script + testear flujo completo en testnet.
+**Pendiente:** testear flujo completo en testnet con operación real.
 
 ---
 

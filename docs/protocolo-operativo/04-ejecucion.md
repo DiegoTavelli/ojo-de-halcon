@@ -140,7 +140,7 @@ Esta alerta se muestra **siempre** antes de producción, aunque el usuario ya ha
 
 ### Qué es
 
-`scripts/monitor.cjs` — script Node.js que consulta la API de Binance cada vez que se ejecuta y detecta señales de entrada o invalidación. Claude lo corre cada minuto via cron cuando el usuario pide monitoreo continuo.
+`scripts/monitor/monitor.cjs` — script Node.js autónomo de seguimiento post-entrada. Consulta Binance directamente cada N minutos (0 tokens de Claude entre alertas). Claude Code Monitor tool escucha su stdout y activa a Claude solo ante `ALERT:LOSS_EXIT` o `ALERT:PROFIT_EXIT`. Parte de FASE 3 de Ojo de Halcón.
 
 ### Cómo activarlo
 
@@ -148,7 +148,7 @@ El usuario dice: **"enciende loop XXXUSDT"** o **"monitorea XXXUSDT"**
 
 Claude crea un cron de 1 minuto con:
 ```
-node "d:\PROGRAMACION\binance bot\binance-mcp\scripts\monitor.cjs"
+node "d:\PROGRAMACION\binance bot\binance-mcp\scripts\monitor\monitor.cjs" --symbol=XXXUSDT --direction=SHORT --entry=X --sl=X --capital=X --leverage=X
 ```
 
 Variables de entorno configurables:

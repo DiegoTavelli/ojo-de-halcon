@@ -192,14 +192,17 @@ Cuando el modelo detecta inicio de bull run, cierra el grid y entra en LONG para
 
 ### 🦅 Ojo de Halcón — Ejecución autónoma de Pilar 2
 
-Modo de operación donde Claude monitorea, detecta el setup y ejecuta sin intervención del usuario.
+Modo de operación donde Claude monitorea, detecta el setup, ejecuta y hace seguimiento post-entrada sin intervención del usuario. Cubre el ciclo completo de la operación.
 Activar con: `"Activá Ojo de Halcón en [SÍMBOLO] — estrategia [A/LONG] — capital $[X]"`
 
 - Claude agrega permisos de ejecución a `.claude/settings.jsonc` → usuario recarga Claude Code
-- Cron 5min (durable) vigila condiciones → al detectar setup escala a cron 30s → ejecuta MARKET + SL/TP/TS automáticos
+- **FASE 1:** Cron 5min vigila condiciones → al detectar setup escala a cron 30s
+- **FASE 2:** Ejecuta MARKET + SL/TP/TS automáticos via AlgoOrder API
+- **FASE 3:** Lanza `scripts/monitor/monitor.cjs` — script Node.js autónomo, 0 tokens entre alertas. Consulta Binance directamente cada 5min. Claude Code Monitor escucha stdout y activa a Claude solo ante `ALERT:LOSS_EXIT` o `ALERT:PROFIT_EXIT`. Si Binance cierra por TP/TS, el script termina solo.
 - Al finalizar: remueve permisos de ejecución y reporta resultado
 - **El usuario NO está disponible durante la ejecución — Claude no consulta nada**
 
+Script genérico: `scripts/monitor/monitor.cjs` | Instancias por operación: `scripts/monitor/runs/YYYY-MM-DD-SYMBOL-DIR/`
 → Flujo completo, parámetros y aprendizajes: `docs/estrategias/ojo-de-halcon.md`
 
 ### 🐦 Colibrí — Scalping autónomo en lateralización

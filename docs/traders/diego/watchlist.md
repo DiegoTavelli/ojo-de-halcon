@@ -150,7 +150,6 @@ Capital reasignado a XRP y SOL por rendimiento inferior.
 | SKLUSDT | Short pump | 2026-04-18 | ~$0.0090–$0.0098 | SHORT LIMIT escalonado + SL + TS | 👁️ En radar | +48% 24h, spike +54% desde mínimo. RSI 1h 85. Funding −0.371% ahora → VETO hasta que gire positivo (reset 16:00 UTC). Además capital insuficiente (<$1000 notional UI). Alarma: $0.0095 ↑ + verificar funding antes de entrar. |
 | MOVRUSDT | Short pump | 2026-04-18 | — | — | 👁️ En radar | +140% 24h pero funding −0.037% → vetado. Mejor momento ya pasó. Monitorear si funding gira positivo. |
 | LYNUSDT | Short pump | 2026-04-16 | — | — | 👁️ En radar | +35% 24h. Funding ✅ +0.05%. Pero RSI 43 (neutral) y pump solo 55% — no sobreextendido. Esperar rebote a zona $0.082–$0.087 con RSI >75 para evaluar entrada short. Fase 4-5 actual. |
-| GUAUSDT | Short pump | 2026-04-15 | ~$0.772 avg entrada | SHORT activo — posición abierta | ✅ Activo | Float ~12.5%. Funding positivo pero en baja (0.12%→0.024% en 4 períodos). Funding cobrado: ~$9.77 en 9 períodos. Unrealized PnL ~+$16 al 21-abr. Colchón total ~$25.87 (~17 días de funding negativo si gira). Tesis: sin nuevo catalizador, volumen -70-97% del pico. Mantener. |
 | TRADOORUSDT | Short pump | 2026-04-16 | $7.20–$7.60 | 2 entradas SHORT LIMIT + 2 TPs + SL manual | ❌ Descartado | Precio bajó a $6.23. Pump total solo 24% desde mínimos — lejos de las condiciones (≥80%). Sin setup. |
 | BASEDUSDT | Short pump | 2026-04-16 | $0.225–$0.265 | 3 entradas SHORT LIMIT + SL + TS | ⛔ Descartado | Órdenes colocadas y canceladas. Precio cayó de $0.327 a $0.156 sin rebote. Pump terminado. |
 | ORDIUSDT | Short pump | 2026-04-16 | $9.20–$9.75 | 3 entradas SHORT LIMIT + SL + TS | 👁️ En radar | Pump +215%. Precio $8.47, pico $9.70. En corrección. Si rebota a $9.20+ con RSI >80 → reentrada. |
@@ -208,6 +207,5 @@ Capital reasignado a XRP y SOL por rendimiento inferior.
 ## Pendientes próxima sesión
 
 - [x] **SOL y ADA: cambiados a Isolated** ✅ — 2026-04-22. Capital adicional ~$250/bot incorporado.
-- [ ] GUAUSDT: seguir monitoreando — alertar si funding gira negativo o si el precio vuelve al pico.
 - [ ] MOVRUSDT: revisar si funding se vuelve positivo (ahora -0.047%, vetado). Si gira → analizar short.
 - [ ] Escaneo general de futuros cuando el usuario lo solicite
