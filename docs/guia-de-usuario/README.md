@@ -16,9 +16,9 @@ El selector de símbolo carga el JSON correspondiente. El filtro de fechas (desd
 
 ```bash
 # Recomendado: todo el historial disponible (~4 años)
-# Filtrar períodos desde la UI — no hace falta re-correr
+# Filtrar períodos, capital y leverage desde la UI — no hace falta re-correr
 node scripts/backtesting/pilar2-direccional/experiments/pilar2-smc-bb-2026-04.cjs \
-  --symbol=SOLUSDT --days=1460 --leverage=7 --capital=200 --direction=BOTH --export --populate
+  --symbol=SOLUSDT --days=1460 --leverage=7 --capital=1000 --direction=BOTH --export --populate
 ```
 
 Luego `F5` en el browser — datos actualizados.
@@ -38,7 +38,7 @@ Luego `F5` en el browser — datos actualizados.
 |---|---|---|
 | `--symbol=ADAUSDT` | SOLUSDT | Par a testear |
 | `--days=1460` | 365 | Días de historia |
-| `--capital=200` | 100 | Capital fijo por trade (USD) |
+| `--capital=1000` | 1000 | Capital fijo por trade (USD) — ajustable en UI sin re-correr |
 | `--leverage=10` | 7 | Leverage base |
 | `--direction=SHORT` | BOTH | SHORT · LONG · BOTH |
 | `--tp=4 --sl=2` | 4 / 2 | Take Profit / Stop Loss % |
