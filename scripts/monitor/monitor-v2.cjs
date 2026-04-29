@@ -33,9 +33,32 @@
  */
 
 const https  = require('https');
+const http   = require('http');
 const crypto = require('crypto');
 const path   = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../../build/.env') });
+
+const MOTOR_PORT = parseInt(process.env.MOTOR_PORT || '7331');
+
+function postAlertToMotor(type, detail, extra = {}) {
+  const body = JSON.stringify({
+    signal_id: CFG.signalId || 'unknown',
+    type,
+    symbol: CFG.symbol,
+    side: CFG.side,
+    price: extra.price ?? 0,
+    pnl: extra.pnl ?? 0,
+    detail,
+  });
+  const req = http.request({
+    hostname: 'localhost', port: MOTOR_PORT,
+    path: '/monitor/alert', method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+  });
+  req.on('error', () => {}); // silencioso — motor puede estar offline
+  req.write(body);
+  req.end();
+}
 
 // ─── Parseo de argumentos ─────────────────────────────────────────────────────
 const argv = Object.fromEntries(
@@ -51,6 +74,7 @@ const CFG = {
   capital:  parseFloat(argv.capital  || 100),
   leverage: parseFloat(argv.leverage || 7),
   interval: parseInt(argv.interval   || 5),   // minutos entre chequeos
+  signalId: argv['signal-id'] || null,
 
   // Contexto de estructura (opcional — mejora las alertas de invalidación)
   obHigh:    argv['ob-high'] ? parseFloat(argv['ob-high']) : null,
@@ -202,22 +226,16 @@ async function tick() {
     const lastClose = parseFloat(raw15m.at(-2)[4]); // vela cerrada anterior
     if (CFG.side === 'SHORT' && lastClose > CFG.obHigh && !state.alerts.has('OB_BROKEN')) {
       state.alerts.add('OB_BROKEN');
-      process.stdout.write(
-        `[ALERT:STRUCTURE:OB_BROKEN] ${now}\n` +
-        `price=${curPrice} ob_high=${CFG.obHigh} close_above=${lastClose.toFixed(3)}\n` +
-        `pnl=${pnlUsd>=0?'+':''}${pnlUsd.toFixed(2)} rsi=${rsi?.toFixed(1)}\n` +
-        `→ OB bearish consumido. Tesis bajista invalidada.\n`
-      );
+      const detail = `OB bearish consumido. close_above=${lastClose.toFixed(3)} ob_high=${CFG.obHigh}. Tesis bajista invalidada.`;
+      postAlertToMotor('STRUCTURE:OB_BROKEN', detail, { price: curPrice, pnl: pnlUsd });
+      process.stdout.write(`[ALERT:STRUCTURE:OB_BROKEN] ${now}\nprice=${curPrice} ob_high=${CFG.obHigh} close_above=${lastClose.toFixed(3)}\npnl=${pnlUsd>=0?'+':''}${pnlUsd.toFixed(2)} rsi=${rsi?.toFixed(1)}\n→ ${detail}\n`);
       return;
     }
     if (CFG.side === 'LONG' && lastClose < CFG.obLow && !state.alerts.has('OB_BROKEN')) {
       state.alerts.add('OB_BROKEN');
-      process.stdout.write(
-        `[ALERT:STRUCTURE:OB_BROKEN] ${now}\n` +
-        `price=${curPrice} ob_low=${CFG.obLow} close_below=${lastClose.toFixed(3)}\n` +
-        `pnl=${pnlUsd>=0?'+':''}${pnlUsd.toFixed(2)} rsi=${rsi?.toFixed(1)}\n` +
-        `→ OB bullish consumido. Tesis alcista invalidada.\n`
-      );
+      const detail = `OB bullish consumido. close_below=${lastClose.toFixed(3)} ob_low=${CFG.obLow}. Tesis alcista invalidada.`;
+      postAlertToMotor('STRUCTURE:OB_BROKEN', detail, { price: curPrice, pnl: pnlUsd });
+      process.stdout.write(`[ALERT:STRUCTURE:OB_BROKEN] ${now}\nprice=${curPrice} ob_low=${CFG.obLow} close_below=${lastClose.toFixed(3)}\npnl=${pnlUsd>=0?'+':''}${pnlUsd.toFixed(2)} rsi=${rsi?.toFixed(1)}\n→ ${detail}\n`);
       return;
     }
   }
@@ -234,12 +252,9 @@ async function tick() {
 
     if ((rsiBouncedShort || rsiBouncedLong) && !state.alerts.has('RSI_BOUNCE')) {
       state.alerts.add('RSI_BOUNCE');
-      process.stdout.write(
-        `[ALERT:STRUCTURE:RSI_BOUNCE] ${now}\n` +
-        `rsi_now=${rsi.toFixed(1)} rsi_entry=${CFG.rsiEntry} delta=${(rsi-CFG.rsiEntry)>=0?'+':''}${(rsi-CFG.rsiEntry).toFixed(1)}\n` +
-        `price=${curPrice} pnl=${pnlUsd.toFixed(2)} adverso=${priceDelta.toFixed(2)}%\n` +
-        `→ RSI rebotó con fuerza. Comprador/vendedor real activo. Evaluar salida.\n`
-      );
+      const detail = `RSI rebotó con fuerza. rsi_now=${rsi.toFixed(1)} rsi_entry=${CFG.rsiEntry} delta=${(rsi-CFG.rsiEntry)>=0?'+':''}${(rsi-CFG.rsiEntry).toFixed(1)}. Evaluar salida.`;
+      postAlertToMotor('STRUCTURE:RSI_BOUNCE', detail, { price: curPrice, pnl: pnlUsd });
+      process.stdout.write(`[ALERT:STRUCTURE:RSI_BOUNCE] ${now}\nrsi_now=${rsi.toFixed(1)} rsi_entry=${CFG.rsiEntry} delta=${(rsi-CFG.rsiEntry)>=0?'+':''}${(rsi-CFG.rsiEntry).toFixed(1)}\nprice=${curPrice} pnl=${pnlUsd.toFixed(2)} adverso=${priceDelta.toFixed(2)}%\n→ ${detail}\n`);
       return;
     }
   }
@@ -254,12 +269,9 @@ async function tick() {
       const newHigh = lastPivotHigh(h1candles, state.entryTs);
       if (newHigh && newHigh > CFG.chochLevel && !state.alerts.has('CHOCH_FLIP')) {
         state.alerts.add('CHOCH_FLIP');
-        process.stdout.write(
-          `[ALERT:STRUCTURE:CHOCH_FLIP] ${now}\n` +
-          `nuevo_HH=${newHigh.toFixed(3)} choch_ref=${CFG.chochLevel}\n` +
-          `price=${curPrice} pnl=${pnlUsd>=0?'+':''}${pnlUsd.toFixed(2)}\n` +
-          `→ Nuevo máximo post-entrada. Estructura bajista invalidada (CHoCH flip).\n`
-        );
+        const detail = `Nuevo HH=${newHigh.toFixed(3)} > choch_ref=${CFG.chochLevel}. Estructura bajista invalidada.`;
+        postAlertToMotor('STRUCTURE:CHOCH_FLIP', detail, { price: curPrice, pnl: pnlUsd });
+        process.stdout.write(`[ALERT:STRUCTURE:CHOCH_FLIP] ${now}\nnuevo_HH=${newHigh.toFixed(3)} choch_ref=${CFG.chochLevel}\nprice=${curPrice} pnl=${pnlUsd>=0?'+':''}${pnlUsd.toFixed(2)}\n→ ${detail}\n`);
         return;
       }
     }
@@ -268,12 +280,9 @@ async function tick() {
       const newLow = lastPivotLow(h1candles, state.entryTs);
       if (newLow && newLow < CFG.chochLevel && !state.alerts.has('CHOCH_FLIP')) {
         state.alerts.add('CHOCH_FLIP');
-        process.stdout.write(
-          `[ALERT:STRUCTURE:CHOCH_FLIP] ${now}\n` +
-          `nuevo_LL=${newLow.toFixed(3)} choch_ref=${CFG.chochLevel}\n` +
-          `price=${curPrice} pnl=${pnlUsd>=0?'+':''}${pnlUsd.toFixed(2)}\n` +
-          `→ Nuevo mínimo post-entrada. Estructura alcista invalidada (CHoCH flip).\n`
-        );
+        const detail = `Nuevo LL=${newLow.toFixed(3)} < choch_ref=${CFG.chochLevel}. Estructura alcista invalidada.`;
+        postAlertToMotor('STRUCTURE:CHOCH_FLIP', detail, { price: curPrice, pnl: pnlUsd });
+        process.stdout.write(`[ALERT:STRUCTURE:CHOCH_FLIP] ${now}\nnuevo_LL=${newLow.toFixed(3)} choch_ref=${CFG.chochLevel}\nprice=${curPrice} pnl=${pnlUsd>=0?'+':''}${pnlUsd.toFixed(2)}\n→ ${detail}\n`);
         return;
       }
     }
@@ -282,12 +291,9 @@ async function tick() {
   // [D] Loss alert estándar
   if (priceDelta < -CFG.lossAlertPct && !state.alerts.has('LOSS')) {
     state.alerts.add('LOSS');
-    process.stdout.write(
-      `[ALERT:LOSS_EXIT] ${now}\n` +
-      `price=${curPrice} entry=${CFG.entry} sl=${CFG.sl}\n` +
-      `pnl=${pnlUsd.toFixed(2)} adverso=${priceDelta.toFixed(2)}%\n` +
-      `rsi=${rsi?.toFixed(1)} → Evaluar cierre anticipado.\n`
-    );
+    const detail = `adverso=${priceDelta.toFixed(2)}% entry=${CFG.entry} sl=${CFG.sl} rsi=${rsi?.toFixed(1)}. Evaluar cierre anticipado.`;
+    postAlertToMotor('LOSS_EXIT', detail, { price: curPrice, pnl: pnlUsd });
+    process.stdout.write(`[ALERT:LOSS_EXIT] ${now}\nprice=${curPrice} entry=${CFG.entry} sl=${CFG.sl}\npnl=${pnlUsd.toFixed(2)} adverso=${priceDelta.toFixed(2)}%\nrsi=${rsi?.toFixed(1)} → ${detail}\n`);
     return;
   }
   // Reset loss alert si precio se recuperó
@@ -296,12 +302,9 @@ async function tick() {
   // [E] Profit alert — zona de captura, evaluar salida parcial o mover SL
   if (priceDelta >= CFG.profitAlertPct && !state.alerts.has('PROFIT')) {
     state.alerts.add('PROFIT');
-    process.stdout.write(
-      `[ALERT:PROFIT_EXIT] ${now}\n` +
-      `price=${curPrice} entry=${CFG.entry} tp=${CFG.tp}\n` +
-      `pnl=+${pnlUsd.toFixed(2)} ganancia=${priceDelta.toFixed(2)}%\n` +
-      `rsi=${rsi?.toFixed(1)} → TP target próximo. Evaluar captura.\n`
-    );
+    const detail = `ganancia=${priceDelta.toFixed(2)}% entry=${CFG.entry} tp=${CFG.tp} rsi=${rsi?.toFixed(1)}. TP target próximo. Evaluar captura.`;
+    postAlertToMotor('PROFIT_EXIT', detail, { price: curPrice, pnl: pnlUsd });
+    process.stdout.write(`[ALERT:PROFIT_EXIT] ${now}\nprice=${curPrice} entry=${CFG.entry} tp=${CFG.tp}\npnl=+${pnlUsd.toFixed(2)} ganancia=${priceDelta.toFixed(2)}%\nrsi=${rsi?.toFixed(1)} → ${detail}\n`);
     return;
   }
 

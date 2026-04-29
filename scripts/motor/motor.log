@@ -1,0 +1,30 @@
+yarn run v1.22.22
+$ node dist/main
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[SessionService] [39m[32mSession config cargada: LINKUSDT — SHORT_PREFERRED[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mFetcherModule dependencies initialized[39m[38;5;3m +2ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mExecutorModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMonitorModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSessionModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTradesModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSignalModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAppController {/}:[39m[38;5;3m +212ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/status, GET} route[39m[38;5;3m +3ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSessionController {/session}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/session, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/session, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSignalController {/signal}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signal/register, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signal/pending, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signal/:id/fetch, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signal/:id/decision, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTradesController {/trades}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/trades/today, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/trades, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mMonitorController {/monitor}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitor/alert, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 21760  - [39m29/04/2026, 16:00:34 [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +2ms[39m
+[SERVER] Motor corriendo — http://localhost:7331
+[SERVER] Endpoints: GET /status | GET /signal/pending | POST /signal/:id/fetch | POST /signal/:id/decision | GET /trades/today
+[ALERT:MONITOR:STRUCTURE:OB_BROKEN] sig_TEST_LINKUSDT — LINKUSDT SHORT price=9.42 pnl=-8.50 — OB bearish consumido. close_above=9.41 ob_high=9.40. Tesis bajista invalidada.
