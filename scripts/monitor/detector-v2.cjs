@@ -36,6 +36,7 @@
  */
 
 const https  = require('https');
+const http   = require('http');
 const path   = require('path');
 const fs     = require('fs');
 require('dotenv').config({ path: path.resolve(__dirname, '../../build/.env') });
@@ -44,10 +45,35 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../build/.env') });
 const argv = Object.fromEntries(
   process.argv.slice(2).map(a => { const [k,...v] = a.replace('--','').split('='); return [k, v.join('=')]; })
 );
-const SYMBOL    = argv.symbol   || 'SOLUSDT';
-const INTERVAL  = parseInt(argv.interval || 5); // minutos
-const RUN_ONCE  = argv.mode === 'once';
+const SYMBOL     = argv.symbol   || 'SOLUSDT';
+const INTERVAL   = parseInt(argv.interval || 5); // minutos
+const RUN_ONCE   = argv.mode === 'once';
 const STATE_FILE = path.resolve(__dirname, 'detector-v2-state.json');
+const MOTOR_PORT = parseInt(argv['motor-port'] || 7331);
+
+// ─── Motor HTTP client ────────────────────────────────────────────────────────
+function postToMotor(payload) {
+  return new Promise((resolve) => {
+    const body = JSON.stringify(payload);
+    const req = http.request(
+      {
+        hostname: 'localhost',
+        port: MOTOR_PORT,
+        path: '/signal/register',
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+      },
+      (res) => {
+        let d = '';
+        res.on('data', (c) => (d += c));
+        res.on('end', () => resolve({ ok: res.statusCode < 300, status: res.statusCode, body: d }));
+      }
+    );
+    req.on('error', () => resolve({ ok: false, status: 0, body: 'motor_offline' }));
+    req.write(body);
+    req.end();
+  });
+}
 
 // ─── Parámetros de detección ──────────────────────────────────────────────────
 // BB Double — igual que modelo backtest
@@ -320,6 +346,44 @@ async function buildSnapshot() {
   };
 }
 
+// ─── Construye SignalEvent del protocolo motor ────────────────────────────────
+function buildSignalEvent(snap, direction) {
+  const ob    = direction === 'SHORT' ? snap.obShort   : snap.obLong;
+  const choch = direction === 'SHORT' ? snap.chochShort : snap.chochLong;
+
+  // Parsear zona OB si existe ("low-high")
+  let obHigh = null, obLow = null;
+  if (ob) {
+    const [lo, hi] = ob.split('-').map(parseFloat);
+    obLow = lo; obHigh = hi;
+  }
+
+  return {
+    event: 'SIGNAL',
+    id: `sig_${Date.now()}_${SYMBOL}_${direction}`,
+    symbol: SYMBOL,
+    direction,
+    snapshot: {
+      price: snap.price,
+      bb_touch: direction === 'SHORT' ? 'UPPER_BOTH' : 'LOWER_BOTH',
+      rsi_15m: parseFloat(snap.rsi),
+      wick_pct: parseFloat(direction === 'SHORT' ? snap.wickPct : snap.wickBotPct),
+      pump_24h: parseFloat(snap.pump24h),
+      vol_ratio: parseFloat(snap.volRatio),
+      smc_bias_1h: snap.symBias ?? 'NEUTRAL',
+      choch: choch ? (direction === 'SHORT' ? 'BEARISH' : 'BULLISH') : null,
+      ob_high: obHigh,
+      ob_low: obLow,
+      ob_present: !!ob,
+      btc_bias_4h: snap.btcBias ?? 'NEUTRAL',
+      hour_utc: new Date().getUTCHours(),
+      score: 0, // el motor/Claude calcula el score — aquí se deja 0 como placeholder
+    },
+    auto_fetched: {},
+    ts: snap.ts,
+  };
+}
+
 // ─── Formato de alerta compacta para Claude ───────────────────────────────────
 function formatAlert(type, snap, extra = '') {
   const dt = new Date(snap.ts).toISOString().slice(0,16).replace('T',' ');
@@ -386,12 +450,23 @@ async function tick() {
   }
 
   // MODO NORMAL — detectar señal BB
-  if (snap.bbShortSignal) {
-    const alert = formatAlert('ALERT:SHORT:BB_SIGNAL', snap);
-    process.stdout.write(alert + '\n');
-  } else if (snap.bbLongSignal) {
-    const alert = formatAlert('ALERT:LONG:BB_SIGNAL', snap);
-    process.stdout.write(alert + '\n');
+  if (snap.bbShortSignal || snap.bbLongSignal) {
+    const direction = snap.bbShortSignal ? 'SHORT' : 'LONG';
+    const alertType = direction === 'SHORT' ? 'ALERT:SHORT:BB_SIGNAL' : 'ALERT:LONG:BB_SIGNAL';
+
+    // Intentar enviar al motor NestJS
+    const signal = buildSignalEvent(snap, direction);
+    const result = await postToMotor(signal);
+
+    if (result.ok) {
+      // Motor activo: él emite [ALERT:SIGNAL] desde su propio stdout — Claude Code lo monitorea ahí
+      process.stdout.write(`[TICK:SIGNAL_SENT] ${signal.id} → motor:${MOTOR_PORT} OK\n`);
+    } else {
+      // Motor offline: fallback al formato legacy (Claude Code Monitor lo captura igual)
+      process.stdout.write(`[MOTOR_OFFLINE] motor no disponible en puerto ${MOTOR_PORT} — usando alerta directa\n`);
+      const alert = formatAlert(alertType, snap);
+      process.stdout.write(alert + '\n');
+    }
   } else {
     process.stdout.write(
       `[TICK] ${new Date(snap.ts).toISOString().slice(0,16)} ` +

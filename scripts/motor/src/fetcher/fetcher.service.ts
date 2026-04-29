@@ -1,0 +1,178 @@
+import { Injectable, Logger } from '@nestjs/common';
+import * as https from 'https';
+import * as path from 'path';
+import * as fs from 'fs';
+
+// Carga .env del proyecto raíz (build/.env)
+const envPath = path.resolve(__dirname, '../../../../build/.env');
+if (fs.existsSync(envPath)) {
+  const lines = fs.readFileSync(envPath, 'utf-8').split('\n');
+  for (const line of lines) {
+    const [k, ...v] = line.split('=');
+    if (k && v.length) process.env[k.trim()] = v.join('=').trim();
+  }
+}
+
+const BASE_FAPI = 'https://fapi.binance.com';
+
+@Injectable()
+export class FetcherService {
+  private readonly logger = new Logger(FetcherService.name);
+
+  private get<T>(url: string): Promise<T> {
+    return new Promise((resolve, reject) => {
+      https
+        .get(url, (res) => {
+          let data = '';
+          res.on('data', (chunk) => (data += chunk));
+          res.on('end', () => {
+            try {
+              resolve(JSON.parse(data));
+            } catch (e) {
+              reject(new Error(`JSON parse error: ${data.slice(0, 100)}`));
+            }
+          });
+        })
+        .on('error', reject);
+    });
+  }
+
+  async btcFunding(): Promise<number> {
+    const data = await this.get<{ lastFundingRate: string }>(
+      `${BASE_FAPI}/fapi/v1/premiumIndex?symbol=BTCUSDT`,
+    );
+    return parseFloat(data.lastFundingRate) * 100;
+  }
+
+  async symFunding(symbol: string): Promise<number> {
+    const data = await this.get<{ lastFundingRate: string }>(
+      `${BASE_FAPI}/fapi/v1/premiumIndex?symbol=${symbol}`,
+    );
+    return parseFloat(data.lastFundingRate) * 100;
+  }
+
+  async symOiCurrent(symbol: string): Promise<number> {
+    const data = await this.get<{ openInterest: string }>(
+      `${BASE_FAPI}/fapi/v1/openInterest?symbol=${symbol}`,
+    );
+    return parseFloat(data.openInterest);
+  }
+
+  async symOiDelta1h(symbol: string): Promise<number> {
+    const data = await this.get<{ sumOpenInterest: string }[]>(
+      `${BASE_FAPI}/futures/data/openInterestHist?symbol=${symbol}&period=1h&limit=2`,
+    );
+    if (data.length < 2) return 0;
+    const prev = parseFloat(data[0].sumOpenInterest);
+    const curr = parseFloat(data[1].sumOpenInterest);
+    return ((curr - prev) / prev) * 100;
+  }
+
+  async btcKlines(
+    interval: '1h' | '4h' | '1d',
+    limit: number,
+  ): Promise<object[]> {
+    const raw = await this.get<
+      [number, string, string, string, string, string][]
+    >(
+      `${BASE_FAPI}/fapi/v1/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`,
+    );
+    return raw.map(([ts, o, h, l, c, v]) => ({
+      ts: Math.floor(ts / 1000),
+      o: parseFloat(o),
+      h: parseFloat(h),
+      l: parseFloat(l),
+      c: parseFloat(c),
+      vol: parseFloat(v),
+    }));
+  }
+
+  async symLsRatio(
+    symbol: string,
+  ): Promise<{ longAccount: number; shortAccount: number }> {
+    const data = await this.get<
+      { longAccount: string; shortAccount: string }[]
+    >(
+      `${BASE_FAPI}/futures/data/topLongShortPositionRatio?symbol=${symbol}&period=1h&limit=1`,
+    );
+    return {
+      longAccount: parseFloat(data[0].longAccount),
+      shortAccount: parseFloat(data[0].shortAccount),
+    };
+  }
+
+  async symDepthRatio(symbol: string): Promise<number> {
+    const data = await this.get<{
+      bids: [string, string][];
+      asks: [string, string][];
+    }>(`${BASE_FAPI}/fapi/v1/depth?symbol=${symbol}&limit=20`);
+    const bidVol = data.bids.reduce((s, [, v]) => s + parseFloat(v), 0);
+    const askVol = data.asks.reduce((s, [, v]) => s + parseFloat(v), 0);
+    return askVol === 0 ? 0 : bidVol / askVol;
+  }
+
+  async btcDominance(): Promise<number> {
+    try {
+      const data = await this.get<{
+        data: { market_cap_percentage: { btc: number } };
+      }>('https://api.coingecko.com/api/v3/global');
+      return data.data.market_cap_percentage.btc;
+    } catch {
+      this.logger.warn('btc_dominance: CoinGecko no disponible');
+      return -1;
+    }
+  }
+
+  async etfFlowToday(): Promise<number | null> {
+    // Pendiente: scraper de farside.co.uk/bitcoin-etf-flow-all-data/
+    this.logger.warn('etf_flow_today: fetcher externo no implementado aún');
+    return null;
+  }
+
+  async fetchKey(key: string, symbol: string): Promise<unknown> {
+    const sym = symbol.toUpperCase();
+    const symLow = sym.toLowerCase();
+
+    if (key === 'btc_funding') return this.btcFunding();
+    if (key === 'sym_funding' || key === `${symLow}_funding`)
+      return this.symFunding(sym);
+    if (key === 'sym_oi_current' || key === `${symLow}_oi_current`)
+      return this.symOiCurrent(sym);
+    if (key === 'sym_oi_delta_1h' || key === `${symLow}_oi_delta_1h`)
+      return this.symOiDelta1h(sym);
+    if (key === 'btc_1h_candles_6') return this.btcKlines('1h', 6);
+    if (key === 'btc_4h_candle') return this.btcKlines('4h', 1);
+    if (key === 'btc_1d_candle') return this.btcKlines('1d', 1);
+    if (key === 'sym_ls_ratio' || key === `${symLow}_ls_ratio`)
+      return this.symLsRatio(sym);
+    if (key === 'sym_depth_ratio' || key === `${symLow}_depth_ratio`)
+      return this.symDepthRatio(sym);
+    if (key === 'btc_dominance') return this.btcDominance();
+    if (key === 'etf_flow_today') return this.etfFlowToday();
+
+    this.logger.warn(`fetchKey: key desconocida "${key}"`);
+    return null;
+  }
+
+  async fetchMany(
+    keys: string[],
+    symbol: string,
+  ): Promise<Record<string, unknown>> {
+    const entries = await Promise.allSettled(
+      keys.map(
+        async (key): Promise<[string, unknown]> => [
+          key,
+          await this.fetchKey(key, symbol),
+        ],
+      ),
+    );
+    const result: Record<string, unknown> = {};
+    for (const entry of entries) {
+      if (entry.status === 'fulfilled') {
+        const [k, v] = entry.value;
+        result[k] = v;
+      }
+    }
+    return result;
+  }
+}

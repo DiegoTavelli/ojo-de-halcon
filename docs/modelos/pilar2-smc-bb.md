@@ -160,7 +160,9 @@ Luego actualizar el fetch en el frontend (`loadData('ADAUSDT')`) o agregar selec
 | Estructura 1h BULLISH | conflicto | -3 |
 | CHoCH BULLISH reciente | conflicto | -2 |
 
-Score ≥ 65% del máximo → ENTRAR ALTA | ≥ 45% → ENTRAR MEDIA | ≥ 25% → ESPERAR | < 25% → SKIP
+Score ≥ 60% del máximo → ENTRAR ALTA | ≥ 40% → ENTRAR MEDIA | ≥ 20% → ESPERAR | < 20% → SKIP
+
+> Los umbrales 60/40/20 están calibrados deliberadamente. Scores en rango 40-44% (ej. 6/15) capturan edge real en el backtest — no son borderline débiles, son señales válidas con convicción media. Validado en dataset de 1,494 trades: subir los umbrales a 65/45/25 reduce el PnL de +$13,664 a +$7,003.
 
 ### LONG
 
@@ -285,10 +287,66 @@ Riesgo: SOL volátil, pullbacks de 2% en camino al TP son frecuentes → avg win
 
 **Métrica de éxito:** PnL Claude > +$1,386.92 (superar modelo base).
 
+### 🔬 Próximo: SMC dual-timeframe (1h + 4h alineados)
+
+**Motivación:** el SMC en 1h detecta estructura local correctamente, pero si la estructura de 4h contradice la dirección, el precio la ignora y el trade falla. El OB/CHoCH en 1h dentro de una tendencia opuesta en 4h es una señal espuria. El BTC 4h ya actúa como discriminador macro para LONG — el equivalente falta para SHORT y para el filtro estructural del par.
+
+**Hipótesis:** requerir que `bias_4h == bias_1h` antes de habilitar cualquier entrada reduce las señales en conflicto macro, aumenta el win rate a costo de menos trades.
+
+**Regla propuesta:**
+```
+Si bias_4h del par ≠ bias_1h del par → SKIP duro (sin importar BB ni OB)
+Solo entrar cuando estructura local (1h) y estructura macro (4h) apuntan igual
+```
+
+**Implementación en detector-v2.cjs:**
+- Agregar `smcBias4h()` paralelo al `smcBias1h()` existente
+- Calcular pivot swing high/low en 4h con `--smc-pivot` (mismo parámetro o uno separado)
+- En el snapshot enviar `sym_bias_4h=BEARISH/BULLISH/NEUTRAL`
+- En populate-claude-responses.cjs: veto duro si `sym_bias_1h ≠ sym_bias_4h`
+
+**Tradeoff esperado:** ~30-40% menos trades, pero eliminando los casos donde 1h contradice 4h, que son sistemáticamente los trades perdedores de mayor duración (MAX_TIME con precio yendo en contra).
+
+**Métrica de éxito:** PnL Claude/trade (promedio por operación) > modelo base. El total puede bajar si hay muchos menos trades — lo importante es que cada señal aprobada tenga mayor probabilidad de éxito.
+
+```bash
+# Cuando esté implementado:
+node pilar2-smc-bb-2026-04.cjs \
+  --symbol=SOLUSDT --days=365 --leverage=7 --capital=200 \
+  --direction=BOTH --export \
+  --smc-dual-tf   # flag a implementar
+```
+
 ### Otros experimentos
 
 - [ ] Probar con 5m en lugar de 15m para señales BB — más trades, más ruido
-- [ ] Probar SMC en 4h en lugar de 1h — filtro más grueso, menos pero mejores señales
 - [ ] Agregar BTC bias 1d como segunda capa macro para LONG (4h puede ser transitorio)
 - [ ] Correr en ADAUSDT y comparar — diferente volatilidad, puede necesitar ajuste de thresholds
 - [ ] Test en vivo con Ojo de Halcón V2: detector-v2 → Claude → monitor-v2 → cierre por estructura
+
+---
+
+## Changelog — Cambios al modelo consolidado
+
+> Registro de modificaciones desde la versión validada inicial (abr 2026).
+> Cada entrada incluye fecha, qué cambió, por qué y si fue validado en backtest.
+
+### v2026-04-28 — Análisis de trade #1382 + calibración validada
+
+**Hallazgo: mecha 20-40% es penalización, no veto**
+- Trade #1382 (SHORT $125.34, MAX_TIME -$51.94): mecha 34.8%, score 6/15 (40%), aprobado como ENTRAR MEDIA.
+- Hipótesis inicial: convertir mecha ≥ 20% en SKIP duro.
+- **Resultado tras backtest:** SKIP duro de mecha reduce PnL de +$13,664 a +$7,003 (-48%). La penalización de -2 puntos en score es la calibración correcta — algunos trades con mecha trampa igual son ganadores.
+- **Conclusión:** mantener el comportamiento actual. La mecha alta ya está penalizada en el score.
+
+**Hallazgo: umbrales 60/40/20 son correctos, no son un bug**
+- Hipótesis inicial: subir umbrales a 65/45/25 para ser más selectivos.
+- **Resultado:** reduce aprobados de 422 a 274 eliminando trades netos positivos. Scores en rango 40-44% capturan edge real.
+- **Conclusión:** mantener 60/40/20. Validado en 1,494 trades.
+
+**Experimento rechazado: SMC dual-timeframe (2026-04-28)**
+- **Qué:** agregar bias 4h del par como condición de entrada — solo entrar cuando bias 1h == bias 4h
+- **Implementación:** 4h construido agregando velas 1h existentes (sin fetch extra). Filtro en el loop principal del backtest.
+- **Resultado:** WR mecánico bajó de 32.8% → 25.2%. Claude WR bajó de 50% → 38.9%. PnL Claude -89% (+$1,387 → +$155). Trades -56% (336 → 148).
+- **Diagnóstico:** cuando 1h y 4h están alineados la señal es tardía — el movimiento ya es obvio en dos TFs. Las mejores entradas SMC son las reversiones tempranas donde el 1h giró pero el 4h aún no. El filtro elimina exactamente esas entradas.
+- **Conclusión:** hipótesis rechazada. No implementar en producción.

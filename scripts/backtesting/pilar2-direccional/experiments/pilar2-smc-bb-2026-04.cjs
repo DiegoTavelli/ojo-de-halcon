@@ -34,7 +34,8 @@ const LEVERAGE    = parseFloat(args.leverage    || 7);
 const DAYS        = parseInt(args.days          || 365);
 const DIRECTION   = (args.direction  || 'BOTH').toUpperCase(); // SHORT | LONG | BOTH
 const EXPORT      = 'export' in args;
-const POPULATE    = 'populate' in args; // --populate → corre populate-claude-responses.cjs automáticamente
+const POPULATE    = 'populate' in args;
+const MODE        = args.mode || 'halcon'; // 'halcon' | 'colibri' — controla nombres de archivo y TF de export
 // --to=YYYY-MM-DD  → fecha de fin del backtest (default: ahora)
 const END_TS      = args.to ? new Date(args.to).getTime() : Date.now();
 
@@ -50,13 +51,13 @@ const BB_SLOW_STD  = parseFloat(args['bb-slow-std']  || 2);
 const WICK_MIN_PCT = parseFloat(args['wick-min']     || 0.2); // mecha como % del rango
 
 // Salidas
-const TP_PCT        = parseFloat(args['tp']          || 4);
-const SL_PCT        = parseFloat(args['sl']          || 2);
-// TS deshabilitado por default (hallazgo V4: TS destruye R:R — usar TP/SL puros)
-// Pasar --ts-act=2 para habilitar trailing stop
-const TS_ACTIVATION = parseFloat(args['ts-act']      || 50);
-const TS_CALLBACK   = parseFloat(args['ts-cb']       || 1.5);
-const MAX_CANDLES   = parseInt(args['max-candles']   || 96); // 24h en 15m
+// En modo colibri: sin TP fijo, TS act=2% cb=0.5%, MAX=16 velas (4h)
+const isColibri     = MODE === 'colibri';
+const TP_PCT        = isColibri ? 999  : parseFloat(args['tp']     || 4);  // colibri: sin TP fijo
+const SL_PCT        = parseFloat(args['sl']          || (isColibri ? 1 : 2));
+const TS_ACTIVATION = parseFloat(args['ts-act']      || (isColibri ? 2 : 50));
+const TS_CALLBACK   = parseFloat(args['ts-cb']       || (isColibri ? 0.5 : 1.5));
+const MAX_CANDLES   = parseInt(args['max-candles']   || (isColibri ? 16 : 96));
 const NO_MAX_TIME   = 'no-max-time' in args; // --no-max-time → trades corren hasta TP/SL sin límite
 
 // ─── API ──────────────────────────────────────────────────────────────────────
@@ -386,7 +387,17 @@ async function main() {
   const WARMUP = 100;
   const trades = [];
   let rejBB = 0, rejSMC = 0, rejBias = 0;
-  let cumulativePnl = 0; // capital fijo por trade — P&L se acumula aparte
+  let cumulativePnl = 0;
+
+  // ── Ventana de actividad (solo Colibrí) ──────────────────────────────────────
+  // Una ventana agrupa señales BB consecutivas que representan el mismo movimiento.
+  // Se abre con la primera señal. Se mantiene si la próxima señal llega en ≤8 velas (2h).
+  // Se cierra: SL en cualquier trade de la ventana | silencio > 8 velas.
+  const WIN_GAP   = 8;  // velas 15m de silencio para cerrar ventana
+  let windowId    = 0;
+  let winOpen     = false;
+  let winLastCandle = -WIN_GAP - 1; // índice de la última señal en la ventana actual
+  let winLastResult = null;         // resultado del último trade de la ventana
 
   for (let i = WARMUP; i < raw15m.length - 1; i++) {
     const ts      = parseInt(raw15m[i][0]);
@@ -438,13 +449,31 @@ async function main() {
     const smcSupportsLong  = bias === 'BULLISH'
       && ((nearOB && nearOB.bias === 'BULLISH') || recentCHoCH.some(b => b.dir === 'BULLISH'));
 
-    const side = wantShort && smcSupportsShort ? 'SHORT'
-               : wantLong  && smcSupportsLong  ? 'LONG'
-               : null;
+    let side;
+    if (isColibri) {
+      // Colibrí: BB touch es el único gatillo. SMC es contexto para Claude, no veto.
+      side = wantShort ? 'SHORT' : wantLong ? 'LONG' : null;
+    } else {
+      side = wantShort && smcSupportsShort ? 'SHORT'
+           : wantLong  && smcSupportsLong  ? 'LONG'
+           : null;
+    }
 
     if (!side) { rejBias++; continue; }
 
+    // ── Ventana de actividad ─────────────────────────────────────────────────
+    if (isColibri) {
+      const gap = i - winLastCandle;
+      if (!winOpen || gap > WIN_GAP || winLastResult === 'SL') {
+        // Abrir nueva ventana
+        windowId++;
+        winOpen = true;
+      }
+      winLastCandle = i;
+    }
+
     const trade = simulateTrade(raw15m, i, side, CAPITAL);
+    if (isColibri) winLastResult = trade.result;
     const obInfo = nearOB ? `OB@${((nearOB.high+nearOB.low)/2).toFixed(2)}` : `CHoCH`;
 
     // Calcular indicadores extra para el detector snapshot
@@ -476,6 +505,7 @@ btc_4h=${btcBias}`;
       side, bias,
       smcDetail: obInfo,
       _entryIdx: i,
+      windowId: isColibri ? windowId : null,
       capitalUsed: CAPITAL,
       detectorSnapshot,
       claudeResponse: '',
@@ -550,23 +580,41 @@ ${trades.map(t =>
     const outDir = path.resolve(__dirname, '../../../../../..', 'binance bot', 'binance-front', 'public', 'pilar2');
     fs.mkdirSync(outDir, { recursive: true });
 
-    // Calcular BB en 1h para visualización
-    const h1Opens  = raw1h.map(k => parseFloat(k[1]));
-    const h1Closes = raw1h.map(k => parseFloat(k[4]));
+    const isColibri = MODE === 'colibri';
 
-    // Candles 1h CSV con BB(4,4 opens) y BB(20,2 closes)
-    const candlesCsv = ['timestamp,open,high,low,close,volume,bb4_upper,bb4_lower,bb20_upper,bb20_lower',
-      ...raw1h.map((k, i) => {
-        const bb4  = calcBB(h1Opens.slice(0, i+1),  BB_FAST_PER, BB_FAST_STD);
-        const bb20 = calcBB(h1Closes.slice(0, i+1), BB_SLOW_PER, BB_SLOW_STD);
-        return [
-          parseInt(k[0]), k[1], k[2], k[3], k[4], k[5],
-          bb4  ? bb4.upper.toFixed(4)  : '', bb4  ? bb4.lower.toFixed(4)  : '',
-          bb20 ? bb20.upper.toFixed(4) : '', bb20 ? bb20.lower.toFixed(4) : '',
-        ].join(',');
-      })
-    ].join('\n');
-    fs.writeFileSync(path.join(outDir, `smcbb-${SYMBOL}-1h-candles.csv`), candlesCsv);
+    // Colibrí → export 15m candles | Ojo de Halcón → export 1h candles
+    let candlesCsv;
+    if (isColibri) {
+      const m15Opens  = raw15m.map(k => parseFloat(k[1]));
+      const m15Closes = raw15m.map(k => parseFloat(k[4]));
+      candlesCsv = ['timestamp,open,high,low,close,volume,bb4_upper,bb4_lower,bb20_upper,bb20_lower',
+        ...raw15m.map((k, i) => {
+          const bb4  = calcBB(m15Opens.slice(0, i+1),  BB_FAST_PER, BB_FAST_STD);
+          const bb20 = calcBB(m15Closes.slice(0, i+1), BB_SLOW_PER, BB_SLOW_STD);
+          return [
+            parseInt(k[0]), k[1], k[2], k[3], k[4], k[5],
+            bb4  ? bb4.upper.toFixed(4)  : '', bb4  ? bb4.lower.toFixed(4)  : '',
+            bb20 ? bb20.upper.toFixed(4) : '', bb20 ? bb20.lower.toFixed(4) : '',
+          ].join(',');
+        })
+      ].join('\n');
+      fs.writeFileSync(path.join(outDir, `smcbb-${SYMBOL}-15m-candles.csv`), candlesCsv);
+    } else {
+      const h1Opens  = raw1h.map(k => parseFloat(k[1]));
+      const h1Closes = raw1h.map(k => parseFloat(k[4]));
+      candlesCsv = ['timestamp,open,high,low,close,volume,bb4_upper,bb4_lower,bb20_upper,bb20_lower',
+        ...raw1h.map((k, i) => {
+          const bb4  = calcBB(h1Opens.slice(0, i+1),  BB_FAST_PER, BB_FAST_STD);
+          const bb20 = calcBB(h1Closes.slice(0, i+1), BB_SLOW_PER, BB_SLOW_STD);
+          return [
+            parseInt(k[0]), k[1], k[2], k[3], k[4], k[5],
+            bb4  ? bb4.upper.toFixed(4)  : '', bb4  ? bb4.lower.toFixed(4)  : '',
+            bb20 ? bb20.upper.toFixed(4) : '', bb20 ? bb20.lower.toFixed(4) : '',
+          ].join(',');
+        })
+      ].join('\n');
+      fs.writeFileSync(path.join(outDir, `smcbb-${SYMBOL}-1h-candles.csv`), candlesCsv);
+    }
 
     // SMC completo sobre todo el dataset para visualización de OBs y breaks
     const fullPivots = smcDetectPivots(h1Candles, SMC_PIVOT_SIZE);
@@ -579,8 +627,6 @@ ${trades.map(t =>
       const exitTs  = parseInt(raw15m[Math.min(t._entryIdx + t.candles, raw15m.length-1)]?.[0] ?? 0);
       const tpPrice = t.side === 'SHORT' ? t.entry*(1-TP_PCT/100) : t.entry*(1+TP_PCT/100);
       const slPrice = t.side === 'SHORT' ? t.entry*(1+SL_PCT/100) : t.entry*(1-SL_PCT/100);
-      // Liquidación en isolated margin: distancia = (1 - maintenanceRate) / leverage
-      // Binance tier 1 SOLUSDT: maintenanceRate ≈ 0.4%
       const MAINT = 0.004;
       const liqDistancePct = parseFloat(((1 - MAINT) / LEVERAGE * 100).toFixed(2));
       const liqPrice = t.side === 'SHORT'
@@ -605,10 +651,11 @@ ${trades.map(t =>
       };
     });
 
+    const tradesFile = isColibri ? `smcbb-${SYMBOL}-colibri-simple-trades.json` : `smcbb-${SYMBOL}-trades.json`;
     const exportJson = {
-      symbol: SYMBOL,
+      symbol: SYMBOL, mode: MODE,
       generatedAt: Date.now(),
-      params: { tp: TP_PCT, sl: SL_PCT, leverage: LEVERAGE, capital: CAPITAL },
+      params: { tp: TP_PCT, sl: SL_PCT, leverage: LEVERAGE, capital: CAPITAL, maxCandles: MAX_CANDLES },
       trades: exportTrades,
       orderBlocks: fullOBs.map(ob => ({
         high: ob.high, low: ob.low, bias: ob.bias,
@@ -620,14 +667,15 @@ ${trades.map(t =>
         ts: Math.floor(sb.ts / 1000),
       })),
     };
-    fs.writeFileSync(path.join(outDir, `smcbb-${SYMBOL}-trades.json`), JSON.stringify(exportJson, null, 2));
-    console.log(`\n✅ Exportado a ${outDir}`);
+    fs.writeFileSync(path.join(outDir, tradesFile), JSON.stringify(exportJson, null, 2));
+    console.log(`\n✅ Exportado: ${tradesFile} + ${isColibri ? '15m' : '1h'}-candles.csv → ${outDir}`);
 
     if (POPULATE) {
       console.log('\n⚙️  Corriendo populate-claude-responses...\n');
       const { execSync } = require('child_process');
       const populateScript = path.join(__dirname, 'populate-claude-responses.cjs');
-      execSync(`node "${populateScript}" --symbol=${SYMBOL}`, { stdio: 'inherit' });
+      const modeFlag = isColibri ? ' --mode=colibri' : '';
+      execSync(`node "${populateScript}" --symbol=${SYMBOL}${modeFlag}`, { stdio: 'inherit' });
     }
   }
 }

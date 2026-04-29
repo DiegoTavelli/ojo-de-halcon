@@ -5,6 +5,24 @@
 
 ---
 
+## Completado en esta sesión ✅ (abril 2026 — sesión 4)
+
+- [x] Protocolo bidireccional Motor ↔ Claude diseñado y documentado → `docs/modelos/protocolo-motor-claude.md`
+- [x] Servidor NestJS `scripts/motor/` construido — puerto 7331, endpoints: /status /session /signal/register /signal/pending /signal/:id/fetch /signal/:id/decision /trades/today
+- [x] Catálogo de fetchers implementado: btc_funding, sym_funding, oi_delta_1h, btc_dominance, ls_ratio, depth_ratio, btc_klines
+- [x] detector-v2.cjs integrado con el motor — POST /signal/register al detectar BB+SMC, fallback legacy si motor offline
+- [x] Sistema validado en vivo: motor + detector corriendo, [TICK] emitido correctamente, sin errores
+- [x] Frontend SmartChart: "Por op $" visible solo en modo Colibrí Múltiple
+
+**Próxima sesión — test en vivo completo:**
+- Dejar motor corriendo (`yarn start:prod`) + detector (`node detector-v2.cjs --symbol=SOLUSDT`)
+- Esperar señal BB+SMC real → verificar [ALERT:SIGNAL] en stdout del motor
+- Hacer GET /signal/pending → leer snapshot + auto_fetched
+- Emitir decisión via POST /signal/:id/decision
+- Verificar /trades/today con el registro
+
+---
+
 ## Completado en esta sesión ✅ (abril 2026 — sesión 3)
 
 - [x] Script `pilar2-midcap-scoring-bb-2026-04.cjs` construido — modelo scoring ponderado (BB×3 + RSI×2 + Bear+Wick×2 + Funding×1 + Pump×1)

@@ -5,8 +5,12 @@ const path = require('path');
 
 const args   = Object.fromEntries(process.argv.slice(2).map(a => { const [k,...v] = a.replace('--','').split('='); return [k, v.join('=')]; }));
 const SYMBOL = args.symbol || 'SOLUSDT';
+const MODE   = args.mode   || 'halcon';
 
-const INPUT  = path.join(__dirname, `../../../../../binance-front/public/pilar2/smcbb-${SYMBOL}-trades.json`);
+const tradesFile = MODE === 'colibri'      ? `smcbb-${SYMBOL}-colibri-simple-trades.json`
+                 : MODE === 'colibri-multi' ? `smcbb-${SYMBOL}-colibri-multi-trades.json`
+                 : `smcbb-${SYMBOL}-trades.json`;
+const INPUT  = path.join(__dirname, `../../../../../binance-front/public/pilar2/${tradesFile}`);
 const OUTPUT = INPUT;
 
 // ─── Parser de snapshot ──────────────────────────────────────────────────────
@@ -60,7 +64,7 @@ function analyze(s) {
       return { decision: 'SKIP', conviction: 'VETO', score: -99, response: resp };
     }
 
-    // ── Checks con score ──────────────────────────────────────────────────────
+    // Scoring SHORT — mismo para Ojo de Halcón y Colibrí (validado: $206 Claude PnL en Colibrí)
     checks.push({ label: 'BB touch SHORT', ok: s.bbShort });
     if (s.bbShort) score += 2;
 
@@ -72,24 +76,20 @@ function analyze(s) {
     if (s.choch === 'BEARISH') score += 1;
     if (s.choch === 'BULLISH') { checks.push({ label: '⚠ CHoCH BULLISH reciente', ok: false }); score -= 2; }
 
-    // OB > CHoCH: confluencia de soporte real
     const obOk = s.hasOB;
     checks.push({ label: obOk ? 'OB bajista confirmado (confluencia)' : 'Sin OB — solo CHoCH', ok: obOk });
     if (obOk) score += 2; else score -= 1;
 
-    // RSI: sobrecomprado real (validado: ≥65 mejora, ≥72 es el mejor)
     const rsiOk = s.rsi15m >= 65;
     checks.push({ label: `RSI 15m ${s.rsi15m.toFixed(1)} (≥65 sobrecomprado)`, ok: rsiOk });
     if (s.rsi15m >= 72) score += 3;
     else if (rsiOk)     score += 1;
 
-    // Pump: el pump real para fadear (≥5% separó TP de SL en backtest)
     const pumpOk = s.pump24h >= 5;
     checks.push({ label: `Pump 24h ${s.pump24h.toFixed(1)}% (≥5% pump real)`, ok: pumpOk });
     if (pumpOk)            score += s.pump24h >= 12 ? 2 : 1;
     else if (s.pump24h < 0) score += 0;
 
-    // Mecha: <20% = toque limpio (mejor). 20-40% = zona trampa (penalizar). ≥40% = neutral
     const mechaClean  = s.mecha < 20;
     const mechaTrap   = s.mecha >= 20 && s.mecha < 40;
     checks.push({
@@ -99,7 +99,6 @@ function analyze(s) {
     if (mechaClean)   score += 2;
     else if (mechaTrap) score -= 2;
 
-    // Hora: 00-06h asiática es la mejor para SHORT
     if (s.hour !== null) {
       const asianSession = s.hour < 6;
       checks.push({ label: `Hora ${s.hour}h UTC (${asianSession ? 'asiática ✓' : '06-18h ~'})`, ok: asianSession });
@@ -121,7 +120,6 @@ function analyze(s) {
       const resp = `🚫 SKIP — BTC macro BEARISH\n\nBTC 4h en tendencia bajista = LONGs en altcoins son trampas alcistas.\nEn macro bajista, los CHoCH locales BULLISH son falsos en >70% de los casos.\nEsperar que BTC 4h gire BULLISH antes de entrar LONG.`;
       return { decision: 'SKIP', conviction: 'VETO', score: -99, response: resp };
     }
-
     // ── Checks con score ──────────────────────────────────────────────────────
     checks.push({ label: 'BB touch LONG', ok: s.bbLong });
     if (s.bbLong) score += 2;
@@ -212,11 +210,67 @@ function analyze(s) {
 const data   = JSON.parse(fs.readFileSync(INPUT, 'utf8'));
 const trades = data.trades;
 const decisionMap = { ENTRAR: 0, ESPERAR: 0, SKIP: 0 };
+const skipReasons = {};
+
+// Ventana: si un trade ENTRAR en la misma ventana terminó en SL, el resto se invalida
+const windowSLed = new Set();
+// Colibri-multi: decisión de Claude por ventana (evaluada solo en posIdx=1)
+const windowDecision = {};
 
 const updated = trades.map(t => {
-  const snap   = parseSnapshot(t.detectorSnapshot);
-  const result = snap ? analyze(snap) : { decision: 'SKIP', response: '— sin snapshot —', score: 0 };
+  let result;
+
+  if (MODE === 'colibri-multi') {
+    // En modo múltiple, Claude evalúa SOLO la primera posición de cada ventana (posIdx=1)
+    // El resto de posiciones en la ventana heredan esa decisión automáticamente
+    if (t.posIdx === 1 || t.posIdx == null) {
+      const snap = parseSnapshot(t.detectorSnapshot);
+      result = snap ? analyze(snap) : { decision: 'SKIP', response: '— sin snapshot —', score: 0 };
+      windowDecision[t.windowId] = result;
+    } else {
+      // Posición 2, 3, etc. — heredar decisión del posIdx=1
+      const winResult = windowDecision[t.windowId];
+      if (winResult && winResult.decision === 'ENTRAR') {
+        result = {
+          decision: 'ENTRAR', conviction: winResult.conviction, score: winResult.score,
+          response: `✅ AUTO-ENTRY — posición ${t.posIdx} en ventana validada\n\nVentana #${t.windowId} aprobada por Claude en posición 1.\nNueva señal BB dentro de la misma ventana → entrada automática.\nSL compartido actualizado a ${(t.entryPrice * (t.direction === 'SHORT' ? (1+1/100) : (1-1/100))).toFixed(3)}.`,
+        };
+      } else {
+        result = {
+          decision: 'SKIP', conviction: 'VETO', score: -99,
+          response: `🚫 SKIP — ventana rechazada por Claude\n\nLa primera señal de esta ventana fue descartada.\nNo se abren posiciones adicionales en ventanas rechazadas.`,
+        };
+      }
+    }
+  } else {
+    const snap = parseSnapshot(t.detectorSnapshot);
+    result = snap ? analyze(snap) : { decision: 'SKIP', response: '— sin snapshot —', score: 0 };
+
+    // Invalidar ventana por SL previo (Colibrí simple)
+    if (MODE === 'colibri' && t.windowId != null && result.decision === 'ENTRAR') {
+      if (windowSLed.has(t.windowId)) {
+        result = {
+          decision: 'SKIP', conviction: 'VETO', score: -99,
+          response: `🚫 SKIP — ventana invalidada por SL\n\nUn trade anterior en esta ventana terminó en SL.\nLa extensión perdió estructura — no re-entrar en el mismo movimiento.`,
+        };
+        skipReasons['ventana invalidada (SL previo)'] = (skipReasons['ventana invalidada (SL previo)'] || 0) + 1;
+      }
+    }
+    if (result.decision === 'ENTRAR' && t.result === 'SL' && t.windowId != null) {
+      windowSLed.add(t.windowId);
+    }
+  }
+
   decisionMap[result.decision] = (decisionMap[result.decision] || 0) + 1;
+  if (result.decision === 'SKIP' && result.conviction === 'VETO' && !result.response?.includes('ventana') && !result.response?.includes('AUTO')) {
+    const m = result.response.match(/SKIP — (.+)/);
+    const reason = m ? m[1] : 'veto-desconocido';
+    skipReasons[reason] = (skipReasons[reason] || 0) + 1;
+  } else if (result.decision === 'SKIP' && result.conviction !== 'VETO') {
+    skipReasons['score bajo'] = (skipReasons['score bajo'] || 0) + 1;
+  } else if (result.decision === 'ESPERAR') {
+    skipReasons['score medio (ESPERAR)'] = (skipReasons['score medio (ESPERAR)'] || 0) + 1;
+  }
   return { ...t, claudeResponse: result.response, claudeDecision: result.decision };
 });
 
@@ -237,6 +291,11 @@ console.log(`Total trades:  ${trades.length}`);
 console.log(`  → ENTRAR:    ${decisionMap.ENTRAR}`);
 console.log(`  → ESPERAR:   ${decisionMap.ESPERAR}`);
 console.log(`  → SKIP:      ${decisionMap.SKIP}`);
+console.log('');
+console.log('  BREAKDOWN SKIP + ESPERAR:');
+Object.entries(skipReasons).sort((a,b)=>b[1]-a[1]).forEach(([r,n]) => {
+  console.log(`    ${String(n).padStart(4)}  ${r}`);
+});
 console.log('');
 console.log(`Modelo mecánico:  TP ${total_tp} / SL ${total_sl}  WR ${(total_tp/(total_tp+total_sl)*100).toFixed(1)}%  PnL $${total_pnl.toFixed(2)}`);
 console.log(`Claude aprobados: TP ${eTP} / SL ${eSL}  WR ${(eTP/(eTP+eSL)*100).toFixed(1)}%  PnL $${ePnl.toFixed(2)}`);
