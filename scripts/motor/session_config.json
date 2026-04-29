@@ -1,26 +1,18 @@
 {
   "date": "2026-04-29",
-  "symbol": "LINKUSDT",
-  "direction_bias": "SHORT_PREFERRED",
+  "symbol": "AVAXUSDT",
+  "direction_bias": "BOTH",
   "capital_per_trade": 100,
   "leverage": 7,
   "max_trades_day": 3,
   "short_min_score": 7,
-  "long_min_score": 10,
-  "veto_hours_utc": [
-    18,
-    19,
-    20,
-    21,
-    22,
-    23,
-    0
-  ],
-  "notes": "LINK estructura bajista 1h. SHORT en rebotes al OB ~9.35-9.40. LONG solo con CHoCH confirmado + BTC 4h bullish.",
+  "long_min_score": 8,
+  "veto_hours_utc": [],
+  "notes": "Test en testnet con AVAX. Veto hours desactivado para prueba completa.",
   "auto_fetch": [
     "btc_funding",
-    "link_funding",
-    "link_oi_delta_1h",
+    "avax_funding",
+    "avax_oi_delta_1h",
     "btc_dominance"
   ]
 }

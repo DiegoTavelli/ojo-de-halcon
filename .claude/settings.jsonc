@@ -2,26 +2,42 @@
   "enabledMcpjsonServers": ["binance"],
   "permissions": {
     "allow": [
-      "Bash(node \"d:\\PROGRAMACION\\binance bot\\binance-mcp\\scripts\\monitor.cjs\"*)",
 
-      // --- PERMISOS DE SOLO LECTURA (siempre activos) ---
+      // ── MCP Binance — lectura ──────────────────────────────────────────────
       "mcp__binance__BinanceCustomFuturesAnalyze",
       "mcp__binance__BinanceCustomFuturesAccount",
       "mcp__binance__BinanceCustomFuturesBotStatus",
-      "mcp__binance__BinanceCustomFuturesAlgoOpenOrders"
-      
-      // --- PERMISOS DE EJECUCIÓN (solo Ojo de Halcón o Colibrí) ---
-      // Estos 3 permisos NO deben estar activos en modo normal.
-      // Claude los agrega automáticamente al activar Ojo de Halcón o Colibrí (Paso 0)
-      // y los remueve al finalizar la estrategia (Paso Final).
-      // Ver flujo completo: docs/estrategias/ojo-de-halcon.md
-      // Ver regla en cerebro: CLAUDE.md → sección "Declarar entorno SIEMPRE"
+      "mcp__binance__BinanceCustomFuturesAlgoOpenOrders",
+      "mcp__binance__BinanceCustomGridCandidateAnalyzer",
+      "mcp__binance__BinanceKlines",
+      "mcp__binance__BinanceTicker24hr",
+      "mcp__binance__BinanceDepth",
 
-
-      ,
+      // ── MCP Binance — ejecución ───────────────────────────────────────────
       "mcp__binance__BinanceCustomFuturesNewOrder",
       "mcp__binance__BinanceCustomFuturesAlgoOrder",
-      "mcp__binance__BinanceCustomFuturesCancelAlgoOrder"
+      "mcp__binance__BinanceCustomFuturesCancelAlgoOrder",
+      "mcp__binance__BinanceDeleteOrder",
+      "mcp__binance__BinanceGetOpenOrders",
+
+      // ── Motor — arrancar y monitorear ─────────────────────────────────────
+      "Bash(yarn start:prod*)",
+      "Bash(node *detector-v2.cjs*)",
+      "Bash(node *monitor-v2.cjs*)",
+      "Bash(node *monitor.cjs*)",
+      "Bash(node *env-switch.cjs*)",
+
+      // ── Motor — curl al servidor local ────────────────────────────────────
+      "Bash(curl*localhost:7331*)",
+      "Bash(curl -s http://localhost:7331*)",
+
+      // ── Motor — log y procesos ────────────────────────────────────────────
+      "Bash(tail -f *motor.log*)",
+      "Bash(npx kill-port 7331*)",
+
+      // ── Build ─────────────────────────────────────────────────────────────
+      "Bash(yarn build*)",
+      "Bash(npx tsc*)"
     ]
   }
 }

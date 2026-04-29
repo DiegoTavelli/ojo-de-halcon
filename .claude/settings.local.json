@@ -1,12 +1,33 @@
 {
   "permissions": {
     "allow": [
-      "Bash(node \"d:\\\\PROGRAMACION\\\\binance bot\\\\binance-mcp\\\\build\\\\monitor-ordi.js\")",
-      "Bash(node \"d:\\\\PROGRAMACION\\\\binance bot\\\\binance-mcp\\\\build\\\\monitor-ordi.cjs\")",
+      "Bash(curl*localhost:7331*)",
+      "Bash(curl*)",
+      "Bash(node*)",
+      "Bash(npx*)",
+      "Bash(yarn*)",
+      "Bash(grep*)",
+      "Bash(tail*)",
+      "Bash(sleep*)",
+      "Bash(tee*)",
+      "Bash(cat*)",
+      "Bash(echo*)",
+      "Bash(python*)",
+      "Bash(cd*)",
+      "Bash(BINANCE_ENV=*)",
       "mcp__binance__BinanceCustomFuturesAnalyze",
-      "Bash(node -e ' *)",
       "mcp__binance__BinanceCustomFuturesAccount",
-      "mcp__binance__BinanceKlines"
+      "mcp__binance__BinanceKlines",
+      "mcp__binance__BinanceCustomFuturesBotStatus",
+      "mcp__binance__BinanceCustomFuturesNewOrder",
+      "mcp__binance__BinanceCustomFuturesAlgoOrder",
+      "mcp__binance__BinanceCustomFuturesAlgoOpenOrders",
+      "mcp__binance__BinanceCustomFuturesCancelAlgoOrder",
+      "mcp__binance__BinanceCustomGridCandidateAnalyzer",
+      "mcp__binance__BinanceCustomDiagnostic",
+      "mcp__binance__BinanceCustomTotalEstimatedValue",
+      "mcp__binance__BinanceTickerPrice",
+      "mcp__binance__BinanceTicker24hr"
     ]
   }
 }

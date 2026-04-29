@@ -3,17 +3,21 @@ import * as https from 'https';
 import * as path from 'path';
 import * as fs from 'fs';
 
-// Carga .env del proyecto raíz (build/.env)
-const envPath = path.resolve(__dirname, '../../../../build/.env');
-if (fs.existsSync(envPath)) {
-  const lines = fs.readFileSync(envPath, 'utf-8').split('\n');
-  for (const line of lines) {
-    const [k, ...v] = line.split('=');
-    if (k && v.length) process.env[k.trim()] = v.join('=').trim();
+// Carga .env base y luego el específico del entorno (testnet sobreescribe producción)
+for (const file of ['../../../../build/.env', `../../../../build/.env.${process.env.BINANCE_ENV || 'production'}`]) {
+  const p = path.resolve(__dirname, file);
+  if (fs.existsSync(p)) {
+    const lines = fs.readFileSync(p, 'utf-8').split('\n');
+    for (const line of lines) {
+      const [k, ...v] = line.split('=');
+      if (k && v.length) process.env[k.trim()] = v.join('=').trim();
+    }
   }
 }
 
-const BASE_FAPI = 'https://fapi.binance.com';
+const BASE_FAPI = process.env.BINANCE_ENV === 'testnet'
+  ? 'https://testnet.binancefuture.com'
+  : 'https://fapi.binance.com';
 
 @Injectable()
 export class FetcherService {

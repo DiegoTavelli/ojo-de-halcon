@@ -37,6 +37,14 @@ const http   = require('http');
 const crypto = require('crypto');
 const path   = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../../build/.env') });
+// Sobreescribe con keys de testnet si aplica
+if (process.env.BINANCE_ENV === 'testnet') {
+  require('dotenv').config({ path: path.resolve(__dirname, '../../build/.env.testnet'), override: true });
+}
+
+const BASE_FAPI = process.env.BINANCE_ENV === 'testnet'
+  ? 'https://testnet.binancefuture.com'
+  : 'https://fapi.binance.com';
 
 const MOTOR_PORT = parseInt(process.env.MOTOR_PORT || '7331');
 
@@ -103,7 +111,7 @@ function sign(params) {
 function fetchJSON(urlPath, method = 'GET', body = null) {
   return new Promise((resolve, reject) => {
     const opts = {
-      hostname: 'fapi.binance.com', path: urlPath, method,
+      hostname: new URL(BASE_FAPI).hostname, path: urlPath, method,
       headers: { 'X-MBX-APIKEY': process.env.BINANCE_API_KEY || '', 'Content-Type': 'application/json' },
     };
     const req = https.request(opts, res => {

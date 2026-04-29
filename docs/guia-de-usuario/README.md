@@ -12,7 +12,7 @@ El selector de símbolo carga el JSON correspondiente. El filtro de fechas (desd
 
 ---
 
-## Backtest + populate en un comando
+Backtest + populate en un comando
 
 ```bash
 # Recomendado: todo el historial disponible (~4 años)
@@ -25,28 +25,28 @@ Luego `F5` en el browser — datos actualizados.
 
 **Opciones de período** (menos días = menos tiempo de descarga):
 
-| Período | Flag | Tiempo estimado |
-|---|---|---|
-| 1 año — período actual validado | `--days=365` | ~3 min |
-| 2 años — incluye recuperación 2024 | `--days=730` | ~6 min |
-| 3 años — incluye bull run + bear 2022 | `--days=1095` | ~10 min |
-| 4 años — ciclo completo ✓ recomendado | `--days=1460` | ~18 min |
+| Período                                 | Flag            | Tiempo estimado |
+| ---------------------------------------- | --------------- | --------------- |
+| 1 año — período actual validado       | `--days=365`  | ~3 min          |
+| 2 años — incluye recuperación 2024    | `--days=730`  | ~6 min          |
+| 3 años — incluye bull run + bear 2022  | `--days=1095` | ~10 min         |
+| 4 años — ciclo completo ✓ recomendado | `--days=1460` | ~18 min         |
 
 ### Flags disponibles
 
-| Flag | Default | Descripción |
-|---|---|---|
-| `--symbol=ADAUSDT` | SOLUSDT | Par a testear |
-| `--days=1460` | 365 | Días de historia |
-| `--capital=1000` | 1000 | Capital fijo por trade (USD) — ajustable en UI sin re-correr |
-| `--leverage=10` | 7 | Leverage base |
-| `--direction=SHORT` | BOTH | SHORT · LONG · BOTH |
-| `--tp=4 --sl=2` | 4 / 2 | Take Profit / Stop Loss % |
-| `--to=2026-01-01` | hoy | Fecha de fin del backtest |
-| `--export` | off | Exporta JSON al frontend |
-| `--populate` | off | Encadena populate automáticamente |
-| `--no-max-time` | off | Sin límite 24h — **empeora el modelo** |
-| `--ts-act=2 --ts-cb=2` | desactivado | Trailing Stop — **no mejora el modelo** |
+| Flag                     | Default     | Descripción                                                  |
+| ------------------------ | ----------- | ------------------------------------------------------------- |
+| `--symbol=ADAUSDT`     | SOLUSDT     | Par a testear                                                 |
+| `--days=1460`          | 365         | Días de historia                                             |
+| `--capital=1000`       | 1000        | Capital fijo por trade (USD) — ajustable en UI sin re-correr |
+| `--leverage=10`        | 7           | Leverage base                                                 |
+| `--direction=SHORT`    | BOTH        | SHORT · LONG · BOTH                                         |
+| `--tp=4 --sl=2`        | 4 / 2       | Take Profit / Stop Loss %                                     |
+| `--to=2026-01-01`      | hoy         | Fecha de fin del backtest                                     |
+| `--export`             | off         | Exporta JSON al frontend                                      |
+| `--populate`           | off         | Encadena populate automáticamente                            |
+| `--no-max-time`        | off         | Sin límite 24h —**empeora el modelo**                 |
+| `--ts-act=2 --ts-cb=2` | desactivado | Trailing Stop —**no mejora el modelo**                 |
 
 ### Agregar símbolo al selector del frontend
 
@@ -97,13 +97,13 @@ node scripts/monitor/monitor-v2.cjs \
 
 ## Resultados modelo consolidado
 
-| | 1 año (2025–2026) | 4 años (2022–2026) |
-|---|---|---|
-| Trades Claude aprobados | 110 / 336 | 422 / 1494 |
-| Win rate | **50.0%** | 40.1% |
-| PnL ($200 cap, 7x) | **+$1,387** | +$2,733 |
-| PnL a 10x | ~+$1,981 | ~+$3,904 |
-| PnL a 15x | ~+$2,972 | ~+$5,857 |
+|                                       | 1 año (2025–2026) | 4 años (2022–2026) |
+| ------------------------------------- | ------------------- | -------------------- |
+| Trades Claude aprobados               | 110 / 336           | 422 / 1494           |
+| Win rate                              | **50.0%**     | 40.1%                |
+| PnL ($200 cap, 7x) |**+$1,387** | +$2,733             |                      |
+| PnL a 10x                             | ~+$1,981 | ~+$3,904 |                      |
+| PnL a 15x                             | ~+$2,972 | ~+$5,857 |                      |
 
 > El modelo está optimizado para el mercado actual (lateralización bajista 2025–2026). El WR más alto en 1 año refleja que las reglas Claude fueron calibradas en ese período.
 

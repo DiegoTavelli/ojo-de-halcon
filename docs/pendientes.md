@@ -47,7 +47,39 @@
 
 ## En curso / próxima sesión
 
-### 0. Pilar 2 — Modelo scoring mid-cap + reversal LONG — ALTA (2026-04-27)
+### 0. Pilar 2 Motor — Primera corrida real en producción — ALTA (2026-04-29)
+
+**Contexto:** Motor + executor + monitor-v2.cjs validados en testnet (circuit completo funcional).
+Capital disponible bajo por el momento → arrancar con $50–$100 por trade, leverage 5–7x.
+
+**Checklist antes de la primera sesión real:**
+
+- [ ] Verificar que `sym_funding` y `sym_oi_delta_1h` devuelven datos para el símbolo elegido
+      (en testnet con AVAX vinieron `null` — confirmar con SOLUSDT en producción antes de entrar)
+- [ ] Correr una sesión de **solo observación** primero: motor activo, detector corriendo, pero
+      sin ENTRAR automático — validar que las señales que llegan son las que aprobaríamos manualmente
+- [ ] Verificar que el tramo monitor-v2.cjs → alerta → motor → chat de Claude funciona end-to-end
+      con una señal real (no se probó ese tramo con posición real abierta)
+- [ ] Primera operación real: capital $50–$100, símbolo SOLUSDT (modelo calibrado sobre SOL),
+      dirección BOTH, leverage 5–7x
+
+**Comandos de arranque (copy-paste):**
+```bash
+# Terminal A — Motor (producción)
+cd "d:\PROGRAMACION\binance bot\binance-mcp" && node scripts/motor/dist/main 2>&1 | tee scripts/motor/motor.log
+
+# Terminal B — Detector
+cd "d:\PROGRAMACION\binance bot\binance-mcp" && node scripts/monitor/detector-v2.cjs --symbol=SOLUSDT
+```
+
+**En chat Claude Code:**
+```
+/loop Chequeá http://localhost:7331/signal/pending via curl. Si la respuesta contiene "signal" reportá el contenido completo y decí "SEÑAL DETECTADA" en negrita. Si no hay señal, decí "[TICK] sin señal — HH:MM" y volvé en 5 minutos.
+```
+
+---
+
+### 0b. Pilar 2 — Modelo scoring mid-cap + reversal LONG — ALTA (2026-04-27)
 
 **Script base:** `scripts/backtesting/pilar2-direccional/experiments/pilar2-midcap-scoring-bb-2026-04.cjs`
 
