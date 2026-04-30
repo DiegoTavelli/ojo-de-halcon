@@ -200,8 +200,13 @@ async function tick() {
   try { pos = await getPosition(CFG.symbol); } catch {}
 
   if (!pos || Math.abs(pos.qty) < 0.001) {
-    process.stdout.write(`[INFO:POSITION_CLOSED] ${now} — Posición cerrada por Binance. PnL≈${pos?.pnl?.toFixed(2) ?? 'N/A'}\n`);
-    process.exit(0);
+    const finalPnl = pos?.pnl ?? 0;
+    const closedBy = pos ? 'Binance (TP/SL)' : 'cierre manual';
+    process.stdout.write(`[INFO:POSITION_CLOSED] ${now} — Posición cerrada. PnL≈${finalPnl.toFixed(2)} via ${closedBy}\n`);
+    postAlertToMotor('POSITION_CLOSED', `Posición cerrada via ${closedBy}`, { price: pos?.entryPrice ?? 0, pnl: finalPnl });
+    // Pequeña pausa para que el POST llegue antes de salir
+    setTimeout(() => process.exit(0), 1500);
+    return;
   }
 
   // 2. Datos de mercado actuales (50 velas 15m para RSI + 30 velas 1h para CHoCH)

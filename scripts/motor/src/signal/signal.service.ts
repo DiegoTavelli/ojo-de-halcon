@@ -2,6 +2,8 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { FetcherService } from '../fetcher/fetcher.service';
 import { SessionService } from '../session/session.service';
 import { ExecutorService } from '../executor/executor.service';
+import { TradesService } from '../trades/trades.service';
+import { NotifyService } from '../notify/notify.service';
 import {
   SignalEvent,
   FetchResponse,
@@ -25,12 +27,13 @@ export class SignalService {
     private readonly fetcher: FetcherService,
     private readonly session: SessionService,
     private readonly executor: ExecutorService,
+    private readonly trades: TradesService,
+    private readonly notify: NotifyService,
   ) {}
 
   async registerSignal(signal: SignalEvent): Promise<SignalEvent> {
     const config = this.session.getConfig();
 
-    // Auto-fetch keys definidas en session config
     if (config && config.auto_fetch.length > 0) {
       this.logger.log(
         `Auto-fetching ${config.auto_fetch.length} keys para ${signal.id}`,
@@ -43,9 +46,16 @@ export class SignalService {
 
     this.pending = { signal, createdAt: Date.now() };
 
-    // Stdout: Claude Code Monitor lo intercepta
     process.stdout.write(
       `[ALERT:SIGNAL] ${signal.id} — ${signal.direction} score=${signal.snapshot.score} — GET /signal/pending\n`,
+    );
+
+    await this.notify.send(
+      `📡 <b>SEÑAL DETECTADA</b>\n` +
+        `${signal.direction} ${signal.symbol} score=${signal.snapshot.score}\n` +
+        `RSI=${signal.snapshot.rsi_15m} pump=${signal.snapshot.pump_24h}% vol=${signal.snapshot.vol_ratio}x\n` +
+        `BTC 4h=${signal.snapshot.btc_bias_4h} SMC=${signal.snapshot.smc_bias_1h}\n` +
+        `→ Evaluando con Claude...`,
     );
 
     return signal;
@@ -91,26 +101,74 @@ export class SignalService {
       decision: decision.decision,
       confidence: decision.confidence,
       reasoning: decision.reasoning,
+      status: 'CLOSED',
+      snapshot_at_entry: {
+        price: signal.snapshot.price,
+        rsi_15m: signal.snapshot.rsi_15m,
+        pump_24h: signal.snapshot.pump_24h,
+        vol_ratio: signal.snapshot.vol_ratio,
+        smc_bias_1h: signal.snapshot.smc_bias_1h,
+        btc_bias_4h: signal.snapshot.btc_bias_4h,
+        choch: signal.snapshot.choch,
+        score: signal.snapshot.score,
+        ...signal.auto_fetched,
+      },
     };
 
     if (decision.decision === 'ENTRAR' && decision.execute) {
-      this.logger.log(`ENTRAR ${signal.direction} ${signal.symbol} — ejecutando orden`);
+      this.logger.log(
+        `ENTRAR ${signal.direction} ${signal.symbol} — ejecutando orden`,
+      );
       process.stdout.write(
         `[INFO:EXECUTING] ${id} — ${signal.direction} ${signal.symbol} capital=${decision.execute.capital} lev=${decision.execute.leverage}x\n`,
       );
       try {
-        const result = await this.executor.execute(signal.symbol, decision.execute);
-        record.entry_price = result.fill.price;
+        const result = await this.executor.execute(
+          signal.symbol,
+          decision.execute,
+        );
+
+        const entryPrice = result.fill.price;
+        const maxTimeH = decision.execute.max_time_h ?? 24;
+        const maxTimeAt = Date.now() + maxTimeH * 3_600_000;
+
+        record.status = 'OPEN';
+        record.entry_price = entryPrice;
+        record.qty = result.fill.qty;
         record.sl_pct = decision.execute.sl_pct;
         record.tp_pct = decision.execute.tp_pct;
+        record.sl_algo_id = result.slAlgoId;
+        record.tp_algo_id = result.tpAlgoId;
+        record.max_time_at = maxTimeAt;
         record.executed_at = Date.now();
+        if (record.snapshot_at_entry) {
+          record.snapshot_at_entry.leverage = decision.execute.leverage;
+        }
+
         process.stdout.write(
-          `[INFO:FILLED] ${id} — entry=${result.fill.price} SL=${result.slPrice} TP=${result.tpPrice} sl_algo=${result.slAlgoId} tp_algo=${result.tpAlgoId}\n`,
+          `[INFO:FILLED] ${id} — entry=${entryPrice} SL=${result.slPrice} TP=${result.tpPrice} maxTime=${maxTimeH}h sl_algo=${result.slAlgoId} tp_algo=${result.tpAlgoId}\n`,
         );
-        this.executor.launchMonitor(id, signal.symbol, decision.execute, result);
+
+        await this.notify.send(
+          `✅ <b>ORDEN EJECUTADA</b>\n` +
+            `${signal.direction} ${signal.symbol}\n` +
+            `Entry: $${entryPrice} | Qty: ${result.fill.qty}\n` +
+            `SL: $${result.slPrice} | TP: $${result.tpPrice}\n` +
+            `MAX_TIME: ${maxTimeH}h | Capital: $${decision.execute.capital} × ${decision.execute.leverage}x`,
+        );
+
+        this.executor.launchMonitor(
+          id,
+          signal.symbol,
+          decision.execute,
+          result,
+        );
       } catch (e) {
         this.logger.error(`Error ejecutando orden: ${e}`);
         process.stdout.write(`[ERROR:EXECUTION] ${id} — ${e}\n`);
+        await this.notify.send(
+          `❌ <b>ERROR EN EJECUCIÓN</b>\n${signal.direction} ${signal.symbol}\n${e}`,
+        );
       }
     } else {
       process.stdout.write(
@@ -118,6 +176,7 @@ export class SignalService {
       );
     }
 
+    this.trades.add(record);
     this.pending = null;
     return record;
   }

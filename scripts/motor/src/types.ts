@@ -56,6 +56,7 @@ export interface ExecuteParams {
   leverage: number;
   sl_pct: number;
   tp_pct: number;
+  max_time_h?: number;
   monitor_params: {
     ob_high: number | null;
     ob_low: number | null;
@@ -95,11 +96,25 @@ export interface TradeRecord {
   decision: DecisionValue;
   confidence: Confidence | undefined;
   reasoning: string;
+  status: 'OPEN' | 'CLOSED';
   entry_price?: number;
+  qty?: number;
   sl_pct?: number;
   tp_pct?: number;
+  max_time_at?: number;
   executed_at?: number;
   closed_at?: number;
+  exit_price?: number;
   pnl?: number;
   exit_reason?: string;
+  sl_algo_id?: number;
+  tp_algo_id?: number;
+  snapshot_at_entry?: Record<string, unknown>;
+  invalidation?: {
+    type: string;
+    detail: string;
+    price: number;
+    pnl: number;
+    ts: number;
+  };
 }

@@ -59,7 +59,49 @@ Luego `F5` en el browser — datos actualizados.
 
 ---
 
-## Detector en vivo
+## Levantar el sistema completo (Motor + Detector)
+
+El sistema usa **PM2** para manejar ambos procesos juntos — se reinician solos si se caen.
+
+### Primera vez
+
+```powershell
+npm install -g pm2
+```
+
+### Arrancar todo
+
+```powershell
+pm2 start ecosystem.config.cjs
+```
+
+Levanta motor (puerto 7331) y detector (SOLUSDT, cada 5min) en background. Podés cerrar la terminal — los procesos siguen vivos.
+
+### Ver logs en vivo
+
+```powershell
+pm2 logs --lines 5
+```
+
+Muestra ambos procesos (motor + detector) en stream vivo. El `--lines 5` reduce el historial inicial y queda esperando nuevas líneas. `Ctrl+C` sale sin matar los procesos.
+
+### Comandos útiles
+
+```powershell
+pm2 status          # estado de ambos procesos
+pm2 restart all     # reiniciar (ej: después de npm run build en el motor)
+pm2 stop all        # parar todo
+pm2 logs motor      # últimas líneas del motor
+pm2 logs detector   # últimas líneas del detector
+```
+
+### Cambiar símbolo del detector
+
+Editar `ecosystem.config.cjs` → campo `args` del detector → `pm2 restart detector`.
+
+---
+
+## Detector en vivo (sin PM2)
 
 ```bash
 node scripts/monitor/detector-v2.cjs --symbol=SOLUSDT              # continuo (cada 5min)

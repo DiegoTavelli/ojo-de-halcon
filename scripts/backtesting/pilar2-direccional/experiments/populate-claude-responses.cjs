@@ -99,6 +99,16 @@ function analyze(s) {
     if (mechaClean)   score += 2;
     else if (mechaTrap) score -= 2;
 
+    // BTC 4h — contexto macro para SHORT (peso +1, informativo)
+    // BEARISH: macro acompaña → suma un punto extra de confluencia
+    // BULLISH/null: neutral — counter-trend SHORT puede funcionar con BB+SMC sólido
+    const btc4hBearish = s.btc4h === 'BEARISH';
+    const btcLabel4h = s.btc4h
+      ? `BTC 4h=${s.btc4h} (${btc4hBearish ? 'macro bajista ✓' : 'macro alcista — counter-trend ~'})`
+      : 'BTC 4h=sin dato (neutro)';
+    checks.push({ label: btcLabel4h, ok: btc4hBearish });
+    if (btc4hBearish) score += 1;
+
     if (s.hour !== null) {
       const asianSession = s.hour < 6;
       checks.push({ label: `Hora ${s.hour}h UTC (${asianSession ? 'asiática ✓' : '06-18h ~'})`, ok: asianSession });
@@ -166,7 +176,7 @@ function analyze(s) {
   }
 
   // ── Decisión ─────────────────────────────────────────────────────────────────
-  const maxScore = s.direction === 'SHORT' ? 15 : 14;
+  const maxScore = s.direction === 'SHORT' ? 16 : 14;
   const pct = score / maxScore;
 
   let decision, conviction;

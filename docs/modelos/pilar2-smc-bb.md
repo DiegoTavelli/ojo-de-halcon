@@ -152,6 +152,7 @@ Luego actualizar el fetch en el frontend (`loadData('ADAUSDT')`) o agregar selec
 |---|---|---|
 | BB touch SHORT | requerido | +2 |
 | Estructura 1h BEARISH | requerido | +2 |
+| **BTC 4h macro BEARISH** | **bonus macro** | **+1** |
 | CHoCH BEARISH reciente | confirmación | +1 |
 | RSI 15m ≥ 65 | sobrecomprado real | +1 a +2 |
 | Pump 24h ≥ 5% | pump real para fadear | +1 a +2 |
@@ -160,9 +161,13 @@ Luego actualizar el fetch en el frontend (`loadData('ADAUSDT')`) o agregar selec
 | Estructura 1h BULLISH | conflicto | -3 |
 | CHoCH BULLISH reciente | conflicto | -2 |
 
+**maxScore SHORT: 16** | **maxScore LONG: 14**
+
 Score ≥ 60% del máximo → ENTRAR ALTA | ≥ 40% → ENTRAR MEDIA | ≥ 20% → ESPERAR | < 20% → SKIP
 
 > Los umbrales 60/40/20 están calibrados deliberadamente. Scores en rango 40-44% (ej. 6/15) capturan edge real en el backtest — no son borderline débiles, son señales válidas con convicción media. Validado en dataset de 1,494 trades: subir los umbrales a 65/45/25 reduce el PnL de +$13,664 a +$7,003.
+
+> **BTC 4h en SHORT:** a diferencia de LONG (donde BTC 4h es discriminador duro con +3/-4), para SHORT es un bonus suave de +1. La razón: los mejores shorts aparecen en pullbacks locales dentro de downtrends, pero también en reversiones de tendencia alcista — vetarlos con macro bajista elimina el edge real. El bonus favorece shorts alineados con BTC sin bloquear los counter-trend que son igualmente rentables.
 
 ### LONG
 
@@ -330,6 +335,45 @@ node pilar2-smc-bb-2026-04.cjs \
 
 > Registro de modificaciones desde la versión validada inicial (abr 2026).
 > Cada entrada incluye fecha, qué cambió, por qué y si fue validado en backtest.
+
+### v2026-04-30 — BTC 4h como factor SHORT
+
+**Contexto:** el modelo SHORT no tenía ningún input de BTC macro. Los shorts counter-trend en uptrend a veces pasaban con score alto y fallaban. Los shorts en downtrend real no tenían ventaja adicional sobre los counter-trend.
+
+**Experimentos realizados (tres iteraciones):**
+
+| Versión | Cambio | Trades aprobados | WR SHORT | PnL total |
+|---|---|---|---|---|
+| Baseline | sin BTC 4h | 110 aprobados | ~50% | +$693 (estimado) |
+| Iter 1 | -2 si BTC 4h BULLISH para SHORT | 99 aprobados | — | **+$522** ❌ peor |
+| Iter 2 | +2 si BEARISH, maxScore 17 | — | — | **+$626** ❌ peor |
+| **Iter 3 (final)** | **+1 si BEARISH, maxScore 16** | **99 aprobados** | **60% SHORT** | **+$698** ✅ mejor |
+
+**Diagnóstico de iter 1:** penalizar BTC BULLISH eliminaba counter-trend SHORT válidos. Muchos setups rentables son reversiones en pullbacks de uptrend — el BTC macro no invalida la señal local SHORT.
+
+**Diagnóstico de iter 2:** maxScore 17 subía el umbral absoluto para señales sin BTC dato, reducienddo el set de entradas útiles.
+
+**Iter 3 — resultados finales (SOLUSDT, 365d, $100 capital, 5x leverage):**
+
+| Métrica | SHORT | LONG | Total |
+|---|---|---|---|
+| Trades aprobados | 47 | 52 | 99 |
+| Win rate | **60%** (21 TP / 14 SL) | 48% | 52.7% |
+| PnL | +$482 | +$216 | **+$698** |
+
+vs modelo base (sin BTC SHORT): +$693 total (referencia).
+
+**Conclusión validada:** el BTC 4h como +1 bonus suave para SHORT es la implementación correcta. Mejora el WR SHORT de ~50% a 60% sin sacrificar counter-trend válidos. No penalizar BTC BULLISH — el edge en SHORT viene de estructura local, no de macro alineado.
+
+**Implementación en `populate-claude-responses.cjs`:**
+```javascript
+const btc4hBearish = s.btc4h === 'BEARISH';
+checks.push({ label: `BTC 4h=${s.btc4h || 'sin dato'} (${btc4hBearish ? 'macro bajista ✓' : 'macro alcista — counter-trend ~'})`, ok: btc4hBearish });
+if (btc4hBearish) score += 1;
+// maxScore SHORT: 16 | maxScore LONG: 14
+```
+
+---
 
 ### v2026-04-28 — Análisis de trade #1382 + calibración validada
 

@@ -6,9 +6,10 @@ import { FetcherModule } from './fetcher/fetcher.module';
 import { TradesModule } from './trades/trades.module';
 import { ExecutorModule } from './executor/executor.module';
 import { MonitorModule } from './monitor/monitor.module';
+import { NotifyModule } from './notify/notify.module';
 
 @Module({
-  imports: [SessionModule, SignalModule, FetcherModule, TradesModule, ExecutorModule, MonitorModule],
+  imports: [SessionModule, SignalModule, FetcherModule, TradesModule, ExecutorModule, MonitorModule, NotifyModule],
   controllers: [AppController],
 })
 export class AppModule {}

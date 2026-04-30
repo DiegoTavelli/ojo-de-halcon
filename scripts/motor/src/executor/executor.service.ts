@@ -7,7 +7,10 @@ import { spawn } from 'child_process';
 import type { ExecuteParams } from '../types';
 
 // Carga primero .env base, luego el específico del entorno si existe
-for (const file of ['../../../../build/.env', `../../../../build/.env.${process.env.BINANCE_ENV || 'production'}`]) {
+for (const file of [
+  '../../../../build/.env',
+  `../../../../build/.env.${process.env.BINANCE_ENV || 'production'}`,
+]) {
   const p = path.resolve(__dirname, file);
   if (fs.existsSync(p)) {
     const lines = fs.readFileSync(p, 'utf-8').split('\n');
@@ -18,9 +21,10 @@ for (const file of ['../../../../build/.env', `../../../../build/.env.${process.
   }
 }
 
-const BASE_FAPI = process.env.BINANCE_ENV === 'testnet'
-  ? 'https://testnet.binancefuture.com'
-  : 'https://fapi.binance.com';
+const BASE_FAPI =
+  process.env.BINANCE_ENV === 'testnet'
+    ? 'https://testnet.binancefuture.com'
+    : 'https://fapi.binance.com';
 
 export interface FillResult {
   orderId: number;
@@ -55,7 +59,10 @@ export class ExecutorService {
     );
   }
 
-  private post<T>(endpoint: string, params: Record<string, string | number>): Promise<T> {
+  private post<T>(
+    endpoint: string,
+    params: Record<string, string | number>,
+  ): Promise<T> {
     const apiKey = process.env.BINANCE_API_KEY ?? '';
     const body = this.sign({ ...params, timestamp: Date.now() });
 
@@ -77,7 +84,9 @@ export class ExecutorService {
             try {
               const parsed = JSON.parse(data);
               if (parsed.code && parsed.code < 0) {
-                reject(new Error(`Binance error ${parsed.code}: ${parsed.msg}`));
+                reject(
+                  new Error(`Binance error ${parsed.code}: ${parsed.msg}`),
+                );
               } else {
                 resolve(parsed);
               }
@@ -92,14 +101,20 @@ export class ExecutorService {
     });
   }
 
-  async execute(symbol: string, params: ExecuteParams): Promise<ExecutionResult> {
+  async execute(
+    symbol: string,
+    params: ExecuteParams,
+  ): Promise<ExecutionResult> {
     const { side, capital, leverage, sl_pct, tp_pct } = params;
 
     // 1. Establecer leverage e isolated margin
     await this.post('/fapi/v1/leverage', { symbol, leverage }).catch(() => {
       // Ignora error si hay posición abierta (no se puede cambiar leverage)
     });
-    await this.post('/fapi/v1/marginType', { symbol, marginType: 'ISOLATED' }).catch(() => {
+    await this.post('/fapi/v1/marginType', {
+      symbol,
+      marginType: 'ISOLATED',
+    }).catch(() => {
       // Ignora error si ya está en ISOLATED
     });
 
@@ -109,32 +124,44 @@ export class ExecutorService {
       this.getStepSize(symbol),
     ]);
     const rawQty = (capital * leverage) / priceRaw;
-    const qty = parseFloat((Math.floor(rawQty / stepSize) * stepSize).toFixed(8).replace(/\.?0+$/, ''));
+    const qty = parseFloat(
+      (Math.floor(rawQty / stepSize) * stepSize)
+        .toFixed(8)
+        .replace(/\.?0+$/, ''),
+    );
 
     // 3. Orden MARKET — Hedge Mode en producción, One-way en testnet
     const isTestnet = process.env.BINANCE_ENV === 'testnet';
     const orderSide = side === 'SHORT' ? 'SELL' : 'BUY';
 
     const orderParams: Record<string, string | number> = {
-      symbol, side: orderSide, type: 'MARKET', quantity: qty,
+      symbol,
+      side: orderSide,
+      type: 'MARKET',
+      quantity: qty,
     };
-    if (!isTestnet) orderParams.positionSide = side === 'SHORT' ? 'SHORT' : 'LONG';
+    if (!isTestnet)
+      orderParams.positionSide = side === 'SHORT' ? 'SHORT' : 'LONG';
 
     const fill = await this.post<FillResult>('/fapi/v1/order', orderParams);
 
     const entryPrice = (fill as any).avgPrice
       ? parseFloat((fill as any).avgPrice)
-      : (parseFloat(fill.price as unknown as string) || priceRaw);
-    this.logger.log(`MARKET fill: ${symbol} ${side} qty=${qty} price=${entryPrice}`);
+      : parseFloat(fill.price as unknown as string) || priceRaw;
+    this.logger.log(
+      `MARKET fill: ${symbol} ${side} qty=${qty} price=${entryPrice}`,
+    );
 
     // 4. Calcular SL y TP
-    const slPrice = side === 'SHORT'
-      ? parseFloat((entryPrice * (1 + sl_pct / 100)).toFixed(4))
-      : parseFloat((entryPrice * (1 - sl_pct / 100)).toFixed(4));
+    const slPrice =
+      side === 'SHORT'
+        ? parseFloat((entryPrice * (1 + sl_pct / 100)).toFixed(4))
+        : parseFloat((entryPrice * (1 - sl_pct / 100)).toFixed(4));
 
-    const tpPrice = side === 'SHORT'
-      ? parseFloat((entryPrice * (1 - tp_pct / 100)).toFixed(4))
-      : parseFloat((entryPrice * (1 + tp_pct / 100)).toFixed(4));
+    const tpPrice =
+      side === 'SHORT'
+        ? parseFloat((entryPrice * (1 - tp_pct / 100)).toFixed(4))
+        : parseFloat((entryPrice * (1 + tp_pct / 100)).toFixed(4));
 
     // 5 & 6. SL + TP — Algo Order en producción, órdenes estándar en testnet
     let slAlgoId = 0;
@@ -144,29 +171,54 @@ export class ExecutorService {
     if (isTestnet) {
       // Testnet no soporta STOP_MARKET/TAKE_PROFIT_MARKET — se colocan manualmente
       // SL/TP se omiten en testnet; en producción usa AlgoOrder API
-      this.logger.warn(`TESTNET: SL/TP no disponibles — colocar manualmente @ SL=${slPrice} TP=${tpPrice}`);
+      this.logger.warn(
+        `TESTNET: SL/TP no disponibles — colocar manualmente @ SL=${slPrice} TP=${tpPrice}`,
+      );
     } else {
       const slBase: Record<string, string | number> = {
-        symbol, side: closeSide, positionSide: side === 'SHORT' ? 'SHORT' : 'LONG',
-        quantity: qty, stopPrice: slPrice, triggerType: 'MARK_PRICE', closePosition: 'true',
+        symbol,
+        side: closeSide,
+        positionSide: side === 'SHORT' ? 'SHORT' : 'LONG',
+        quantity: qty,
+        stopPrice: slPrice,
+        triggerType: 'MARK_PRICE',
+        closePosition: 'true',
       };
       const tpBase: Record<string, string | number> = {
-        symbol, side: closeSide, positionSide: side === 'SHORT' ? 'SHORT' : 'LONG',
-        quantity: qty, stopPrice: tpPrice, triggerType: 'MARK_PRICE', closePosition: 'true',
+        symbol,
+        side: closeSide,
+        positionSide: side === 'SHORT' ? 'SHORT' : 'LONG',
+        quantity: qty,
+        stopPrice: tpPrice,
+        triggerType: 'MARK_PRICE',
+        closePosition: 'true',
       };
-      const slOrder = await this.post<{ algoId: number }>('/fapi/v1/algo/futures/newOrderStopLoss', slBase);
-      const tpOrder = await this.post<{ algoId: number }>('/fapi/v1/algo/futures/newOrderTakeProfit', tpBase);
+      const slOrder = await this.post<{ algoId: number }>(
+        '/fapi/v1/algo/futures/newOrderStopLoss',
+        slBase,
+      );
+      const tpOrder = await this.post<{ algoId: number }>(
+        '/fapi/v1/algo/futures/newOrderTakeProfit',
+        tpBase,
+      );
       slAlgoId = slOrder.algoId;
       tpAlgoId = tpOrder.algoId;
     }
 
-    this.logger.log(`SL id=${slAlgoId} @ ${slPrice} | TP id=${tpAlgoId} @ ${tpPrice}`);
+    this.logger.log(
+      `SL id=${slAlgoId} @ ${slPrice} | TP id=${tpAlgoId} @ ${tpPrice}`,
+    );
 
     return { fill, slAlgoId, tpAlgoId, slPrice, tpPrice };
   }
 
   private async getStepSize(symbol: string): Promise<number> {
-    const data = await new Promise<{ symbols: { symbol: string; filters: { filterType: string; stepSize: string }[] }[] }>((resolve, reject) => {
+    const data = await new Promise<{
+      symbols: {
+        symbol: string;
+        filters: { filterType: string; stepSize: string }[];
+      }[];
+    }>((resolve, reject) => {
       https
         .get(`${BASE_FAPI}/fapi/v1/exchangeInfo`, (res) => {
           let d = '';
@@ -193,12 +245,53 @@ export class ExecutorService {
     return parseFloat(data.price);
   }
 
-  launchMonitor(signalId: string, symbol: string, params: ExecuteParams, result: ExecutionResult): void {
+  async cancelAlgoOrder(symbol: string, algoId: number): Promise<void> {
+    if (!algoId) return;
+    await this.post<{ algoId: number }>('/fapi/v1/algo/futures/order', {
+      symbol,
+      algoId,
+    }).catch((e: Error) => {
+      this.logger.warn(`cancelAlgoOrder ${algoId}: ${e.message}`);
+    });
+  }
+
+  async closeMarket(
+    symbol: string,
+    side: 'SHORT' | 'LONG',
+    qty: number,
+  ): Promise<number> {
+    const isTestnet = process.env.BINANCE_ENV === 'testnet';
+    const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
+    const params: Record<string, string | number> = {
+      symbol,
+      side: closeSide,
+      type: 'MARKET',
+      quantity: qty,
+      reduceOnly: 'true',
+    };
+    if (!isTestnet) params.positionSide = side === 'SHORT' ? 'SHORT' : 'LONG';
+    const fill = await this.post<FillResult>('/fapi/v1/order', params);
+    return (fill as any).avgPrice
+      ? parseFloat((fill as any).avgPrice)
+      : parseFloat(fill.price as unknown as string);
+  }
+
+  launchMonitor(
+    signalId: string,
+    symbol: string,
+    params: ExecuteParams,
+    result: ExecutionResult,
+  ): void {
     const { side, monitor_params } = params;
-    const monitorPath = path.resolve(__dirname, '../../../../scripts/monitor/monitor-v2.cjs');
+    const monitorPath = path.resolve(
+      __dirname,
+      '../../../../scripts/monitor/monitor-v2.cjs',
+    );
 
     if (!fs.existsSync(monitorPath)) {
-      this.logger.warn('monitor-v2.cjs no encontrado — seguimiento manual requerido');
+      this.logger.warn(
+        'monitor-v2.cjs no encontrado — seguimiento manual requerido',
+      );
       return;
     }
 
