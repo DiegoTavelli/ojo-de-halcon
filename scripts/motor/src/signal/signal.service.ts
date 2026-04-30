@@ -10,6 +10,14 @@ import {
   DecisionEvent,
   TradeRecord,
 } from '../types';
+import * as fs from 'fs';
+import * as path from 'path';
+
+const SIGNAL_LOG = path.resolve(
+  __dirname,
+  '../../../../scripts/motor/data/signal.log',
+);
+fs.mkdirSync(path.dirname(SIGNAL_LOG), { recursive: true });
 
 export interface PendingSignal {
   signal: SignalEvent;
@@ -45,6 +53,18 @@ export class SignalService {
     }
 
     this.pending = { signal, createdAt: Date.now() };
+
+    const minScore =
+      signal.direction === 'SHORT'
+        ? (config?.short_min_score ?? 8)
+        : (config?.long_min_score ?? 10);
+
+    if (signal.snapshot.score >= minScore) {
+      fs.appendFileSync(
+        SIGNAL_LOG,
+        `${signal.id} ${signal.direction} score=${signal.snapshot.score} ts=${Date.now()}\n`,
+      );
+    }
 
     process.stdout.write(
       `[ALERT:SIGNAL] ${signal.id} — ${signal.direction} score=${signal.snapshot.score} — GET /signal/pending\n`,

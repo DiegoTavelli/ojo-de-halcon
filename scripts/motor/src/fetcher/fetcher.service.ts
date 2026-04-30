@@ -120,7 +120,7 @@ export class FetcherService {
       const data = await this.get<{
         data: { market_cap_percentage: { btc: number } };
       }>('https://api.coingecko.com/api/v3/global');
-      return data.data.market_cap_percentage.btc;
+      return data.data?.market_cap_percentage?.btc ?? -1;
     } catch {
       this.logger.warn('btc_dominance: CoinGecko no disponible');
       return -1;

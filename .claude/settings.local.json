@@ -27,7 +27,8 @@
       "mcp__binance__BinanceCustomDiagnostic",
       "mcp__binance__BinanceCustomTotalEstimatedValue",
       "mcp__binance__BinanceTickerPrice",
-      "mcp__binance__BinanceTicker24hr"
+      "mcp__binance__BinanceTicker24hr",
+      "Bash(npm run *)"
     ]
   }
 }
