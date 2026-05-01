@@ -211,6 +211,12 @@ Activar con: `"Activá Ojo de Halcón en [SÍMBOLO] — estrategia [A/LONG] — 
 Script genérico: `scripts/monitor/monitor.cjs` | Instancias por operación: `scripts/monitor/runs/YYYY-MM-DD-SYMBOL-DIR/`
 → Flujo completo, parámetros y aprendizajes: `docs/estrategias/ojo-de-halcon.md`
 
+**Monitor de errores críticos (motor integrado):**
+El motor NestJS emite `ALERT:TRADE_ERROR: ...` por stdout ante fallos de MARKET/SL/TP/closeMarket.
+Para operar overnight: configurar un Claude Code Monitor sobre el proceso `motor` de PM2 con patrón `ALERT:TRADE_ERROR`.
+Sin scripts extra — el watcher `fs.watch` vive dentro del motor, 0% CPU en reposo.
+→ Protocolo completo + pasos exactos: `docs/estrategias/ojo-de-halcon.md` → sección "Monitor de errores críticos"
+
 ### 🐦 Colibrí — Scalping autónomo en lateralización
 
 Múltiples trades pequeños en pares laterales. Alta frecuencia, capital limitado, salida rápida vía Trailing Stop.

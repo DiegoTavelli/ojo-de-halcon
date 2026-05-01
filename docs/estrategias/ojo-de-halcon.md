@@ -311,6 +311,68 @@ escuchando los ALERT:* que el detector emite. El flujo desde ahí es el descrito
 
 ---
 
+## Monitor de errores críticos del Motor
+
+El motor NestJS (`scripts/motor/`) corre 24/7 via PM2 (nombre: `motor`).
+Desde **mayo 2026** tiene integrado un sistema de alerta ante fallos críticos de ejecución.
+
+### Qué cubre
+
+Cuando falla cualquiera de estos puntos, el motor escribe en `scripts/motor/data/trade-error.log` **y** emite por stdout la línea `ALERT:TRADE_ERROR: ...`:
+
+| Contexto | Cuándo se dispara |
+|---|---|
+| `MARKET_ENTRY` | Fallo al colocar la orden de entrada |
+| `SL_ALGO` | Fallo al colocar el Stop Loss via AlgoOrder |
+| `TP_ALGO` | Fallo al colocar el Take Profit via AlgoOrder |
+| `CLOSE_MARKET` | Fallo al cerrar posición por MAX_TIME |
+| `CANCEL_ALGO` | Fallo al cancelar una orden algo |
+| `MAX_TIME_CLOSE` | Excepción en el cierre automático por tiempo |
+
+### Formato del log
+
+```
+[2026-05-01T03:12:44.521Z] [MARKET_ENTRY ADAUSDT SHORT] ERROR: Binance error -1001: ...
+[2026-05-01T03:13:02.100Z] [SL_ALGO ADAUSDT SHORT] ERROR: Binance error -2019: ...
+```
+
+### Cómo funciona (sin scripts extra)
+
+El motor tiene un `fs.watch` nativo sobre `trade-error.log` — usa eventos del OS, 0% CPU cuando no hay errores. Cuando detecta un cambio en el archivo, lee la última línea y la emite por stdout:
+
+```
+ALERT:TRADE_ERROR: [2026-05-01T03:12:44Z] [MARKET_ENTRY ADAUSDT SHORT] ERROR: Binance error -1001: ...
+```
+
+**No hay ningún proceso extra.** El watcher vive dentro del motor.
+
+### Cómo activar el Monitor de Claude Code sobre errores
+
+En la sesión donde se active Ojo de Halcón V2 para operar overnight, configurar un segundo Claude Code Monitor apuntando al stdout del proceso `motor` de PM2, con patrón `ALERT:TRADE_ERROR`.
+
+**Pasos exactos:**
+
+1. Confirmar que el motor está online: `pm2 status` → `motor` debe estar `online`
+2. En Claude Code: crear Monitor sobre el proceso `motor` con patrón `ALERT:TRADE_ERROR`
+   - El stdout del motor en PM2 está en el log: `pm2 logs motor --raw`
+   - El Monitor Tool de Claude Code escucha ese stdout directamente
+3. Si llega `ALERT:TRADE_ERROR` → Claude se despierta con el contexto del error, evalúa si requiere intervención manual y notifica
+
+**Lo que Claude hace al despertar:**
+- Lee el mensaje de error completo
+- Evalúa si la posición quedó sin SL/TP (riesgo real) o si fue un error transitorio
+- Reporta qué pasó y qué acción tomar (intervención manual / recolocar orden / cerrar posición)
+- El usuario recibe el reporte cuando retome la sesión
+
+### Verificar que el watcher arrancó
+
+Al hacer `pm2 logs motor --lines 20` después de un restart, debe aparecer:
+```
+[ExecutorService] Watcher trade-error.log activo
+```
+
+---
+
 ## Activación
 
 Para activar Ojo de Halcón en una sesión:
