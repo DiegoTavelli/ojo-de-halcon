@@ -166,6 +166,10 @@ export class TradesService implements OnModuleInit, OnModuleDestroy {
         );
       } catch (e) {
         this.logger.error(`Error cerrando MAX_TIME ${trade.signal_id}: ${e}`);
+        this.executor.logTradeError(
+          `MAX_TIME_CLOSE ${trade.symbol} ${trade.direction} ${trade.signal_id}`,
+          String(e),
+        );
         await this.notify.send(
           `❌ <b>MAX_TIME — Error al cerrar</b>\n` +
             `${trade.direction} ${trade.symbol} — cerrá manualmente\n${e}`,

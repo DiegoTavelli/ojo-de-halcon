@@ -137,7 +137,61 @@ Capital reasignado a XRP y SOL por rendimiento inferior.
 
 ## En seguimiento — Oportunidades activas (Pilar 2)
 
-| Par | Tipo | Detectado | Precio entrada est. | Estructura | Estado | Notas |
+### 🎯 SETUP EN ESPERA — SOLUSDT LONG (2026-04-30)
+
+**Estado:** ⏳ Esperando pullback al nivel de entrada. NO ACTIVO todavía.
+
+```
+Contexto snapshot (30/04 ~22:30 ARG):
+  Precio actual: $83.61
+  RSI 1h: 66.8  |  RSI 15m: 68.7  (elevado — NO entrar aquí)
+  Funding: +0.007% (neutro)
+  Velas 4h últimas 5: compresión en $82.97–$83.62 (0.78% de rango) → breakout inminente
+  BTC contexto: lateral-alcista, monthly +12% → sesgo largo favorable
+  SOL en Pilar 1: 36.2% del rango $68–$110 → zona media-baja, soporte del grid
+
+ACTIVACIÓN — Entrar LONG SOLO si se cumplen los 3:
+  □ 1. Precio baja a zona $82.90–$83.10
+  □ 2. RSI 15m cae a zona 55–62 (enfriamiento confirmado desde 68.7 actual)
+  □ 3. Cierra una vela 15m con cuerpo alcista desde esa zona (rebote confirmado)
+  → Si BTC 4h muestra vela bajista fuerte en ese momento: SKIP
+
+ESTRUCTURA DE LA OPERACIÓN:
+  Estrategia:     Ojo de Halcón LONG — OB soporte en compresión 4h
+  Entry:          ~$83.05 (zona $82.90–$83.10)
+  SL:             $82.15  (-1.07% desde entrada — debajo del mínimo del día $82.10)
+  TP:             $85.50  (+2.95% — resistencia del breakout de la compresión)
+  R:R:            2.75:1 ✅
+  Score estimado: ~10 (OB confirmado + RSI enfriado + BTC neutro + no contra-tendencia)
+
+SIZING (capital disponible hoy: $100, Opción A — trade único):
+  Margen:         $100  (todo el capital de la sesión)
+  Leverage:       7x
+  Notional:       $700
+  Riesgo real:    $700 × 1.07% = $7.49  (7.5% del capital de sesión)
+  Ganancia si TP: $700 × 2.95% = +$20.65
+  Qty aprox:      $700 / $83.05 ≈ 8.43 SOL
+
+  ⚠️ Si hay una segunda oportunidad en el día → reducir a $55 margen (Opción B)
+     y reservar $45 para el segundo trade
+
+POST-ENTRADA (lanzar monitor-v2.cjs):
+  --symbol=SOLUSDT --side=LONG
+  --entry=83.05 --sl=82.15 --tp=85.50
+  --capital=100 --leverage=7
+  --ob-high=83.10 --ob-low=82.90
+  --choch=82.90 --rsi-entry=[RSI al entrar]
+  --interval=1
+
+INVALIDACIÓN ANTES DE ENTRAR:
+  × Precio rompe $84.20 hacia arriba sin pullback → el setup ya no es compra en dip
+  × BTC cae >1% mientras esperamos el pullback → el soporte puede no defender
+  × Nuevo mínimo bajo $82.00 → estructura invalidada, buscar nuevo nivel
+```
+
+**Alarma en Binance app:** $82.90 ↓ → cuando suena, verificar checklist de 3 condiciones antes de ejecutar.
+
+---
 |---|---|---|---|---|---|---|
 | ALICEUSDT | Short pump | 2026-04-18 | ~$0.21–$0.22 en rebote | SELL MARKET $150 3x ISOLATED + SL +8% + TP1 -15% (50%) + TP2 -25% | ⏳ Esperando funding | Pump +114% desde $0.1225, pico $0.2632. RSI 65.9 normalizando. Vol agotado -68%. Funding -0.26% → VETO. Esperar reset 13:00 ARG (16:00 UTC). Estrategia: dejar rebotar a $0.21-$0.22 y entrar en vuelta bajista cuando funding sea positivo. |
 

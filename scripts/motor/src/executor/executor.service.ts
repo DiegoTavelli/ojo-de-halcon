@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as https from 'https';
 import * as crypto from 'crypto';
 import * as path from 'path';
@@ -44,8 +44,42 @@ export interface ExecutionResult {
 }
 
 @Injectable()
-export class ExecutorService {
+export class ExecutorService implements OnModuleInit {
   private readonly logger = new Logger(ExecutorService.name);
+
+  private readonly errorLogPath = path.resolve(
+    __dirname,
+    '../../../../scripts/motor/data/trade-error.log',
+  );
+
+  onModuleInit(): void {
+    // Asegurar que el archivo existe antes de watchear
+    if (!fs.existsSync(this.errorLogPath)) {
+      fs.writeFileSync(this.errorLogPath, '');
+    }
+    // fs.watch usa eventos nativos del OS — 0% CPU cuando no hay errores
+    fs.watch(this.errorLogPath, () => {
+      try {
+        const content = fs.readFileSync(this.errorLogPath, 'utf-8').trim();
+        if (!content) return;
+        const lines = content.split('\n').filter(Boolean);
+        const last = lines[lines.length - 1];
+        process.stdout.write(`ALERT:TRADE_ERROR: ${last}\n`);
+      } catch {
+        // silencioso — no queremos un loop de errores
+      }
+    });
+    this.logger.log('Watcher trade-error.log activo');
+  }
+
+  logTradeError(context: string, error: string): void {
+    const line = `[${new Date().toISOString()}] [${context}] ERROR: ${error}\n`;
+    try {
+      fs.appendFileSync(this.errorLogPath, line);
+    } catch {
+      this.logger.error(`No se pudo escribir en trade-error.log: ${error}`);
+    }
+  }
 
   private sign(params: Record<string, string | number>): string {
     const apiSecret = process.env.BINANCE_API_SECRET ?? '';
@@ -143,7 +177,13 @@ export class ExecutorService {
     if (!isTestnet)
       orderParams.positionSide = side === 'SHORT' ? 'SHORT' : 'LONG';
 
-    const fill = await this.post<FillResult>('/fapi/v1/order', orderParams);
+    let fill: FillResult;
+    try {
+      fill = await this.post<FillResult>('/fapi/v1/order', orderParams);
+    } catch (e: unknown) {
+      this.logTradeError(`MARKET_ENTRY ${symbol} ${side}`, (e as Error).message);
+      throw e;
+    }
 
     const entryPrice = (fill as any).avgPrice
       ? parseFloat((fill as any).avgPrice)
@@ -193,14 +233,26 @@ export class ExecutorService {
         triggerType: 'MARK_PRICE',
         closePosition: 'true',
       };
-      const slOrder = await this.post<{ algoId: number }>(
-        '/fapi/v1/algo/futures/newOrderStopLoss',
-        slBase,
-      );
-      const tpOrder = await this.post<{ algoId: number }>(
-        '/fapi/v1/algo/futures/newOrderTakeProfit',
-        tpBase,
-      );
+      let slOrder: { algoId: number };
+      try {
+        slOrder = await this.post<{ algoId: number }>(
+          '/fapi/v1/algo/futures/newOrderStopLoss',
+          slBase,
+        );
+      } catch (e: unknown) {
+        this.logTradeError(`SL_ALGO ${symbol} ${side}`, (e as Error).message);
+        throw e;
+      }
+      let tpOrder: { algoId: number };
+      try {
+        tpOrder = await this.post<{ algoId: number }>(
+          '/fapi/v1/algo/futures/newOrderTakeProfit',
+          tpBase,
+        );
+      } catch (e: unknown) {
+        this.logTradeError(`TP_ALGO ${symbol} ${side}`, (e as Error).message);
+        throw e;
+      }
       slAlgoId = slOrder.algoId;
       tpAlgoId = tpOrder.algoId;
     }
@@ -252,6 +304,7 @@ export class ExecutorService {
       algoId,
     }).catch((e: Error) => {
       this.logger.warn(`cancelAlgoOrder ${algoId}: ${e.message}`);
+      this.logTradeError(`CANCEL_ALGO ${symbol} algoId=${algoId}`, e.message);
     });
   }
 
@@ -270,7 +323,13 @@ export class ExecutorService {
       reduceOnly: 'true',
     };
     if (!isTestnet) params.positionSide = side === 'SHORT' ? 'SHORT' : 'LONG';
-    const fill = await this.post<FillResult>('/fapi/v1/order', params);
+    let fill: FillResult;
+    try {
+      fill = await this.post<FillResult>('/fapi/v1/order', params);
+    } catch (e: unknown) {
+      this.logTradeError(`CLOSE_MARKET ${symbol} ${side}`, (e as Error).message);
+      throw e;
+    }
     return (fill as any).avgPrice
       ? parseFloat((fill as any).avgPrice)
       : parseFloat(fill.price as unknown as string);

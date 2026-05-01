@@ -9,6 +9,20 @@
 
 ---
 
+## Modos de operación
+
+### ✅ Colibrí Simple — estrategia activa
+Una entrada por señal. Entrada LIMIT → SL → Trailing Stop. El sistema actual implementa este modo completamente.
+**Resultado backtest (SOLUSDT 15m, $500, 7x):** mecánico -$593 → con filtro Claude **+$471.54** (WR 49.5%, 101 trades aprobados de 581).
+
+### ⏳ Colibrí Múltiple — PENDIENTE, no disponible como estrategia
+Múltiples entradas en la misma ventana de OB: segunda entrada cuando la primera ya está en profit, con SL del conjunto movido al breakeven de la primera.
+**Estado:** backtested (resultado inferior al Simple: +$20 vs +$471), mecanismos de multi-entrada no implementados en monitor-v2.cjs ni en el motor. La UI de SmartChart tiene el selector, pero no debe activarse hasta que se complete la implementación.
+**Por qué el Simple gana:** el OB de la segunda entrada ya no es el original, el R:R empeora, y el breakeven conjunto requiere más recorrido para el mismo TP.
+→ Desarrollo futuro en `docs/pendientes.md`.
+
+---
+
 ## Concepto
 
 Detectar pares en lateralización predecible, entrar con leverage alto en micro-correcciones y salir rápido con Trailing Stop. Muchas operaciones pequeñas, capital limitado por trade, sin exposición prolongada.

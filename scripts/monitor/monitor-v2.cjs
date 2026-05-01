@@ -17,19 +17,21 @@
  *     --ob-high=151.20 --ob-low=150.10 \
  *     --choch=153.50 \
  *     --rsi-entry=74.2 \
- *     --interval=5
+ *   --interval=1
  *
  * Claude escribe los parámetros en una instancia en runs/ y lanza desde ahí.
  * El proceso termina solo cuando Binance cierra la posición (INFO:POSITION_CLOSED).
+ * Default interval: 1 minuto (detección rápida de invalidación post-entrada).
  *
  * SALIDAS stdout:
- *   [TICK]                          → log normal, Claude no actúa
- *   [ALERT:STRUCTURE:OB_BROKEN]     → precio cerró más allá del OB → salir
- *   [ALERT:STRUCTURE:RSI_BOUNCE]    → RSI rebotó fuerte cerca del SL → salir
- *   [ALERT:STRUCTURE:CHOCH_FLIP]    → nuevo pivot en contra → bias cambió → salir
- *   [ALERT:LOSS_EXIT]               → pérdida supera umbral, confirmar cierre
- *   [ALERT:PROFIT_EXIT]             → ganancia en zona de captura, evaluar cierre
- *   [INFO:POSITION_CLOSED]          → posición cerrada por Binance (TP/SL/TS), fin
+ *   [TICK]                            → log normal, Claude no actúa
+ *   [ALERT:STRUCTURE:OB_BROKEN]       → precio cerró más allá del OB → salir
+ *   [ALERT:STRUCTURE:RSI_BOUNCE]      → RSI bounce fuerte relativo a entrada → salir
+ *   [ALERT:STRUCTURE:RSI_50_FLIP]     → RSI cruzó 50 en favor y revirtió adverso → momentum agotado → salir
+ *   [ALERT:STRUCTURE:CHOCH_FLIP]      → nuevo pivot en contra → bias cambió → salir
+ *   [ALERT:LOSS_EXIT]                 → pérdida supera umbral, confirmar cierre
+ *   [ALERT:PROFIT_EXIT]               → ganancia en zona de captura, evaluar cierre
+ *   [INFO:POSITION_CLOSED]            → posición cerrada por Binance (TP/SL/TS), fin
  */
 
 const https  = require('https');
@@ -81,7 +83,7 @@ const CFG = {
   tp:       parseFloat(argv.tp       || 0),
   capital:  parseFloat(argv.capital  || 100),
   leverage: parseFloat(argv.leverage || 7),
-  interval: parseInt(argv.interval   || 5),   // minutos entre chequeos
+  interval: parseInt(argv.interval   || 1),   // minutos entre chequeos (default: 1 para detección rápida)
   signalId: argv['signal-id'] || null,
 
   // Contexto de estructura (opcional — mejora las alertas de invalidación)
@@ -189,6 +191,7 @@ const state = {
   startTs: Date.now(),
   alerts: new Set(),         // para no emitir la misma alerta dos veces
   entryTs: Date.now(),
+  rsiCrossedMidPoint: false, // RSI cruzó 50 en dirección favorable al menos una vez (prereq. RSI_50_FLIP)
 };
 
 // ─── Tick principal ───────────────────────────────────────────────────────────
@@ -231,6 +234,13 @@ async function tick() {
     ? (CFG.entry - curPrice) / CFG.entry * 100
     : (curPrice - CFG.entry) / CFG.entry * 100;
   const pnlUsd = priceDelta / 100 * notional;
+
+  // Rastrear si RSI cruzó el nivel 50 en dirección favorable al trade
+  // (prerequisito para RSI_50_FLIP: solo dispara si antes el momentum estuvo de tu lado)
+  if (rsi) {
+    if (CFG.side === 'SHORT' && rsi < 50) state.rsiCrossedMidPoint = true;
+    if (CFG.side === 'LONG'  && rsi > 50) state.rsiCrossedMidPoint = true;
+  }
 
   // 3. Evaluación de invalidación de estructura ─────────────────────────────
 
@@ -301,7 +311,24 @@ async function tick() {
     }
   }
 
-  // [D] Loss alert estándar
+  // [D] RSI_50_FLIP: momentum del trade agotado — RSI cruzó 50 en favor y luego revirtió al lado adverso
+  // Diferencia con [B]: [B] es relativo al RSI de entrada (bounce fuerte desde nivel alto)
+  //                     [D] es absoluto — cruce del nivel estructural 50 (cambio de momentum general)
+  // Condición: RSI < 50 en algún momento post-entrada (SHORT) ← momentum bajista confirmado
+  //            Luego RSI vuelve > 50 mientras el precio sigue adverso → compradores tomaron el control
+  if (rsi && state.rsiCrossedMidPoint && !state.alerts.has('RSI_50_FLIP')) {
+    const flippedShort = CFG.side === 'SHORT' && rsi > 50 && priceDelta < -CFG.lossAlertPct;
+    const flippedLong  = CFG.side === 'LONG'  && rsi < 50 && priceDelta < -CFG.lossAlertPct;
+    if (flippedShort || flippedLong) {
+      state.alerts.add('RSI_50_FLIP');
+      const detail = `RSI cruzó 50 en favor y revirtió al lado adverso. rsi_now=${rsi.toFixed(1)} side=${CFG.side}. Momentum del trade agotado. Evaluar salida.`;
+      postAlertToMotor('STRUCTURE:RSI_50_FLIP', detail, { price: curPrice, pnl: pnlUsd });
+      process.stdout.write(`[ALERT:STRUCTURE:RSI_50_FLIP] ${now}\nrsi_now=${rsi.toFixed(1)} side=${CFG.side}\nprice=${curPrice} pnl=${pnlUsd.toFixed(2)} adverso=${priceDelta.toFixed(2)}%\n→ ${detail}\n`);
+      return;
+    }
+  }
+
+  // [E] Loss alert estándar
   if (priceDelta < -CFG.lossAlertPct && !state.alerts.has('LOSS')) {
     state.alerts.add('LOSS');
     const detail = `adverso=${priceDelta.toFixed(2)}% entry=${CFG.entry} sl=${CFG.sl} rsi=${rsi?.toFixed(1)}. Evaluar cierre anticipado.`;
@@ -312,7 +339,7 @@ async function tick() {
   // Reset loss alert si precio se recuperó
   if (priceDelta > 0) state.alerts.delete('LOSS');
 
-  // [E] Profit alert — zona de captura, evaluar salida parcial o mover SL
+  // [F] Profit alert — zona de captura, evaluar salida parcial o mover SL
   if (priceDelta >= CFG.profitAlertPct && !state.alerts.has('PROFIT')) {
     state.alerts.add('PROFIT');
     const detail = `ganancia=${priceDelta.toFixed(2)}% entry=${CFG.entry} tp=${CFG.tp} rsi=${rsi?.toFixed(1)}. TP target próximo. Evaluar captura.`;

@@ -220,8 +220,26 @@ Activar con: `"Activá Colibrí en [SÍMBOLO] — capital $20 — leverage 10x �
 - Entrada LIMIT 0.1% a favor — si no llena en 30s → cancelar y reevaluar
 - SL 0.5% + Trailing Stop callback 0.5% — sin TP fijo
 - Máximo 5 trades por sesión | $20 × 10x por trade | solo pares líquidos
+- **Modo activo: Colibrí Simple** — Colibrí Múltiple es pendiente de implementación
 
 → Flujo completo y parámetros: `docs/estrategias/colibri.md`
+
+### 💰 Gestión de Capital Pilar 2 — Referencia rápida
+
+Capital base: **$500 USDT** (fijo — no se toca para reinvertir sin decisión explícita)
+Presupuesto diario de riesgo: **$20 (4%)** — al perder $20 en el día, stop operacional.
+
+**Sizing por convicción (Ojo de Halcón, SL 1.5%, 7x):**
+```
+Score 8-9   → margen ~$114  riesgo $12
+Score 10-11 → margen ~$190  riesgo $20
+Score 12+   → margen ~$286  riesgo $30  (solo si presupuesto diario ≥ $25)
+Fórmula:      margen = riesgo_obj / (7 × sl_pct)
+```
+**Colibrí Simple:** siempre $20 margen → riesgo real $1/trade. La frecuencia es el edge, no el tamaño.
+**Ganancias:** acumulan en buffer separado. A $100 buffer → decisión consciente de reinvertir.
+
+→ Framework completo: `docs/estrategias/gestion-capital-pilar2.md`
 
 ---
 

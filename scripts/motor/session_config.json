@@ -14,7 +14,15 @@
     3,
     4
   ],
-  "notes": "Produccion. Capital 50 x 7x. Max 2 trades/dia.",
+  "capital_tiers": {
+    "sl_pct": 1.5,
+    "leverage": 7,
+    "score_8_9":  { "risk": 12, "margin": 114 },
+    "score_10_11": { "risk": 20, "margin": 190 },
+    "score_12plus": { "risk": 30, "margin": 286 },
+    "note": "margen = riesgo / (leverage * sl_pct). capital_per_trade es fallback si no hay score."
+  },
+  "notes": "Produccion. Capital dinamico por score (ver capital_tiers). Max 2 trades/dia.",
   "auto_fetch": [
     "btc_funding",
     "sym_funding",
