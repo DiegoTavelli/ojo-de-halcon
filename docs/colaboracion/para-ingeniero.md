@@ -169,6 +169,14 @@
 
   Pendiente de implementación — esperar OK de Diego antes de cambiar.
 
+- [ ] 2026-05-02 — **[URGENTE] Scanner: actualizar pump_high dinámicamente**
+  El scanner fue lanzado con pump_high=$1.4863. El precio fue a $1.9801 sin que el scanner lo supiera. El SL calculado sobre el pump_high viejo hubiera sido incorrecto. Necesito que el scanner actualice pump_high automáticamente si el precio lo supera durante la vigilia. Así el SL siempre se calcula sobre el pico real.
+
+- [ ] 2026-05-02 — **[URGENTE] Motor: bloquear entrada si MAX LOSS > presupuesto diario**
+  Necesito que el motor rechace `/mantis/confirm` si `margen × leverage × sl_pct > presupuesto_disponible` y devuelva un error claro. Hoy entramos con MAX LOSS ~$231 sobre un presupuesto diario de $35. El motor debería haberlo bloqueado.
+  El cálculo: `max_loss = margen × leverage × (sl_price - entry_price) / entry_price`
+  Comparar contra `daily_budget_remaining` del capital-state.json.
+
 - [ ] 2026-05-02 — **mantis-scanner: PARTIAL_SIGNAL no debe emitirse cada tick**
 
   **Qué pasó:** el scanner corriendo en PM2 para LABUSDT emitía `ALERT:MANTIS:PARTIAL_SIGNAL` cada minuto mientras estaba en 3/4 condiciones. El Monitor de Claude filtraba `ALERT:MANTIS` → cada PARTIAL despertaba a Claude, consumía tokens y llenaba el contexto sin ningún valor operativo.

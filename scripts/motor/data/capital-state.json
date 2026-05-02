@@ -1,23 +1,12 @@
 {
-  "_comment": "Metadatos Pilar 2. Números en vivo: BinanceCustomFuturesAccount. Motor actualiza automáticamente en cada apertura/cierre.",
-  "fund_target_usdt": 500,
-  "last_updated": "2026-05-02",
-  "operations": [
-    {
-      "symbol": "TAGUSDT",
-      "model": "mantis",
-      "direction": "SHORT",
-      "opened": "2026-05-01",
-      "entry_price": 0.0009496043684,
-      "qty": 320670,
-      "margin_usdt": 43.50,
-      "leverage": 7,
-      "sl_algo_id": 0,
-      "tp_algo_id": 0,
-      "ts_algo_id": 3000001412357070,
-      "ts_trigger": 0.0008646,
-      "ts_callback_pct": 6,
-      "note": "Pump +133%. Entrada manual. SL estructural removido. TP original reemplazado por Trailing Stop, trigger $0.0008646, callback 6%."
-    }
-  ]
+  "_comment": "Estado del capital Pilar 2. El reconciler actualiza wallet/margins cada 2 min. fund_target_usdt y daily_budget_usdt son configuración manual.",
+  "fund_target_usdt": 200,
+  "daily_budget_usdt": 200,
+  "wallet_balance_usdt": 399.77,
+  "margin_in_use_usdt": 0,
+  "available_usdt": 399.77,
+  "daily_loss_usdt": 0,
+  "daily_loss_date": "2026-05-02",
+  "last_sync": "2026-05-02T18:59:10.171Z",
+  "operations": []
 }

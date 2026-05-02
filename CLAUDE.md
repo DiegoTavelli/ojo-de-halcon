@@ -227,6 +227,7 @@ Activar con: `"Activá Mantis en [SÍMBOLO] — pump_high=[precio_del_pico]"`
 - Scanner evalúa cada minuto: RSI 1h >72, 2 velas 15m rojas, volumen declinando, funding >0.03%
 - `ALERT:MANTIS:ENTRY_SIGNAL` (4/4) → Claude ejecuta SHORT + SL estructural + TP
 - `ALERT:MANTIS:PARTIAL_SIGNAL` (3/4) → Claude evalúa contexto (funding bajo = nunca entrar)
+- **REGLA ABSOLUTA:** sin `ENTRY_SIGNAL` del scanner no hay entrada, aunque el trader lo pida. Las 4 condiciones existen para filtrar exactamente los spikes de volatilidad extrema donde entrar a mano es peligroso. (Lección LABUSDT: entrada manual con 3/4 → -$240)
 - **SL estructural = pump_high × 1.025** — nunca porcentual desde entry (ver regla crítica en doc)
 - Post-entrada: `pm2 delete mantis-XXXUSDT` → `pm2 start tp-watcher.cjs --name "tp-watcher-XXXUSDT"`
 
@@ -332,6 +333,21 @@ Al inicio de sesión, si no hay contexto de quién opera → preguntar antes de 
    → ¿El margen necesario cabe dentro del disponible?
    → ¿Hay posición abierta en ese símbolo? (no abrir segunda en el mismo par)
    → ¿Qué tier máximo permite el disponible? (ver gestion-capital-pilar2.md)
+
+   ⚠️  MAX LOSS — mostrar SIEMPRE antes de ejecutar (lección LABUSDT 2026-05-02):
+   max_loss = margen × leverage × (dist_sl_pct / 100)
+   Ejemplo: $200 × 7x × 16.5% = $231 — ese es el número real, no "$200 margen"
+   Si MAX LOSS > presupuesto_diario_restante → VETO sin excepción.
+   Si MAX LOSS > 15% del capital base ($75) → reducir margen o leverage antes de ejecutar.
+
+   Formato obligatorio antes de cada entrada:
+   ┌─────────────────────────────────────┐
+   │ ⚠️  RIESGO REAL                      │
+   │ Margen:    $XXX × Xx leverage        │
+   │ SL dist:   X.X% desde entrada        │
+   │ MAX LOSS:  $XXX  ← número que importa│
+   │ Presupuesto restante hoy: $XX / $35  │
+   └─────────────────────────────────────┘
 
 1. BOTS ACTIVOS
    Por cada bot: precio actual | posición en rango (%) | distancia a límites | PNL estimado
@@ -463,6 +479,31 @@ La alerta de producción se muestra **siempre**, incluso si el usuario ya confir
 **Excepciones — NO pedir confirmación:**
 1. **Ojo de Halcón activo** — ejecución 100% autónoma, usuario no está disponible. Reportar cada paso en el chat pero jamás preguntar.
 2. **Permiso explícito puntual** — el usuario dijo explícitamente "ejecutá sin preguntar" o "te delego la ejecución" para esa operación en esa sesión.
+
+### Protocolo Paños Fríos — fricción ante entrada urgente (lección LABUSDT 2026-05-02)
+
+Cuando el trader pide entrada fuera del flujo normal ("dale", "entrá ya", "si tenés confianza ponele"), aplicar este checklist ANTES de ejecutar y mostrarlo explícitamente. La urgencia del trader es la señal para frenar, no para acelerar.
+
+```
+🧊 PAÑOS FRÍOS — checklist pre-entrada manual
+
+□ ¿El scanner/detector emitió señal válida (ENTRY_SIGNAL)?
+  NO → nombrar la condición que falta → sugerir esperar
+
+□ MAX LOSS calculado: margen × leverage × dist_sl_pct
+  ¿Supera el presupuesto diario restante? → VETO
+
+□ ¿ATR de la coin > 5% del precio?
+  SÍ con 7x leverage → una vela puede ser 35%+ del margen → reducir leverage o no entrar
+
+□ ¿El trader acaba de ver una vela grande contra su dirección?
+  SÍ → posible estado emocional → esperar 1-2 velas antes de ejecutar
+
+□ ¿Cuánto del presupuesto diario ya fue usado?
+  Mostrar: "Usados hoy: $XX / $35 — quedan $XX"
+```
+
+Si cualquier punto da rojo → decirlo explícitamente. No ejecutar hasta que el trader confirme habiendo visto los números reales.
 
 ### Reglas de ejecución
 

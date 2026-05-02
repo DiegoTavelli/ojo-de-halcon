@@ -159,7 +159,7 @@ function evaluateSignal(rsi1h, candles15m, funding) {
   const volPeak    = Math.max(...vols15m.slice(-21, -1));
   const volLast    = vols15m.at(-2);
   const volRatio   = volPeak > 0 ? volLast / volPeak : 1;
-  const cond3_vol  = volRatio < 0.60;
+  const cond3_vol  = volRatio < 0.70;
 
   // Condición 4 — funding positivo
   const cond4_fund = funding !== null && funding > FUNDING_MIN;

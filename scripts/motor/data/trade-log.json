@@ -1,0 +1,49 @@
+{
+  "_comment": "Historial inmutable de operaciones cerradas. Solo append — nunca se edita ni se borra.",
+  "trades": [
+    {
+      "date": "2026-05-02",
+      "symbol": "LABUSDT",
+      "model": "manual",
+      "direction": "SHORT",
+      "trade_id": 1,
+      "entry": 1.742,
+      "exit_price": 2.03,
+      "qty": 810,
+      "margin": 200,
+      "leverage": 7,
+      "outcome": "SL_HIT",
+      "pnl": -240,
+      "note": "Entrada manual sin ENTRY_SIGNAL del scanner (3/4 condiciones). Spike post-entrada tocó SL. Lección: sin scanner signal no se entra."
+    },
+    {
+      "date": "2026-05-02",
+      "symbol": "LABUSDT",
+      "model": "manual",
+      "direction": "SHORT",
+      "trade_id": 2,
+      "entry": 2.1956,
+      "exit_price": 1.4972,
+      "qty": 660,
+      "margin": 206,
+      "leverage": 7,
+      "outcome": "TRAILING_STOP",
+      "pnl": 455,
+      "note": "Entrada manual en nuevo pump high. SL movido a BE oportunamente. TS 5% activado desde $1.4972."
+    },
+    {
+      "date": "2026-05-02",
+      "symbol": "TAGUSDT",
+      "model": "mantis",
+      "direction": "SHORT",
+      "entry": 0.0009496043684,
+      "exit_price": 0,
+      "qty": 320670,
+      "margin": 43.5,
+      "leverage": 7,
+      "outcome": "RECONCILER",
+      "pnl": 0,
+      "note": "Cerrada detectada por reconciler. PnL real desconocido — verificar en Binance historial."
+    }
+  ]
+}

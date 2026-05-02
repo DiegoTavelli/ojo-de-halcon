@@ -5,6 +5,41 @@
 
 ---
 
+## 2026-05-02 — Sesión LABUSDT + lecciones críticas
+
+### Estado de cuenta al cierre de sesión
+- **Balance aprox:** ~$716 (era $261 + $455 de LABUSDT trade 2 cerrado)
+- **TAGUSDT SHORT:** sigue abierta. Trailing Stop activo algo-id `3000001412357070`, trigger $0.0008646, callback 6%. No tocar hasta que cierre sola.
+- **Net sesión LABUSDT:** +$215 ($455 trade 2 − $240 trade 1)
+
+### LABUSDT — lo que pasó
+Ver `docs/colaboracion/operaciones-abiertas/LABUSDT-post-mortem.md` para análisis completo.
+
+Resumen:
+- **Trade 1:** entrada manual sin ENTRY_SIGNAL (3/4 condiciones) → SL tocado → −$240
+- **Trade 2:** reentrada en nuevo pump high $2.1956, SL a BE, TS 5% desde $1.4972 → +$455
+- **Lección principal:** nunca entrar sin ENTRY_SIGNAL del scanner.
+
+### Relanzar PM2 próxima sesión
+```bash
+npx pm2 start ecosystem.config.cjs
+```
+
+### capital-state.json — problema activo
+El motor NO actualiza capital-state.json automáticamente todavía. Lo actualicé a mano. El ítem está en para-ingeniero.md como urgente.
+
+### Protocolo Paños Fríos — ya en CLAUDE.md
+MAX LOSS obligatorio antes de cada entrada. Ver CLAUDE.md sección "Protocolo Paños Fríos".
+
+### Ítems urgentes para el Ingeniero
+1. ⚡ Scanner: actualizar pump_high dinámicamente
+2. ⚡ Motor: bloquear entrada si MAX LOSS > presupuesto diario
+3. capital-state.json: auto-actualización en apertura/cierre
+4. tp-watcher: auto-apagado tras primer ALERT:TP_ZONE
+5. mantis-scanner: PARTIAL_SIGNAL solo una vez (no cada tick)
+
+---
+
 ## 2026-05-01
 
 **Operador + Mantis — todo construido esta sesión**

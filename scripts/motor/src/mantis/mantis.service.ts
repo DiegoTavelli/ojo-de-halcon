@@ -619,10 +619,9 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
         entry_price: entryPrice,
         qty,
         leverage: cfg.leverage,
-        sl_price: slPrice,
-        tp_price: tpPrice,
         sl_algo_id: slAlgoId,
         tp_algo_id: tpAlgoId,
+        note: `SL estructural $${slPrice} | TP $${tpPrice}`,
       });
 
       // 9. Iniciar monitor de proximidad al TP

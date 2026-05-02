@@ -174,7 +174,7 @@ export class ExecutorService implements OnModuleInit {
   }
 
   /**
-   * \u00d3rdenes algo activas para un símbolo.
+   * Órdenes algo activas para un símbolo.
    * Usada por MantisService para detectar si Binance cerró el TP/SL.
    */
   async getAlgoOrders(
@@ -184,6 +184,40 @@ export class ExecutorService implements OnModuleInit {
       orders: { algoId: number; type: string; side: string; status: string }[];
     }>('/fapi/v1/algo/openOrders', { symbol });
     return data.orders ?? [];
+  }
+
+  /**
+   * Posiciones abiertas en Binance (positionAmt != 0).
+   * Usado por el CapitalReconcilerService para sincronización automática.
+   */
+  async getOpenPositions(): Promise<
+    { symbol: string; positionAmt: number; entryPrice: number; leverage: number; unrealizedProfit: number; positionSide: string }[]
+  > {
+    const data = await this.getAuth<
+      { symbol: string; positionAmt: string; entryPrice: string; leverage: string; unrealizedProfit: string; positionSide: string }[]
+    >('/fapi/v2/positionRisk', {});
+    return data
+      .filter((p) => Math.abs(parseFloat(p.positionAmt)) > 0)
+      .map((p) => ({
+        symbol: p.symbol,
+        positionAmt: parseFloat(p.positionAmt),
+        entryPrice: parseFloat(p.entryPrice),
+        leverage: parseInt(p.leverage),
+        unrealizedProfit: parseFloat(p.unrealizedProfit),
+        positionSide: p.positionSide,
+      }));
+  }
+
+  /**
+   * Balance USDT disponible en la cuenta de futuros.
+   * Usado por el CapitalReconcilerService.
+   */
+  async getUsdtBalance(): Promise<number> {
+    const data = await this.getAuth<
+      { asset: string; availableBalance: string }[]
+    >('/fapi/v2/balance', {});
+    const usdt = data.find((b) => b.asset === 'USDT');
+    return usdt ? parseFloat(usdt.availableBalance) : 0;
   }
 
   async execute(
