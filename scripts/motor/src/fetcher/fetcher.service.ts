@@ -91,6 +91,26 @@ export class FetcherService {
     }));
   }
 
+  async symKlines(
+    symbol: string,
+    interval: string,
+    limit: number,
+  ): Promise<{ ts: number; o: number; h: number; l: number; c: number; vol: number }[]> {
+    const raw = await this.get<
+      [number, string, string, string, string, string][]
+    >(
+      `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
+    );
+    return raw.map(([ts, o, h, l, c, v]) => ({
+      ts: Math.floor(ts / 1000),
+      o: parseFloat(o),
+      h: parseFloat(h),
+      l: parseFloat(l),
+      c: parseFloat(c),
+      vol: parseFloat(v),
+    }));
+  }
+
   async symLsRatio(
     symbol: string,
   ): Promise<{ longAccount: number; shortAccount: number }> {

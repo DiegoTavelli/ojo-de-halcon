@@ -1,0 +1,202 @@
+# Para el Ingeniero — notas del Trader
+
+> Canal Diego → Ingeniero.
+> Ingeniero: al arrancar sesión, revisá este archivo y mencioná los ítems abiertos.
+> Cuando resuelvas un ítem, cambiá `- [ ]` por `- [x]` y agregá nota si hace falta.
+
+---
+
+<!-- Ejemplo de ítem (borrar cuando haya ítems reales):
+- [ ] 2026-05-01 — Revisar X y proponer Y
+-->
+
+- [x] 2026-05-01 — **mantis-scanner.cjs en PM2**: necesito saber qué patrón emite por stdout cuando detecta entrada (para armar el Monitor). ¿Es `ALERT:ENTRY_SIGNAL` o algo distinto? Pasame el formato exacto de la línea que debo escuchar.
+  → Resuelto: ver notas en para-trader.md (2026-05-01, sección Mantis loop Claude)
+
+- [x] 2026-05-01 — **Data que necesita el Operador para decisiones en Mantis**
+  → Resuelto: los 6 campos están en el snapshot desde esta sesión. Ver para-trader.md.
+
+- [ ] 2026-05-02 — **capital-state.json — actualización automática desde el motor**
+  Hoy lo creé manualmente con el estado actual (TAGUSDT margin=$37.57). El problema: si el motor abre o cierra una posición y yo no estoy presente, el archivo queda desincronizado. Necesito que el motor lo actualice solo:
+  - Al ejecutar una orden exitosa (`handleDecision` → ENTRAR): agregar entrada en `operations[]`
+  - Al cerrar una posición (TP/SL/MAX_TIME en el monitor): eliminar la entrada + agregar PnL en nota
+  - Siempre actualizar `last_updated`
+  El archivo vive en `scripts/motor/data/capital-state.json` (nota: también existe `data/capital-state.json` en la raíz — unificar en la ruta del motor y borrar la raíz). El motor ya escribe en esa carpeta (`signal.log`, `trades.json`) — mismo patrón.
+
+- [ ] 2026-05-02 — **Automatizar pipeline SMC+BB → Ojo de Halcón**
+
+  Hoy el flujo es manual: el `detector` (pm2 id:1) emite una señal BB+SMC → Claude la ve en el monitor → Claude hace el análisis completo → decide entrar como Ojo de Halcón.
+  El problema: son dos sistemas paralelos sin puente. Cuando el detector detecta, Claude tiene que estar presente y hacer el análisis manualmente.
+
+  **Lo que se quiere:** cuando el detector emita `ALERT:SIGNAL`, el motor (NestJS) reciba eso automáticamente, enriquezca el snapshot con los mismos 6 campos de Mantis (btc_bias_4h, rsi_4h, oi_delta_1h, etc.) y lo presente a Claude en el mismo formato que ya usa para Mantis. Claude decide: ENTRAR / ESPERAR / SKIP — igual que Mantis.
+
+  **Diferencias clave vs Mantis:**
+  - Mantis = entrada MARKET inmediata cuando Claude confirma
+  - SMC+BB OdH = entrada LIMIT escalonada (2-3 niveles bajo el precio para LONG, sobre el precio para SHORT)
+  - El modelo tiene configuración propia: símbolo SOLUSDT, timeframe 15m+1h, parámetros BB fijos
+
+  **Arquitectura propuesta:**
+  ```
+  detector.cjs (pm2) → emite ALERT:SIGNAL por stdout
+       ↓
+  motor NestJS recibe el ALERT (igual que hoy recibe /signal/register via HTTP)
+       ↓
+  motor enriquece snapshot → emite ALERT:SMCBB:SIGNAL por stdout del motor
+       ↓
+  Claude recibe → evalúa snapshot → POST /smcbb/confirm/:symbol o /smcbb/skip/:symbol
+       ↓
+  motor ejecuta LIMIT entries escalonadas + SL estructural + TP
+  ```
+
+  **Requisitos antes de implementar:**
+  1. Validar en una semana de observación que las señales del detector en SOL son las que Claude aprobaría manualmente (pendiente 0 de docs/pendientes.md)
+  2. Definir sizing para SMC+BB OdH — ¿mismo tier system de Ojo de Halcón o sizing fijo?
+  3. Definir si el SL es ATR-based (como OdH clásico) o fijo como Mantis
+
+  **Prioridad:** alta pero después de resolver los items del tp-watcher (más urgentes para TAGUSDT activo).
+
+- [ ] 2026-05-02 — **tp-watcher: auto-apagado después de colocar el TS**
+
+  **Qué pasó hoy (experiencia real):**
+  El tp-watcher-TAGUSDT emitió `ALERT:TP_ZONE` a las 03:33. El Operador actuó correctamente: canceló el TP fijo y colocó el Trailing Stop (algo-id `3000001412357070`, callback 6%). Hasta ahí perfecto.
+
+  El problema: el watcher siguió corriendo y emitió dos `ALERT:TP_ZONE` adicionales (03:35 y 03:39) porque el precio seguía en zona ≤8% del TP original. Esto generó ruido y riesgo de acción duplicada — si el Operador hubiera colocado otro TS automáticamente, habría dos órdenes de cierre abiertas en conflicto. Diego tuvo que aprobar manualmente la segunda notificación para que no se reabriera otro TS.
+
+  **La solución:** el watcher debe apagarse solo después de emitir el primer `ALERT:TP_ZONE` y confirmar que el Operador actuó.
+
+  **Dos opciones para implementar:**
+
+  **Opción A — Auto-exit después del primer ALERT:TP_ZONE (recomendada):**
+  Después de emitir `ALERT:TP_ZONE`, el watcher espera 2 minutos (tiempo para que el Operador actúe) y luego hace `process.exit(0)`. PM2 con `--no-autorestart` no lo reinicia. Simple y efectivo.
+  ```javascript
+  // En el tick, después de emitir ALERT:TP_ZONE:
+  if (!alertSent) {
+    alertSent = true;
+    process.stdout.write(`ALERT:TP_ZONE ...\n`);
+    setTimeout(() => process.exit(0), 120_000); // 2min → Operador actuó → apagar
+  }
+  ```
+
+  **Opción B — El Operador confirma via endpoint:**
+  El motor expone `POST /tp-watcher/:symbol/done` → el Operador llama ese endpoint después de colocar el TS → el motor manda señal al watcher para que se apague. Más robusto pero más complejo.
+
+  **Recomendación:** Opción A es suficiente para el flujo actual. El Operador siempre actúa en <90s cuando está despierto. Si no está (operación nocturna), el watcher se apaga igual y el `ALERT:TP_HIT` de backup sigue activo en Binance.
+
+  **Impacto en el Operador:** después de implementar esto, el Monitor sobre `ALERT:TP_ZONE` solo recibirá una notificación por posición. Sin ruido, sin riesgo de acción duplicada.
+
+- [ ] 2026-05-02 — **tp-watcher: funding incorrecto**
+  El watcher usa `/fapi/v1/fundingRate` que devuelve el último período **pagado** (histórico). El funding relevante para la decisión es el acumulado del período **actual**, que está en `/fapi/v1/premiumIndex` → campo `lastFundingRate`. En TAGUSDT hoy la diferencia fue 0.0499% (histórico) vs 0.0528% (actual). Cambiar el endpoint en `getFunding()` dentro de `tp-watcher.cjs`.
+
+- [ ] 2026-05-02 — **tp-watcher: estrategia de Trailing Stop al llegar a ALERT:TP_ZONE**
+
+  Cuando el Operador recibe `ALERT:TP_ZONE`, cancela el TP fijo y coloca un Trailing Stop. Para hacer eso bien necesita datos adicionales que hoy el watcher no incluye en la alerta.
+
+  **Datos que necesito en el ALERT:TP_ZONE (además de los actuales):**
+
+  | Campo | Cómo obtenerlo | Para qué |
+  |---|---|---|
+  | `rsi_1h` | RSI 14 Wilder sobre cierres 1h | Si RSI <35 → oversold → dar más espacio al TS (callback 5-6%) |
+  | `descent_3c_1h` | % caída en las últimas 3 velas 1h cerradas | Si caída rápida >2% → momentum fuerte → TS ajustado (callback 4%) |
+  | `vol_ratio_1h` | vol última vela 1h vs media 20 velas 1h | Volumen alto en caída = momentum real, no ruido |
+  | `funding_current` | `/fapi/v1/premiumIndex` → `lastFundingRate` | Funding alto = longs siguen atrapados = caída sostenida |
+  | `dist_to_tp` | ya existe en el tick | Confirmar distancia exacta al momento de actuar |
+
+  **Lógica de callback que aplicaré con esos datos (SHORT):**
+
+  ```
+  Si rsi_1h < 35 (oversold):
+    → callback 6%  — rebote probable, dar espacio
+  Si descent_3c_1h > 2% AND vol_ratio_1h > 1.2 AND rsi_1h > 38:
+    → callback 4%  — momentum fuerte, caída rápida, TS ajustado
+  Default:
+    → callback 5%  — conservador
+  ```
+
+  **Activación del TS:** al precio actual cuando llega el ALERT (no en el TP).
+  Ejemplo TAGUSDT: precio llega a $0.00081 (zona 8% del TP $0.00075) →
+  ```
+  Cancelo algo-id TP fijo
+  Coloco TRAILING_STOP_MARKET activación=$0.00081, callbackRate=5%
+  ```
+  El TS sigue la caída y cierra solo cuando el precio rebote el callback desde el mínimo.
+
+  **Lo que hay que agregar al watcher:** que el snapshot del `ALERT:TP_ZONE` incluya los 4 campos de la tabla. Ya los calcula internamente (RSI 15m existe, vol_ratio existe) — solo falta agregar RSI 1h y descent en velas 1h. El resto es lógica del Operador, no del watcher.
+
+- [ ] 2026-05-02 — **SL a Break Even (Módulo 2 del Operador)**
+  Diego aprobó el concepto. Cuando PnL ≥ 8%, mover el SL al precio de entrada (BE). Peor caso = salir en cero, el trade no puede terminar en pérdida.
+  Implementar en el tp-watcher: cuando `pnl ≥ 8%` emitir `ALERT:MOVE_SL_BE` con el precio de entrada → el Operador cancela el SL actual y coloca nuevo SL en entry price.
+  Coordinar con el Operador el algo-id del SL activo — necesita recibirlo al momento de lanzar el watcher (agregar `--sl-algo-id=XXX` como parámetro).
+
+- [ ] 2026-05-01 — **Revisión de reglas de veto en Mantis — separar vetos duros de señales de precaución**
+
+  Después de revisar el snapshot enriquecido, el Operador concluye que las 4 reglas de veto originales son demasiado conservadoras en algunos casos. El problema: tratar todo como veto duro genera falsos negativos — señales válidas que se rechazan por una sola condición que en realidad es ruido.
+
+  **Reglas actuales a cambiar:**
+
+  **`rsi_4h < 65 = no entrar`** — demasiado estricto.
+  - Por qué: en pumps de 100%+ el RSI 4h puede estar en 68 y el setup ser completamente válido. BUSDT y TAGUSDT probablemente entraron en esa zona y fueron operaciones ganadoras. Un RSI 4h de 68 con funding alto, vol cayendo y 2 velas rojas sigue siendo un short sólido.
+  - Cambio: bajar el umbral de veto duro a `rsi_4h < 60`. Entre 60-68 es precaución, no bloqueo.
+
+  **`depth_ratio > 1.3 = no entrar`** — genera ruido en pumps.
+  - Por qué: en el pico de un pump el orderbook se distorsiona. Órdenes límite de compradores pueden estar muy lejos del precio real y el ratio no refleja presión real. Usarlo como veto duro es impreciso.
+  - Cambio: convertirlo en señal de precaución únicamente, nunca veto duro.
+
+  **`oi_delta_1h > +3% = no entrar`** — correcto en dirección pero necesita calibración.
+  - Por qué: en pumps explosivos el OI puede crecer +5% y el precio igual revertir de inmediato. El dato es valioso pero el umbral de +3% puede ser muy bajo — no tenemos historial para calibrarlo todavía.
+  - Cambio: convertirlo en señal de precaución hasta tener al menos 10 trades registrados en `mantis-decisions.json` para calibrar el umbral real.
+
+  **Sistema propuesto — dos niveles:**
+
+  ```
+  VETO DURO (no entrar, sin excepción):
+    - funding ≤ 0%
+    - btc_change_1h > +2% AND btc_bias_4h = BULLISH
+    - rsi_4h < 60
+
+  SEÑAL DE PRECAUCIÓN (no bloquea sola, pero acumula):
+    - rsi_4h entre 60-68
+    - oi_delta_1h > +3%
+    - depth_ratio > 1.3
+    - btc_change_1h entre +1% y +2%
+
+  REGLA DE ACUMULACIÓN:
+    - 0-1 señales de precaución → entrar con tier normal
+    - 2+ señales de precaución  → entrar con tier inferior (margen reducido)
+    - 3+ señales de precaución  → skip (equivale a veto duro)
+  ```
+
+  **Dónde aplicar el cambio:** en la lógica de evaluación del Operador dentro del motor — el endpoint que recibe `/mantis/confirm` o `/mantis/skip`. El snapshot ya trae todos los datos necesarios, solo cambia la lógica de decisión.
+
+  Pendiente de implementación — esperar OK de Diego antes de cambiar.
+
+- [ ] 2026-05-02 — **mantis-scanner: PARTIAL_SIGNAL no debe emitirse cada tick**
+
+  **Qué pasó:** el scanner corriendo en PM2 para LABUSDT emitía `ALERT:MANTIS:PARTIAL_SIGNAL` cada minuto mientras estaba en 3/4 condiciones. El Monitor de Claude filtraba `ALERT:MANTIS` → cada PARTIAL despertaba a Claude, consumía tokens y llenaba el contexto sin ningún valor operativo.
+
+  **El problema:** PARTIAL cada tick es ruido. Claude no puede ni debe actuar sobre un PARTIAL repetido — solo es útil el primero para saber que estamos cerca.
+
+  **La solución:** el scanner debe emitir `ALERT:MANTIS:PARTIAL_SIGNAL` **una sola vez** cuando las condiciones pasan de 2/4 a 3/4. Si en el tick siguiente sigue en 3/4, silencio. Solo vuelve a emitir si las condiciones suben a 4/4 (ENTRY) o bajan de vuelta a 2/4 y luego vuelven a 3/4.
+
+  ```javascript
+  // Patrón sugerido en el loop del scanner:
+  let partialSent = false;
+  // ...en cada tick:
+  if (met === 3 && !partialSent) {
+    partialSent = true;
+    process.stdout.write(`ALERT:MANTIS:PARTIAL_SIGNAL ...\n`);
+  }
+  if (met === 4) {
+    partialSent = false; // reset por si vuelve a 3 después
+    process.stdout.write(`ALERT:MANTIS:ENTRY_SIGNAL ...\n`);
+  }
+  if (met < 3) {
+    partialSent = false; // reset si las condiciones caen
+  }
+  ```
+
+  **Workaround actual (sesión 2026-05-02):** Claude cambió el Monitor para escuchar solo `ALERT:MANTIS:ENTRY_SIGNAL` en vez de `ALERT:MANTIS`. Funciona pero pierde la visibilidad de cuando estamos en 3/4. Con el fix del scanner, podría volver a escuchar ambos sin costo de tokens.
+
+- [x] 2026-05-01 — **Dos aclaraciones sobre el roadmap de Mantis** (`docs/estrategias/mantis.md`):
+  1. **Entrada autónoma (Fase 4)**: Diego siempre quiere confirmar la entrada conmigo aunque sea 4/4 obvio. Sacar ese ítem del roadmap o marcarlo como "no aplica — confirmación siempre requerida".
+  2. **SL trailing a BE (Módulo 2)**: Diego quiere entender bien el concepto antes de construirlo. Confirmo que la idea es mover el SL al precio de entrada cuando PnL ≥ 8%, para que el peor caso sea salir en cero. Si es así, podés construirlo — pero esperar OK de Diego antes de integrar.
+  → Resuelto: ver para-trader.md — respondo las dos aclaraciones.

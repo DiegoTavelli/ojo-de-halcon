@@ -135,6 +135,57 @@ export class ExecutorService implements OnModuleInit {
     });
   }
 
+  private getAuth<T>(
+    endpoint: string,
+    params: Record<string, string | number>,
+  ): Promise<T> {
+    const apiKey = process.env.BINANCE_API_KEY ?? '';
+    const query = this.sign({ ...params, timestamp: Date.now() });
+
+    return new Promise((resolve, reject) => {
+      https
+        .get(
+          {
+            hostname: new URL(BASE_FAPI).hostname,
+            path: `${endpoint}?${query}`,
+            headers: { 'X-MBX-APIKEY': apiKey },
+          },
+          (res) => {
+            let data = '';
+            res.on('data', (chunk) => (data += chunk));
+            res.on('end', () => {
+              try {
+                const parsed = JSON.parse(data);
+                if (parsed.code && parsed.code < 0) {
+                  reject(
+                    new Error(`Binance error ${parsed.code}: ${parsed.msg}`),
+                  );
+                } else {
+                  resolve(parsed);
+                }
+              } catch {
+                reject(new Error(`JSON parse error: ${data.slice(0, 200)}`));
+              }
+            });
+          },
+        )
+        .on('error', reject);
+    });
+  }
+
+  /**
+   * \u00d3rdenes algo activas para un símbolo.
+   * Usada por MantisService para detectar si Binance cerró el TP/SL.
+   */
+  async getAlgoOrders(
+    symbol: string,
+  ): Promise<{ algoId: number; type: string; side: string; status: string }[]> {
+    const data = await this.getAuth<{
+      orders: { algoId: number; type: string; side: string; status: string }[];
+    }>('/fapi/v1/algo/openOrders', { symbol });
+    return data.orders ?? [];
+  }
+
   async execute(
     symbol: string,
     params: ExecuteParams,
@@ -181,7 +232,10 @@ export class ExecutorService implements OnModuleInit {
     try {
       fill = await this.post<FillResult>('/fapi/v1/order', orderParams);
     } catch (e: unknown) {
-      this.logTradeError(`MARKET_ENTRY ${symbol} ${side}`, (e as Error).message);
+      this.logTradeError(
+        `MARKET_ENTRY ${symbol} ${side}`,
+        (e as Error).message,
+      );
       throw e;
     }
 
@@ -327,13 +381,159 @@ export class ExecutorService implements OnModuleInit {
     try {
       fill = await this.post<FillResult>('/fapi/v1/order', params);
     } catch (e: unknown) {
-      this.logTradeError(`CLOSE_MARKET ${symbol} ${side}`, (e as Error).message);
+      this.logTradeError(
+        `CLOSE_MARKET ${symbol} ${side}`,
+        (e as Error).message,
+      );
       throw e;
     }
     return (fill as any).avgPrice
       ? parseFloat((fill as any).avgPrice)
       : parseFloat(fill.price as unknown as string);
   }
+
+  // ─── Métodos para Mantis (entry + SL/TP con precios absolutos) ─────────────
+
+  /**
+   * Entrada MARKET sin SL/TP. Devuelve fill, qty calculada y precio de entrada.
+   * Usar cuando el SL/TP se va a colocar con precios absolutos (Mantis).
+   */
+  async executeMarketOnly(
+    symbol: string,
+    side: 'SHORT' | 'LONG',
+    capital: number,
+    leverage: number,
+  ): Promise<{ fill: FillResult; qty: number; entryPrice: number }> {
+    await this.post('/fapi/v1/leverage', { symbol, leverage }).catch(() => {});
+    await this.post('/fapi/v1/marginType', {
+      symbol,
+      marginType: 'ISOLATED',
+    }).catch(() => {});
+
+    const [priceRaw, stepSize] = await Promise.all([
+      this.getPrice(symbol),
+      this.getStepSize(symbol),
+    ]);
+    const rawQty = (capital * leverage) / priceRaw;
+    const qty = parseFloat(
+      (Math.floor(rawQty / stepSize) * stepSize)
+        .toFixed(8)
+        .replace(/\.?0+$/, ''),
+    );
+
+    const isTestnet = process.env.BINANCE_ENV === 'testnet';
+    const orderSide = side === 'SHORT' ? 'SELL' : 'BUY';
+    const orderParams: Record<string, string | number> = {
+      symbol,
+      side: orderSide,
+      type: 'MARKET',
+      quantity: qty,
+    };
+    if (!isTestnet) orderParams.positionSide = side;
+
+    let fill: FillResult;
+    try {
+      fill = await this.post<FillResult>('/fapi/v1/order', orderParams);
+    } catch (e: unknown) {
+      this.logTradeError(
+        `MARKET_ENTRY ${symbol} ${side}`,
+        (e as Error).message,
+      );
+      throw e;
+    }
+
+    const entryPrice = (fill as any).avgPrice
+      ? parseFloat((fill as any).avgPrice)
+      : parseFloat(fill.price as unknown as string) || priceRaw;
+
+    this.logger.log(
+      `MARKET fill: ${symbol} ${side} qty=${qty} price=${entryPrice}`,
+    );
+    return { fill, qty, entryPrice };
+  }
+
+  /**
+   * SL con precio absoluto via Algo Order API.
+   * Para Mantis: slAbsPrice = pump_high × 1.025
+   * Devuelve algoId (0 en testnet).
+   */
+  async placeAlgoSL(
+    symbol: string,
+    side: 'SHORT' | 'LONG',
+    qty: number,
+    slAbsPrice: number,
+  ): Promise<number> {
+    const isTestnet = process.env.BINANCE_ENV === 'testnet';
+    if (isTestnet) {
+      this.logger.warn(
+        `TESTNET: SL estructural omitido — colocar manualmente @ ${slAbsPrice}`,
+      );
+      return 0;
+    }
+    const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
+    let slOrder: { algoId: number };
+    try {
+      slOrder = await this.post<{ algoId: number }>(
+        '/fapi/v1/algo/futures/newOrderStopLoss',
+        {
+          symbol,
+          side: closeSide,
+          positionSide: side,
+          quantity: qty,
+          stopPrice: slAbsPrice,
+          triggerType: 'MARK_PRICE',
+          closePosition: 'true',
+        },
+      );
+    } catch (e: unknown) {
+      this.logTradeError(`SL_ALGO_ABS ${symbol} ${side}`, (e as Error).message);
+      throw e;
+    }
+    this.logger.log(`SL estructural: algoId=${slOrder.algoId} @ ${slAbsPrice}`);
+    return slOrder.algoId;
+  }
+
+  /**
+   * TP con precio absoluto via Algo Order API.
+   * Devuelve algoId (0 en testnet).
+   */
+  async placeAlgoTP(
+    symbol: string,
+    side: 'SHORT' | 'LONG',
+    qty: number,
+    tpAbsPrice: number,
+  ): Promise<number> {
+    const isTestnet = process.env.BINANCE_ENV === 'testnet';
+    if (isTestnet) {
+      this.logger.warn(
+        `TESTNET: TP omitido — colocar manualmente @ ${tpAbsPrice}`,
+      );
+      return 0;
+    }
+    const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
+    let tpOrder: { algoId: number };
+    try {
+      tpOrder = await this.post<{ algoId: number }>(
+        '/fapi/v1/algo/futures/newOrderTakeProfit',
+        {
+          symbol,
+          side: closeSide,
+          positionSide: side,
+          quantity: qty,
+          stopPrice: tpAbsPrice,
+          triggerType: 'MARK_PRICE',
+          closePosition: 'true',
+        },
+      );
+    } catch (e: unknown) {
+      this.logTradeError(`TP_ALGO_ABS ${symbol} ${side}`, (e as Error).message);
+      throw e;
+    }
+    this.logger.log(`TP: algoId=${tpOrder.algoId} @ ${tpAbsPrice}`);
+    return tpOrder.algoId;
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
 
   launchMonitor(
     signalId: string,

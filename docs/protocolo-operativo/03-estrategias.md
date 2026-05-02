@@ -143,6 +143,93 @@ Pérdida máxima estimada: $XX USDT (XX% del capital)
 
 ---
 
+### Nivel de agotamiento — estructura de TPs por confianza
+
+Una vez identificado el tipo de pump (A o B), clasificar el **nivel de agotamiento** para definir si usar TP único o TP dividido. Esto se hace **antes de ejecutar la primera orden** — no se ajusta post-entrada.
+
+#### Clasificación rápida
+
+| Criterio | Alta confianza | Media confianza |
+|---|---|---|
+| Pump 24h | > 50% | 20–50% |
+| RSI 4h al entrar | > 78 | 65–78 |
+| Funding | > 0.05% | > 0.03% |
+| Soporte más cercano | > 12% de distancia | 6–12% de distancia |
+| Catalizador real | Ninguno (especulativo) | Ninguno o débil |
+
+**Si hay duda → tratar como media confianza.**
+
+#### Alta confianza — TP dividido 60/40
+
+```
+TP1 — 60% de la posición → primer soporte visible en chart 1h  O  −10% a −15% del entry
+TP2 — 40% restante       → objetivo estructural profundo (−20% a −35% del entry)
+SL                        → 3–5% por encima del pico del pump
+```
+
+Cuándo aplicar: pump >50% + RSI 4h >78 + funding >0.05% + sin soporte cercano.  
+Ventaja: asegurás el grueso en el primer movimiento limpio; el 40% restante corre al objetivo profundo.
+
+**Ejemplo real — BUSDT (1 mayo 2026):**
+- Entry $0.3108 | Pump +133% en 24h | RSI 4h 89.4 | Funding +0.10%
+- TP1 → $0.276 (−11%) → cerrar 60% — llegó pocas horas después de la entrada
+- TP2 → $0.245 (−21%) → dejar correr el 40% restante con Trailing Stop
+
+#### Media confianza — TP único conservador
+
+```
+TP único — 100% de la posición → −10% a −12% del entry
+SL        → 3–5% por encima del pico del pump
+```
+
+Cuándo aplicar: pump 20–50% o RSI 4h 65–78 o señales mixtas.  
+Ventaja: objetivo concreto y alcanzable sin depender de una caída profunda.
+
+#### Cómo identificar el TP1 antes de entrar
+
+1. Ver gráfico 1h del par — buscar la última consolidación o zona de congestión **antes del pump**
+2. Si no hay consolidación visible → usar −12% del entry como referencia
+3. Si funding muy alto (>0.08%) → puede llegar más abajo; TP1 en −15%
+
+---
+
+### Variante alta velocidad — Tipo B con leverage alto
+
+Aplica exclusivamente a **Tipo B** (pump de vela única) donde hay un pico claro y definido como referencia de SL.
+
+**Lógica:** capital chico + leverage alto + TP corto alcanzable = R:R favorable sin depender de una caída profunda.
+
+```
+Capital margen:  $15–20 USDT
+Leverage:        x10  (no x12 — buffer extra contra liquidación)
+Entry:           SHORT MARKET en primera vela roja confirmada tras el pico
+SL:              pump high + 2–3%  ← nivel estructural, NO % fijo del entry
+TP:              −10% del entry (primer soporte 1h visible)
+
+Exposición: $20 × 10 = $200 notional
+Riesgo real (SL ~5% del entry): −$10 (50% del margen)
+Ganancia (TP 10%):               +$20 (100% del margen)
+R:R = 2:1 — con entrada en pico real, win rate >50% → EV positivo
+```
+
+**Por qué el SL no puede ser % fijo:**
+Los pumps hacen spikes de 5–10% antes de revertir. Un SL a 3% fijo a x10 cierra la posición
+en el spike *antes* de la reversión real (3% × 10 = 30% del margen perdido por un movimiento que después revierte).
+El SL debe ir **sobre el máximo del pump**, sin excepción.
+
+**Cuándo NO usar esta variante:**
+- Tipo A (pump gradual) — no hay un "pico único" claro como referencia de SL
+- RSI 4h < 70 — el agotamiento no está confirmado
+- Funding negativo o neutro — no hay presión de cierre en longs
+
+**Sizing por confianza:**
+```
+Media confianza (RSI 70–78, pump 30–50%): $15 margen × x10
+Alta confianza  (RSI >78, pump >50%):     $20 margen × x10
+```
+
+---
+
 ### Modo de entrada urgente — protocolo "urgente orden XXXUSDT"
 
 Cuando el usuario dice "urgente orden XXXUSDT", Claude NO ejecuta ciegamente. Valida en el acto:

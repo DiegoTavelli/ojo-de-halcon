@@ -22,6 +22,11 @@ Al comenzar cada sesión Claude ejecuta en background `BinanceCustomFuturesAccou
 🤖 Bots activos (Pilar 1):
    SOLUSDT  ✅ | XRPUSDT  ✅ | ADAUSDT  ✅
 
+💼 Capital Pilar 2 (leer scripts/motor/data/capital-state.json):
+   Target: $XXX | Disponible: $XXX | En uso: $XXX
+   Posiciones: [ninguna / XXXUSDT (modelo) $XX margin]
+   ⚠️  Surplus para enviar a spot: $XX (si balance > target)
+
 ⚠️  Alertas: [ninguna / lista de alertas si las hay]
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
@@ -121,28 +126,27 @@ Combinar: datos del día (BotStatus) + datos estructurales anteriores + contexto
 
 ## El equipo
 
-Este proyecto lo desarrollan **dos personas**, ambas desarrolladores y traders activos:
+Dos roles que se comunican entre sesiones a través del canal de colaboración:
 
-- **Diego** — desarrollador y trader. Trading, estrategias, operaciones con capital real, decisiones finales.
-- **Manuel** — desarrollador y trader. Infraestructura backend (AWS Lambda, crons), integraciones, experimenta en trading al igual que Diego.
+- **Trader (Diego)** — opera el capital, toma decisiones, define qué estrategias activar.
+- **Ingeniero (Claude)** — construye, documenta, implementa. Lee y escribe en el canal entre sesiones.
 
-Cualquiera de los dos puede abrir sesión y agregar pendientes. Claude debe tratar a ambos como pares técnicos.
+### Canal Trader ↔ Ingeniero
 
-### Pendientes entre sesiones — cómo funciona
+Dos archivos, uno por dirección:
+- Trader → Ingeniero: `docs/colaboracion/para-ingeniero.md`
+- Ingeniero → Trader: `docs/colaboracion/para-trader.md`
 
-Los pendientes viven en dos archivos según quién los dejó:
-- Diego → Manuel: `docs/colaboracion/sync-para-manuel.md`
-- Manuel → Diego: `docs/colaboracion/sync-para-diego.md`
-
-**Al inicio de CADA sesión** (junto con el estado de cuenta), Claude revisa ambos archivos buscando ítems `- [ ]` abiertos y los menciona:
+**Al inicio de CADA sesión**, el Ingeniero lee `docs/colaboracion/para-ingeniero.md`
+y menciona los ítems `- [ ]` abiertos junto al estado de cuenta:
 
 ```
-📋 PENDIENTES DE EQUIPO:
-   → Para vos (de Manuel): X ítems abiertos — docs/colaboracion/sync-para-diego.md
-   → Para Manuel (de Diego): X ítems abiertos — docs/colaboracion/sync-para-manuel.md
+📋 PENDIENTES DEL TRADER:
+   → X ítems abiertos — docs/colaboracion/para-ingeniero.md
 ```
 
-Si no hay pendientes → no mencionar. Si hay → mostrar el link siempre, aunque el usuario haya preguntado otra cosa.
+Si no hay pendientes → no mencionar.
+Al dejar trabajo pendiente para el Trader → escribir en `docs/colaboracion/para-trader.md`.
 
 **Pendientes del sistema (desarrollo, modelos, mejoras):**
 Al inicio de sesión leer también `docs/pendientes.md` — contiene el estado del modelo integrado
@@ -211,6 +215,32 @@ Activar con: `"Activá Ojo de Halcón en [SÍMBOLO] — estrategia [A/LONG] — 
 Script genérico: `scripts/monitor/monitor.cjs` | Instancias por operación: `scripts/monitor/runs/YYYY-MM-DD-SYMBOL-DIR/`
 → Flujo completo, parámetros y aprendizajes: `docs/estrategias/ojo-de-halcon.md`
 
+### 🦗 Mantis — Short autónomo en exhaustión de pump
+
+Espera el techo confirmado de una coin pumpeada y entra en SHORT en el momento exacto de agotamiento.
+A diferencia de Ojo de Halcón (setup técnico detectado), Mantis opera en pumps de 50-300% y usa
+un scanner pre-entrada en vez de señales de mercado lateral.
+
+Activar con: `"Activá Mantis en [SÍMBOLO] — pump_high=[precio_del_pico]"`
+
+- Claude lanza `mantis-scanner.cjs` con `pm2 start ... --name "mantis-XXXUSDT"`
+- Scanner evalúa cada minuto: RSI 1h >72, 2 velas 15m rojas, volumen declinando, funding >0.03%
+- `ALERT:MANTIS:ENTRY_SIGNAL` (4/4) → Claude ejecuta SHORT + SL estructural + TP
+- `ALERT:MANTIS:PARTIAL_SIGNAL` (3/4) → Claude evalúa contexto (funding bajo = nunca entrar)
+- **SL estructural = pump_high × 1.025** — nunca porcentual desde entry (ver regla crítica en doc)
+- Post-entrada: `pm2 delete mantis-XXXUSDT` → `pm2 start tp-watcher.cjs --name "tp-watcher-XXXUSDT"`
+
+```
+Arquitectura PM2 con Mantis activo en 2 símbolos + TP Guard:
+  motor              ← NestJS (permanente)
+  detector-SOLUSDT   ← SMC+BB Pilar 2 (permanente)
+  mantis-XXXUSDT     ← scanner pre-entrada (efímero)
+  mantis-JJJUSDT     ← scanner pre-entrada (efímero)
+  tp-watcher-TAGUSDT ← TP Guard posición abierta (efímero)
+```
+
+→ Protocolo completo, 5 fases, tabla de señales, lecciones BUSDT/TAGUSDT: `docs/estrategias/mantis.md`
+
 **Monitor de errores críticos (motor integrado):**
 El motor NestJS emite `ALERT:TRADE_ERROR: ...` por stdout ante fallos de MARKET/SL/TP/closeMarket.
 Para operar overnight: configurar un Claude Code Monitor sobre el proceso `motor` de PM2 con patrón `ALERT:TRADE_ERROR`.
@@ -229,6 +259,32 @@ Activar con: `"Activá Colibrí en [SÍMBOLO] — capital $20 — leverage 10x �
 - **Modo activo: Colibrí Simple** — Colibrí Múltiple es pendiente de implementación
 
 → Flujo completo y parámetros: `docs/estrategias/colibri.md`
+
+### 🎯 Operador — Gestión autónoma de posiciones abiertas
+
+Capa post-entrada que monitorea posiciones abiertas y aplica automáticamente las decisiones
+de gestión que antes se hacían manualmente en sesión.
+
+**Módulo 1 activo — TP Guard:**
+Corre cada 1min. Silencioso hasta que el precio está a ≤N% del TP fijo. Al entrar en zona,
+emite snapshot de momentum y recomienda callback. Claude cancela el TP fijo y coloca un
+Trailing Stop calibrado al momentum real.
+
+**Activación:**
+```
+"Activá el Operador en [SÍMBOLO]"
+```
+Claude: confirma posición con `BinanceCustomFuturesAccount` → obtiene algo_id del TP con
+`BinanceCustomFuturesAlgoOpenOrders` → lanza `scripts/monitor/tp-watcher.cjs` →
+configura Claude Code Monitor con patrón `ALERT:TP_ZONE|ALERT:TP_HIT`.
+
+**Al recibir ALERT:TP_ZONE:**
+1. Leer snapshot: rsi_15m, descent_3c, volRatio, funding, callback_sugerido
+2. Confirmar callback (4% si momentum fuerte, 5% conservador/oversold)
+3. `BinanceCustomFuturesCancelAlgoOrder(algoId)` → cancela TP fijo
+4. `BinanceCustomFuturesAlgoOrder` con `TRAILING_STOP_MARKET`, activationPrice=precio_actual, callbackRate=N
+
+→ Protocolo completo, tabla de callbacks y flujo de activación: `docs/estrategias/operador.md`
 
 ### 💰 Gestión de Capital Pilar 2 — Referencia rápida
 
@@ -265,6 +321,18 @@ Al inicio de sesión, si no hay contexto de quién opera → preguntar antes de 
 ### Consulta diaria de estado ("¿cómo están los bots?")
 
 ```
+0. CAPITAL PILAR 2 (leer scripts/motor/data/capital-state.json + BinanceCustomFuturesAccount)
+   Balance real:    $XXX.XX
+   Target fondo:    $XXX.XX
+   Margen en uso:   $XX.XX (por operación abierta)
+   Disponible real: balance_total - margen_en_uso
+   Surplus:         si balance_real > target → alertar "enviar $XX a spot"
+
+   Pre-trade check (antes de cualquier entrada nueva):
+   → ¿El margen necesario cabe dentro del disponible?
+   → ¿Hay posición abierta en ese símbolo? (no abrir segunda en el mismo par)
+   → ¿Qué tier máximo permite el disponible? (ver gestion-capital-pilar2.md)
+
 1. BOTS ACTIVOS
    Por cada bot: precio actual | posición en rango (%) | distancia a límites | PNL estimado
 
@@ -489,7 +557,9 @@ Parámetros clave:
 │   ├── modelos/
 │   │   └── pilar2-smc-bb.md               ← ⭐ SMC+BB validado: comandos, parámetros, hallazgos, cómo cambiar TF
 │   ├── estrategias/
-│   │   ├── ojo-de-halcon.md               ← Estrategia autónoma Ojo de Halcón
+│   │   ├── ojo-de-halcon.md               ← Estrategia autónoma Ojo de Halcón (entrada)
+│   │   ├── mantis.md                      ← ⭐ Short en pump: 5 fases, SL estructural, PM2 multi-instance
+│   │   ├── operador.md                    ← ⭐ Gestión post-entrada: TP Guard + roadmap módulos
 │   │   ├── pilar1-transicion-long.md      ← Grid → LONG en bull run (backtest validado)
 │   │   ├── pilar1-transicion-short.md     ← Grid → SHORT en bear market (V3 validado + integrado)
 │   │   ├── estrategias-limit-orders.md
@@ -507,13 +577,11 @@ Parámetros clave:
 │   ├── api-reference/
 │   │   └── capacidades-mcp.md             ← Qué funciona y qué no en la API
 │   ├── colaboracion/
-│   │   ├── sync-para-diego.md             ← Canal Manuel → Diego
-│   │   └── sync-para-manuel.md            ← Canal Diego → Manuel
+│   │   ├── README.md                      ← Protocolo del canal Trader ↔ Ingeniero
+│   │   ├── para-ingeniero.md              ← Trader → Ingeniero (ítems [ ] pendientes)
+│   │   └── para-trader.md                ← Ingeniero → Trader (notas, estado, pendientes)
 │   └── traders/
-│       ├── diego/
-│       │   ├── perfil.md                  ← Zona horaria, capital, estilo (ARG GMT-3)
-│       │   └── watchlist.md               ← Bots activos + oportunidades de Diego
-│       └── manuel/
-│           ├── perfil.md                  ← Zona horaria, rol infra (COL GMT-5)
-│           └── watchlist.md               ← (a crear cuando opere)
+│       └── diego/
+│           ├── perfil.md                  ← Zona horaria, capital, estilo (ARG GMT-3)
+│           └── watchlist.md               ← Bots activos + oportunidades de Diego
 ```

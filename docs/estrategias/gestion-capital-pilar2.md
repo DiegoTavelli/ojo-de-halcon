@@ -25,6 +25,66 @@ Jamás al revés ("voy con $100 a ver qué pasa").
 
 ---
 
+## Control de capital en vivo — `scripts/motor/data/capital-state.json`
+
+Archivo JSON local que actúa de ledger entre sesiones. Claude lo lee al inicio y antes de cada entrada.
+
+```json
+{
+  "fund_target_usdt": 500,
+  "last_updated": "YYYY-MM-DD",
+  "operations": [
+    {
+      "symbol": "XXXUSDT",
+      "model": "mantis | smcbb | colibri | odh",
+      "direction": "SHORT | LONG",
+      "margin_usdt": 37.57,
+      "opened": "YYYY-MM-DD",
+      "entry_avg": 0.0000,
+      "tp": 0.0000,
+      "note": "texto libre"
+    }
+  ]
+}
+```
+
+**Protocolo de lectura al inicio de sesión:**
+
+```
+BinanceCustomFuturesAccount → balance_total, unrealized_pnl
+leer data/capital-state.json → operations[]
+
+margin_en_uso   = sum(op.margin_usdt for op in operations)
+disponible_real = balance_total - margin_en_uso
+surplus         = max(0, balance_total - fund_target_usdt)
+
+Mostrar:
+  Balance real:    $551.22
+  Target fondo:    $500.00
+  Margen en uso:   $37.57  → TAGUSDT (mantis)
+  Disponible real: $513.65
+  Surplus:         $51.22 → enviar a spot cuando cierre posición abierta
+```
+
+**Pre-trade check — antes de cualquier entrada:**
+
+```
+¿margin_necesario ≤ disponible_real?         → si no: veto
+¿Hay op abierta en ese símbolo?              → si sí: veto (no doblar)
+¿Qué tier permite el disponible_real?
+  > $286 disponible → hasta Tier C
+  $114–$286         → hasta Tier B
+  < $114            → Tier A solamente
+  < $50             → no operar
+```
+
+**Protocolo de actualización:**
+- Al abrir posición: agregar entrada en `operations[]`
+- Al cerrar posición: eliminar la entrada + registrar PnL en nota
+- Siempre actualizar `last_updated`
+
+---
+
 ## Capital base y buffer de ganancias
 
 ```

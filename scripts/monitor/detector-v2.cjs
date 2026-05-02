@@ -88,6 +88,7 @@ const OB_TOLERANCE   = 0.01; // 1%
 // Lookback para cálculo de indicadores
 const CANDLES_NEEDED = 120; // 15m velas para warmup suficiente
 const BTC_H1_NEEDED  = 60;  // 1h velas BTC para bias
+const SYM_H1_NEEDED  = 150; // 1h velas símbolo para SMC bias (más pivots = bias real)
 
 // ─── API ──────────────────────────────────────────────────────────────────────
 function fetchJSON(urlPath, host = 'fapi.binance.com') {
@@ -178,7 +179,12 @@ function smcBias(pivots) {
     if (p.label==='HH'||p.label==='HL') b++;
     if (p.label==='LL'||p.label==='LH') r++;
   }
-  return b>r ? 'BULLISH' : r>b ? 'BEARISH' : null;
+  if (b > r) return 'BULLISH';
+  if (r > b) return 'BEARISH';
+  // Empate: tiebreaker por último pivot con label — el movimiento más reciente define el bias
+  const last = [...pivots].reverse().find(p => p.label);
+  if (!last) return null;
+  return (last.label === 'HH' || last.label === 'HL') ? 'BULLISH' : 'BEARISH';
 }
 
 function smcFindActiveOB(candles, pivots, currentPrice, side) {
@@ -248,9 +254,10 @@ function clearState() {
 
 // ─── Core: snapshot de mercado ────────────────────────────────────────────────
 async function buildSnapshot() {
-  const [raw15m, rawBtc1h, funding] = await Promise.all([
+  const [raw15m, rawBtc1h, rawSym1h, funding] = await Promise.all([
     getKlines(SYMBOL, '15m', CANDLES_NEEDED),
     getKlines('BTCUSDT', '1h', BTC_H1_NEEDED),
+    getKlines(SYMBOL,   '1h', SYM_H1_NEEDED),
     getFundingRate(SYMBOL),
   ]);
 
@@ -307,23 +314,15 @@ async function buildSnapshot() {
   const btcPivots = smcDetectPivots(btcH1, SMC_PIVOT_SIZE);
   const btcBias   = smcBias(btcPivots);
 
-  // SMC 1h símbolo — usar 15m como proxy (menos granular pero sin llamada extra)
-  const h1proxy = [];
-  for (let i = 3; i < raw15m.length; i += 4) {
-    // Construir vela 1h desde 4 velas de 15m
-    const slice = raw15m.slice(i-3, i+1);
-    h1proxy.push({
-      o: parseFloat(slice[0][1]),
-      h: Math.max(...slice.map(k => parseFloat(k[2]))),
-      l: Math.min(...slice.map(k => parseFloat(k[3]))),
-      c: parseFloat(slice[3][4]),
-      ts: parseInt(slice[0][0]),
-    });
-  }
-  const symPivots  = smcDetectPivots(h1proxy, SMC_PIVOT_SIZE);
+  // SMC 1h símbolo — llamada directa (150 velas → ~30+ pivots confirmados vs 4-6 del proxy)
+  const sym1h = rawSym1h.map(k => ({
+    o: parseFloat(k[1]), h: parseFloat(k[2]), l: parseFloat(k[3]), c: parseFloat(k[4]),
+    ts: parseInt(k[0]),
+  }));
+  const symPivots  = smcDetectPivots(sym1h, SMC_PIVOT_SIZE);
   const symBias    = smcBias(symPivots);
-  const obShort    = smcFindActiveOB(h1proxy, symPivots, curClose, 'SHORT');
-  const obLong     = smcFindActiveOB(h1proxy, symPivots, curClose, 'LONG');
+  const obShort    = smcFindActiveOB(sym1h, symPivots, curClose, 'SHORT');
+  const obLong     = smcFindActiveOB(sym1h, symPivots, curClose, 'LONG');
   const chochShort = smcLastCHoCH(symPivots, 'SHORT');
   const chochLong  = smcLastCHoCH(symPivots, 'LONG');
 
