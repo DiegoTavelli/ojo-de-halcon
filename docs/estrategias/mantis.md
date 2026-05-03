@@ -205,11 +205,25 @@ Patrón Monitor: ALERT:MANTIS:ENTRY_SIGNAL|ALERT:MANTIS:PARTIAL_SIGNAL
       BinanceCustomFuturesAlgoOrder(TAKE_PROFIT_MARKET, triggerPrice=TP, closePosition=true)
       El TS que activa tp-watcher captura la cola cuando reemplaza al TP.
    f. pm2 delete mantis-XXXUSDT
-   g. pm2 start tp-watcher con params del trade
-   h. Configurar Monitor: ALERT:TP_ZONE|ALERT:TP_HIT
+   g. pm2 start tp-watcher en Modo 1 (TP Guard):
+      args: '--symbol=X --tp=X --entry=X --algo-id=X --side=SHORT'
+   h. Configurar Monitor: ALERT:TP_ZONE|ALERT:TP_HIT|ALERT:POSITION_CLOSED
 
-5. Al recibir ALERT:TP_ZONE (via tp-watcher):
-   → Ver protocolo en docs/estrategias/operador.md → Módulo 1 TP Guard
+5. Al recibir ALERT:TP_ZONE (tp-watcher Modo 1):
+   a. Evaluar callback_sugerido del snapshot (rsi_1h, descent3c_1h, volRatio_1h)
+   b. Cancelar TP fijo: BinanceCustomFuturesCancelAlgoOrder(algo_id)
+   c. Colocar TS1: BinanceCustomFuturesAlgoOrder(TRAILING_STOP_MARKET, activation=price, callback=N)
+   d. Guardar ts1_algo_id
+   e. pm2 delete tp-watcher-XXXUSDT
+   f. pm2 start tp-watcher en Modo 2 (Cascade):
+      args: '--symbol=X --entry=X --side=SHORT --ts1-callback=N'
+   g. Monitor sigue con: ALERT:TS_CASCADE:STEP2|ALERT:POSITION_CLOSED
+
+6. Al recibir ALERT:TS_CASCADE:STEP2 (tp-watcher Modo 2):
+   a. Colocar TS2: BinanceCustomFuturesAlgoOrder(TRAILING_STOP_MARKET, activation=price, callback=4%)
+   b. Esperar 2s
+   c. Cancelar TS1: BinanceCustomFuturesCancelAlgoOrder(ts1_algo_id)
+   → Posición cierra sola cuando TS2 se activa. Watcher detecta via capital-state → POSITION_CLOSED.
 ```
 
 ---
@@ -479,11 +493,12 @@ v3 está documentada y lista para construir. El orden de implementación:
 - [x] **Regla SL estructural** — documentada. TAGUSDT: validada. BUSDT: SL removido manualmente → −$21.47. Motor NestJS previene esto.
 - [x] **Backtest histórico** — `scripts/backtesting/mantis/mantis-backtest.cjs` — valida señales contra datos reales Binance
 - [x] **Mantis v3 diseñado** — arquitectura 4 capas documentada arriba. TS cascade + breakeven estructural + trigger 1m.
+- [x] **tp-watcher v2** — TS Cascade (ALERT:TS_CASCADE:STEP2) + detección cierre via capital-state + snapshot 1h + PARTIAL_SIGNAL one-shot
+- [x] **tp-watcher: POSITION_CLOSED** — detecta SL/TS/TP/cierre manual via capital-state.json. Reemplaza --sl y auto-shutdown.
+- [x] **tp-watcher: funding endpoint** — `/fapi/v1/premiumIndex` + `lastFundingRate` (ya implementado en v1)
+- [x] **mantis-scanner: PARTIAL_SIGNAL one-shot** — emite solo al entrar en zona 3/4, resetea al salir
 - [ ] **Fase 1 automatizada** — `mantis-market-scan.cjs` escanea pares por pump% >30% en 4h y filtra candidatos. Hoy: manual.
 - [ ] **Scanner v3 — capa 1m** — capa 1 (distribución) + capa 2 (trigger A/B/C + martillo/MACD/funding) en `mantis-scanner.cjs`
-- [ ] **Backtest 1m** — validar umbrales de capas 1 y 2 sobre LABUSDT antes de construir el scanner
-- [ ] **tp-watcher v2 — TS cascade** — PASO 1 (40% recorrido → TS1 6%) + PASO 2 (1% antes de TS1 cierre → TS2 4% + cancelar TS1)
+- [ ] **Backtest 1m** — validar umbrales de capas 1 y 2 sobre datos históricos antes de construir scanner v3
 - [ ] **tp-watcher v2 — breakeven estructural** — lower_high confirmado en 1m → SL a entry
 - [ ] **tp-watcher v2 — salida emergencia** — vol compra > 2× avg → MARKET out
-- [ ] **tp-watcher: auto-shutdown** — salir después del primer ALERT:TP_ZONE (no re-alertar)
-- [ ] **tp-watcher: funding endpoint** — migrar a `/fapi/v1/premiumIndex` + `lastFundingRate`

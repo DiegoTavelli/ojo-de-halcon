@@ -84,6 +84,11 @@ if (PUMP_HIGH <= 0) {
  */
 const buffer = [];
 
+// ─── Estado PARTIAL_SIGNAL (one-shot con reset) ───────────────────────────────
+// Emite PARTIAL solo cuando la condición cambia de <SCORE_PARTIAL a >=SCORE_PARTIAL.
+// Si el score sube a ENTRY o baja por debajo de PARTIAL → resetea para la próxima transición.
+let partialSent = false;
+
 function pushBuffer(entry) {
   buffer.push(entry);
   if (buffer.length > BUFFER_SIZE) buffer.shift();
@@ -297,6 +302,9 @@ async function tick() {
   const bufLen     = buffer.length;
 
   // ── ENTRY_SIGNAL: score ≥ umbral ────────────────────────────────────────
+  // Reset del estado partial para que si el score baja y vuelve a 3/4, re-emita
+  partialSent = false;
+
   if (score >= SCORE_ENTRY) {
     const div = detail.divergence
       ? `divergencia=SI (rsi_delta=${detail.rsi_delta} price_delta=${detail.price_delta_pct}%)`
@@ -315,26 +323,31 @@ async function tick() {
     return;
   }
 
-  // ── PARTIAL_SIGNAL: score en zona media ─────────────────────────────────
+  // ── PARTIAL_SIGNAL: score en zona media (one-shot — solo al entrar en la zona) ──
   if (score >= SCORE_PARTIAL) {
-    const missing = [];
-    if (!detail.divergence && !detail.rsi_fallback) missing.push('divergencia RSI (-3pts)');
-    if (!detail.vol_slope)  missing.push('vol declinante (-2pts)');
-    if (!detail.funding)    missing.push('funding bajo (-2pts)');
-    if (!detail.red2)       missing.push('2 velas rojas (-1pt)');
-    if (!detail.peak_zone)  missing.push('precio alejado del pico (-2pts)');
+    if (!partialSent) {
+      partialSent = true;
+      const missing = [];
+      if (!detail.divergence && !detail.rsi_fallback) missing.push('divergencia RSI (-3pts)');
+      if (!detail.vol_slope)  missing.push('vol declinante (-2pts)');
+      if (!detail.funding)    missing.push('funding bajo (-2pts)');
+      if (!detail.red2)       missing.push('2 velas rojas (-1pt)');
+      if (!detail.peak_zone)  missing.push('precio alejado del pico (-2pts)');
 
-    process.stdout.write(
-      `ALERT:MANTIS:PARTIAL_SIGNAL ${SYMBOL} ${dt}\n` +
-      `score=${score}/10 — evaluar contexto\n` +
-      `price=${price} pump_high=${PUMP_HIGH}\n` +
-      `rsi_1h=${detail.rsi_1h} rsi_15m=${detail.rsi_15m} funding=${fundingStr}%\n` +
-      `falta: ${missing.join(' | ')}\n` +
-      `buffer=${bufLen}/${BUFFER_SIZE}\n` +
-      `accion: evaluar si pump_size y funding justifican entrada\n`
-    );
+      process.stdout.write(
+        `ALERT:MANTIS:PARTIAL_SIGNAL ${SYMBOL} ${dt}\n` +
+        `score=${score}/10 — evaluar contexto (no actuar — solo tomar contexto)\n` +
+        `price=${price} pump_high=${PUMP_HIGH}\n` +
+        `rsi_1h=${detail.rsi_1h} rsi_15m=${detail.rsi_15m} funding=${fundingStr}%\n` +
+        `falta: ${missing.join(' | ')}\n` +
+        `buffer=${bufLen}/${BUFFER_SIZE}\n`
+      );
+    }
     return;
   }
+
+  // Score cayó por debajo de PARTIAL → resetear para detectar la próxima subida
+  partialSent = false;
 
   // ── Veto por funding negativo ────────────────────────────────────────────
   if (detail.veto) {

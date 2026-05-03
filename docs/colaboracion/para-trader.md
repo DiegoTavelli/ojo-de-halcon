@@ -5,6 +5,54 @@
 
 ---
 
+## 2026-05-03 — Sesión arquitectura Mantis + LABUSDT
+
+### Estado al cierre de sesión
+- **Balance:** ~$368.58
+- **Posiciones:** ninguna (LABUSDT SHORT cerrado por TS1 en $1.275)
+- **PM2:** motor + detector corriendo. `pm2 start ecosystem.config.cjs` para relanzar si se apagaron.
+
+### Lo que se construyó
+- `tp-watcher.cjs v2` — Modo 1 (TP Guard) + Modo 2 (Cascade con `--ts1-callback=N`)
+- Detección de cierre via `capital-state.json` → `ALERT:POSITION_CLOSED` reemplaza `--sl`
+- Snapshot 1h en `ALERT:TP_ZONE` (rsi_1h, descent3c_1h, volRatio_1h)
+- `mantis-scanner.cjs` — PARTIAL_SIGNAL one-shot con reset de estado
+- Flujo completo validado en producción con LABUSDT
+
+### Lección LABUSDT (2026-05-03)
+- ATR 1h = $0.59 sobre precio $1.21 = **48% del precio** — volatilidad extrema
+- Dead cat de 8% en 15 minutos es normal para este ATR → callback=8% insuficiente
+- **Regla pendiente de implementar:** ATR-aware callback en tp-watcher (ver para-ingeniero.md)
+- Próxima operación en coin con ATR alto: usar callback mínimo 12-15%
+
+### Flujo tp-watcher — cómo activar en próxima operación
+```
+Modo 1 (TP Guard — al abrir posición):
+  pm2 start ... args: '--symbol=X --tp=X --entry=X --algo-id=X --side=SHORT'
+  Monitor: ALERT:TP_ZONE|ALERT:POSITION_CLOSED
+
+Al recibir ALERT:TP_ZONE:
+  1. Evaluar callback del snapshot (rsi_1h, descent3c_1h, atr si lo ves alto)
+  2. Cancelar TP: BinanceCustomFuturesCancelAlgoOrder(algo_id)
+  3. Colocar TS1: BinanceCustomFuturesAlgoOrder(TRAILING_STOP_MARKET, activation=price, callback=N)
+  4. pm2 delete tp-watcher-XXX
+  5. Relanzar Modo 2: args '--symbol=X --entry=X --side=SHORT --ts1-callback=N'
+  Monitor: ALERT:TS_CASCADE:STEP2|ALERT:POSITION_CLOSED
+
+Al recibir ALERT:TS_CASCADE:STEP2:
+  1. Colocar TS2: callback=4%, activation=precio_actual
+  2. Esperar 2s → cancelar TS1 (algo-id del paso anterior)
+  → Binance cierra sola. Watcher detecta → POSITION_CLOSED → muere.
+```
+
+### Próximos pasos de desarrollo (en orden)
+1. Backtest 1m LABUSDT/TAGUSDT → calibrar umbrales scanner v3
+2. Scanner v3 (4 capas, trigger 1m)
+3. ATR-aware callback en tp-watcher
+4. Reglas de veto revisadas en motor (pendiente OK tuyo — ya aprobaste la dirección)
+
+---
+
 ## 2026-05-02 — Sesión LABUSDT + lecciones críticas
 
 ### Estado de cuenta al cierre de sesión

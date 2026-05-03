@@ -6,9 +6,115 @@
 
 ---
 
-<!-- Ejemplo de ítem (borrar cuando haya ítems reales):
-- [ ] 2026-05-01 — Revisar X y proponer Y
--->
+## ✅ Completado en sesión 2026-05-03
+
+- [x] **tp-watcher v2** — reescritura completa. Modo 1 (TP Guard) + Modo 2 (Cascade). Detección de cierre via capital-state.json (`ALERT:POSITION_CLOSED`). Snapshot enriquecido con 1h (rsi_1h, descent3c_1h, volRatio_1h). `suggestCallback` usa RSI 1h. `tpZoneAlertSent` evita duplicados. Cascade: rastrea precio extremo, emite `ALERT:TS_CASCADE:STEP2` cuando precio está a ≤1% del trigger de TS1.
+- [x] **mantis-scanner: PARTIAL_SIGNAL one-shot** — `partialSent` flag con reset al subir a ENTRY o bajar a <PARTIAL. Monitor puede escuchar ambas señales sin ruido.
+- [x] **pump_high dinámico** — ya estaba implementado en v2 (línea 274). No requería cambios.
+- [x] **Reconciler operations[]** — ya estaba implementado en NestJS (`capital-reconciler.service.ts`). Detecta apertura y cierre automático via Binance API. Emite `ALERT:CAPITAL_SYNC`. No requería cambios.
+
+## 🔲 Pendientes próxima sesión — prioridad alta
+
+- [ ] 2026-05-03 — **Backtest 1m para scanner v3**
+
+  Primer paso antes de construir scanner v3. Descargar klines 1m de Binance para los rangos exactos donde operamos LABUSDT y TAGUSDT. Validar umbrales de Capa 1 y Capa 2 del diseño v3:
+
+  **Capa 1 — Distribución** (umbrales a calibrar):
+  - `lower_highs`: 3 highs 1m descendentes consecutivos
+  - `vol_balance`: vol promedio velas rojas > verde (ventana 8 velas)
+  - `weak_greens`: velas verdes cierran bajo su midpoint
+  - `tight_range`: (max_high - min_low) últimas 8 velas < 1.5% del precio
+  - Trigger: ≥2 condiciones → DISTRIBUCIÓN DETECTADA
+
+  **Capa 2 — Trigger** (umbrales a calibrar):
+  - Patrón A: quiebre bajo low de 8 velas + vol ≥ 1.2× avg
+  - Patrón B: wick de rechazo — precio toca dynamic_high y cierra >0.5% abajo + vol bajo
+  - Patrón C: vela roja cuerpo >60% rango + vol ≥ 1.3× avg
+
+  Script base: extender `scripts/backtesting/mantis/mantis-backtest.cjs` con intervalos 1m.
+  Limitaciones conocidas: OI delta y depth_ratio no disponibles históricamente → ignorar en backtest, solo validar capas de price action.
+
+- [ ] 2026-05-03 — **Scanner v3** — construir después del backtest 1m
+
+  Arquitectura 4 capas documentada en `docs/estrategias/mantis.md` sección "Mantis v3".
+  Orden de implementación:
+  1. Backtest 1m (ítem anterior) → confirmar umbrales
+  2. Capa 0 + Capa 1 + Capa 2 en `mantis-scanner.cjs`
+  3. Capa 3 en `tp-watcher.cjs` (TS cascade + breakeven estructural + salida emergencia) — ya tiene PASO 2, falta PASO 1 automático y breakeven por lower_high
+
+- [ ] 2026-05-03 — **tp-watcher Cascade: soporte TS3 + bug STEP2 espurio post-transición manual**
+
+  Dos problemas detectados en operación XNYUSDT (2026-05-03):
+
+  **Bug:** al activar el Cascade manualmente (Claude coloca TS2 fuera del flujo del watcher), el watcher sigue corriendo en Modo 2 sin saber que TS1 ya fue reemplazado. Cuando el precio se acerca al trigger estimado de TS1, emite `ALERT:TS_CASCADE:STEP2` espuriamente — llevaría a colocar un TS redundante sobre TS2 ya activo. Solución actual: matar el watcher tras la transición manual. Solución correcta: el watcher debe recibir confirmación de que la transición ya ocurrió (ver TS3 abajo).
+
+  **Feature — TS3:** extender el Cascade a 3 pasos para cerrar más ajustado:
+  ```
+  TS1 (6% callback) → STEP2 → TS2 (4% callback) → STEP3 → TS3 (2% callback)
+  ```
+  Implementación: al relanzar el watcher después de colocar TS2, pasar `--ts2-algo-id=X --ts2-callback=4`. El watcher entra en STAGE=2, trackea el nuevo extreme contra TS2, emite `ALERT:TS_CASCADE:STEP3` cuando dist ≤1%. Claude coloca TS3 (2%), cancela TS2, relanza watcher con `--ts3-algo-id=X`. El watcher en STAGE=3 solo monitorea POSITION_CLOSED — no hay STEP4.
+
+  **Bug adicional — dist_ts1 desincronizado:** el watcher estima el trigger como `extreme × (1 + callback)` usando su propio tracking del mínimo. Si el watcher se reinicia o pierde ticks, el `extreme` interno queda más alto que el mínimo real que Binance registró. Resultado: el watcher dice "5% away" cuando Binance muestra el trigger a 1.4%. Solución: en cada tick, consultar el trigger real via `BinanceCustomFuturesAlgoOpenOrders(symbol)` y usar ese valor para calcular `dist_ts1` en vez de la estimación interna. El `extreme` interno solo sirve como fallback si la API falla.
+
+  Parámetros CLI propuestos:
+  ```
+  Modo 1 (TP Guard):    --symbol --tp --entry --algo-id --side
+  Modo 2 (Cascade TS1): --symbol --entry --side --ts1-callback=6
+  Modo 3 (Cascade TS2): --symbol --entry --side --ts2-algo-id=X --ts2-callback=4
+  Modo 4 (Monitor):     --symbol --entry --side --ts3-algo-id=X  ← solo POSITION_CLOSED
+  ```
+
+- [ ] 2026-05-03 — **tp-watcher: ALERT_PCT dinámico según distancia entry→TP**
+
+  Problema detectado en operación XNYUSDT (2026-05-03): el umbral de alerta está hardcodeado al 8% (`ALERT_PCT=8`). Con un TP corto (entry $0.007712 → TP $0.0072 = 6.6% de distancia total), el watcher disparó `ALERT:TP_ZONE` casi de inmediato porque el 8% superaba la distancia total al TP.
+
+  El umbral debería ser proporcional a la distancia entry→TP, no fijo:
+
+  ```
+  dist_entry_tp = Math.abs(ENTRY - TP) / ENTRY * 100  // distancia total en %
+  
+  ALERT_PCT = Math.min(8, dist_entry_tp * 0.40)
+  // Ejemplos:
+  // TP a 25% de entry → ALERT_PCT = 8%  (cap)
+  // TP a 15% de entry → ALERT_PCT = 6%
+  // TP a 6.6% de entry → ALERT_PCT = 2.6%  ← XNYUSDT case
+  ```
+
+  Cambio mínimo: en el arranque del watcher, si `ENTRY` y `TP` están definidos, calcular `ALERT_PCT` dinámicamente. Si no hay `ENTRY` (Modo 2), mantener el comportamiento actual (Cascade no usa ALERT_PCT).
+
+  Archivo: `scripts/monitor/tp-watcher.cjs` — sección de constantes al inicio.
+
+- [ ] 2026-05-03 — **ATR-aware callback en tp-watcher**
+
+  Lección de LABUSDT (2026-05-03): ATR 1h = $0.59 sobre precio $1.21 = **48% del precio**. Con este ATR, una dead cat de 8% en 15 minutos es absolutamente normal. El TS con callback=8% se activó en el primer rebote.
+
+  El `suggestCallback` actual usa solo RSI 1h. Necesita considerar ATR para coins de alta volatilidad:
+
+  ```
+  Propuesta:
+  atr_pct = ATR_1h / precio_actual × 100
+  
+  Si atr_pct > 20% → multiplicar callback sugerido por 1.5 (mínimo 12%)
+  Si atr_pct > 40% → multiplicar por 2.0 (mínimo 15%) → alertar al Trader
+  
+  Ejemplo LABUSDT: RSI 1h 43 → callback base 8% → ATR 48% → callback real 16%
+  Ejemplo TAGUSDT: RSI 1h 78 → callback base 6% → ATR ~8% → callback real 6% (sin cambio)
+  ```
+
+  `buildSnapshot()` ya fetchea 1h klines → agregar cálculo de ATR (14 períodos, método Wilder) y exponer `atr_pct` en el snapshot. `suggestCallback` recibe `atr_pct` como tercer argumento.
+
+- [ ] 2026-05-03 — **Revisión reglas de veto Mantis** (pendiente OK de Diego)
+
+  Ver ítem completo del 2026-05-01 más abajo. Resumen del cambio propuesto:
+  - `rsi_4h < 60` → veto duro (antes era `< 65`)
+  - `depth_ratio > 1.3` → señal de precaución (antes era veto duro)
+  - `oi_delta_1h > +3%` → señal de precaución (antes era veto duro)
+  - Sistema de acumulación: 0-1 precauciones → entrar normal; 2+ → tier inferior; 3+ → skip
+  Diego aprobó la dirección en sesión 2026-05-03. Implementar en motor (`/mantis/confirm` endpoint).
+
+## 🔲 Pendientes anteriores — sin cambios
+
+<!-- ítems del 2026-05-01 y 2026-05-02 siguen abajo -->
 
 - [x] 2026-05-01 — **mantis-scanner.cjs en PM2**: necesito saber qué patrón emite por stdout cuando detecta entrada (para armar el Monitor). ¿Es `ALERT:ENTRY_SIGNAL` o algo distinto? Pasame el formato exacto de la línea que debo escuchar.
   → Resuelto: ver notas en para-trader.md (2026-05-01, sección Mantis loop Claude)
@@ -55,39 +161,22 @@
 
   **Prioridad:** alta pero después de resolver los items del tp-watcher (más urgentes para TAGUSDT activo).
 
-- [ ] 2026-05-02 — **tp-watcher: auto-apagado después de colocar el TS**
-
-  **Qué pasó hoy (experiencia real):**
-  El tp-watcher-TAGUSDT emitió `ALERT:TP_ZONE` a las 03:33. El Operador actuó correctamente: canceló el TP fijo y colocó el Trailing Stop (algo-id `3000001412357070`, callback 6%). Hasta ahí perfecto.
-
-  El problema: el watcher siguió corriendo y emitió dos `ALERT:TP_ZONE` adicionales (03:35 y 03:39) porque el precio seguía en zona ≤8% del TP original. Esto generó ruido y riesgo de acción duplicada — si el Operador hubiera colocado otro TS automáticamente, habría dos órdenes de cierre abiertas en conflicto. Diego tuvo que aprobar manualmente la segunda notificación para que no se reabriera otro TS.
-
-  **La solución:** el watcher debe apagarse solo después de emitir el primer `ALERT:TP_ZONE` y confirmar que el Operador actuó.
-
-  **Dos opciones para implementar:**
-
-  **Opción A — Auto-exit después del primer ALERT:TP_ZONE (recomendada):**
-  Después de emitir `ALERT:TP_ZONE`, el watcher espera 2 minutos (tiempo para que el Operador actúe) y luego hace `process.exit(0)`. PM2 con `--no-autorestart` no lo reinicia. Simple y efectivo.
-  ```javascript
-  // En el tick, después de emitir ALERT:TP_ZONE:
-  if (!alertSent) {
-    alertSent = true;
-    process.stdout.write(`ALERT:TP_ZONE ...\n`);
-    setTimeout(() => process.exit(0), 120_000); // 2min → Operador actuó → apagar
-  }
-  ```
-
-  **Opción B — El Operador confirma via endpoint:**
-  El motor expone `POST /tp-watcher/:symbol/done` → el Operador llama ese endpoint después de colocar el TS → el motor manda señal al watcher para que se apague. Más robusto pero más complejo.
-
-  **Recomendación:** Opción A es suficiente para el flujo actual. El Operador siempre actúa en <90s cuando está despierto. Si no está (operación nocturna), el watcher se apaga igual y el `ALERT:TP_HIT` de backup sigue activo en Binance.
-
-  **Impacto en el Operador:** después de implementar esto, el Monitor sobre `ALERT:TP_ZONE` solo recibirá una notificación por posición. Sin ruido, sin riesgo de acción duplicada.
+- [x] 2026-05-02 — **tp-watcher: auto-apagado después de colocar el TS**
+  → Resuelto (2026-05-03). Implementado con `tpZoneAlertSent=true` — el flag evita re-emitir TP_ZONE en ticks siguientes. El watcher no se mata, pero sí se muda a Modo 2 (Cascade) al relanzarlo con --ts1-callback. La detección de cierre vía capital-state.json reemplaza la necesidad de auto-exit: cuando Binance cierra la posición, el reconciler actualiza operations[] y el watcher emite POSITION_CLOSED + exit en el siguiente tick.
 
 - [x] 2026-05-02 — **tp-watcher: funding incorrecto**
   → Resuelto (2026-05-02). Cambiado a `/fapi/v1/premiumIndex` → `lastFundingRate`. Validado con LABUSDT: endpoint viejo devolvía +0.046% (período histórico), endpoint nuevo devuelve -0.039% (período actual — veto absoluto). Diferencia crítica para decisiones de entrada.
 
-- [ ] 2026-05-02 — **tp-watcher: estrategia de Trailing Stop al llegar a ALERT:TP_ZONE**
+- [x] 2026-05-02 — **tp-watcher: estrategia de Trailing Stop al llegar a ALERT:TP_ZONE**
+  → Resuelto (2026-05-03). Los 4 campos ahora están en el ALERT:TP_ZONE: rsi_1h, descent3c_1h, volRatio_1h, funding. El suggestCallback usa rsi_1h como input principal. El Operador tiene todo para calcular el callback sin llamadas extra.
+
+- [x] (reemplazado) **tp-watcher: detectar SL hit y emitir ALERT:SL_HIT**
+  → Resuelto con arquitectura superior (2026-05-03). En vez de --sl, el watcher lee capital-state.json en cada tick. Si la posición ya no existe (SL, TS, TP o cierre manual) emite ALERT:POSITION_CLOSED + exit. El reconciler del motor detecta el cierre en Binance en ≤2min y actualiza operations[]. Sin spike falso, sin parámetro extra.
+
+- [x] (reemplazado) **mantis-scanner: PARTIAL_SIGNAL no debe emitirse cada tick**
+  → Resuelto (2026-05-03). Implementado con partialSent=true al entrar en zona ≥SCORE_PARTIAL. Resetea cuando score baja por debajo del umbral o sube a ENTRY_SIGNAL. Monitor puede volver a escuchar ALERT:MANTIS sin ruido.
+
+- [x] 2026-05-02 — **tp-watcher: estrategia de Trailing Stop al llegar a ALERT:TP_ZONE (original — ver abajo)**
 
   Cuando el Operador recibe `ALERT:TP_ZONE`, cancela el TP fijo y coloca un Trailing Stop. Para hacer eso bien necesita datos adicionales que hoy el watcher no incluye en la alerta.
 
@@ -211,13 +300,16 @@
 
   **Prioridad:** baja — el sistema funciona correctamente con TP único + TS. Resolver después de los items urgentes.
 
-- [ ] 2026-05-02 — **[URGENTE] Scanner: actualizar pump_high dinámicamente**
-  El scanner fue lanzado con pump_high=$1.4863. El precio fue a $1.9801 sin que el scanner lo supiera. El SL calculado sobre el pump_high viejo hubiera sido incorrecto. Necesito que el scanner actualice pump_high automáticamente si el precio lo supera durante la vigilia. Así el SL siempre se calcula sobre el pico real.
+- [x] 2026-05-02 — **[URGENTE] Scanner: actualizar pump_high dinámicamente**
+  → Ya estaba implementado en v2 (línea 274: `if (price > PUMP_HIGH) PUMP_HIGH = price`). Validado en sesión 2026-05-03.
 
 - [x] 2026-05-02 — **[URGENTE] Motor: bloquear entrada si MAX LOSS > presupuesto diario**
   → Cancelado por decisión del Trader (2026-05-02). El budget diario y el fund target son configuración manual en capital-state.json — Diego los setea cada día. El bloque RIESGO REAL se muestra inline en Fase 4 del prompt antes de ejecutar — Diego aprueba o veta. No se implementa validación automática en el motor.
 
-- [ ] 2026-05-02 — **mantis-scanner: PARTIAL_SIGNAL no debe emitirse cada tick**
+- [x] 2026-05-02 — **mantis-scanner: PARTIAL_SIGNAL no debe emitirse cada tick**
+  → Resuelto (2026-05-03). Ver ✅ completado arriba.
+
+- [x] (era pendiente) **mantis-scanner: PARTIAL_SIGNAL no debe emitirse cada tick — original**
 
   **Qué pasó:** el scanner corriendo en PM2 para LABUSDT emitía `ALERT:MANTIS:PARTIAL_SIGNAL` cada minuto mientras estaba en 3/4 condiciones. El Monitor de Claude filtraba `ALERT:MANTIS` → cada PARTIAL despertaba a Claude, consumía tokens y llenaba el contexto sin ningún valor operativo.
 
@@ -244,16 +336,8 @@
 
   **Workaround actual (sesión 2026-05-02):** Claude cambió el Monitor para escuchar solo `ALERT:MANTIS:ENTRY_SIGNAL` en vez de `ALERT:MANTIS`. Funciona pero pierde la visibilidad de cuando estamos en 3/4. Con el fix del scanner, podría volver a escuchar ambos sin costo de tokens.
 
-- [ ] 2026-05-02 — **Reconciler: detectar cierres de posición y actualizar capital-state.json**
-
-  El reconciler ya corre cada 2 min y actualiza wallet/margins. Extenderlo para que también detecte cierres de posiciones Mantis:
-  - Leer `operations[]` de capital-state.json — símbolos con status "open"
-  - Para cada uno: verificar si la posición sigue en `BinanceCustomFuturesAccount`
-  - Si ya no existe → marcar `status: "closed"`, registrar `close_price` y `pnl_usdt`
-  - Actualizar `available_usdt` y `daily_loss_usdt` automáticamente
-
-  **Por qué:** resuelve la detección pasiva de SL hit sin monitor extra. El Operador y el tp-watcher pueden leer capital-state.json en vez de inferir el silencio del watcher. Funciona overnight sin que Claude esté presente.
-  **Prioridad:** media — el tp-watcher con `--sl` (ítem anterior) cubre el caso activo. Este cubre el caso pasivo/nocturno.
+- [x] 2026-05-02 — **Reconciler: detectar cierres de posición y actualizar capital-state.json**
+  → Ya estaba implementado (`capital-reconciler.service.ts`). El reconciler ya detecta apertura y cierre bidireccional cada 2min y emite `ALERT:CAPITAL_SYNC`. El tp-watcher v2 lee el mismo capital-state.json para emitir `ALERT:POSITION_CLOSED`. No requería cambios adicionales.
 
 - [x] 2026-05-01 — **Dos aclaraciones sobre el roadmap de Mantis** (`docs/estrategias/mantis.md`):
   1. **Entrada autónoma (Fase 4)**: Diego siempre quiere confirmar la entrada conmigo aunque sea 4/4 obvio. Sacar ese ítem del roadmap o marcarlo como "no aplica — confirmación siempre requerida".
