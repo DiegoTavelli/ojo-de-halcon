@@ -25,15 +25,17 @@ FASE 2 — ANÁLISIS DE TECHO (¿es el techo real o una pausa?)
   Si techo confirmado → pasar a Fase 3
   Si solo pausa → lanzar mantis-scanner y esperar
 
-FASE 3 — SCANNER ACTIVO (esperar el momento exacto)
-  mantis-scanner.cjs corre cada 1min
-  Evalúa 4 condiciones técnicas de agotamiento
-  Al detectar 4/4 → ALERT:MANTIS:ENTRY_SIGNAL → Claude entra
+FASE 3 — SCANNER ACTIVO (esperar el momento exacto) — v2
+  mantis-scanner.cjs corre cada 30s (configurable)
+  Score ponderado 0-10 con buffer temporal (últimos N ticks en memoria)
+  score ≥7 → ALERT:MANTIS:ENTRY_SIGNAL → Claude entra
+  score 5-6 → ALERT:MANTIS:PARTIAL_SIGNAL → Claude evalúa
 
 FASE 4 — ENTRADA + PROTECCIONES
   Claude ejecuta SHORT (LIMIT sobre precio actual o MARKET)
   SL estructural: sobre el pump high + 2-3% (ver regla crítica abajo)
-  TP: split 60/40 si alta confianza | único -10-12% si media confianza
+  TP único: entry × 0.88 (−12%) alta confianza | entry × 0.90 (−10%) media confianza
+  El TS captura la cola cuando llega ALERT:TP_ZONE (split 60/40 pendiente de ingeniería)
   pm2 delete mantis-XXXUSDT (scanner cumplió su rol)
 
 FASE 5 — GESTIÓN ACTIVA
@@ -68,13 +70,15 @@ FASE 5 — GESTIÓN ACTIVA
 | Funding bajo o negativo | **No operar** — quien shortea paga (lección BIOUSDT) |
 | Catalizador activo (tweet, listing, macro) | Pump puede continuar — esperar el enfriamiento |
 
-### Señal parcial (3/4) — evaluar contexto
+### Señal parcial (score 5-6) — evaluar contexto
 
-Si el scanner emite `ALERT:MANTIS:PARTIAL_SIGNAL`, Claude evalúa:
-- Pump total >200% → la condición faltante puede no ser bloqueante
-- La condición faltante es funding bajo → **no entrar** (regla absoluta)
-- La condición faltante son 2 velas rojas → esperar 1-2 velas más y re-evaluar
-- La condición faltante es RSI → analizar si hay soporte estructural cercano como buffer
+Si el scanner emite `ALERT:MANTIS:PARTIAL_SIGNAL`, el mensaje indica qué puntos faltan (con el costo en pts).
+Claude evalúa:
+- Lo que falta es **funding** (-2pts) → **no entrar** (regla absoluta)
+- Lo que falta es **divergencia** (-3pts) → esperar más ticks a que el buffer confirme
+- Lo que falta es **vol_slope** (-2pts) → puede justificarse si pump >200% con RSI >80
+- Lo que falta son **2 velas rojas** (-1pt) → esperar 1-2 velas más y re-evaluar
+- Lo que falta es **peak_zone** (-2pts) → precio ya colapsó, la oportunidad óptima pasó
 
 ---
 
@@ -104,26 +108,39 @@ TAGUSDT validación directa:
 ## Arquitectura PM2 — instancias paralelas
 
 El Ingeniero construyó los scripts para ser dinámicos. No hay nada que editar en
-`ecosystem.config.cjs` — los procesos Mantis son efímeros, se lanzan inline:
+`ecosystem.config.cjs` — los procesos Mantis son efímeros, se lanzan inline.
+
+⚠️ **Windows (workaround pm2):** la sintaxis `-- --args` no pasa args al script en Windows.
+Usar ecosistema config temporal via PowerShell:
+
+```powershell
+# Fase 3: lanzar scanner
+$cfg = @"
+module.exports = { apps: [{ name: 'mantis-XXXUSDT',
+  script: 'D:/PROGRAMACION/binance bot/binance-mcp/scripts/monitor/mantis-scanner.cjs',
+  args: '--symbol=XXXUSDT --pump-high=X.XXX --c0-min-funding=0.18',
+  cwd: 'D:/PROGRAMACION/binance bot/binance-mcp/scripts/monitor'
+}] };
+"@
+$cfg | Out-File "$env:TEMP\mantis-xxx.config.cjs" -Encoding ascii
+pm2 start "$env:TEMP\mantis-xxx.config.cjs"
+
+# Fase 5: lanzar tp-watcher
+$cfg = @"
+module.exports = { apps: [{ name: 'tp-watcher-XXXUSDT',
+  script: 'D:/PROGRAMACION/binance bot/binance-mcp/scripts/monitor/tp-watcher.cjs',
+  args: '--symbol=XXXUSDT --tp=X.XXXX --entry=X.XXXX --algo-id=XXXXXXXXXXXXXXXX --side=SHORT',
+  cwd: 'D:/PROGRAMACION/binance bot/binance-mcp/scripts/monitor'
+}] };
+"@
+$cfg | Out-File "$env:TEMP\tp-watcher-xxx.config.cjs" -Encoding ascii
+pm2 start "$env:TEMP\tp-watcher-xxx.config.cjs"
+```
 
 ```bash
-# Fase 3: lanzar scanner (precio aún sin entrada)
-pm2 start scripts/monitor/mantis-scanner.cjs \
-  --name "mantis-XXXUSDT" --no-autorestart \
-  -- --symbol=XXXUSDT --pump-high=X.XXX
-
-# Fase 5: lanzar tp-watcher (después de confirmar entrada)
-pm2 start scripts/monitor/tp-watcher.cjs \
-  --name "tp-watcher-XXXUSDT" --no-autorestart \
-  -- --symbol=XXXUSDT --tp=X.XXX --entry=X.XXX --algo-id=XXXXXXXXXX --side=SHORT
-
-# Ver estado completo
+# Ver estado, cerrar procesos
 pm2 status
-
-# Cerrar scanner cuando ya entró (su rol terminó)
 pm2 delete mantis-XXXUSDT
-
-# Cerrar tp-watcher cuando posición cerrada
 pm2 delete tp-watcher-XXXUSDT
 ```
 
@@ -174,18 +191,22 @@ Patrón Monitor: ALERT:MANTIS:ENTRY_SIGNAL|ALERT:MANTIS:PARTIAL_SIGNAL
    Configurar Monitor: ALERT:MANTIS:ENTRY_SIGNAL|ALERT:MANTIS:PARTIAL_SIGNAL
 
 4. Al recibir ALERT:MANTIS:ENTRY_SIGNAL:
-   a. Ejecutar SHORT:
-      BinanceCustomFuturesNewOrder(symbol, MARKET o LIMIT, SHORT, qty, leverage, ISOLATED)
-   b. Calcular SL estructural: pump_high × 1.025
-   c. Colocar SL:
+   a. Verificar sl_dist ANTES de ejecutar:
+      sl_dist = (pump_high × 1.025 - precio_actual) / precio_actual
+      > 20% → no entrar | 15-20% → reducir leverage a x5 | < 15% → x7 normal
+   b. Ejecutar SHORT:
+      BinanceCustomFuturesNewOrder(symbol, MARKET, SHORT, qty, leverage, ISOLATED)
+   c. Calcular SL estructural: pump_high × 1.025
+   d. Colocar SL:
       BinanceCustomFuturesAlgoOrder(STOP_MARKET, triggerPrice=SL, closePosition=true)
-   d. Colocar TP según confianza:
-      Alta (4/4 + pump>100%): split 60/40 — TP1 -10%, TP2 -20%
-      Media (3/4 o pump 30-100%): único -10% a -12%
-      BinanceCustomFuturesAlgoOrder(TAKE_PROFIT_MARKET, triggerPrice=TP)
-   e. pm2 delete mantis-XXXUSDT
-   f. pm2 start tp-watcher con params del trade
-   g. Configurar Monitor: ALERT:TP_ZONE|ALERT:TP_HIT
+   e. Colocar TP único (closePosition: true cierra toda la posición — no existe 60/40):
+      Alta confianza (pump >100%): TP = entry × 0.88  (−12%)
+      Media confianza (pump 30-100%): TP = entry × 0.90  (−10%)
+      BinanceCustomFuturesAlgoOrder(TAKE_PROFIT_MARKET, triggerPrice=TP, closePosition=true)
+      El TS que activa tp-watcher captura la cola cuando reemplaza al TP.
+   f. pm2 delete mantis-XXXUSDT
+   g. pm2 start tp-watcher con params del trade
+   h. Configurar Monitor: ALERT:TP_ZONE|ALERT:TP_HIT
 
 5. Al recibir ALERT:TP_ZONE (via tp-watcher):
    → Ver protocolo en docs/estrategias/operador.md → Módulo 1 TP Guard
@@ -231,16 +252,238 @@ Patrón Monitor: ALERT:MANTIS:ENTRY_SIGNAL|ALERT:MANTIS:PARTIAL_SIGNAL
 
 | Script | Fase | Propósito |
 |---|---|---|
-| `scripts/monitor/mantis-scanner.cjs` | 3 — Pre-entrada | Vigila techo, alerta cuando condiciones alineadas |
+| `scripts/monitor/mantis-scanner.cjs` | 3 — Pre-entrada | Score ponderado 0-10 con buffer 30s. Alerta ENTRY/PARTIAL |
 | `scripts/monitor/tp-watcher.cjs` | 5 — Post-entrada | Vigila proximidad al TP, swap TP→TS en zona |
+| `scripts/backtesting/mantis/mantis-backtest.cjs` | Análisis | Backtest histórico del scanner sobre datos reales de Binance |
+
+---
+
+## Scanner v2 — Arquitectura y parámetros
+
+**Cambios vs v1:**
+- Polling 30s (v1: 1min) — más granularidad cerca del techo
+- Buffer circular en memoria: últimos 20 ticks (~10min a 30s)
+- Score ponderado 0–10 vs semáforo binario 4/4
+- Divergencia bajista real (precio plano/arriba + RSI bajando) requiere ≥3 ticks en buffer
+- Veto absoluto si funding negativo (score=0 instantáneo)
+
+**Score máximo: 10 puntos**
+
+| Condición | Pts | Método |
+|---|---|---|
+| Divergencia bajista RSI 1h | 3 | Buffer ≥3 ticks: precio ≥-2% del pico, RSI bajó ≥2pts vs 3 ticks atrás. Fallback (buffer <3): RSI > 72 → 1pt |
+| Precio en zona de techo | 2 | price ≥ pump_high × 0.92 |
+| Funding positivo | 2 | funding > 0.03% (configurable). Negativo = veto total |
+| Pendiente de volumen | 2 | ≥3/5 ticks con vol declinante. Fallback: ratio < 0.70 |
+| 2 velas 15m rojas | 1 | 2 últimas velas 15m cerradas rojas |
+
+**Comportamiento del buffer:**
+- Los primeros 3 ticks (90s): fallback sin divergencia (score máximo ≈7)
+- Desde tick 4: divergencia activa — score completo disponible
+- Desde tick 10+: vol_slope estable — señales más confiables
+
+**CLI completo:**
+```bash
+# Activación estándar
+pm2 start scripts/monitor/mantis-scanner.cjs \
+  --name "mantis-XXXUSDT" --no-autorestart \
+  -- --symbol=XXXUSDT --pump-high=X.XXX
+
+# Con parámetros ajustados (pump menor, umbrales más bajos)
+pm2 start scripts/monitor/mantis-scanner.cjs \
+  --name "mantis-XXXUSDT" --no-autorestart \
+  -- --symbol=XXXUSDT --pump-high=X.XXX \
+     --score-entry=6 --score-partial=4 --funding-min=0.01
+
+# Test rápido (1 tick, sin loop)
+node scripts/monitor/mantis-scanner.cjs \
+  --symbol=XXXUSDT --pump-high=X.XXX --mode=once
+```
+
+**Backtest:**
+```bash
+# Backtest básico (últimos 7 días)
+node scripts/backtesting/mantis/mantis-backtest.cjs \
+  --symbol=LABUSDT --pump-high=3.456
+
+# Backtest con rango y CSV export
+node scripts/backtesting/mantis/mantis-backtest.cjs \
+  --symbol=LABUSDT --pump-high=3.456 \
+  --start=2026-04-28 --end=2026-05-02 \
+  --csv=public/pilar2/mantis-LABUSDT-backtest.csv
+```
+
+---
+
+## Mantis v3 — Diseño de próxima iteración
+
+La v2 opera en resolución 15m. El principal gap: el momento exacto de entrada requiere
+validación en 1m — resolución que el scanner actual no tiene. Mantis v3 agrega capas de
+1m para el trigger y la gestión, manteniendo el score 15m como contexto.
+
+El diseño se construyó destilando la lógica operativa real de Diego: qué mira, en qué
+orden, y qué lo hace entrar o salir.
+
+### Arquitectura de 4 capas
+
+```
+┌────────────────────────────────────────────────────────────────┐
+│  CAPA 0 — Contexto 15m  [ejecuta cada 15m]                     │
+│                                                                 │
+│  Score Mantis v2 ≥ 5  →  activa modo WATCH                     │
+│  SKIP si precio subió >30% en las últimas 4h:                  │
+│    pump ya evidente → activar WATCH directamente               │
+│    (no esperar confirmación 15m — la oportunidad no espera)    │
+└────────────────────────────────────────────────────────────────┘
+           ↓ cuando WATCH activo
+┌────────────────────────────────────────────────────────────────┐
+│  CAPA 1 — Distribución 1m  [ejecuta cada vela 1m cerrada]      │
+│                                                                 │
+│  Detecta zona de distribución (acumulación de vendedores):     │
+│  · lower_highs:   3 highs 1m descendentes consecutivos         │
+│  · vol_balance:   vol promedio velas rojas > vol verdes        │
+│    (ventana 8 velas 1m)                                        │
+│  · weak_greens:   velas verdes cierran bajo su midpoint        │
+│    midpoint = (high + low) / 2                                 │
+│  · tight_range:   (max_high - min_low) últimas 8 velas < 1.5%  │
+│    del precio actual                                           │
+│                                                                 │
+│  ≥ 2 condiciones  →  DISTRIBUCIÓN DETECTADA  →  activa Capa 2  │
+└────────────────────────────────────────────────────────────────┘
+           ↓ cuando distribución activa
+┌────────────────────────────────────────────────────────────────┐
+│  CAPA 2 — Trigger 1m  [ejecuta cada cierre de vela 1m]         │
+│                                                                 │
+│  Detecta UNO de estos 3 patrones de entrada:                   │
+│                                                                 │
+│  A) LATERAL + QUIEBRE                                          │
+│     precio rompe bajo el low de las últimas 8 velas 1m         │
+│     + volumen ≥ 1.2× promedio en esa vela                      │
+│                                                                 │
+│  B) PRUEBA SIN FUERZA (wick de rechazo)                        │
+│     precio sube, toca dynamic_high (max rolling 4 velas 1m)    │
+│     y cierra >0.5% por debajo del high de la vela              │
+│     + volumen en el high < promedio (mecha, no cuerpo)         │
+│                                                                 │
+│  C) VELA CONFIRMATORIA                                         │
+│     vela roja con cuerpo > 60% del rango total (high−low)      │
+│     + volumen ≥ 1.3× promedio                                  │
+│                                                                 │
+│  SCORE CONFIRMATORIO (suma pts, no bloquea el patrón):         │
+│  +1  martillo invertido en las últimas 3 velas 1m              │
+│      (upper_wick ≥ 2×body, lower_wick ≤ 0.3×body,             │
+│       body ≤ 30% del rango — señal de rechazo en el techo)     │
+│  +1  MACD 1m histograma gira negativo en este cierre           │
+│  +1  funding > 0.05% (sobrecompra acelerada)                   │
+│                                                                 │
+│  ENTRADA:  patrón A/B/C  +  score_confirmatorio ≥ 1            │
+│  ALERTA:   patrón A/B/C  +  score_confirmatorio = 0            │
+│            → Claude evalúa snapshot, decide en <30s            │
+│                                                                 │
+│  Nota sobre martillos: 2–3 martillos invertidos consecutivos   │
+│  en zona de distribución son señal fuerte de rechazo repetido. │
+│  No se usan como trigger único — suman al contexto.            │
+└────────────────────────────────────────────────────────────────┘
+           ↓ entrada ejecutada
+┌────────────────────────────────────────────────────────────────┐
+│  CAPA 3 — Gestión post-entrada 1m                              │
+│                                                                 │
+│  SL estructural (sin cambios vs v2):                           │
+│  SL = dynamic_high × 1.025                                     │
+│  dynamic_high = max de las últimas 4 velas 1m (rolling)        │
+│                                                                 │
+│  TP: soporte estructural 1h más cercano por debajo del entry   │
+│  (no % fijo — donde hay demanda real según estructura)         │
+│  Calculado por Claude al momento de la entrada                 │
+│                                                                 │
+│  MOVER SL A BREAKEVEN — trigger estructural:                   │
+│  Condición: precio forma lower_high confirmado en 1m           │
+│    → sube desde mínimo reciente                                │
+│    → no supera el high anterior (= compradores sin fuerza)     │
+│    → vuelve a bajar (= doble onda bajista iniciada)            │
+│  Acción: mover SL al precio de entry                           │
+│  Lógica: el mercado mismo confirma que la tendencia continúa  │
+│  — breakeven estructural es más robusto que % arbitrario       │
+│                                                                 │
+│  TS CASCADE — protocolo de salida progresiva:                  │
+│  PASO 1: cuando ganancia ≥ 40% del recorrido entry→TP          │
+│    → cancelar TP fijo                                          │
+│    → activar TS1: activation=precio_actual, callback=6%        │
+│    → guardar ts1_algo_id                                       │
+│                                                                 │
+│  PASO 2: cuando precio está 1% antes de que TS1 cierre         │
+│    (ganancia_actual ≈ ganancia_ts1_maxima × 0.90)              │
+│    → activar TS2: activation=precio_actual, callback=4%        │
+│      (callback más ajustado — ya en zona de ganancia sólida)   │
+│    → esperar 2s (Binance procesa)                              │
+│    → cancelar TS1                                              │
+│  Resultado: precio sigue bajando → TS2 sigue trailing          │
+│             precio rebota → TS2 cierra con ganancia asegurada  │
+│             precio vuela  → TS2 actúa como SL en profit        │
+│                                                                 │
+│  SALIDA DE EMERGENCIA (emocional → técnico):                   │
+│  vol opuesto (compra) > 2× promedio 1m                         │
+│  → no esperar TS ni SL → MARKET out                            │
+│  Regla: con umbral explícito es disciplina, no miedo           │
+│                                                                 │
+│  SEGUIMIENTO POST-SALIDA:                                      │
+│  Si el precio rebota y vuelve a zona de entrada con señal:     │
+│  evaluar re-entrada (nuevo ciclo Capa 1 → Capa 2)              │
+└────────────────────────────────────────────────────────────────┘
+```
+
+### Lección BUSDT aplicada al TS cascade
+
+La operación BUSDT llevaba +70–80% del movimiento esperado. No había regla de "ya
+ganaste suficiente, protegé". El precio rebotó, cruzó el SL y la operación cerró a
+−$21.47 en vez de +$15–20.
+
+El TS cascade resuelve esto: al 40% del recorrido se activa TS1 y se elimina el TP
+fijo. El trade ya no puede cerrar en pérdida desde ese punto (salvo gap extremo). Si el
+precio sigue bajando, TS2 bloquea el profit acumulado con 4% de margen.
+
+### Contexto que el motor provee a Claude (sin llamadas MCP)
+
+Cada `ALERT:MANTIS:*` incluye este snapshot en el stdout:
+```
+{
+  symbol, precio_actual, entry, distancia_sl_pct, distancia_tp_pct,
+  ganancia_actual_pct, tiempo_en_posicion_min,
+  vol_1m_ultimas10: [...],   // para validar salida emergencia
+  macd_histograma_1m,        // positivo/negativo/girando
+  funding_actual,
+  ts_activos: [{ id, activation, callback }],  // si los hay
+  lower_highs_detectados: bool,  // capa 1 distribucion
+  patron_entrada: 'A'|'B'|'C',   // trigger que generó la alerta
+  score_confirmatorio: number
+}
+```
+Claude no necesita llamar a Binance para tomar decisiones de gestión — el motor
+lo provee todo. Las llamadas MCP quedan para urgencias (falla del motor, validación
+independiente) o consultas del trader fuera del flujo automatizado.
+
+### Estado del desarrollo
+
+v3 está documentada y lista para construir. El orden de implementación:
+1. Capa 1m en `mantis-scanner.cjs` (capa 1 + capa 2)
+2. Backtest 1m sobre LABUSDT para validar umbrales
+3. Capa 3 en `tp-watcher.cjs` (TS cascade + breakeven estructural + salida emergencia)
 
 ---
 
 ## Hoja de ruta — Mantis completo
 
-- [x] **Fase 3 (scanner)** — `mantis-scanner.cjs` operativo
+- [x] **Fase 3 (scanner v1)** — `mantis-scanner.cjs` — semáforo 4/4
+- [x] **Fase 3 (scanner v2)** — score ponderado 0-10, buffer 30s, divergencia bajista real
 - [x] **Fase 5 (TP Guard)** — `tp-watcher.cjs` operativo
-- [x] **Regla SL estructural** — documentada. TAGUSDT: validada (SL no tocado, precio bajó −12%). BUSDT: SL removido manualmente → pérdida −$21.47. El motor NestJS resuelve esto por diseño.
-- [ ] **Fase 1 automatizada** — script `mantis-market-scan.cjs` que escana N pares por volumen/pump% y filtra candidatos. Hoy: manual via BinanceCustomFuturesAnalyze por candidato.
-- [~] **Fase 4 — confirmación siempre requerida** — Claude evalúa el snapshot enriquecido (rsi_4h, btc_bias_4h, oi_delta_1h, depth_ratio, candles_15m_last5, btc_change_1h) y decide; Diego no necesita estar presente, pero la entrada nunca es autónoma sin Claude en el loop
-- [ ] **SL trailing post-rebote** — mover SL a BE cuando PnL > 8% (Módulo 2 del Operador). Pendiente OK de Diego.
+- [x] **Regla SL estructural** — documentada. TAGUSDT: validada. BUSDT: SL removido manualmente → −$21.47. Motor NestJS previene esto.
+- [x] **Backtest histórico** — `scripts/backtesting/mantis/mantis-backtest.cjs` — valida señales contra datos reales Binance
+- [x] **Mantis v3 diseñado** — arquitectura 4 capas documentada arriba. TS cascade + breakeven estructural + trigger 1m.
+- [ ] **Fase 1 automatizada** — `mantis-market-scan.cjs` escanea pares por pump% >30% en 4h y filtra candidatos. Hoy: manual.
+- [ ] **Scanner v3 — capa 1m** — capa 1 (distribución) + capa 2 (trigger A/B/C + martillo/MACD/funding) en `mantis-scanner.cjs`
+- [ ] **Backtest 1m** — validar umbrales de capas 1 y 2 sobre LABUSDT antes de construir el scanner
+- [ ] **tp-watcher v2 — TS cascade** — PASO 1 (40% recorrido → TS1 6%) + PASO 2 (1% antes de TS1 cierre → TS2 4% + cancelar TS1)
+- [ ] **tp-watcher v2 — breakeven estructural** — lower_high confirmado en 1m → SL a entry
+- [ ] **tp-watcher v2 — salida emergencia** — vol compra > 2× avg → MARKET out
+- [ ] **tp-watcher: auto-shutdown** — salir después del primer ALERT:TP_ZONE (no re-alertar)
+- [ ] **tp-watcher: funding endpoint** — migrar a `/fapi/v1/premiumIndex` + `lastFundingRate`

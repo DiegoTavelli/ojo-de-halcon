@@ -38,12 +38,13 @@
  *   --interval=1    minutos entre ticks (default: 1)
  *   --mode=once     corre una vez y termina (testing)
  *
- * Callback sugerido — lógica automática (Claude puede overridear):
- *   callback=4  si RSI 15m > 38 AND caída últimas 3 velas > 1% AND volumen > promedio
- *               → momentum fuerte, rebote chico esperado → TS ajustado
- *   callback=5  si RSI 15m < 35 (oversold) OR caída lenta OR volumen bajo
- *               → posible rebote real → dar más espacio al TS
- *   default: 5 (conservador)
+ * Callback sugerido — calibrado con backtest TAGUSDT (7 señales) + LABUSDT (8 señales):
+ *   RSI 15m < 30  → callback 12%  (muy oversold — dead cat típico 8-15%)
+ *   RSI 15m 30-40 → callback 10%  (oversold moderado — dead cat 6-10%)
+ *   RSI 15m 40-50 → callback 8%   (neutral — momentum activo, rebote menor)
+ *   RSI 15m ≥ 50  → callback 6%   (no oversold — rebote mínimo esperado)
+ *   Sin RSI       → callback 10%  (conservador por defecto)
+ * Claude puede overridear si el contexto lo justifica.
  */
 
 const https = require('https');
@@ -102,8 +103,8 @@ async function getKlines(limit = 25) {
 
 async function getFunding() {
   try {
-    const d = await fetchJSON(`/fapi/v1/fundingRate?symbol=${SYMBOL}&limit=1`);
-    return d.length ? parseFloat(d[0].fundingRate) * 100 : null;
+    const d = await fetchJSON(`/fapi/v1/premiumIndex?symbol=${SYMBOL}`);
+    return d.lastFundingRate ? parseFloat(d.lastFundingRate) * 100 : null;
   } catch { return null; }
 }
 
@@ -147,19 +148,29 @@ function calcPnL(price) {
 
 // ─── Callback sugerido ────────────────────────────────────────────────────────
 /**
- * Lógica de elección de callback para el TS que reemplaza al TP fijo.
+ * Callback para el TS que REEMPLAZA al TP fijo cuando llega ALERT:TP_ZONE.
+ * El TP se cancela en ese momento — nunca coexisten TP y TS.
  *
- * Para SHORT (bajada):
- *   - descent3c: % de caída en las últimas 3 velas 15m (positivo = cayó = bueno para short)
- *   - RSI < 35 → zona oversold → rebote probable → dar espacio (5%)
- *   - Caída rápida + volumen → momentum fuerte → rebote chico → TS ajustado (4%)
+ * Calibrado con backtest TAGUSDT (7 señales) + LABUSDT (8 señales):
+ *   - TAGUSDT maxUp p90 = 7.4%  → la mayoría de rebotes son <8%
+ *   - LABUSDT maxUp p50 = 6.1%, p90 = 10.6% → monedas más explotadas rebotan más
+ *   - Con 6% (valor anterior) se salía en el dead cat de 4/8 trades de LAB
  *
- * Claude puede ignorar esta sugerencia si el contexto lo justifica.
+ * El RSI 15m al momento de TP_ZONE indica cuánto espacio tiene el rebote:
+ *   RSI <30  → muy oversold → dead cat típico 8-15% → callback 12%
+ *   RSI 30-40 → oversold moderado → dead cat 6-10% → callback 10%
+ *   RSI 40-50 → neutral → momentum activo, rebote menor → callback 8%
+ *   RSI >50  → no oversold → rebote mínimo esperado → callback 6%
+ *   Sin RSI  → default conservador → callback 10%
+ *
+ * Claude puede overridear este valor si el contexto lo justifica.
  */
 function suggestCallback(rsi, descent3c, volRatio) {
-  if (rsi !== null && rsi < 35) return 5;   // oversold → rebote probable
-  if (descent3c > 1.0 && volRatio > 1.2 && (rsi === null || rsi > 38)) return 4; // momentum fuerte
-  return 5; // conservador por defecto
+  if (rsi !== null && rsi < 30)  return 12; // muy oversold → dead cat 8-15%
+  if (rsi !== null && rsi < 40)  return 10; // oversold moderado → dead cat 6-10%
+  if (rsi !== null && rsi < 50)  return 8;  // neutral → momentum activo
+  if (rsi !== null && rsi >= 50) return 6;  // no oversold → rebote mínimo
+  return 10; // default sin RSI
 }
 
 // ─── Snapshot de momentum ─────────────────────────────────────────────────────

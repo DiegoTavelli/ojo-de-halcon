@@ -225,9 +225,9 @@ Activar con: `"Activá Mantis en [SÍMBOLO] — pump_high=[precio_del_pico]"`
 
 - Claude lanza `mantis-scanner.cjs` con `pm2 start ... --name "mantis-XXXUSDT"`
 - Scanner evalúa cada minuto: RSI 1h >72, 2 velas 15m rojas, volumen declinando, funding >0.03%
-- `ALERT:MANTIS:ENTRY_SIGNAL` (4/4) → Claude ejecuta SHORT + SL estructural + TP
-- `ALERT:MANTIS:PARTIAL_SIGNAL` (3/4) → Claude evalúa contexto (funding bajo = nunca entrar)
-- **REGLA ABSOLUTA:** sin `ENTRY_SIGNAL` del scanner no hay entrada, aunque el trader lo pida. Las 4 condiciones existen para filtrar exactamente los spikes de volatilidad extrema donde entrar a mano es peligroso. (Lección LABUSDT: entrada manual con 3/4 → -$240)
+- `ALERT:MANTIS:ENTRY_SIGNAL` (score ≧7) → Claude ejecuta SHORT + SL estructural + TP
+- `ALERT:MANTIS:PARTIAL_SIGNAL` (score 5-6) → Claude evalúa contexto (funding bajo = nunca entrar)
+- **REGLA ABSOLUTA:** sin `ENTRY_SIGNAL` del scanner no hay entrada, aunque el trader lo pida. El score ≧7 con divergencia bajista confirmada filtra exactamente los spikes de volatilidad extrema. (Lección LABUSDT: entrada manual con score bajo → -$240)
 - **SL estructural = pump_high × 1.025** — nunca porcentual desde entry (ver regla crítica en doc)
 - Post-entrada: `pm2 delete mantis-XXXUSDT` → `pm2 start tp-watcher.cjs --name "tp-watcher-XXXUSDT"`
 

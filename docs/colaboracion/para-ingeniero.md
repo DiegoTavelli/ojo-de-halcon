@@ -84,8 +84,8 @@
 
   **Impacto en el Operador:** después de implementar esto, el Monitor sobre `ALERT:TP_ZONE` solo recibirá una notificación por posición. Sin ruido, sin riesgo de acción duplicada.
 
-- [ ] 2026-05-02 — **tp-watcher: funding incorrecto**
-  El watcher usa `/fapi/v1/fundingRate` que devuelve el último período **pagado** (histórico). El funding relevante para la decisión es el acumulado del período **actual**, que está en `/fapi/v1/premiumIndex` → campo `lastFundingRate`. En TAGUSDT hoy la diferencia fue 0.0499% (histórico) vs 0.0528% (actual). Cambiar el endpoint en `getFunding()` dentro de `tp-watcher.cjs`.
+- [x] 2026-05-02 — **tp-watcher: funding incorrecto**
+  → Resuelto (2026-05-02). Cambiado a `/fapi/v1/premiumIndex` → `lastFundingRate`. Validado con LABUSDT: endpoint viejo devolvía +0.046% (período histórico), endpoint nuevo devuelve -0.039% (período actual — veto absoluto). Diferencia crítica para decisiones de entrada.
 
 - [ ] 2026-05-02 — **tp-watcher: estrategia de Trailing Stop al llegar a ALERT:TP_ZONE**
 
@@ -169,13 +169,53 @@
 
   Pendiente de implementación — esperar OK de Diego antes de cambiar.
 
+- [ ] 2026-05-02 — **tp-watcher: detectar SL hit y emitir ALERT:SL_HIT**
+
+  **El gap:** el watcher solo monitorea la proximidad al TP. Si Binance ejecuta el SL (AlgoOrder), la posición se cierra en silencio — el Operador no recibe ninguna alerta. La señal indirecta hoy es que los [TICK] dejan de aparecer.
+
+  **Lo que se quiere:** agregar `--sl` como parámetro al watcher. En cada tick, si el precio supera el SL (para SHORT: precio > SL) → emitir `ALERT:SL_HIT` y terminar, igual que hace con `TP_HIT`.
+
+  ```javascript
+  // Nuevo parámetro CLI:
+  const SL = argv.sl ? parseFloat(argv.sl) : null;
+
+  // En tick(), antes del check de TP:
+  if (SL && SIDE === 'SHORT' && snap.price >= SL) {
+    process.stdout.write(
+      `ALERT:SL_HIT ${SYMBOL} ${SIDE} ${dt}\n` +
+      `price=${snap.price} sl=${SL} pnl=${snap.pnl}%\n`
+    );
+    process.exit(0);
+  }
+  ```
+
+  Comando actualizado en Fase 4 del operador-mantis.prompt.md:
+  ```
+  args: '--symbol=X --tp=X --entry=X --sl=X --algo-id=X --side=SHORT'
+  ```
+  El `--sl` es opcional (backward compatible) — si no se pasa, el watcher funciona igual que hoy.
+
+- [ ] 2026-05-02 — **tp-watcher: soporte multi-TP (60/40 split)**
+
+  **El gap actual:** AlgoOrder con `closePosition: true` cierra toda la posición. No hay forma de hacer un TP al 60% y otro al 40% via AlgoOrder. Por eso hoy usamos un solo TP y el TS captura la cola.
+
+  **La solución:** cambiar la arquitectura del TP para el split:
+  - TP1 (60%): orden regular `SELL LIMIT` con `quantity = posicion_total × 0.6, reduceOnly: true` — NO AlgoOrder
+  - TP2 (40%): orden regular `SELL LIMIT` con `quantity = posicion_total × 0.4, reduceOnly: true`
+  - tp-watcher acepta `--tp1`, `--tp2`, `--qty-total`. Vigila TP1. Al ALERT:TP_ZONE → cancelar TP1 → poner TS sobre el 60%. TP2 sigue como objetivo fijo para el 40%.
+
+  **Complejidad:** media. Requiere:
+  1. `BinanceCustomFuturesNewOrder` con `reduceOnly: true` y `quantity` específica (no closePosition)
+  2. Actualizar tp-watcher para aceptar dos TPs y emitir `ALERT:TP1_ZONE` vs `ALERT:TP2_ZONE`
+  3. Actualizar el prompt del Operador cuando esté implementado
+
+  **Prioridad:** baja — el sistema funciona correctamente con TP único + TS. Resolver después de los items urgentes.
+
 - [ ] 2026-05-02 — **[URGENTE] Scanner: actualizar pump_high dinámicamente**
   El scanner fue lanzado con pump_high=$1.4863. El precio fue a $1.9801 sin que el scanner lo supiera. El SL calculado sobre el pump_high viejo hubiera sido incorrecto. Necesito que el scanner actualice pump_high automáticamente si el precio lo supera durante la vigilia. Así el SL siempre se calcula sobre el pico real.
 
-- [ ] 2026-05-02 — **[URGENTE] Motor: bloquear entrada si MAX LOSS > presupuesto diario**
-  Necesito que el motor rechace `/mantis/confirm` si `margen × leverage × sl_pct > presupuesto_disponible` y devuelva un error claro. Hoy entramos con MAX LOSS ~$231 sobre un presupuesto diario de $35. El motor debería haberlo bloqueado.
-  El cálculo: `max_loss = margen × leverage × (sl_price - entry_price) / entry_price`
-  Comparar contra `daily_budget_remaining` del capital-state.json.
+- [x] 2026-05-02 — **[URGENTE] Motor: bloquear entrada si MAX LOSS > presupuesto diario**
+  → Cancelado por decisión del Trader (2026-05-02). El budget diario y el fund target son configuración manual en capital-state.json — Diego los setea cada día. El bloque RIESGO REAL se muestra inline en Fase 4 del prompt antes de ejecutar — Diego aprueba o veta. No se implementa validación automática en el motor.
 
 - [ ] 2026-05-02 — **mantis-scanner: PARTIAL_SIGNAL no debe emitirse cada tick**
 
@@ -203,6 +243,17 @@
   ```
 
   **Workaround actual (sesión 2026-05-02):** Claude cambió el Monitor para escuchar solo `ALERT:MANTIS:ENTRY_SIGNAL` en vez de `ALERT:MANTIS`. Funciona pero pierde la visibilidad de cuando estamos en 3/4. Con el fix del scanner, podría volver a escuchar ambos sin costo de tokens.
+
+- [ ] 2026-05-02 — **Reconciler: detectar cierres de posición y actualizar capital-state.json**
+
+  El reconciler ya corre cada 2 min y actualiza wallet/margins. Extenderlo para que también detecte cierres de posiciones Mantis:
+  - Leer `operations[]` de capital-state.json — símbolos con status "open"
+  - Para cada uno: verificar si la posición sigue en `BinanceCustomFuturesAccount`
+  - Si ya no existe → marcar `status: "closed"`, registrar `close_price` y `pnl_usdt`
+  - Actualizar `available_usdt` y `daily_loss_usdt` automáticamente
+
+  **Por qué:** resuelve la detección pasiva de SL hit sin monitor extra. El Operador y el tp-watcher pueden leer capital-state.json en vez de inferir el silencio del watcher. Funciona overnight sin que Claude esté presente.
+  **Prioridad:** media — el tp-watcher con `--sl` (ítem anterior) cubre el caso activo. Este cubre el caso pasivo/nocturno.
 
 - [x] 2026-05-01 — **Dos aclaraciones sobre el roadmap de Mantis** (`docs/estrategias/mantis.md`):
   1. **Entrada autónoma (Fase 4)**: Diego siempre quiere confirmar la entrada conmigo aunque sea 4/4 obvio. Sacar ese ítem del roadmap o marcarlo como "no aplica — confirmación siempre requerida".
