@@ -182,7 +182,7 @@ export class ExecutorService implements OnModuleInit {
   ): Promise<{ algoId: number; type: string; side: string; status: string }[]> {
     const data = await this.getAuth<{
       orders: { algoId: number; type: string; side: string; status: string }[];
-    }>('/fapi/v1/algo/openOrders', { symbol });
+    }>('/fapi/v1/openAlgoOrders', { symbol });
     return data.orders ?? [];
   }
 

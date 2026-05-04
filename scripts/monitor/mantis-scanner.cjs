@@ -224,8 +224,8 @@ function calcScore(rsi_1h, rsi_15m, candles15m, funding, currentPrice, volLast) 
     const ref       = buffer.at(-3);
     const priceDiff = currentPrice - ref.price;          // positivo = precio subió
     const rsiDiff   = (rsi_1h ?? 0) - (ref.rsi_1h ?? 0); // negativo = RSI bajó
-    // Divergencia: precio relativamente plano/arriba, RSI bajando ≥2 puntos
-    const divergence = priceDiff >= -(PUMP_HIGH * 0.02) && rsiDiff <= -2;
+    // Divergencia: precio relativamente plano/arriba, RSI bajando ≥1 punto
+    const divergence = priceDiff >= -(PUMP_HIGH * 0.02) && rsiDiff <= -1;
     if (divergence) {
       score += 3;
       detail.divergence = true;

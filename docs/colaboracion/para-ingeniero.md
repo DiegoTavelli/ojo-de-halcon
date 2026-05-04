@@ -13,7 +13,257 @@
 - [x] **pump_high dinámico** — ya estaba implementado en v2 (línea 274). No requería cambios.
 - [x] **Reconciler operations[]** — ya estaba implementado en NestJS (`capital-reconciler.service.ts`). Detecta apertura y cierre automático via Binance API. Emite `ALERT:CAPITAL_SYNC`. No requería cambios.
 
+## 🏗️ Arquitectura — Plan de migración motor-first (2026-05-04)
+
+> Contexto: tp-watcher y mantis-scanner son scripts CJS autosuficientes (~300 líneas de HTTP Binance duplicado cada uno). El motor NestJS tiene FetcherService + ExecutorService pero los scripts no lo usan. El bug `algo_id=N/A` de LABUSDT fue silencioso exactamente por eso — cada script maneja (o ignora) errores por su cuenta.
+
+**Objetivo:** Motor como único gateway Binance. Scripts = runners livianos que llaman al motor por HTTP. Un solo proceso PM2 emite todos los `ALERT:` → un solo Monitor Claude captura todo.
+
+**Seguridad local:** corriendo en `localhost:7331` sin exposición externa, riesgo práctico = cero. Si en el futuro se quiere acceso remoto → agregar Bearer token en ese momento. Hoy no aplica.
+
+---
+
+### Fase 1 — BinanceGatewayController en el motor (sin tocar scripts)
+
+Agregar en el motor un controller que envuelva las llamadas que los scripts necesitan. Los scripts siguen corriendo con PM2 pero llaman a `localhost:7331` en vez de Binance directo.
+
+```typescript
+// src/binance-gateway/binance-gateway.controller.ts
+@Controller('binance')
+export class BinanceGatewayController {
+  @Get('mark-price/:symbol')
+  getMarkPrice(@Param('symbol') symbol: string) { ... }
+
+  @Get('position/:symbol')
+  getPosition(@Param('symbol') symbol: string) { ... }
+
+  @Post('algo-order')
+  placeAlgoOrder(@Body() dto: AlgoOrderDto) { ... }
+
+  @Delete('algo-order')
+  cancelAlgoOrder(@Body() dto: CancelAlgoOrderDto) { ... }
+
+  @Get('algo-orders/:symbol')
+  getAlgoOrders(@Param('symbol') symbol: string) { ... }
+}
+```
+
+Todos estos endpoints usan `FetcherService` / `ExecutorService` ya existentes. No se duplica lógica — se expone lo que ya existe. El motor valida la respuesta de Binance en un solo lugar: si Binance devuelve respuesta sin `algoId`, el motor lanza excepción → scripts reciben 4xx → retry automático.
+
+**Resultado:** bug `algo_id=N/A` muere aquí. El motor lanza `throw new Error('Binance algoId missing')` y el script lo recibe como HTTP error — no puede ignorarlo silenciosamente.
+
+---
+
+### Fase 2 — TpWatcherService en el motor (NestJS nativo)
+
+Migrar la lógica de `tp-watcher.cjs` a un servicio NestJS con `@Cron('* * * * *')`.
+
+```typescript
+// src/tp-watcher/tp-watcher.service.ts
+@Injectable()
+export class TpWatcherService {
+  private sessions = new Map<string, TpWatcherSession>(); // un Map por símbolo activo
+
+  // Activar desde endpoint HTTP (reemplaza el pm2 start con args)
+  startSession(symbol: string, config: TpWatcherConfig): void { ... }
+  stopSession(symbol: string): void { ... }
+
+  @Cron('* * * * *')
+  async tick() {
+    for (const [symbol, session] of this.sessions) {
+      await this.processTick(symbol, session);
+    }
+  }
+
+  private async processTick(symbol: string, session: TpWatcherSession) {
+    // lógica del tp-watcher actual
+    // usa FetcherService para mark price, klines, algo orders
+    // usa ExecutorService para placeAlgoOrder, cancelAlgoOrder
+    // emite ALERT: via AlertService.emit() → stdout del motor
+  }
+}
+```
+
+```typescript
+// src/alert/alert.service.ts — nuevo, centraliza todos los ALERT:
+@Injectable()
+export class AlertService {
+  emit(type: string, payload: Record<string, unknown>) {
+    const line = `ALERT:${type} ${JSON.stringify(payload)}`;
+    process.stdout.write(line + '\n');
+    this.logger.log(line); // también a PM2 logs
+  }
+}
+```
+
+**Resultado:** todos los `ALERT:` (TP_ZONE, TS_CASCADE, POSITION_CLOSED, MANTIS:ENTRY_SIGNAL, TRADE_ERROR) salen por el stdout de UN proceso PM2: `motor`. El Monitor Claude pasa de escuchar 4 procesos a escuchar uno solo con patrón `ALERT:`.
+
+---
+
+### Fase 3 — MantisWatcherService en el motor (mismo patrón)
+
+Migrar `mantis-scanner.cjs` como `MantisWatcherService` con `@Cron('*/1 * * * *')`. El `MantisService` ya existe — se integra naturalmente.
+
+---
+
+### Orden de implementación recomendado
+
+| # | Tarea | Impacto | Complejidad |
+|---|---|---|---|
+| 1 | Fix inmediato: validar `algoId` en tp-watcher.cjs (bug de hoy) | Crítico — producción | Baja |
+| 2 | `BinanceGatewayController` con 5 endpoints | Centraliza errores | Media |
+| 3 | `AlertService` centralizado | Un Monitor Claude | Baja |
+| 4 | `TpWatcherService` con @Cron | Motor como runner | Alta |
+| 5 | `MantisWatcherService` con @Cron | Motor como runner | Alta |
+| 6 | Activación por HTTP (`POST /watcher/start`) | Reemplaza pm2 args | Media |
+
+Los pasos 1-3 son seguros y mejoran el sistema sin romper nada. Los pasos 4-6 son la migración real — hacerlos con testnet antes de producción.
+
+---
+
 ## 🔲 Pendientes sesión 2026-05-04 — nuevos
+
+- [ ] 2026-05-04 — **[NUEVA FEATURE] ALERT:MANTIS:MOMENTUM_STALL — detección de consolidación post-entrada**
+
+  **Contexto:** en TAGUSDT (2026-05-04) Mantis detectó correctamente el agotamiento y entró en SHORT.
+  El precio no distribuyó — consolidó horizontalmente y luego hizo un segundo pump +15% que hubiera
+  tocado el SL. Diego salió manualmente con intuición (+$14). El objetivo es automatizar esa intuición.
+
+  **El problema a resolver:** después de entrar en SHORT, el mercado puede hacer dos cosas:
+  - A) Distribución real → precio hace máximos descendentes → short funcionando ✅
+  - B) Consolidación → precio oscila horizontal → segundo pump inminente ⚠️
+
+  Hoy no hay forma de distinguirlos automáticamente. La señal `MOMENTUM_STALL` llena ese gap.
+
+  ---
+
+  **Señal discriminadora principal — estructura de máximos (ancla del sistema):**
+
+  En distribución real, cada rebote alcista llega menos lejos que el anterior (máximos descendentes).
+  En consolidación, los rebotes son iguales o superiores — los compradores defienden activamente.
+  Esta es la única señal que no miente y no requiere interpretación.
+
+  ```
+  Distribución:   pico → rebote 95% → rebote 88% → rebote 82% → caída ✅
+  Consolidación:  pico → rebote 95% → rebote 97% → rebote 96% → pump ⚠️
+  ```
+
+  ---
+
+  **Lógica de detección — evaluar desde T+10min post-entrada, cada tick (velas 1m, ventana 12 velas):**
+
+  ```javascript
+  // Condiciones de MOMENTUM_STALL (short NO funcionando)
+
+  // 1. higher_highs — EL MÁS IMPORTANTE, es el ancla
+  //    Últimas 3 velas: cada high >= high de la vela anterior
+  //    Si esto es true solo, ya es señal fuerte
+  higher_highs: high[n] >= high[n-1] && high[n-1] >= high[n-2]
+
+  // 2. strong_greens — compradores dominan los rebotes
+  //    Velas verdes cierran en el tercio superior de su rango
+  //    close > (low + range * 0.60)
+  //    3 de las últimas 5 verdes cumplen esto
+  strong_greens: count(green candles where close > low + range*0.60, last 5) >= 3
+
+  // 3. vol_balance — presión simétrica, no hay dominancia vendedora
+  //    vol promedio velas verdes >= vol promedio velas rojas (últimas 10)
+  vol_balance: avg_vol_green >= avg_vol_red
+
+  // 4. rsi_stable — RSI 15m subiendo, no bajando
+  //    RSI actual > RSI hace 3 ticks (está recuperando, no distribuyendo)
+  rsi_stable: rsi_15m[now] > rsi_15m[now - 3min]
+
+  // 5. no_breakdown — precio no cayó significativamente desde entrada
+  //    En los primeros 15 minutos, nunca bajó más de 1.5% desde entry
+  no_breakdown: min_price_since_entry > entry * 0.985
+
+  // REGLA DE DISPARO:
+  // higher_highs = true  +  cualquiera 2 de los restantes  →  ALERT:MANTIS:MOMENTUM_STALL
+  // higher_highs = false →  no disparar aunque el resto sea positivo (puede ser pausa normal)
+  ```
+
+  **Qué NO usar como señal de stall** (confunden más de lo que ayudan):
+  - Funding rate → cambia muy lento, no sirve para decisión de 10 minutos
+  - RSI 1h → timeframe demasiado largo
+  - Orderbook → se manipula fácilmente en coins pequeñas durante pumps
+
+  ---
+
+  **Simulación TAGUSDT 2026-05-04:**
+  ```
+  T+0:   entrada SHORT $0.001875
+  T+5m:  rebote a $0.001910 (primer máximo local)
+  T+10m: rebote a $0.001920 → supera anterior → higher_highs = true
+  T+12m: precio sin bajar 1.5% → no_breakdown = true
+         velas verdes cerrando arriba → strong_greens probable = true
+  → ALERT:MANTIS:MOMENTUM_STALL emitido
+  → Acción: Claude cierra en mercado, captura ganancia actual
+  ```
+  Diego salió con +$14 manualmente. La señal hubiera dado el mismo resultado automáticamente.
+
+  ---
+
+  **Dónde implementar:** en `scripts/monitor/tp-watcher.cjs`
+  - Es post-entrada y el watcher ya tiene precio tick a tick
+  - Agregar parámetro `--entry=X` (ya existe) y `--stall-check=true` (nuevo flag, default false)
+  - La ventana de evaluación empieza a T+10min desde el inicio del watcher
+  - Emitir `ALERT:MANTIS:MOMENTUM_STALL symbol=X price=X rsi_15m=X higher_highs=true`
+  - Claude recibe → propone cierre en mercado → Diego confirma (o el Operador cierra solo si está
+    en modo autónomo)
+
+  **Parámetro CLI propuesto:**
+  ```
+  --stall-check=true     activa la detección de momentum stall
+  --stall-window=10      minutos antes de empezar a evaluar (default 10)
+  --stall-breakdown=1.5  % mínimo de caída para considerar que sí está bajando (default 1.5)
+  ```
+
+  **Prioridad:** alta — es la pieza que faltaba para que Mantis pueda operar overnight con más
+  seguridad. Sin esta señal, el trader tiene que estar mirando el chart para salir si el setup
+  no se confirma. Con esta señal, el watcher lo hace solo.
+
+- [ ] 2026-05-04 — **[CRÍTICO] tp-watcher y mantis-scanner: lanzar siempre con `--no-autorestart`**
+
+  Bug detectado en cierre de TAGUSDT (2026-05-04 ~03:50): el watcher hace `process.exit(0)` al detectar
+  posición cerrada. PM2 interpreta exit 0 como crash y relanza inmediatamente. Loop infinito de
+  `ALERT:POSITION_CLOSED` hasta que alguien baja el proceso manualmente. El motor también cayó en la
+  tormenta y quedó offline.
+
+  **Fix inmediato:** en TODOS los `pm2 start` de procesos efímeros (tp-watcher, mantis-scanner):
+  ```
+  pm2 start scripts/monitor/tp-watcher.cjs --name tp-watcher-TAGUSDT --no-autorestart -- --symbol=TAGUSDT ...
+  ```
+  Agregar `--no-autorestart` en el prompt `operador-mantis.prompt.md` y en `docs/estrategias/operador.md`
+  y `docs/estrategias/mantis.md`. Son procesos de vida finita — no deben relanzarse nunca.
+
+  **Fix alternativo (más robusto):** cambiar el `process.exit(0)` por `process.exit(1)` al detectar
+  POSITION_CLOSED — PM2 interpreta exit !=0 como error esperado y con `--no-autorestart` no relanza.
+  Sin `--no-autorestart`, exit(1) tampoco relanza si el backoff supera el límite de intentos.
+
+  **Prioridad:** CRÍTICA — este bug en producción puede causar acciones repetidas sobre posiciones
+  ya cerradas si el watcher llegara a ejecutar órdenes en el loop. En el estado actual el watcher
+  solo emite ALERT sin ejecutar — riesgo operativo bajo pero el loop consume tokens y despierta
+  a Claude decenas de veces.
+
+- [ ] 2026-05-04 — **Arquitectura Fase 2: migrar tp-watcher y mantis-scanner a llamar motor HTTP**
+
+  Fase 1 (BinanceGatewayController + AlertService) completada y funcionando. Próximo paso:
+  los scripts dejan de llamar Binance directo y pasan a llamar `localhost:7331/binance/*`.
+
+  Endpoints ya disponibles en el motor (implementados esta sesión):
+  - `GET /binance/mark-price/:symbol` → precio + funding
+  - `GET /binance/position/:symbol` → posición abierta
+  - `GET /binance/algo-orders/:symbol` → TS/TP activos
+  - `POST /binance/algo-order` → colocar TS/TP (valida algoId, lanza error si falta)
+  - `DELETE /binance/algo-order` → cancelar por algoId
+
+  Migración tp-watcher: reemplazar `postSigned('/fapi/v1/premiumIndex', ...)` por
+  `fetch('http://localhost:7331/binance/mark-price/TAGUSDT')` etc. El script queda sin
+  credenciales Binance — solo conoce el motor.
+
+  **Resultado:** el bug `algoId=N/A` no puede repetirse. El motor valida y lanza excepción HTTP
+  que el script recibe como error — no puede ignorarlo silenciosamente.
 
 - [ ] 2026-05-04 — **capital-state.json: limpiar entrada manual LABUSDT**
   La operación fue cerrada manualmente pero el archivo quedó con la entrada `manual: true`. El reconciler del motor debería haberla limpiado pero como fue entrada manual no la detectó. Limpiar `operations: []` y validar que el reconciler detecte correctamente cierres de posiciones manuales (no solo las que él mismo registró).

@@ -241,9 +241,10 @@ async function cancelAllTrailingStops() {
   return tsOrders.length;
 }
 
-// Coloca un Trailing Stop y retorna la respuesta de la API.
+// Coloca un Trailing Stop. Lanza error si Binance no devuelve algoId válido.
+// Así el caller (catch) puede reintentar — nunca falla silenciosamente.
 async function placeTrailingStop(callbackRate, activationPrice) {
-  return postSigned('/fapi/v1/algoOrder', {
+  const r = await postSigned('/fapi/v1/algoOrder', {
     symbol:          SYMBOL,
     side:            SIDE === 'SHORT' ? 'BUY' : 'SELL',
     positionSide:    SIDE,
@@ -252,6 +253,10 @@ async function placeTrailingStop(callbackRate, activationPrice) {
     callbackRate:    callbackRate.toFixed(1),
     activationPrice: activationPrice.toFixed(8),
   });
+  if (!r.algoId) {
+    throw new Error(`Binance TS sin algoId — respuesta: ${JSON.stringify(r)}`);
+  }
+  return r;
 }
 
 // Cancela el SL actual y coloca uno nuevo en el precio de entrada (Break Even).
