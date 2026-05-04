@@ -82,6 +82,34 @@
       "outcome": "RECONCILER",
       "pnl": 0,
       "note": "Cerrada detectada por reconciler. PnL real desconocido — verificar en Binance historial."
+    },
+    {
+      "date": "2026-05-04",
+      "symbol": "SKYAIUSDT",
+      "model": "auto",
+      "direction": "SHORT",
+      "entry": 0.72,
+      "exit_price": 0,
+      "qty": 885,
+      "margin": 159.35,
+      "leverage": 4,
+      "outcome": "RECONCILER",
+      "pnl": 0,
+      "note": "Cerrada detectada por reconciler. PnL real desconocido — verificar en Binance historial."
+    },
+    {
+      "date": "2026-05-04",
+      "symbol": "SKYAIUSDT",
+      "model": "auto",
+      "direction": "SHORT",
+      "entry": 0.73295,
+      "exit_price": 0,
+      "qty": 571,
+      "margin": 104.63,
+      "leverage": 4,
+      "outcome": "RECONCILER",
+      "pnl": 0,
+      "note": "Cerrada detectada por reconciler. PnL real desconocido — verificar en Binance historial."
     }
   ]
 }

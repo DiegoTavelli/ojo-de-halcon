@@ -221,6 +221,16 @@ Espera el techo confirmado de una coin pumpeada y entra en SHORT en el momento e
 A diferencia de Ojo de Halcón (setup técnico detectado), Mantis opera en pumps de 50-300% y usa
 un scanner pre-entrada en vez de señales de mercado lateral.
 
+**⚠️ INVESTIGACIÓN PREVIA OBLIGATORIA antes de activar Mantis:**
+Antes de evaluar cualquier pump para Mantis, aplicar las 3 capas de `docs/investigacion-tokens/README.md`:
+1. **Capa 1** — perfil del pump: listing reciente, market cap, volumen concentrado
+2. **Capa 2** — narrativa y comunidad: sector activo, Twitter, call channels
+3. **Capa 3** — riesgo estructural: wallets concentrados, funding sostenido, producto real
+→ Si hay listing reciente en exchange grande (<7 días) → NO activar Mantis. Esperar 48-72h.
+→ Si hay call channels activos coordinados → NO shortear, distribución controlada.
+→ Si Twitter no está disponible → pedir al usuario capturas antes de continuar.
+(Lección SKYAI 2026-05-05: ignorar Capas 1+2 → pump sostenido horas extra por coordinación organizada)
+
 Activar con: `"Activá Mantis en [SÍMBOLO] — pump_high=[precio_del_pico]"`
 
 - Claude lanza `mantis-scanner.cjs` con `pm2 start ... --name "mantis-XXXUSDT"`

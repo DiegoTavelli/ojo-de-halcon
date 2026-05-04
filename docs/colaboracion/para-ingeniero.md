@@ -123,6 +123,56 @@ Los pasos 1-3 son seguros y mejoran el sistema sin romper nada. Los pasos 4-6 so
 
 ## 🔲 Pendientes sesión 2026-05-04 — nuevos
 
+- [ ] 2026-05-04 — **[BUG] mantis-scanner: ENTRY_SIGNAL se emite cada tick mientras score ≥7**
+
+  El PARTIAL_SIGNAL tiene flag `partialSent` que lo convierte en one-shot. El ENTRY_SIGNAL no tiene
+  el mismo mecanismo — mientras el score se mantiene ≥7, emite `ALERT:MANTIS:ENTRY_SIGNAL` cada tick
+  (cada 30s). En la sesión TAGUSDT (2026-05-04 ~06:07) el Monitor despertó a Claude docenas de veces
+  con la misma señal.
+
+  **Fix — mismo patrón que partialSent:**
+  ```javascript
+  let entrySent = false;
+
+  // en el loop de tick():
+  if (score >= SCORE_ENTRY) {
+    if (!entrySent) {
+      entrySent = true;
+      process.stdout.write(`ALERT:MANTIS:ENTRY_SIGNAL ...`);
+    }
+    // si ya fue enviado → silencio
+  } else {
+    entrySent = false; // reset si el score baja — nueva señal si vuelve a subir
+  }
+  ```
+
+  **Workaround actual:** el Monitor usa `awk '!seen[$0]++'` para deduplicar líneas idénticas.
+  Funciona para mensajes exactamente iguales pero falla si el precio cambia levemente entre ticks
+  (el mensaje cambia, pasa el filtro y despierta a Claude igual). El fix correcto es en el scanner.
+
+  **Archivo:** `scripts/monitor/mantis-scanner.cjs` — sección del loop principal.
+  **Prioridad:** alta — genera ruido operativo y consume tokens innecesariamente.
+
+- [ ] 2026-05-04 — **[CAMBIO EN CÓDIGO] Umbral divergencia RSI: -2 → -1 en mantis-scanner**
+
+  En sesión 2026-05-04 se bajó el umbral de divergencia bajista de -2 a -1 punto de RSI.
+  El cambio ya está aplicado en `scripts/monitor/mantis-scanner.cjs` línea 228:
+  ```javascript
+  // Antes:
+  const divergence = priceDiff >= -(PUMP_HIGH * 0.02) && rsiDiff <= -2;
+  // Ahora:
+  const divergence = priceDiff >= -(PUMP_HIGH * 0.02) && rsiDiff <= -1;
+  ```
+
+  **Por qué:** con -2 el scanner emitía score=4 aunque el RSI bajara 1.4 puntos mientras el precio
+  caía. Con -1 captura divergencias más tempranas sin volverse ruidoso.
+
+  **Pendiente de validar:** este umbral necesita calibración con más operaciones reales. Si genera
+  demasiados falsos positivos (ENTRY_SIGNAL cuando no hay techo real), volver a -1.5 o -2.
+  Monitorear en las próximas 5 operaciones y decidir.
+
+  **Archivo:** `scripts/monitor/mantis-scanner.cjs` línea 228. Ya aplicado — solo documentar resultado.
+
 - [ ] 2026-05-04 — **[NUEVA FEATURE] ALERT:MANTIS:MOMENTUM_STALL — detección de consolidación post-entrada**
 
   **Contexto:** en TAGUSDT (2026-05-04) Mantis detectó correctamente el agotamiento y entró en SHORT.
@@ -288,6 +338,67 @@ Los pasos 1-3 son seguros y mejoran el sistema sin romper nada. Los pasos 4-6 so
   2. Agregar flag `--tipo-b` que desactiva el check de zone completamente (el edge de Tipo B no requiere estar cerca del pico)
 
   **Recomendación:** opción 2 — flag `--tipo-b` que reemplaza el check de zone por: `rsi_1h < 75 AND funding > 0.04% AND vol_4h < 0.4x`. Score máximo alcanzable sin zone: 8/10. ENTRY_SIGNAL con score ≥6 en modo Tipo B.
+
+## 🔲 Pendientes sesión 2026-05-05 — nuevos
+
+- [ ] 2026-05-05 — **[DOCS] Protocolo "Como lo ves" — enriquecer respuesta con contexto fundamental**
+
+  **Problema identificado:** cuando Diego pregunta "como lo ves", "como ves el momentum" o "como ves el momento" en referencia a una operación abierta o candidato, Claude responde con datos técnicos (RSI, funding, OB, vol) pero omite el contexto fundamental que puede ir en contra del setup.
+
+  **Lo que debe hacer Claude SIEMPRE que analice un token para operar:**
+
+  ```
+  PROTOCOLO "COMO LO VES" — orden obligatorio:
+
+  1. ¿Ya investigamos este token? (Capas 1+2+3 de docs/investigacion-tokens/README.md)
+     → SÍ: aplicar contexto ya conocido al análisis
+     → NO: hacer WebSearch antes de dar opinión técnica
+        → Si Twitter no está disponible: preguntar al usuario por capturas
+
+  2. Contexto fundamental primero:
+     → ¿Hay listing reciente? → puede sostener precio artificialmente
+     → ¿Narrativa de sector activa? → puede ignorar el técnico
+     → ¿Call channels coordinados? → distribución más lenta de lo esperado
+     → ¿Noticias que van en contra de la operación?
+
+  3. Técnico segundo (RSI, funding, OB, vol) — con el contexto fundamental como filtro
+
+  4. Veredicto integrado:
+     → "El técnico dice X, PERO el contexto fundamental dice Y"
+     → Si hay contradicción: decirlo explícitamente, no recomendar
+     → Si no hay certeza: decir "no tengo certeza suficiente"
+  ```
+
+  **Regla clave:** cuando el técnico y el fundamental van en contra, Claude NO recomienda entrada. Lo dice explícitamente y espera más información o mejores condiciones.
+
+  **Lección SKYAI 2026-05-05:** respondimos "como lo ves" durante 3 horas con puro técnico. El listing en Bitget + 73 wallet clusters + narrativa AI (Binance AI Pro) sostuvo el precio en zona técnicamente "imposible" por horas. Con el protocolo correcto, la primera respuesta hubiera incluido ese contexto y cambiado la evaluación del trade.
+
+  **Dónde documentar:** agregar sección en `docs/protocolo-operativo/01-analisis.md` y puntero en `CLAUDE.md` sección "Consulta de oportunidades".
+
+  **Prioridad:** alta — afecta todas las sesiones de trading activo.
+
+- [ ] 2026-05-05 — **[DOCS] Checklist pre-operación — contexto de capital obligatorio**
+
+  Antes de cualquier análisis de entrada, Claude debe leer y reportar:
+
+  ```
+  PRE-TRADE CHECK (leer capital-state.json + BinanceCustomFuturesAccount):
+
+  □ Balance real disponible hoy: $XXX
+  □ Margen ya en uso: $XXX (posición abierta si hay)
+  □ Pérdida acumulada hoy: $XX  ← si >50% del presupuesto diario → alertar
+  □ ¿Hay posición abierta en este símbolo? → no abrir segunda
+  □ MAX LOSS del trade propuesto: $XX ← mostrar siempre
+  ```
+
+  El operador (Claude) valida esto antes de responder "como lo ves" con propuesta de entrada.
+  Si Diego pide una orden directamente ("ejecutá"), no es bloqueante — se ejecuta y se reporta.
+  Si Claude propone entrada propia, sí es obligatorio mostrar el check primero.
+
+  **Nota de Diego:** el presupuesto diario es manual (`daily_budget_usdt` en capital-state.json).
+  Si parece desactualizado → preguntar antes de usarlo como referencia.
+
+  **Prioridad:** media — mejora la calidad de las propuestas de Claude.
 
 ## 🔲 Pendientes próxima sesión — prioridad alta
 
