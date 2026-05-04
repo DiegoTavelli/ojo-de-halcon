@@ -55,6 +55,23 @@ export class FetcherService {
     return parseFloat(data.lastFundingRate) * 100;
   }
 
+  /**
+   * Mark price + funding rate en un solo call.
+   * fundingRate está en porcentaje (× 100), igual que symFunding.
+   */
+  async symMarkPriceAndFunding(
+    symbol: string,
+  ): Promise<{ markPrice: number; fundingRate: number }> {
+    const data = await this.get<{
+      markPrice: string;
+      lastFundingRate: string;
+    }>(`${BASE_FAPI}/fapi/v1/premiumIndex?symbol=${symbol}`);
+    return {
+      markPrice: parseFloat(data.markPrice),
+      fundingRate: parseFloat(data.lastFundingRate) * 100,
+    };
+  }
+
   async symOiCurrent(symbol: string): Promise<number> {
     const data = await this.get<{ openInterest: string }>(
       `${BASE_FAPI}/fapi/v1/openInterest?symbol=${symbol}`,

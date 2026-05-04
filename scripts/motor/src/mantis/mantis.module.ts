@@ -5,9 +5,10 @@ import { FetcherModule } from '../fetcher/fetcher.module';
 import { ExecutorModule } from '../executor/executor.module';
 import { NotifyModule } from '../notify/notify.module';
 import { CapitalModule } from '../capital/capital-state.module';
+import { TpWatcherModule } from '../tp-watcher/tp-watcher.module';
 
 @Module({
-  imports: [FetcherModule, ExecutorModule, NotifyModule, CapitalModule],
+  imports: [FetcherModule, ExecutorModule, NotifyModule, CapitalModule, TpWatcherModule],
   providers: [MantisService],
   controllers: [MantisController],
   exports: [MantisService],

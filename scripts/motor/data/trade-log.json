@@ -110,6 +110,20 @@
       "outcome": "RECONCILER",
       "pnl": 0,
       "note": "Cerrada detectada por reconciler. PnL real desconocido — verificar en Binance historial."
+    },
+    {
+      "date": "2026-05-04",
+      "symbol": "TSTUSDT",
+      "model": "auto",
+      "direction": "SHORT",
+      "entry": 0.027872,
+      "exit_price": 0,
+      "qty": 87826,
+      "margin": 122.39,
+      "leverage": 20,
+      "outcome": "RECONCILER",
+      "pnl": 0,
+      "note": "Cerrada detectada por reconciler. PnL real desconocido — verificar en Binance historial."
     }
   ]
 }

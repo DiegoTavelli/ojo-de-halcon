@@ -567,6 +567,86 @@ export class ExecutorService implements OnModuleInit {
     return tpOrder.algoId;
   }
 
+  /**
+   * Trailing Stop via Algo Order API.
+   * activationPrice es opcional — si se omite, Binance activa desde el precio actual.
+   * Devuelve algoId (0 en testnet).
+   */
+  async placeAlgoTS(
+    symbol: string,
+    side: 'SHORT' | 'LONG',
+    qty: number,
+    callbackRate: number,
+    activationPrice?: number,
+  ): Promise<number> {
+    const isTestnet = process.env.BINANCE_ENV === 'testnet';
+    if (isTestnet) {
+      this.logger.warn(
+        `TESTNET: TS omitido — callback=${callbackRate}% activationPrice=${activationPrice ?? 'market'}`,
+      );
+      return 0;
+    }
+    const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
+    const params: Record<string, string | number> = {
+      symbol,
+      side: closeSide,
+      positionSide: side,
+      quantity: qty,
+      callbackRate,
+      triggerType: 'MARK_PRICE',
+      closePosition: 'true',
+    };
+    if (activationPrice) {
+      params.activationPrice = activationPrice;
+    }
+    let result: { algoId: number };
+    try {
+      result = await this.post<{ algoId: number }>(
+        '/fapi/v1/algo/futures/newOrderTrailingStop',
+        params,
+      );
+    } catch (e: unknown) {
+      this.logTradeError(
+        `TS_ALGO ${symbol} ${side} callback=${callbackRate}%`,
+        (e as Error).message,
+      );
+      throw e;
+    }
+    if (!result.algoId) {
+      throw new Error(
+        `Binance TS sin algoId — respuesta: ${JSON.stringify(result)}`,
+      );
+    }
+    this.logger.log(
+      `TS placed: ${symbol} ${side} callback=${callbackRate}% activationPrice=${activationPrice ?? 'market'} algoId=${result.algoId}`,
+    );
+    return result.algoId;
+  }
+
+  /**
+   * Cancela todos los trailing stops activos para un símbolo.
+   * Usado por TpWatcherService al escalar el cascade (TS2 → TS3).
+   */
+  async cancelAllTrailingStops(symbol: string): Promise<void> {
+    const orders = await this.getAlgoOrders(symbol);
+    const tsOrders = orders.filter((o) => {
+      const t = (o as Record<string, unknown>).orderType ?? o.type ?? '';
+      return (
+        t === 'TRAILING_STOP_MARKET' ||
+        t === 'TRAILING_STOP' ||
+        String(t).includes('TRAILING')
+      );
+    });
+    for (const o of tsOrders) {
+      await this.cancelAlgoOrder(symbol, o.algoId);
+    }
+    if (tsOrders.length > 0) {
+      this.logger.log(
+        `cancelAllTrailingStops: ${symbol} — cancelados ${tsOrders.length} TS`,
+      );
+    }
+  }
+
   // ─────────────────────────────────────────────────────────────────────────────
 
   launchMonitor(

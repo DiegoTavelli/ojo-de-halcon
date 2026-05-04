@@ -17,6 +17,7 @@ import { FetcherService } from '../fetcher/fetcher.service';
 import { ExecutorService } from '../executor/executor.service';
 import { NotifyService } from '../notify/notify.service';
 import { CapitalStateService } from '../capital/capital-state.service';
+import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
 
 const CONFIG_PATH = path.resolve(
   __dirname,
@@ -53,7 +54,6 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
   private configs: MantisConfig[] = [];
   private positions: Map<string, MantisPosition> = new Map();
   private scanHandles: Map<string, ReturnType<typeof setInterval>> = new Map();
-  private tpHandles: Map<string, ReturnType<typeof setInterval>> = new Map();
   private pendingSignals: Map<string, PendingSignal> = new Map();
 
   constructor(
@@ -61,6 +61,7 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     private readonly executor: ExecutorService,
     private readonly notify: NotifyService,
     private readonly capitalState: CapitalStateService,
+    private readonly tpWatcher: TpWatcherService,
   ) {}
 
   onModuleInit(): void {
@@ -70,10 +71,12 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     // Reanudar monitor de TP para posiciones que sobrevivieron un reinicio del motor
     for (const [symbol, pos] of this.positions) {
       const cfg = this.configs.find((c) => c.symbol === symbol);
-      const alertPct = cfg?.alert_pct ?? 8;
-      this.startTpProximity(pos, alertPct);
+      this.tpWatcher.start({
+        ...this.buildTpWatcherConfig(pos, cfg),
+        onClose: this.buildCloseCallback(symbol, pos),
+      });
       this.logger.log(
-        `Posición recuperada: ${symbol} SHORT @ ${pos.entry_price} — monitor TP reanudado`,
+        `Posición recuperada: ${symbol} SHORT @ ${pos.entry_price} — tp-watcher reanudado`,
       );
     }
 
@@ -92,7 +95,6 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
 
   onModuleDestroy(): void {
     for (const h of this.scanHandles.values()) clearInterval(h);
-    for (const h of this.tpHandles.values()) clearInterval(h);
     for (const p of this.pendingSignals.values()) clearTimeout(p.timeout);
   }
 
@@ -540,7 +542,6 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
   ): Promise<void> {
     const symbol = cfg.symbol;
     const tpPct = cfg.tp_pct ?? 25;
-    const alertPct = cfg.alert_pct ?? 8;
 
     try {
       // 1. Orden MARKET — sin SL/TP (los colocamos manualmente con precios absolutos)
@@ -624,8 +625,11 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
         note: `SL estructural $${slPrice} | TP $${tpPrice}`,
       });
 
-      // 9. Iniciar monitor de proximidad al TP
-      this.startTpProximity(position, alertPct);
+      // 9. Iniciar tp-watcher
+      this.tpWatcher.start({
+        ...this.buildTpWatcherConfig(position, cfg),
+        onClose: this.buildCloseCallback(symbol, position),
+      });
     } catch (e: unknown) {
       this.logger.error(`${symbol} entrada fallida: ${(e as Error).message}`);
       process.stdout.write(
@@ -641,212 +645,12 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // ─── Monitor de proximidad al TP ──────────────────────────────────────────
-
-  private startTpProximity(position: MantisPosition, alertPct: number): void {
-    const { symbol } = position;
-    this.logger.log(
-      `TP proximity monitor: ${symbol} | TP=${position.tp_price} | alerta ≤${alertPct}%`,
-    );
-
-    // Primera verificación al minuto, luego cada 60s
-    const handle = setInterval(() => {
-      void this.checkTpProximity(symbol, alertPct).catch((e: unknown) => {
-        this.logger.error(`TP proxy ${symbol}: ${(e as Error).message}`);
-      });
-    }, 60_000);
-
-    this.tpHandles.set(symbol, handle);
-  }
-
-  private async checkTpProximity(
-    symbol: string,
-    alertPct: number,
-  ): Promise<void> {
-    const pos = this.positions.get(symbol);
-    if (!pos) {
-      this.stopTpMonitor(symbol);
-      return;
-    }
-
-    // Datos frescos siempre — necesarios tanto para precio como para algo orders
-    const [klines15m, funding] = await Promise.all([
-      this.fetcher.symKlines(symbol, '15m', 21),
-      this.fetcher.symFunding(symbol),
-    ]);
-
-    const completed15m = klines15m.slice(0, -1);
-    const currentPrice = completed15m[completed15m.length - 1]?.c ?? 0;
-    if (currentPrice === 0) return;
-
-    // Verificar vía Algo Orders si Binance ya cerró la posición (más confiable que precio)
-    if (pos.sl_algo_id > 0 && pos.tp_algo_id > 0) {
-      try {
-        const algoOrders = await this.executor.getAlgoOrders(symbol);
-        const activeIds = new Set(algoOrders.map((o) => o.algoId));
-        if (!activeIds.has(pos.sl_algo_id) && !activeIds.has(pos.tp_algo_id)) {
-          // Determinar outcome estimado por proximidad al SL o TP
-          const distSL = Math.abs(currentPrice - pos.sl_price);
-          const distTP = Math.abs(currentPrice - pos.tp_price);
-          const outcome: 'TP_HIT' | 'SL_HIT' =
-            distTP < distSL ? 'TP_HIT' : 'SL_HIT';
-          const pnl = (pos.entry_price - currentPrice) * pos.qty;
-          this.logger.log(
-            `${symbol}: posición cerrada por Binance — estimado ${outcome} @ ${currentPrice}`,
-          );
-          process.stdout.write(
-            `ALERT:MANTIS:POSITION_CLOSED symbol=${symbol} entry=${pos.entry_price} exit_est=${currentPrice} outcome_est=${outcome} pnl_est=${pnl.toFixed(2)}\n`,
-          );
-          this.appendTradeResult({
-            decision_ts: pos.decision_ts,
-            symbol,
-            entry_price: pos.entry_price,
-            exit_price: currentPrice,
-            outcome,
-            pnl_usd: parseFloat(pnl.toFixed(4)),
-            duration_min: Math.round((Date.now() - pos.entry_ts) / 60_000),
-            closed_ts: Date.now(),
-          });
-          this.capitalState.onClose(symbol, pnl, outcome);
-          this.positions.delete(symbol);
-          this.savePositions();
-          this.stopTpMonitor(symbol);
-          return;
-        }
-      } catch {
-        this.logger.warn(
-          `${symbol}: no se pudo verificar algo orders — usando precio`,
-        );
-      }
-    }
-
-    // Fallback: detección por precio
-    const slHit = currentPrice >= pos.sl_price;
-    const tpHit = currentPrice <= pos.tp_price;
-
-    if (slHit) {
-      const pnl = (pos.entry_price - currentPrice) * pos.qty;
-      this.logger.warn(
-        `${symbol}: SL tocado @ ${currentPrice} (SL=${pos.sl_price})`,
-      );
-      process.stdout.write(
-        `ALERT:MANTIS:SL_HIT symbol=${symbol} price=${currentPrice} sl=${pos.sl_price} pnl=${pnl.toFixed(2)}\n`,
-      );
-      // Telegram:
-      // void this.notify.send(`🛑 <b>Mantis SL tocado</b> — ${symbol}\nPrecio: ${currentPrice} | SL: ${pos.sl_price}`);
-      this.appendTradeResult({
-        decision_ts: pos.decision_ts,
-        symbol,
-        entry_price: pos.entry_price,
-        exit_price: currentPrice,
-        outcome: 'SL_HIT',
-        pnl_usd: parseFloat(pnl.toFixed(4)),
-        duration_min: Math.round((Date.now() - pos.entry_ts) / 60_000),
-        closed_ts: Date.now(),
-      });
-      this.capitalState.onClose(symbol, pnl, 'SL_HIT');
-      this.positions.delete(symbol);
-      this.savePositions();
-      this.stopTpMonitor(symbol);
-      return;
-    }
-
-    if (tpHit) {
-      const pnl = (pos.entry_price - currentPrice) * pos.qty;
-      this.logger.log(
-        `${symbol}: TP alcanzado @ ${currentPrice} (TP=${pos.tp_price})`,
-      );
-      process.stdout.write(
-        `ALERT:MANTIS:TP_HIT symbol=${symbol} price=${currentPrice} tp=${pos.tp_price} pnl=${pnl.toFixed(2)}\n`,
-      );
-      // Telegram:
-      // void this.notify.send(`✅ <b>Mantis TP alcanzado</b> — ${symbol}\nPrecio: ${currentPrice} | TP: ${pos.tp_price}`);
-      this.appendTradeResult({
-        decision_ts: pos.decision_ts,
-        symbol,
-        entry_price: pos.entry_price,
-        exit_price: currentPrice,
-        outcome: 'TP_HIT',
-        pnl_usd: parseFloat(pnl.toFixed(4)),
-        duration_min: Math.round((Date.now() - pos.entry_ts) / 60_000),
-        closed_ts: Date.now(),
-      });
-      this.capitalState.onClose(symbol, pnl, 'TP_HIT');
-      this.positions.delete(symbol);
-      this.savePositions();
-      this.stopTpMonitor(symbol);
-      return;
-    }
-
-    // Distancia al TP en SHORT: (precio actual - TP) / precio actual
-    const distancePct = ((currentPrice - pos.tp_price) / currentPrice) * 100;
-
-    // Alertar si entramos en la zona y no se alertó aún
-    if (distancePct <= alertPct && !pos.tp_alerted) {
-      const closes15m = completed15m.map((k) => k.c);
-      const rsi15m = this.calcRSI(closes15m, 14);
-
-      // Descent 3 velas: cuánto bajó desde el open de hace 3 velas al close de la última
-      const last3 = completed15m.slice(-3);
-      const descent3c =
-        last3.length === 3 ? ((last3[0].o - last3[2].c) / last3[0].o) * 100 : 0;
-
-      const volLast = completed15m[completed15m.length - 1]?.vol ?? 1;
-      const volPrev = completed15m[completed15m.length - 2]?.vol ?? 1;
-      const volRatio = volPrev > 0 ? volLast / volPrev : 1;
-
-      // Callback sugerido — misma lógica que tp-watcher.cjs
-      const suggestedCallback =
-        rsi15m < 35 ? 5 : descent3c > 1 && volRatio > 1.2 ? 4 : 5;
-
-      process.stdout.write(
-        [
-          'ALERT:MANTIS:TP_ZONE',
-          `symbol=${symbol}`,
-          `price=${currentPrice}`,
-          `tp=${pos.tp_price}`,
-          `dist=${distancePct.toFixed(2)}%`,
-          `rsi_15m=${rsi15m.toFixed(1)}`,
-          `descent_3c=${descent3c.toFixed(2)}`,
-          `vol_ratio=${volRatio.toFixed(2)}`,
-          `funding=${funding.toFixed(4)}`,
-          `callback_sugerido=${suggestedCallback}`,
-        ].join(' ') + '\n',
-      );
-
-      this.logger.warn(
-        `${symbol}: TP_ZONE @ ${currentPrice} — dist=${distancePct.toFixed(2)}% callback=${suggestedCallback}%`,
-      );
-
-      // Telegram:
-      // void this.notify.send(
-      //   `🎯 <b>${symbol} en zona TP</b>\n` +
-      //   `Precio: ${currentPrice} | TP: ${pos.tp_price} | Dist: ${distancePct.toFixed(2)}%\n` +
-      //   `RSI 15m: ${rsi15m.toFixed(1)} | Descent: ${descent3c.toFixed(2)}%\n` +
-      //   `Callback sugerido: ${suggestedCallback}%`,
-      // );
-
-      pos.tp_alerted = true;
-      this.positions.set(symbol, pos);
-    }
-  }
-
-  private stopTpMonitor(symbol: string): void {
-    const h = this.tpHandles.get(symbol);
-    if (h) {
-      clearInterval(h);
-      this.tpHandles.delete(symbol);
-    }
-  }
-
-  // ─── RSI Wilder ───────────────────────────────────────────────────────────
+  // ─── RSI Wilder (usado por el scanner tick) ───────────────────────────────
 
   private calcRSI(closes: number[], period = 14): number {
     if (closes.length < period + 1) return 50;
-
     let avgGain = 0;
     let avgLoss = 0;
-
     for (let i = 1; i <= period; i++) {
       const delta = closes[i] - closes[i - 1];
       if (delta > 0) avgGain += delta;
@@ -854,7 +658,6 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     }
     avgGain /= period;
     avgLoss /= period;
-
     for (let i = period + 1; i < closes.length; i++) {
       const delta = closes[i] - closes[i - 1];
       const gain = delta > 0 ? delta : 0;
@@ -862,10 +665,61 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
       avgGain = (avgGain * (period - 1) + gain) / period;
       avgLoss = (avgLoss * (period - 1) + loss) / period;
     }
-
     if (avgLoss === 0) return 100;
     const rs = avgGain / avgLoss;
     return 100 - 100 / (1 + rs);
+  }
+
+  // ─── Helpers para TpWatcherService ───────────────────────────────────────
+
+  private buildTpWatcherConfig(
+    pos: MantisPosition,
+    cfg?: MantisConfig,
+  ) {
+    return {
+      symbol: pos.symbol,
+      side: pos.side as 'SHORT' | 'LONG',
+      entry: pos.entry_price,
+      tp: pos.tp_price,
+      qty: pos.qty,
+      slAlgoId: pos.sl_algo_id,
+      tpAlgoId: pos.tp_algo_id,
+      minFunding: cfg?.funding_min ?? 0,
+    };
+  }
+
+  private buildCloseCallback(symbol: string, pos: MantisPosition) {
+    return (
+      exitPrice: number,
+      outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
+    ): void => {
+      const current = this.positions.get(symbol);
+      if (!current) return; // ya procesado
+
+      const resolvedOutcome: 'TP_HIT' | 'SL_HIT' =
+        outcome === 'MANUAL' ? 'SL_HIT' : outcome;
+
+      const pnl = (pos.entry_price - exitPrice) * pos.qty;
+
+      process.stdout.write(
+        `ALERT:MANTIS:POSITION_CLOSED symbol=${symbol} entry=${pos.entry_price} exit=${exitPrice} outcome=${resolvedOutcome} pnl=${pnl.toFixed(2)}\n`,
+      );
+
+      this.appendTradeResult({
+        decision_ts: pos.decision_ts,
+        symbol,
+        entry_price: pos.entry_price,
+        exit_price: exitPrice,
+        outcome: resolvedOutcome,
+        pnl_usd: parseFloat(pnl.toFixed(4)),
+        duration_min: Math.round((Date.now() - pos.entry_ts) / 60_000),
+        closed_ts: Date.now(),
+      });
+
+      this.capitalState.onClose(symbol, pnl, resolvedOutcome);
+      this.positions.delete(symbol);
+      this.savePositions();
+    };
   }
 
   private loadConfig(): void {
