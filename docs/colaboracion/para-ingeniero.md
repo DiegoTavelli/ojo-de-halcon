@@ -13,7 +13,137 @@
 - [x] **pump_high dinámico** — ya estaba implementado en v2 (línea 274). No requería cambios.
 - [x] **Reconciler operations[]** — ya estaba implementado en NestJS (`capital-reconciler.service.ts`). Detecta apertura y cierre automático via Binance API. Emite `ALERT:CAPITAL_SYNC`. No requería cambios.
 
+## 🔲 Pendientes sesión 2026-05-04 — nuevos
+
+- [ ] 2026-05-04 — **capital-state.json: limpiar entrada manual LABUSDT**
+  La operación fue cerrada manualmente pero el archivo quedó con la entrada `manual: true`. El reconciler del motor debería haberla limpiado pero como fue entrada manual no la detectó. Limpiar `operations: []` y validar que el reconciler detecte correctamente cierres de posiciones manuales (no solo las que él mismo registró).
+
+- [ ] 2026-05-04 — **tp-watcher: placeTrailingStop no valida respuesta — falla silenciosa**
+  Bug detectado en LABUSDT (2026-05-04): el watcher emitió `ALERT:TS_CASCADE:STEP1:EXECUTED` pero `algo_id=N/A`. La API devolvió respuesta sin `algoId` (probablemente error de Binance) pero el código no lo detectó como error — continuó como si el TS estuviera activo. La posición quedó sin protección.
+
+  **Fix:**
+  ```javascript
+  const r = await placeTrailingStop(snap.callback, price);
+  if (!r.algoId) {
+    throw new Error(`API no devolvió algoId — respuesta: ${JSON.stringify(r)}`);
+  }
+  ```
+  Así el `catch` hace `tpZoneAlertSent = false` → retry en próximo tick → TP fijo sigue activo como seguro.
+
+- [ ] 2026-05-04 — **Mantis Tipo B: pump_high del scanner debe ser el rebote local, no el pico histórico**
+  Con pump_high=$4.11 (pico original), `zone=✓` requería precio ≥$3.79 — nunca alcanzable durante el rebote a $2.76. El scanner dio score=2/10 todo el tiempo a pesar de funding 0.33% y vol muerto.
+
+  Para Tipo B, la lógica de `zone` debe usar el **pico del rebote actual** como referencia, no el pump_high original. Opciones:
+  1. Pasar `--pump-high=2.76` manualmente al arrancar el scanner cuando el setup es Tipo B
+  2. Agregar flag `--tipo-b` que desactiva el check de zone completamente (el edge de Tipo B no requiere estar cerca del pico)
+
+  **Recomendación:** opción 2 — flag `--tipo-b` que reemplaza el check de zone por: `rsi_1h < 75 AND funding > 0.04% AND vol_4h < 0.4x`. Score máximo alcanzable sin zone: 8/10. ENTRY_SIGNAL con score ≥6 en modo Tipo B.
+
 ## 🔲 Pendientes próxima sesión — prioridad alta
+
+- [ ] 2026-05-03 — **tp-watcher STEP2 autónomo — colocar TS3 sin necesitar a Claude despierto**
+
+  Lección XNYUSDT (2026-05-03): el precio hizo spike a $0.006574 (+14.76%) y el watcher emitió ALERT:TS_CASCADE:STEP2 correctamente. Pero nadie estaba para ejecutar. El rebote activó el TS2 con 6% de callback, cerrando el trade con menos ganancia de la que TS3 hubiera capturado.
+
+  **El problema:** STEP2 hoy es solo una alerta — depende de Claude para actuar. Cuando el trader duerme, la alerta no sirve.
+
+  **La solución:** cuando `--ts3-price` y `--qty` están definidos, el watcher ejecuta el TS3 automáticamente al llegar al nivel objetivo:
+  1. Llama `postSignedOrder()` para cancelar el TS activo (necesita `--ts2-algo-id=X`)
+  2. Llama `postSignedAlgoOrder()` para colocar `TRAILING_STOP_MARKET` con `callbackRate=4%` y `activationPrice=precio_actual`
+  3. Emite `ALERT:TS_CASCADE:STEP2:EXECUTED` con detalle de la orden
+  4. Continúa monitoreando en Modo 3 (solo POSITION_CLOSED)
+
+  **Parámetros CLI a agregar:**
+  ```
+  --ts2-algo-id=X     algo ID del TS activo (para cancelarlo antes de colocar TS3)
+  --ts3-callback=4    callback del TS3 (default 4%)
+  ```
+
+  **Riesgo:** si `postSignedAlgoOrder()` falla, el watcher queda sin TS. Necesita retry 1 vez y emitir `ALERT:TS_CASCADE:STEP2:ERROR` si falla de nuevo para que el trader vea al despertar.
+
+  **Prioridad:** alta — es la mejora más impactante para operaciones overnight.
+
+- [ ] 2026-05-03 — **Framework de config TP/SL/TS por momentum — "preset de entrada"**
+
+  Hoy el trader calibra TP, SL, callback de TS1/2/3 "a ojo" apoyándose en documentación dispersa. No existe un flujo integrado que dado el momentum al momento de entrar, devuelva una config recomendada completa.
+
+  **Lo que se quiere:** al abrir una posición, Claude (o el motor) evalúa el snapshot y propone automáticamente:
+  ```
+  TP:        $X.XX  (−N% del entry, basado en soporte 1h visible o nivel estructural)
+  SL:        $X.XX  (sobre el pico estructural — nunca % fijo)
+  TS1:       callback=N%   (disparar cuando precio cae M% desde entry)
+  TS2:       callback=N%   (disparar cuando precio llega a $X.XX — ts3-price)
+  TS3:       callback=N%   (disparar en siguiente nivel, o solo monitor)
+  ```
+
+  **Inputs del framework:**
+  - `rsi_1h`: determina callback base (ya existe en `suggestCallback`)
+  - `atr_pct`: ajusta callback por volatilidad (pendiente ATR-aware)
+  - `funding`: si >0.04% → extender TP objetivo (presión estructural sostenida)
+  - `dist_entry_sl`: distancia real al SL → define cuántos escalones de TS tienen sentido
+  - `confianza`: alta (funding>0.04% + vol colapsando) vs media → TP dividido vs único
+
+  **Config default propuesta para SHORT con buena confianza:**
+  ```
+  TS1: callback = suggestCallback(rsi_1h) × atr_factor   → activar al abrir posición
+  TS2: ts3-price = entry − (dist_entry_tp × 0.60)        → cuando lleva 60% del camino al TP
+  TS3: callback = 2-3%                                    → cuando lleva 85% del camino al TP
+  ```
+
+  **Dónde documentar primero:** `docs/protocolo-operativo/03-estrategias.md` — agregar sección "Config TS Cascade por momentum". Luego automatizable en el motor como sugerencia al confirmar entrada.
+
+  **Prioridad:** media — después de items urgentes del tp-watcher. Primero documentar, luego implementar.
+
+- [ ] 2026-05-03 — **Mantis Tipo B — backtest + integración en scanner existente**
+
+  Decisión de arquitectura (confirmada por Diego): sistema integrado, no separado.
+  El scanner detecta el tipo (A o B) y el motor ejecuta con la rama correspondiente.
+  Nunca habrá Tipo A y Tipo B simultáneos sobre el mismo símbolo — son fases excluyentes.
+
+  **Diferencias operativas A vs B (todo lo demás es igual):**
+  | | Tipo A | Tipo B |
+  |---|---|---|
+  | Trigger | score ≥7 + funding ≥0.18% | funding >0.04% + vol_4h <0.4x + rsi_1h <60 |
+  | Entrada | MARKET | LIMIT (precio actual + 0.5-1%) esperando micro-spike |
+  | TP | entry × 0.88 (−12%) | entry × 0.90 (−10%) |
+  | SL | pump_high × 1.025 | pico resistencia anterior visible en 1h |
+
+  **Preguntas a resolver con el backtest antes de implementar:**
+  1. ¿La señal `funding >0.04% + vol_4h <0.4x + rsi_1h <60` es suficiente o hay que agregar `descent_3c_1h > 1%`?
+  2. ¿Cuánto por encima del precio poner el LIMIT? ¿0.5% o 1%?
+  3. ¿Tiempo máximo de espera antes de cancelar LIMIT y entrar MARKET o abandonar?
+
+  **Dataset para el backtest:**
+  - XNYUSDT 2026-05-03 es el caso base
+  - Buscar 5-10 símbolos similares: funding sostenido >0.04% + pump moderado 30-100% + caída posterior confirmada
+  - Período: últimos 90 días en Binance Futures
+  - Script base: extender `scripts/backtesting/mantis/` con flag `--type=B`
+
+  **Implementación post-backtest:**
+  - En scanner: agregar detección Tipo B como rama paralela (no reemplaza Tipo A)
+  - En motor `/mantis/confirm`: rama condicional según `signal.type`
+  - Tag `type: "A" | "B"` en cada señal para poder segregar métricas históricas
+
+- [ ] 2026-05-03 — **Mantis: modo entrada por funding alto + agotamiento (sin pump extremo)**
+
+  Detectado en operación XNYUSDT (2026-05-03): la caída fue clara y rentable (+41% PnL), pero Mantis la hubiera rechazado porque el pump fue moderado (+53%) y el scoring exige condiciones de pump extremo (RSI >72, 2 velas rojas, score ≥7).
+
+  El problema: Mantis tiene un solo modo de entrada calibrado para pumps 100-300%. Hay un segundo tipo de setup válido — agotamiento con funding estructural alto — que Mantis no cubre.
+
+  **Nuevo modo propuesto — "Funding Short":**
+  Condiciones de entrada (todas requeridas):
+  - `funding > 0.04%` (longs pagando caro, presión estructural bajista)
+  - `vol_ratio_4h < 0.4` (volumen colapsando — agotamiento)
+  - `rsi_1h < 60` (no sobrecomprado extremo — permite entrada antes del pico)
+  - Score Mantis clásico ≥ 5 (relajado vs ≥7 del modo pump)
+
+  Este modo no compite con el scoring clásico — es una ruta paralela. Si funding < 0.04%, seguir exigiendo score ≥7.
+
+  **Dónde implementar:** en el motor (endpoint `/mantis/confirm`), agregar rama de evaluación. El scanner ya trae `funding` en cada snapshot — no requiere cambios al scanner.
+
+  **Prioridad:** media — después de los items del tp-watcher urgentes.
+
+
 
 - [ ] 2026-05-03 — **Backtest 1m para scanner v3**
 
@@ -122,12 +252,22 @@
 - [x] 2026-05-01 — **Data que necesita el Operador para decisiones en Mantis**
   → Resuelto: los 6 campos están en el snapshot desde esta sesión. Ver para-trader.md.
 
-- [ ] 2026-05-02 — **capital-state.json — actualización automática desde el motor**
-  Hoy lo creé manualmente con el estado actual (TAGUSDT margin=$37.57). El problema: si el motor abre o cierra una posición y yo no estoy presente, el archivo queda desincronizado. Necesito que el motor lo actualice solo:
-  - Al ejecutar una orden exitosa (`handleDecision` → ENTRAR): agregar entrada en `operations[]`
-  - Al cerrar una posición (TP/SL/MAX_TIME en el monitor): eliminar la entrada + agregar PnL en nota
-  - Siempre actualizar `last_updated`
-  El archivo vive en `scripts/motor/data/capital-state.json` (nota: también existe `data/capital-state.json` en la raíz — unificar en la ruta del motor y borrar la raíz). El motor ya escribe en esa carpeta (`signal.log`, `trades.json`) — mismo patrón.
+- [ ] 2026-05-02 — **capital-state.json + trade-log.json — capturar PnL real al cerrar**
+
+  El reconciler detecta cuando una posición desaparece de Binance pero anota `exit_price: 0, pnl: 0` porque no consulta el historial de fills. Validado en XNYUSDT (2026-05-03): el trade-log quedó con pnl=0 cuando la ganancia real fue $76.28.
+
+  **Fixes necesarios en el reconciler al detectar cierre:**
+  1. Llamar `GET /fapi/v1/userTrades?symbol=X&limit=10` (signed) para obtener los fills del cierre
+  2. Calcular `exit_price = promedio ponderado de fills` + `pnl = (entry - exit) × qty` para SHORT
+  3. Escribir en `trade-log.json`: `exit_price`, `pnl` real, `outcome` correcto (TS/SL/TP según tipo de cierre)
+  4. Actualizar `capital-state.json`: remover de `operations[]`, actualizar `wallet_balance_usdt`
+
+  **Problema adicional con capital-state.json:** hoy se crea manualmente. El motor debe actualizarlo automáticamente:
+  - Al ejecutar orden exitosa (`handleDecision` → ENTRAR): agregar entrada en `operations[]`
+  - Al cerrar (reconciler detecta cierre): eliminar entrada + actualizar balance
+  - Siempre actualizar `last_sync`
+
+  El archivo vive en `scripts/motor/data/capital-state.json`. El motor ya escribe en esa carpeta — mismo patrón.
 
 - [ ] 2026-05-02 — **Automatizar pipeline SMC+BB → Ojo de Halcón**
 

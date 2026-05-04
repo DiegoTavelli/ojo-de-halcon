@@ -1,26 +1,23 @@
 {
   "_comment": "Estado del capital Pilar 2. El reconciler actualiza wallet/margins cada 2 min. fund_target_usdt y daily_budget_usdt son configuración manual.",
-  "fund_target_usdt": 100,
-  "daily_budget_usdt": 200,
-  "wallet_balance_usdt": 307.01,
-  "margin_in_use_usdt": 105.3,
-  "available_usdt": 201.71,
+  "fund_target_usdt": 150,
+  "daily_budget_usdt": 400,
+  "wallet_balance_usdt": 400,
+  "margin_in_use_usdt": 0,
+  "available_usdt": 400,
   "daily_loss_usdt": 0,
   "daily_loss_date": "2026-05-02",
-  "last_sync": "2026-05-03T05:40:22.521Z",
+  "last_sync": "2026-05-03T08:02:23.254Z",
   "operations": [
     {
-      "symbol": "XNYUSDT",
-      "model": "auto",
-      "direction": "SHORT",
-      "opened": "2026-05-03",
-      "entry_price": 0.0077118106169,
-      "qty": 95584,
-      "margin_usdt": 105.3,
+      "symbol": "LABUSDT",
+      "side": "SHORT",
+      "entry": 2.2809,
+      "qty": 275,
+      "margin": 90,
       "leverage": 7,
-      "sl_algo_id": 0,
-      "tp_algo_id": 0,
-      "note": "Detectado automáticamente por reconciler. unrealizedPnl=NaN"
+      "openedAt": "2026-05-03T22:00:00.000Z",
+      "manual": true
     }
   ]
 }

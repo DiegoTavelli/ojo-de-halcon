@@ -58,6 +58,20 @@
       "outcome": "RECONCILER",
       "pnl": 0,
       "note": "Cerrada detectada por reconciler. PnL real desconocido — verificar en Binance historial."
+    },
+    {
+      "date": "2026-05-03",
+      "symbol": "XNYUSDT",
+      "model": "auto",
+      "direction": "SHORT",
+      "entry": 0.0077118106169,
+      "exit_price": 0,
+      "qty": 95584,
+      "margin": 105.3,
+      "leverage": 7,
+      "outcome": "RECONCILER",
+      "pnl": 0,
+      "note": "Cerrada detectada por reconciler. PnL real desconocido — verificar en Binance historial."
     }
   ]
 }
