@@ -2,11 +2,11 @@
   "_comment": "Estado del capital Pilar 2. El reconciler actualiza wallet/margins cada 2 min. fund_target_usdt y daily_budget_usdt son configuración manual.",
   "fund_target_usdt": 150,
   "daily_budget_usdt": 400,
-  "wallet_balance_usdt": 309.44,
+  "wallet_balance_usdt": 308.33,
   "margin_in_use_usdt": 0,
-  "available_usdt": 309.44,
+  "available_usdt": 308.33,
   "daily_loss_usdt": 0,
   "daily_loss_date": "2026-05-05",
-  "last_sync": "2026-05-04T23:44:37.191Z",
+  "last_sync": "2026-05-05T01:26:37.286Z",
   "operations": []
 }

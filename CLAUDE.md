@@ -213,7 +213,7 @@ Activar con: `"Activá Ojo de Halcón en [SÍMBOLO] — estrategia [A/LONG] — 
 - **El usuario NO está disponible durante la ejecución — Claude no consulta nada**
 
 Script genérico: `scripts/monitor/monitor.cjs` | Instancias por operación: `scripts/monitor/runs/YYYY-MM-DD-SYMBOL-DIR/`
-→ Flujo completo, parámetros y aprendizajes: `docs/estrategias/ojo-de-halcon.md`
+→ Flujo completo, parámetros y aprendizajes: `docs/equipo/agentes/ojo-de-halcon.md`
 
 ### 🦗 Mantis — Short autónomo en exhaustión de pump
 
@@ -233,30 +233,28 @@ Antes de evaluar cualquier pump para Mantis, aplicar las 3 capas de `docs/invest
 
 Activar con: `"Activá Mantis en [SÍMBOLO] — pump_high=[precio_del_pico]"`
 
-- Claude lanza `mantis-scanner.cjs` con `pm2 start ... --name "mantis-XXXUSDT"`
+- Claude activa el scanner via `POST http://localhost:7331/mantis/activate` (motor NestJS)
 - Scanner evalúa cada minuto: RSI 1h >72, 2 velas 15m rojas, volumen declinando, funding >0.03%
 - `ALERT:MANTIS:ENTRY_SIGNAL` (score ≧7) → Claude ejecuta SHORT + SL estructural + TP
 - `ALERT:MANTIS:PARTIAL_SIGNAL` (score 5-6) → Claude evalúa contexto (funding bajo = nunca entrar)
 - **REGLA ABSOLUTA:** sin `ENTRY_SIGNAL` del scanner no hay entrada, aunque el trader lo pida. El score ≧7 con divergencia bajista confirmada filtra exactamente los spikes de volatilidad extrema. (Lección LABUSDT: entrada manual con score bajo → -$240)
 - **SL estructural = pump_high × 1.025** — nunca porcentual desde entry (ver regla crítica en doc)
-- Post-entrada: `pm2 delete mantis-XXXUSDT` → `pm2 start tp-watcher.cjs --name "tp-watcher-XXXUSDT"`
+- Post-entrada: MantisService activa TpWatcherService internamente (sin PM2, sin script externo)
 
 ```
-Arquitectura PM2 con Mantis activo en 2 símbolos + TP Guard:
-  motor              ← NestJS (permanente)
-  detector-SOLUSDT   ← SMC+BB Pilar 2 (permanente)
-  mantis-XXXUSDT     ← scanner pre-entrada (efímero)
-  mantis-JJJUSDT     ← scanner pre-entrada (efímero)
-  tp-watcher-TAGUSDT ← TP Guard posición abierta (efímero)
+Arquitectura PM2 — proceso único:
+  motor              ← NestJS (permanente, todo adentro)
+                       ├── MantisService   (scanner por símbolo, activar via HTTP)
+                       └── TpWatcherService (TP Guard, activar via HTTP)
 ```
 
-→ Protocolo completo, 5 fases, tabla de señales, lecciones BUSDT/TAGUSDT: `docs/estrategias/mantis.md`
+→ Protocolo completo, 5 fases, tabla de señales, lecciones BUSDT/TAGUSDT: `docs/equipo/agentes/mantis/mantis.md`
 
 **Monitor de errores críticos (motor integrado):**
 El motor NestJS emite `ALERT:TRADE_ERROR: ...` por stdout ante fallos de MARKET/SL/TP/closeMarket.
 Para operar overnight: configurar un Claude Code Monitor sobre el proceso `motor` de PM2 con patrón `ALERT:TRADE_ERROR`.
 Sin scripts extra — el watcher `fs.watch` vive dentro del motor, 0% CPU en reposo.
-→ Protocolo completo + pasos exactos: `docs/estrategias/ojo-de-halcon.md` → sección "Monitor de errores críticos"
+→ Protocolo completo + pasos exactos: `docs/equipo/agentes/ojo-de-halcon.md` → sección "Monitor de errores críticos"
 
 ### 🐦 Colibrí — Scalping autónomo en lateralización
 
@@ -269,33 +267,34 @@ Activar con: `"Activá Colibrí en [SÍMBOLO] — capital $20 — leverage 10x �
 - Máximo 5 trades por sesión | $20 × 10x por trade | solo pares líquidos
 - **Modo activo: Colibrí Simple** — Colibrí Múltiple es pendiente de implementación
 
-→ Flujo completo y parámetros: `docs/estrategias/colibri.md`
+→ Flujo completo y parámetros: `docs/equipo/agentes/colibri.md`
 
 ### 🎯 Operador — Gestión autónoma de posiciones abiertas
 
 Capa post-entrada que monitorea posiciones abiertas y aplica automáticamente las decisiones
 de gestión que antes se hacían manualmente en sesión.
 
-**Módulo 1 activo — TP Guard:**
-Corre cada 1min. Silencioso hasta que el precio está a ≤N% del TP fijo. Al entrar en zona,
-emite snapshot de momentum y recomienda callback. Claude cancela el TP fijo y coloca un
-Trailing Stop calibrado al momentum real.
+**Módulo 1 activo — TP Guard + Cascade:**
+Corre cada 60s dentro del motor. Silencioso hasta que el precio está a ≤8% del TP fijo.
+Emite snapshot de momentum y recomienda callback. Claude cancela el TP fijo, coloca el TS
+y notifica al motor para activar cascade.
 
 **Activación:**
 ```
 "Activá el Operador en [SÍMBOLO]"
 ```
-Claude: confirma posición con `BinanceCustomFuturesAccount` → obtiene algo_id del TP con
-`BinanceCustomFuturesAlgoOpenOrders` → lanza `scripts/monitor/tp-watcher.cjs` →
-configura Claude Code Monitor con patrón `ALERT:TP_ZONE|ALERT:TP_HIT`.
+Claude (MCP): `BinanceCustomFuturesAccount` + `BinanceCustomFuturesAlgoOpenOrders` → obtiene slAlgoId + tpAlgoId.
+Claude (HTTP): `POST http://localhost:7331/tp-watcher/start` → motor registra y persiste.
+Claude Code Monitor sobre `pm2 logs motor --raw` con patrón `ALERT:TP_WATCHER:TP_ZONE|ALERT:TP_WATCHER:TP_HIT`.
 
-**Al recibir ALERT:TP_ZONE:**
+**Al recibir ALERT:TP_WATCHER:TP_ZONE:**
 1. Leer snapshot: rsi_15m, descent_3c, volRatio, funding, callback_sugerido
 2. Confirmar callback (4% si momentum fuerte, 5% conservador/oversold)
-3. `BinanceCustomFuturesCancelAlgoOrder(algoId)` → cancela TP fijo
-4. `BinanceCustomFuturesAlgoOrder` con `TRAILING_STOP_MARKET`, activationPrice=precio_actual, callbackRate=N
+3. `BinanceCustomFuturesCancelAlgoOrder(tpAlgoId)` [MCP] → cancela TP fijo
+4. `BinanceCustomFuturesAlgoOrder` [MCP] con `TRAILING_STOP_MARKET`, activationPrice=precio_actual, callbackRate=N
+5. `POST /tp-watcher/cascade/:symbol` [HTTP] → motor activa cascade mode
 
-→ Protocolo completo, tabla de callbacks y flujo de activación: `docs/estrategias/operador.md`
+→ Protocolo completo, tabla de callbacks y flujo de activación: `docs/equipo/agentes/operador.md`
 
 ### 💰 Gestión de Capital Pilar 2 — Referencia rápida
 
@@ -320,8 +319,8 @@ Fórmula:      margen = riesgo_obj / (7 × sl_pct)
 
 Los datos vivos de bots (parámetros, estado, PnL, historial) viven en la watchlist de cada trader:
 
-- **Diego** → `docs/traders/diego/watchlist.md`
-- **Manuel** → `docs/traders/manuel/watchlist.md` (cuando opere)
+- **Diego** → `docs/equipo/traders/diego/watchlist.md`
+- **Manuel** → `docs/equipo/traders/manuel/watchlist.md` (cuando opere)
 
 Al inicio de sesión, si no hay contexto de quién opera → preguntar antes de leer o escribir watchlist.
 
@@ -574,7 +573,7 @@ Parámetros clave:
 1. **Nunca ejecutar sin confirmación explícita del usuario**
 2. **Análisis antes que ejecución** — siempre RSI, MACD, funding y ATR antes de proponer
 3. **Documentar todo** — cada estrategia, aprendizaje y cambio va a `docs/`
-4. **Watchlist viva** — actualizar `docs/traders/[trader]/watchlist.md` en cada sesión. Preguntar quién opera si no hay contexto.
+4. **Watchlist viva** — actualizar `docs/equipo/traders/[trader]/watchlist.md` en cada sesión. Preguntar quién opera si no hay contexto.
 5. **Capital conservador** — Pilar 1 es la base; Pilar 2 es oportunista con capital limitado
 6. **Stop en grids** — no usar stop automático; cerrar con orden límite cuando el precio aún está en rango
 
@@ -608,11 +607,9 @@ Parámetros clave:
 │   ├── modelos/
 │   │   └── pilar2-smc-bb.md               ← ⭐ SMC+BB validado: comandos, parámetros, hallazgos, cómo cambiar TF
 │   ├── estrategias/
-│   │   ├── ojo-de-halcon.md               ← Estrategia autónoma Ojo de Halcón (entrada)
-│   │   ├── mantis.md                      ← ⭐ Short en pump: 5 fases, SL estructural, PM2 multi-instance
-│   │   ├── operador.md                    ← ⭐ Gestión post-entrada: TP Guard + roadmap módulos
 │   │   ├── pilar1-transicion-long.md      ← Grid → LONG en bull run (backtest validado)
 │   │   ├── pilar1-transicion-short.md     ← Grid → SHORT en bear market (V3 validado + integrado)
+│   │   ├── gestion-capital-pilar2.md      ← Sizing, presupuesto diario, buffer de ganancias
 │   │   ├── estrategias-limit-orders.md
 │   │   ├── grid-futuros-conservador.md
 │   │   └── ...
@@ -631,8 +628,21 @@ Parámetros clave:
 │   │   ├── README.md                      ← Protocolo del canal Trader ↔ Ingeniero
 │   │   ├── para-ingeniero.md              ← Trader → Ingeniero (ítems [ ] pendientes)
 │   │   └── para-trader.md                ← Ingeniero → Trader (notas, estado, pendientes)
-│   └── traders/
-│       └── diego/
-│           ├── perfil.md                  ← Zona horaria, capital, estilo (ARG GMT-3)
-│           └── watchlist.md               ← Bots activos + oportunidades de Diego
+│   └── equipo/
+│       ├── README.md                      ← Directorio del equipo (agentes + traders)
+│       ├── agentes/
+│   │   ├── mantis/
+│   │   │   ├── mantis.md              ← ⭐ Short en pump: 5 fases, SL estructural, señales
+│   │   │   ├── mantis-perfil.md       ← Tarjeta de equipo — quién es, cuándo activarlo
+│   │   │   └── operador-mantis.prompt.md ← Prompt de agente para Claude como Operador Mantis
+│   │   ├── operador.md                ← ⭐ Gestión post-entrada: TP Guard + roadmap módulos
+│   │   ├── operador-perfil.md         ← Tarjeta de equipo — jerarquía, callbacks
+│       │   ├── ojo-de-halcon.md           ← Ciclo completo autónomo: detección, entrada, monitor
+│       │   ├── ojo-de-halcon-perfil.md    ← Tarjeta de equipo — sizing por score
+│       │   ├── colibri.md                 ← Scalping en lateralización: parámetros fijos
+│       │   └── colibri-perfil.md          ← Tarjeta de equipo — cuando activarlo
+│       └── traders/
+│           └── diego/
+│               ├── perfil.md              ← Zona horaria, capital, estilo (ARG GMT-3)
+│               └── watchlist.md           ← Bots activos + oportunidades de Diego
 ```

@@ -118,116 +118,88 @@ FASE 4 — ENTRADA + PROTECCIONES
        Tipo B (funding alto):   entry × 0.90 (−10%) — más conservador
      AlgoOrder TAKE_PROFIT_MARKET, closePosition=true
   ⑤ BinanceCustomFuturesAlgoOpenOrders(symbol) → anotar el algoId del TP recién creado
-  ⑥ pm2 delete mantis-XXXUSDT (el scanner cumplió su rol)
-  ⑦ Lanzar tp-watcher (ver Fase 5)
+  ⑥ Desactivar scanner (cumplió su rol):
+       DELETE http://localhost:7331/mantis/deactivate/XXXUSDT
+  ⑦ Activar TP Guard (ver Fase 5)
 
-FASE 5 — GESTIÓN ACTIVA
+FASE 5 — GESTIÓN ACTIVA (vía motor)
 
-  Antes de lanzar tp-watcher necesitás:
-    - algo-id del TP: BinanceCustomFuturesAlgoOpenOrders(symbol)
-    - qty exacta de la posición abierta
-    - ts3-price: nivel objetivo donde apretar el TS (ver cálculo abajo)
+  Si la entrada vino del scanner Mantis (Fase 3 → Fase 4):
+    → TpWatcherService se activa automáticamente dentro del motor al entrar.
+    → No se necesita ningún paso manual de registro.
+    → Verificar: GET http://localhost:7331/tp-watcher/status
 
-  Milestones del cascade (v3 — calculados automáticamente desde entry y TP):
+  Si la entrada fue directa (Fase 2 → Fase 4, sin scanner):
+    → BinanceCustomFuturesAlgoOpenOrders(symbol)  ← obtener tpAlgoId + slAlgoId
+    → POST http://localhost:7331/tp-watcher/start
+       { "symbol":"XXXUSDT", "side":"SHORT", "entry":X.XXXX, "tp":X.XXXX,
+         "qty":XXXXXX, "slAlgoId":XXXXXXXXXXXXXXXX, "tpAlgoId":XXXXXXXXXXXXXXXX }
+
+  En ambos casos — configurar Claude Code Monitor:
+    pm2 logs motor --raw
+    Patrón: ALERT:TP_WATCHER:TP_ZONE|ALERT:TP_WATCHER:TP_HIT|ALERT:MANTIS:POSITION_CLOSED
+
+  Milestones del cascade (calculados por el motor desde entry y TP):
     dist_total = |entry - TP|
-    40% del camino → ALERT:TP_ZONE (Modo 1: Claude coloca TS1)
-    65% del camino → TS2 autónomo (callback = max(3, floor(ts1_callback × 0.67)))
-    85% del camino → TS3 autónomo (callback = 2%)
+    40% del camino → ALERT:TP_WATCHER:TP_ZONE  (Claude coloca TS1 + activa cascade)
+    65% del camino → TS2 autónomo (motor, sin Claude)
+    85% del camino → TS3 autónomo (motor, sin Claude)
     Ejemplo: entry $0.007712, TP $0.0072 (dist 6.63%)
       TP_ZONE en $0.007507  (40%)
-      TS2     en $0.007281  (65%)  callback 4% (si TS1=6%)
-      TS3     en $0.007148  (85%)  callback 2%
+      cascade autónomo → TS2 en $0.007281, TS3 en $0.007148
 
-  Comando Modo 1 (TP Guard):
-    cd "D:/PROGRAMACION/binance bot/binance-mcp" && \
-    pm2 start scripts/monitor/tp-watcher.cjs \
-      --name "tp-watcher-XXXUSDT" --no-autorestart -- \
-      --symbol=XXXUSDT --entry=X.XXXX --tp=X.XXXX --side=SHORT \
-      --algo-id=XXXXXXXXXXXXXXXX --qty=XXXXXX \
-      --sl-algo-id=XXXXXXXXXXXXXXXX --min-funding=0.01
-
-  Comando Modo 2 (relanzar tras colocar TS1):
-    cd "D:/PROGRAMACION/binance bot/binance-mcp" && \
-    pm2 start scripts/monitor/tp-watcher.cjs \
-      --name "tp-watcher-XXXUSDT" --no-autorestart -- \
-      --symbol=XXXUSDT --entry=X.XXXX --tp=X.XXXX --side=SHORT \
-      --ts1-callback=N --qty=XXXXXX \
-      --sl-algo-id=XXXXXXXXXXXXXXXX --min-funding=0.01
-
-  Parámetros v3:
-    --entry         precio de entrada (requerido)
-    --tp            precio del TP (requerido — base para calcular todos los milestones)
-    --algo-id       algoId del TP fijo, solo Modo 1 (para cancelarlo en ALERT:TP_ZONE)
-    --ts1-callback  activa Modo 2 cascade; callback% del TS1 activo
-    --qty           cantidad exacta de la posición (requerido para órdenes autónomas)
-    --sl-algo-id    algoId del SL activo (activa módulo SL→BE cuando PnL ≥ 8%)
-    --min-funding   cierre automático si funding cae por debajo de X% (recomendado: 0.01)
-
-  ── ALERT:TP_ZONE — precio en zona del TP ──
-    El watcher emite snapshot: rsi_1h, descent3c_1h, volRatio_1h, funding, callback_sugerido
-    1. BinanceCustomFuturesCancelAlgoOrder(algoId)   ← cancela el TP fijo
-    2. BinanceCustomFuturesAlgoOrder TRAILING_STOP_MARKET
+  ── ALERT:TP_WATCHER:TP_ZONE — precio en zona del TP ──
+    El motor emite snapshot: rsi_15m, descent_3c, vol_ratio, funding, callback_sugerido
+    1. BinanceCustomFuturesCancelAlgoOrder(tpAlgoId)   ← cancela el TP fijo  [MCP]
+    2. BinanceCustomFuturesAlgoOrder TRAILING_STOP_MARKET                     [MCP]
        activationPrice=precio_actual, callbackRate=N (ver tabla de callbacks)
        quantity=qty, positionSide=SHORT
-    3. Relanzo el watcher en Modo 2 (sin --tp, sin --algo-id, con --ts1-callback):
-       pm2 delete tp-watcher-XXXUSDT
-       pm2 start ... -- --symbol=XXXUSDT --entry=X --side=SHORT \
-         --ts1-callback=N --ts3-price=X --qty=Q --min-funding=0.01
+    3. POST http://localhost:7331/tp-watcher/cascade/XXXUSDT { "ts1Callback": N }  [HTTP]
+       → Motor activa cascade mode: TS2 y TS3 autónomos, Claude no interviene más
 
-  ── ALERT:TS_CASCADE:STEP2 — precio llegó al ts3-price ──
-    El watcher detectó que el precio bajó al nivel objetivo (más ganancia acumulada).
-    1. BinanceCustomFuturesAlgoOrder TRAILING_STOP_MARKET
-       activationPrice=precio_actual, callbackRate=4%, quantity=qty, positionSide=SHORT
-    2. BinanceCustomFuturesCancelAlgoOrder(ts1_algo_id) ← cancelar TS anterior
-    3. Continuar monitoreando — el watcher sigue en Modo 2 (POSITION_CLOSED detecta el cierre)
+  ── ALERT:TP_WATCHER:TP_HIT — TP fijo ejecutado (backup) ──
+    Binance ejecutó el TP fijo antes de llegar la TP_ZONE.
+    → Verificar con BinanceCustomFuturesAccount que posición = 0
+    → Motor detiene el watcher automáticamente.
+    → Ir al Flujo post-cierre
 
-  ── ALERT:POSITION_CLOSED — posición cerrada ──
-    El reconciler del motor detectó que la posición desapareció de Binance (SL, TS, TP, o cierre manual).
+  ── ALERT:MANTIS:POSITION_CLOSED — posición cerrada ──
+    Motor detectó que la posición desapareció de Binance (TP/SL/TS/manual).
     → Verificar con BinanceCustomFuturesAccount
-    → pm2 delete tp-watcher-XXXUSDT
+    → Motor actualiza capital-state.json automáticamente (≤2 min)
     → Ir al Flujo post-cierre
 
-  ── ALERT:FUNDING_CLOSE — cierre automático por funding bajo ──
-    El watcher ejecutó MARKET BUY para cerrar la posición (funding cayó < --min-funding).
-    → Verificar que la posición esté cerrada con BinanceCustomFuturesAccount
-    → pm2 delete tp-watcher-XXXUSDT
-    → Ir al Flujo post-cierre
-
-  ── ALERT:TP_HIT — precio cruzó el TP (backup) ──
-    → Verificar con BinanceCustomFuturesAccount que la posición esté cerrada
-    → Si aún abierta: cerrar con BinanceCustomFuturesNewOrder MARKET
-    → pm2 delete tp-watcher-XXXUSDT
-
-  ── Si la sesión termina con posición abierta (trader se va a dormir) ──
-    OBLIGATORIO antes de que el trader se vaya:
-    1. Confirmar que tp-watcher está corriendo con --min-funding y --qty
-    2. Activar Monitor tool:
-       pattern: "ALERT:TS_CASCADE|ALERT:POSITION_CLOSED|ALERT:FUNDING_CLOSE"
-       process: "tp-watcher-XXXUSDT"
-    3. Confirmar explícitamente: "Monitor activo — me despierta ante cualquier alerta"
-    Sin paso 2 y 3 el sistema es sordo overnight.
+  ── Si el trader se va con posición abierta ──
+    OBLIGATORIO: Claude Code Monitor activo sobre "pm2 logs motor --raw"
+    Patrón: ALERT:TP_WATCHER:TP_ZONE|ALERT:TP_WATCHER:TP_HIT|ALERT:MANTIS:POSITION_CLOSED
+    El motor sigue corriendo solo — Claude solo se despierta ante una alerta.
+    Sin Monitor el sistema es sordo overnight.
 ```
 
 ---
 
 ## Callback del Trailing Stop — tabla de decisión
 
-Al recibir ALERT:TP_ZONE el flujo es siempre:
-1. `BinanceCustomFuturesCancelAlgoOrder(algoId)` — cancela el TP fijo
-2. `BinanceCustomFuturesAlgoOrder` TRAILING_STOP_MARKET — activationPrice=precio_actual, callbackRate=N
+Al recibir `ALERT:TP_WATCHER:TP_ZONE` el flujo es siempre:
+1. `BinanceCustomFuturesCancelAlgoOrder(tpAlgoId)` — cancela el TP fijo  [MCP]
+2. `BinanceCustomFuturesAlgoOrder` TRAILING_STOP_MARKET — activationPrice=precio_actual, callbackRate=N  [MCP]
+3. `POST /tp-watcher/cascade/:symbol { ts1Callback: N }` — activa cascade en el motor  [HTTP]
 **TP y TS nunca coexisten. El TS reemplaza completamente al TP.**
 
-El snapshot incluye `rsi_1h`. Callback calibrado con backtest TAGUSDT + LABUSDT:
+El snapshot incluye `rsi_15m`. Callback calibrado con backtest TAGUSDT + LABUSDT:
 
-| RSI 1h al momento de TP_ZONE | Callback | Por qué |
-|---|---|---|
-| < 30 (muy oversold) | **12%** | Dead cat típico 8-15% antes de continuar la caída |
-| 30 – 40 (oversold moderado) | **10%** | Dead cat típico 6-10% |
-| 40 – 50 (neutral) | **8%** | Momentum todavía activo, rebote menor esperado |
-| ≥ 50 (no oversold) | **6%** | Rebote mínimo, caída puede continuar fuerte |
-| Sin RSI disponible | **10%** | Conservador por defecto |
+| RSI 15m al momento de ALERT:TP_WATCHER:TP_ZONE | Descent 3 velas | Volumen | Callback |
+|---|---|---|---|
+| < 35 (oversold) | cualquiera | cualquiera | **5%** |
+| 35–50 | < 1% | cualquiera | **5%** |
+| 35–50 | > 1% | < 1.2x | **5%** |
+| > 38 | > 1% | > 1.2x | **4%** |
+| N/A | cualquiera | cualquiera | **5%** |
 
-ActivationPrice del TS = precio actual cuando llega el ALERT:TP_ZONE (no el precio del TP fijo).
+Regla base: ante la duda, 5%. Un callback de 4% en una coin volátil puede
+barrer el TS por un micro-rebote y dejarte afuera antes del objetivo real.
+
+ActivationPrice del TS = precio actual cuando llega el `ALERT:TP_WATCHER:TP_ZONE` (no el precio del TP fijo).
 
 ---
 
@@ -244,8 +216,8 @@ ActivationPrice del TS = precio actual cuando llega el ALERT:TP_ZONE (no el prec
    Entry: $X.XXXX | Cierre: $X.XXXX
    PnL: +$XX.XX | Budget restante hoy: $XX / $XX
    ```
-5. `pm2 delete tp-watcher-XXXUSDT` si no lo hizo solo
-6. `pm2 delete mantis-XXXUSDT` si quedó corriendo
+5. Verificar que el motor limpió el watcher: `GET http://localhost:7331/tp-watcher/status`
+   (El motor detiene el watcher automáticamente al detectar POSITION_CLOSED)
 
 ---
 
@@ -348,7 +320,8 @@ El TS Cascade (Modo 2 del watcher) captura el movimiento real más allá del TP.
 
 ## Documentación de referencia
 
-- Protocolo completo Mantis: `docs/estrategias/mantis.md`
+- Protocolo completo Mantis: `docs/equipo/agentes/mantis/mantis.md`
 - Gestión de capital y sizing: `docs/estrategias/gestion-capital-pilar2.md`
-- TP Guard + Cascade (Operador Módulo 1): `docs/estrategias/operador.md`
+- TP Guard + Cascade (Operador Módulo 1): `docs/equipo/agentes/operador.md` (referencia extendida — motor HTTP, arquitectura, módulos futuros)
+- Perfil Mantis: `docs/equipo/agentes/mantis/mantis-perfil.md`
 - Lecciones del sistema: `docs/protocolo-operativo/lecciones.md`

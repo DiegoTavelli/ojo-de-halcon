@@ -284,8 +284,8 @@ Los pasos 1-3 son seguros y mejoran el sistema sin romper nada. Los pasos 4-6 so
   ```
   pm2 start scripts/monitor/tp-watcher.cjs --name tp-watcher-TAGUSDT --no-autorestart -- --symbol=TAGUSDT ...
   ```
-  Agregar `--no-autorestart` en el prompt `operador-mantis.prompt.md` y en `docs/estrategias/operador.md`
-  y `docs/estrategias/mantis.md`. Son procesos de vida finita — no deben relanzarse nunca.
+  Agregar `--no-autorestart` en el prompt `operador-mantis.prompt.md` y en `docs/equipo/agentes/operador.md`
+  y `docs/equipo/agentes/mantis/mantis.md`. Son procesos de vida finita — no deben relanzarse nunca.
 
   **Fix alternativo (más robusto):** cambiar el `process.exit(0)` por `process.exit(1)` al detectar
   POSITION_CLOSED — PM2 interpreta exit !=0 como error esperado y con `--no-autorestart` no relanza.
@@ -527,7 +527,7 @@ Los pasos 1-3 son seguros y mejoran el sistema sin romper nada. Los pasos 4-6 so
 
 - [ ] 2026-05-03 — **Scanner v3** — construir después del backtest 1m
 
-  Arquitectura 4 capas documentada en `docs/estrategias/mantis.md` sección "Mantis v3".
+  Arquitectura 4 capas documentada en `docs/equipo/agentes/mantis/mantis.md` sección "Mantis v3".
   Orden de implementación:
   1. Backtest 1m (ítem anterior) → confirmar umbrales
   2. Capa 0 + Capa 1 + Capa 2 en `mantis-scanner.cjs`
@@ -840,7 +840,7 @@ Los pasos 1-3 son seguros y mejoran el sistema sin romper nada. Los pasos 4-6 so
 - [x] 2026-05-02 — **Reconciler: detectar cierres de posición y actualizar capital-state.json**
   → Ya estaba implementado (`capital-reconciler.service.ts`). El reconciler ya detecta apertura y cierre bidireccional cada 2min y emite `ALERT:CAPITAL_SYNC`. El tp-watcher v2 lee el mismo capital-state.json para emitir `ALERT:POSITION_CLOSED`. No requería cambios adicionales.
 
-- [x] 2026-05-01 — **Dos aclaraciones sobre el roadmap de Mantis** (`docs/estrategias/mantis.md`):
+- [x] 2026-05-01 — **Dos aclaraciones sobre el roadmap de Mantis** (`docs/equipo/agentes/mantis/mantis.md`):
   1. **Entrada autónoma (Fase 4)**: Diego siempre quiere confirmar la entrada conmigo aunque sea 4/4 obvio. Sacar ese ítem del roadmap o marcarlo como "no aplica — confirmación siempre requerida".
   2. **SL trailing a BE (Módulo 2)**: Diego quiere entender bien el concepto antes de construirlo. Confirmo que la idea es mover el SL al precio de entrada cuando PnL ≥ 8%, para que el peor caso sea salir en cero. Si es así, podés construirlo — pero esperar OK de Diego antes de integrar.
   → Resuelto: ver para-trader.md — respondo las dos aclaraciones.

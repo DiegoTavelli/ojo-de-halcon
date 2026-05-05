@@ -97,8 +97,8 @@ Scripts operativos:
 - `scripts/monitor/mantis-scanner.cjs` — Pre-entrada Mantis, testado en BUSDT (3/4 condiciones en vivo)
 
 Docs completos:
-- `docs/estrategias/operador.md` — TP Guard, callbacks, PM2, roadmap
-- `docs/estrategias/mantis.md` — 5 fases, SL estructural, tabla de señales, PM2 multi-instance
+- `docs/equipo/agentes/operador.md` — TP Guard, callbacks, PM2, roadmap
+- `docs/equipo/agentes/mantis/mantis.md` — 5 fases, SL estructural, tabla de señales, PM2 multi-instance
 
 **Pendiente para arrancar los watchers en PM2**
 

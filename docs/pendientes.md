@@ -200,7 +200,7 @@ Explorar: qué umbral de PnL/ROI usar para Pilar 2 según el rango del grid y el
 ### 6. monitor.cjs — Script autónomo Pilar 2 — ✅ COMPLETADO (2026-04-27)
 
 Script genérico `scripts/monitor/monitor.cjs` creado. Integrado como FASE 3 del flujo Ojo de Halcón.
-Ver spec completa en `docs/estrategias/ojo-de-halcon.md`.
+Ver spec completa en `docs/equipo/agentes/ojo-de-halcon.md`.
 
 **Lo que hace:** corre post-entrada sin tokens entre alertas. Detecta salida anticipada por pérdida
 (precio adverso + RSI confirma) o ganancia (profit + RSI divergencia). Detecta cierre por TP/TS
