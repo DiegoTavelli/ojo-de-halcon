@@ -1,0 +1,31 @@
+{
+  "symbol": "ORDIUSDT",
+  "generatedAt": 1777956602275,
+  "params": {
+    "tp_pct": 8,
+    "sl_mult": 1.025,
+    "ts1_callback": 8,
+    "max_candles": 240,
+    "capital": 100,
+    "leverage": 10
+  },
+  "trades": [
+    {
+      "id": 1,
+      "direction": "SHORT",
+      "bias": "",
+      "smcDetail": "P:D|C1:0|cf:3",
+      "entryTime": 1776447780,
+      "entryPrice": 6.251,
+      "exitTime": 1776451560,
+      "exitPrice": 6.417525,
+      "tpPrice": 5.75092,
+      "slPrice": 6.417525,
+      "result": "SL",
+      "pnl": -26.64,
+      "win": false
+    }
+  ],
+  "orderBlocks": [],
+  "structureBreaks": []
+}

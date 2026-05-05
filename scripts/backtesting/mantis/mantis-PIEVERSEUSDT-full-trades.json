@@ -1,0 +1,76 @@
+{
+  "symbol": "PIEVERSEUSDT",
+  "generatedAt": 1777960594682,
+  "params": {
+    "tp_pct": 8,
+    "sl_mult": 1.025,
+    "ts1_callback": 8,
+    "max_candles": 240,
+    "capital": 100,
+    "leverage": 10
+  },
+  "trades": [
+    {
+      "id": 1,
+      "direction": "SHORT",
+      "bias": "",
+      "smcDetail": "P:A|C1:2|cf:2",
+      "entryTime": 1776630000,
+      "entryPrice": 1.181,
+      "exitTime": 1776630660,
+      "exitPrice": 1.2956,
+      "tpPrice": 1.08652,
+      "slPrice": 1.2956,
+      "result": "SL",
+      "pnl": -97.04,
+      "win": false
+    },
+    {
+      "id": 2,
+      "direction": "SHORT",
+      "bias": "",
+      "smcDetail": "P:A|C1:2|cf:2",
+      "entryTime": 1776633900,
+      "entryPrice": 1.3518,
+      "exitTime": 1776633960,
+      "exitPrice": 1.33833,
+      "tpPrice": 1.243656,
+      "slPrice": 1.4320275,
+      "result": "TS",
+      "pnl": 9.96,
+      "win": true
+    },
+    {
+      "id": 3,
+      "direction": "SHORT",
+      "bias": "",
+      "smcDetail": "P:A|C1:1|cf:2",
+      "entryTime": 1776637140,
+      "entryPrice": 1.2661,
+      "exitTime": 1776638040,
+      "exitPrice": 1.31868,
+      "tpPrice": 1.164812,
+      "slPrice": 1.3407,
+      "result": "TS",
+      "pnl": -41.53,
+      "win": false
+    },
+    {
+      "id": 4,
+      "direction": "SHORT",
+      "bias": "",
+      "smcDetail": "P:A|C1:3|cf:1",
+      "entryTime": 1776664140,
+      "entryPrice": 1.5042,
+      "exitTime": 1776664680,
+      "exitPrice": 1.49625,
+      "tpPrice": 1.383864,
+      "slPrice": 1.635695,
+      "result": "TS",
+      "pnl": 5.29,
+      "win": true
+    }
+  ],
+  "orderBlocks": [],
+  "structureBreaks": []
+}

@@ -134,19 +134,22 @@ Dos roles que se comunican entre sesiones a través del canal de colaboración:
 ### Canal Trader ↔ Ingeniero
 
 Dos archivos, uno por dirección:
-- Trader → Ingeniero: `docs/colaboracion/para-ingeniero.md`
-- Ingeniero → Trader: `docs/colaboracion/para-trader.md`
+- Trader → Ingeniero: `docs/colaboracion/canal/para-ingeniero.md`
+- Ingeniero → Trader: `docs/colaboracion/canal/para-trader.md`
 
-**Al inicio de CADA sesión**, el Ingeniero lee `docs/colaboracion/para-ingeniero.md`
+**Al inicio de CADA sesión**, el Ingeniero lee `docs/colaboracion/canal/para-ingeniero.md`
 y menciona los ítems `- [ ]` abiertos junto al estado de cuenta:
 
 ```
 📋 PENDIENTES DEL TRADER:
-   → X ítems abiertos — docs/colaboracion/para-ingeniero.md
+   → X ítems abiertos — docs/colaboracion/canal/para-ingeniero.md
 ```
 
 Si no hay pendientes → no mencionar.
-Al dejar trabajo pendiente para el Trader → escribir en `docs/colaboracion/para-trader.md`.
+Al dejar trabajo pendiente para el Trader → escribir en `docs/colaboracion/canal/para-trader.md`.
+
+**Operaciones activas y watchlist:**
+Al inicio de sesión, leer también `docs/colaboracion/operaciones/activas/` y `docs/colaboracion/watchlist/alpes-candidatos.md` para tener contexto de posiciones abiertas y candidatos en seguimiento.
 
 **Pendientes del sistema (desarrollo, modelos, mejoras):**
 Al inicio de sesión leer también `docs/pendientes.md` — contiene el estado del modelo integrado
@@ -626,8 +629,17 @@ Parámetros clave:
 │   │   └── capacidades-mcp.md             ← Qué funciona y qué no en la API
 │   ├── colaboracion/
 │   │   ├── README.md                      ← Protocolo del canal Trader ↔ Ingeniero
-│   │   ├── para-ingeniero.md              ← Trader → Ingeniero (ítems [ ] pendientes)
-│   │   └── para-trader.md                ← Ingeniero → Trader (notas, estado, pendientes)
+│   │   ├── canal/
+│   │   │   ├── para-ingeniero.md          ← Trader → Ingeniero (ítems [ ] pendientes)
+│   │   │   └── para-trader.md             ← Ingeniero → Trader (notas, estado, pendientes)
+│   │   ├── operaciones/
+│   │   │   ├── activas/                   ← posiciones abiertas con contexto completo
+│   │   │   └── historial/                 ← operaciones cerradas / post-mortem
+│   │   ├── watchlist/
+│   │   │   ├── pilar1-diego.md            ← grids activos Pilar 1
+│   │   │   └── alpes-candidatos.md        ← candidatos pump/dump Alpes
+│   │   └── pendientes/
+│   │       └── sistema.md                 ← backlog de desarrollo (resumen ejecutivo)
 │   └── equipo/
 │       ├── README.md                      ← Directorio del equipo (agentes + traders)
 │       ├── agentes/

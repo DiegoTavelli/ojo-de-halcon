@@ -1,0 +1,91 @@
+{
+  "symbol": "BUSDT",
+  "generatedAt": 1777960260366,
+  "params": {
+    "tp_pct": 8,
+    "sl_mult": 1.025,
+    "ts1_callback": 8,
+    "max_candles": 240,
+    "capital": 100,
+    "leverage": 10
+  },
+  "trades": [
+    {
+      "id": 1,
+      "direction": "SHORT",
+      "bias": "",
+      "smcDetail": "P:A|C1:2|cf:2",
+      "entryTime": 1777624260,
+      "entryPrice": 0.1989,
+      "exitTime": 1777625940,
+      "exitPrice": 0.2194525,
+      "tpPrice": 0.182988,
+      "slPrice": 0.2194525,
+      "result": "SL",
+      "pnl": -103.33,
+      "win": false
+    },
+    {
+      "id": 2,
+      "direction": "SHORT",
+      "bias": "",
+      "smcDetail": "P:A|C1:1|cf:2",
+      "entryTime": 1777627020,
+      "entryPrice": 0.2153,
+      "exitTime": 1777629540,
+      "exitPrice": 0.2280625,
+      "tpPrice": 0.198076,
+      "slPrice": 0.2280625,
+      "result": "SL",
+      "pnl": -59.28,
+      "win": false
+    },
+    {
+      "id": 3,
+      "direction": "SHORT",
+      "bias": "",
+      "smcDetail": "P:A|C1:2|cf:2",
+      "entryTime": 1777651500,
+      "entryPrice": 0.2944,
+      "exitTime": 1777653120,
+      "exitPrice": 0.311805,
+      "tpPrice": 0.270848,
+      "slPrice": 0.311805,
+      "result": "SL",
+      "pnl": -59.12,
+      "win": false
+    },
+    {
+      "id": 4,
+      "direction": "SHORT",
+      "bias": "",
+      "smcDetail": "P:D|C1:0|cf:2",
+      "entryTime": 1777893360,
+      "entryPrice": 0.3138,
+      "exitTime": 1777894800,
+      "exitPrice": 0.288696,
+      "tpPrice": 0.288696,
+      "slPrice": 0.3233875,
+      "result": "TP",
+      "pnl": 80,
+      "win": true
+    },
+    {
+      "id": 5,
+      "direction": "SHORT",
+      "bias": "",
+      "smcDetail": "P:A|C1:2|cf:1",
+      "entryTime": 1777905540,
+      "entryPrice": 0.4438,
+      "exitTime": 1777906860,
+      "exitPrice": 0.4652475,
+      "tpPrice": 0.408296,
+      "slPrice": 0.4652475,
+      "result": "SL",
+      "pnl": -48.33,
+      "win": false
+    }
+  ],
+  "orderBlocks": [],
+  "structureBreaks": []
+}

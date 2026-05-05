@@ -56,6 +56,14 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
   private scanHandles: Map<string, ReturnType<typeof setInterval>> = new Map();
   private pendingSignals: Map<string, PendingSignal> = new Map();
 
+  // Estado de detección v3 — persistente entre ticks, por símbolo
+  private readonly distribState = new Map<
+    string,
+    { active: boolean; startTs: number | null }
+  >();
+  private readonly lastSignalTs = new Map<string, number>();
+  private readonly CLUSTER_WINDOW_MS = 20 * 60 * 1000; // 20 min
+
   constructor(
     private readonly fetcher: FetcherService,
     private readonly executor: ExecutorService,
@@ -108,7 +116,12 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     options?: Partial<
       Pick<
         MantisConfig,
-        'tp_pct' | 'rsi_threshold' | 'funding_min' | 'alert_pct'
+        | 'tp_pct'
+        | 'funding_min'
+        | 'alert_pct'
+        | 'window_1m'
+        | 'capa1_min'
+        | 'capa2_conf'
       >
     >,
   ): void {
@@ -142,6 +155,8 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
       this.saveConfig();
     }
     this.stopScanner(sym);
+    this.distribState.delete(sym);
+    this.lastSignalTs.delete(sym);
     this.logger.log(`Mantis desactivado: ${sym}`);
   }
 
@@ -226,6 +241,9 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     const existing = this.scanHandles.get(sym);
     if (existing) clearInterval(existing);
 
+    // Limpiar estado de detección para evitar distribuciones fantasmas
+    this.distribState.delete(sym);
+
     this.logger.log(`Scanner iniciado: ${sym}`);
     // Primera ejecución inmediata, luego cada 60s
     void this.tick(cfg);
@@ -246,46 +264,35 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     if (this.positions.has(cfg.symbol)) return;
 
     try {
-      const signal = await this.evaluate(cfg);
+      const result = await this.evaluate(cfg);
 
-      if (signal.conditionsMet === 4) {
+      if (result.signal === 'ENTRY_SIGNAL') {
         this.logger.log(
-          `${cfg.symbol}: 4/4 — señal emitida, esperando validación Claude (90s)`,
+          `${cfg.symbol}: ENTRY_SIGNAL — patrón=${result.pattern} score_conf=${result.score_conf} C1=${result.capa1_count}/4 — esperando validación Claude (90s)`,
         );
         this.stopScanner(cfg.symbol);
-        void this.emitSignalAndWait(cfg, signal).catch((e: Error) => {
+        void this.emitSignalAndWait(cfg, result).catch((e: Error) => {
           this.logger.error(
             `${cfg.symbol}: emitSignalAndWait error: ${e.message}`,
           );
         });
-      } else if (signal.conditionsMet === 3 && signal.fundingOk) {
-        // 3/4 con funding ok → el agente puede evaluar manualmente
+      } else if (result.signal === 'PARTIAL_SIGNAL') {
         const msg = [
           `ALERT:MANTIS:PARTIAL_SIGNAL`,
           `symbol=${cfg.symbol}`,
-          `rsi=${signal.rsi1h.toFixed(1)}`,
-          `vol_ratio=${signal.volRatio.toFixed(3)}`,
-          `last2red=${signal.last2Red}`,
-          `funding=${signal.funding.toFixed(4)}`,
-          `missing=${signal.missing.join('|')}`,
+          `pattern=${result.pattern}`,
+          `score_conf=${result.score_conf}`,
+          `capa1=${result.capa1_count}/4`,
+          `dynamic_high=${result.dynamic_high.toFixed(6)}`,
+          `funding=${result.funding.toFixed(4)}`,
         ].join(' ');
         process.stdout.write(msg + '\n');
-        this.logger.warn(`${cfg.symbol}: 3/4 (funding ok) — señal parcial`);
-
-        // Telegram (activar cuando esté configurado):
-        // void this.notify.send(
-        //   `🦗 <b>Mantis PARCIAL — ${cfg.symbol}</b>\n` +
-        //   `RSI 1h: ${signal.rsi1h.toFixed(1)} | Vol: ${signal.volRatio.toFixed(3)} | Funding: ${signal.funding.toFixed(4)}%\n` +
-        //   `Faltan: ${signal.missing.join(', ')}`,
-        // );
-      } else if (signal.conditionsMet === 3 && !signal.fundingOk) {
-        // Funding negativo = regla absoluta — nunca entrar, solo log silencioso
-        this.logger.debug(
-          `${cfg.symbol}: 3/4 (funding NEGATIVO) — skip. RSI=${signal.rsi1h.toFixed(1)} vol=${signal.volRatio.toFixed(3)}`,
+        this.logger.warn(
+          `${cfg.symbol}: PARTIAL_SIGNAL (patrón=${result.pattern} score=${result.score_conf} C1=${result.capa1_count}/4)`,
         );
       } else {
         this.logger.debug(
-          `${cfg.symbol}: ${signal.conditionsMet}/4 [RSI=${signal.rsi1h.toFixed(1)} vol=${signal.volRatio.toFixed(3)} red2=${signal.last2Red} f=${signal.funding.toFixed(4)}%]`,
+          `${cfg.symbol}: NONE [C1=${result.capa1_count}/4 f=${result.funding.toFixed(4)}%]`,
         );
       }
     } catch (e: unknown) {
@@ -298,11 +305,18 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
   private async emitSignalAndWait(
     cfg: MantisConfig,
     signal: {
-      rsi1h: number;
+      pattern: 'A' | 'B' | 'C' | null;
+      score_conf: number;
+      capa1_count: number;
+      capa1_conditions: {
+        lower_highs: boolean;
+        vol_balance: boolean;
+        weak_greens: boolean;
+        tight_range: boolean;
+      };
+      dynamic_high: number;
+      window_low: number;
       funding: number;
-      volRatio: number;
-      last2Red: boolean;
-      conditionsMet: number;
       currentPrice: number;
     },
   ): Promise<void> {
@@ -314,9 +328,12 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     }
 
     const tpPct = cfg.tp_pct ?? 25;
-    const slPrice = parseFloat((cfg.pump_high * 1.025).toFixed(6));
+    const slPrice =
+      signal.dynamic_high > 0
+        ? parseFloat((signal.dynamic_high * 1.025).toFixed(8))
+        : parseFloat((cfg.pump_high * 1.025).toFixed(8));
     const estTpPrice = parseFloat(
-      (signal.currentPrice * (1 - tpPct / 100)).toFixed(6),
+      (signal.currentPrice * (1 - tpPct / 100)).toFixed(8),
     );
     const decisionTs = Date.now();
 
@@ -368,7 +385,7 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
         rsi4h = parseFloat(this.calcRSI(sym4hCloses, 14).toFixed(1));
       }
 
-      oiDelta1h = parseFloat(oi.toFixed(3));
+      oiDelta1h = parseFloat((oi as number).toFixed(3));
 
       // candles_15m_last5: últimas 5 velas 15m completadas
       const completed15m = (
@@ -382,7 +399,7 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
         vol: parseFloat(k.vol.toFixed(0)),
       }));
 
-      depthRatio = parseFloat(depth.toFixed(3));
+      depthRatio = parseFloat((depth as number).toFixed(3));
     } catch (e: unknown) {
       this.logger.warn(
         `${sym}: contexto macro parcial — ${(e as Error).message}`,
@@ -394,11 +411,13 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
       pump_high: cfg.pump_high,
       sl_price: slPrice,
       tp_price: estTpPrice,
-      rsi_1h: signal.rsi1h,
+      pattern: signal.pattern,
+      score_conf: signal.score_conf,
+      capa1_count: signal.capa1_count,
+      capa1_conditions: signal.capa1_conditions,
+      dynamic_high: signal.dynamic_high,
+      window_low: signal.window_low,
       funding: signal.funding,
-      vol_ratio: signal.volRatio,
-      last2_red: signal.last2Red,
-      conditions_met: signal.conditionsMet,
       capital: cfg.capital,
       leverage: cfg.leverage,
       tp_pct: tpPct,
@@ -424,7 +443,7 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     );
 
     this.logger.log(
-      `${sym}: señal 4/4 emitida — esperando confirmación Claude (90s timeout)`,
+      `${sym}: señal emitida — patrón=${signal.pattern} score_conf=${signal.score_conf} C1=${signal.capa1_count}/4 — esperando confirmación Claude (90s timeout)`,
     );
 
     const timeout = setTimeout(() => {
@@ -444,93 +463,177 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     this.pendingSignals.set(sym, { cfg, decision, timeout });
   }
 
-  // ─── Evaluación de señal ──────────────────────────────────────────────────
+  // ─── Evaluación de señal — Modelo v3 (Capa 0/1/2 en 1m) ─────────────────
 
   private async evaluate(cfg: MantisConfig): Promise<{
-    conditionsMet: number;
-    fundingOk: boolean;
-    rsi1h: number;
-    volRatio: number;
-    last2Red: boolean;
+    signal: 'ENTRY_SIGNAL' | 'PARTIAL_SIGNAL' | 'NONE';
+    pattern: 'A' | 'B' | 'C' | null;
+    score_conf: number;
+    capa1_count: number;
+    capa1_conditions: {
+      lower_highs: boolean;
+      vol_balance: boolean;
+      weak_greens: boolean;
+      tight_range: boolean;
+    };
+    dynamic_high: number;
+    window_low: number;
     funding: number;
-    missing: string[];
     currentPrice: number;
-    snapshot: Record<string, number | boolean>;
   }> {
-    const rsiThreshold = cfg.rsi_threshold ?? 72;
-    const fundingMin = cfg.funding_min ?? 0.03;
+    const sym = cfg.symbol;
+    const WINDOW = cfg.window_1m ?? 8;
+    const CAPA1_MIN = cfg.capa1_min ?? 2;
+    const CAPA2_CONF = cfg.capa2_conf ?? 1;
+    // 35 = warmup MACD (26 slow + 9 signal), +WINDOW, +4 últimas para B, +5 buffer
+    const FETCH_1M = WINDOW + 44;
 
-    const [klines1h, klines15m, funding] = await Promise.all([
-      this.fetcher.symKlines(cfg.symbol, '1h', 21), // 21 para tener 20 completadas
-      this.fetcher.symKlines(cfg.symbol, '15m', 26), // 26 para tener 25 completadas
-      this.fetcher.symFunding(cfg.symbol),
+    const [klines1m, klines15m, funding] = await Promise.all([
+      this.fetcher.symKlines(sym, '1m', FETCH_1M),
+      this.fetcher.symKlines(sym, '15m', 50),
+      this.fetcher.symFunding(sym),
     ]);
 
-    // Excluir la vela actual (abierta) — usar solo las completadas
-    const closes1h = klines1h.slice(0, -1).map((k) => k.c);
-    const completed15m = klines15m.slice(0, -1);
+    const completed1m = klines1m.slice(0, -1); // excluir vela 1m actual (abierta)
+    const currentPrice = klines1m.at(-1)?.c ?? 0;
+    const noSignal = {
+      signal: 'NONE' as const,
+      pattern: null as 'A' | 'B' | 'C' | null,
+      score_conf: 0,
+      capa1_count: 0,
+      capa1_conditions: {
+        lower_highs: false,
+        vol_balance: false,
+        weak_greens: false,
+        tight_range: false,
+      },
+      dynamic_high: 0,
+      window_low: 0,
+      funding,
+      currentPrice,
+    };
 
-    // Auto-update pump_high si el precio superó el pico configurado
-    const recent20hHigh = Math.max(...klines1h.slice(0, -1).map((k) => k.h));
-    if (recent20hHigh > cfg.pump_high) {
-      cfg.pump_high = parseFloat(recent20hHigh.toFixed(6));
-      this.saveConfig();
-      this.logger.warn(
-        `${cfg.symbol}: pump_high actualizado → ${cfg.pump_high} (nuevo máximo detectado)`,
+    // Veto absoluto: funding ≤ mínimo configurado → nunca SHORT
+    if (funding <= (cfg.funding_min ?? 0.03)) {
+      this.logger.debug(
+        `${sym}: veto funding=${funding.toFixed(4)} ≤ ${cfg.funding_min ?? 0.03}`,
       );
+      return noSignal;
     }
 
-    // C1: RSI 1h Wilder 14
-    const rsi1h = this.calcRSI(closes1h, 14);
+    // Auto-update pump_high si el precio superó el pico configurado
+    const recentHigh = Math.max(...completed1m.map((k) => k.h));
+    if (recentHigh > cfg.pump_high) {
+      cfg.pump_high = parseFloat(recentHigh.toFixed(8));
+      this.saveConfig();
+      this.logger.warn(`${sym}: pump_high actualizado → ${cfg.pump_high}`);
+    }
 
-    // C2: Últimas 2 velas 15m completadas con close < open (bearish)
-    const last2 = completed15m.slice(-2);
-    const last2Red = last2.length === 2 && last2.every((k) => k.c < k.o);
+    // ─ Capa 0 — contexto pump vigente ──────────────────────────────────────
+    const completed15m = klines15m.slice(0, -1);
+    const c0 = this.capa0Watch(completed15m, currentPrice, cfg);
+    if (!c0.watch) {
+      this.logger.debug(`${sym}: C0 skip — ${c0.reason}`);
+      return noSignal;
+    }
 
-    // C3: Volumen última vela 15m < vol_threshold del pico de las últimas 20
-    const volThreshold = cfg.vol_threshold ?? 0.6;
-    const vols15m = completed15m.slice(-20).map((k) => k.vol);
-    const peakVol = Math.max(...vols15m);
-    const lastVol = completed15m[completed15m.length - 1]?.vol ?? 0;
-    const volRatio = peakVol > 0 ? lastVol / peakVol : 1;
+    // ─ Capa 1 — distribución 1m ────────────────────────────────────────────
+    const c1 = this.capa1Distribution(completed1m, WINDOW);
+    const distrib = this.distribState.get(sym) ?? {
+      active: false,
+      startTs: null,
+    };
 
-    // C4: Funding > mínimo (regla absoluta — si falla, nunca se entra)
-    const c1_rsi = rsi1h > rsiThreshold;
-    const c2_red2 = last2Red;
-    const c3_vol = volRatio < volThreshold;
-    const c4_funding = funding > fundingMin;
+    if (!distrib.active) {
+      if (c1.count >= CAPA1_MIN) {
+        this.distribState.set(sym, { active: true, startTs: Date.now() });
+        this.logger.debug(`${sym}: C1 distribución activada (${c1.count}/4)`);
+        // Continuar evaluando C2 en la misma iteración
+      } else {
+        this.logger.debug(
+          `${sym}: C1 wait ${c1.count}/${CAPA1_MIN} [${Object.entries(
+            c1.conditions,
+          )
+            .filter(([, v]) => v)
+            .map(([k]) => k)
+            .join(',')}]`,
+        );
+        return {
+          ...noSignal,
+          capa1_count: c1.count,
+          capa1_conditions: c1.conditions,
+        };
+      }
+    } else {
+      // Distribución activa — verificar que el precio no rompió al alza
+      const last4Highs = completed1m.slice(-4).map((k) => k.h);
+      const dynHigh = Math.max(...last4Highs);
+      if (currentPrice > dynHigh * 1.02) {
+        this.distribState.set(sym, { active: false, startTs: null });
+        this.logger.debug(
+          `${sym}: C1 reset — precio rompió dynamic_high al alza`,
+        );
+        return {
+          ...noSignal,
+          capa1_count: c1.count,
+          capa1_conditions: c1.conditions,
+          dynamic_high: dynHigh,
+        };
+      }
+    }
 
-    const conditionsMet = [c1_rsi, c2_red2, c3_vol, c4_funding].filter(
-      Boolean,
-    ).length;
-    const missing: string[] = [];
-    if (!c1_rsi) missing.push(`RSI_1h=${rsi1h.toFixed(1)}<${rsiThreshold}`);
-    if (!c2_red2) missing.push('2_velas_15m_no_rojas');
-    if (!c3_vol)
-      missing.push(
-        `vol_ratio=${volRatio.toFixed(3)}>${volThreshold.toFixed(2)}`,
+    // ─ Capa 2 — trigger 1m ─────────────────────────────────────────────────
+    const c2 = this.capa2Trigger(completed1m, funding, WINDOW);
+
+    if (!c2.pattern) {
+      this.logger.debug(
+        `${sym}: dist. activa — sin patrón C2 aún [dyn_high=${c2.dynamicHigh.toFixed(4)} win_low=${c2.windowLow.toFixed(4)}]`,
       );
-    if (!c4_funding)
-      missing.push(`funding=${funding.toFixed(4)}<${fundingMin}`);
+      return {
+        ...noSignal,
+        capa1_count: c1.count,
+        capa1_conditions: c1.conditions,
+        dynamic_high: c2.dynamicHigh,
+        window_low: c2.windowLow,
+      };
+    }
 
-    const currentPrice = completed15m[completed15m.length - 1]?.c ?? 0;
+    // ─ Cluster guard — primera señal en ventana 20min → PARTIAL (spike risk) ─
+    const lastSig = this.lastSignalTs.get(sym) ?? 0;
+    const isFirstInCluster = Date.now() - lastSig > this.CLUSTER_WINDOW_MS;
+    const meetsConf = c2.score_conf >= CAPA2_CONF;
+
+    const signal: 'ENTRY_SIGNAL' | 'PARTIAL_SIGNAL' =
+      meetsConf && !isFirstInCluster ? 'ENTRY_SIGNAL' : 'PARTIAL_SIGNAL';
+
+    this.lastSignalTs.set(sym, Date.now());
+
+    // Resetear distribución: ENTRY_SIGNAL o primer spike del cluster
+    if (signal === 'ENTRY_SIGNAL' || isFirstInCluster) {
+      this.distribState.set(sym, { active: false, startTs: null });
+    }
+
+    const conf = [
+      c2.detail.martillo ? 'martillo' : null,
+      c2.detail.macd_neg ? 'MACD↓' : null,
+      c2.detail.funding_hi ? 'fund_hi' : null,
+    ]
+      .filter(Boolean)
+      .join('+');
+    this.logger.log(
+      `${sym}: ${signal} — patrón=${c2.pattern} score_conf=${c2.score_conf} (${conf || 'ninguno'}) C1=${c1.count}/4 cluster=${isFirstInCluster ? 'first' : 'confirmed'}`,
+    );
 
     return {
-      conditionsMet,
-      fundingOk: c4_funding,
-      rsi1h,
-      volRatio,
-      last2Red,
+      signal,
+      pattern: c2.pattern,
+      score_conf: c2.score_conf,
+      capa1_count: c1.count,
+      capa1_conditions: c1.conditions,
+      dynamic_high: c2.dynamicHigh,
+      window_low: c2.windowLow,
       funding,
-      missing,
       currentPrice,
-      snapshot: {
-        rsi1h,
-        volRatio,
-        last2Red: last2Red ? 1 : 0,
-        funding,
-        currentPrice,
-      },
     };
   }
 
@@ -552,11 +655,16 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
         cfg.leverage,
       );
 
-      // 2. SL estructural: pump_high × 1.025 (absoluto, no depende del entry)
-      const slPrice = parseFloat((cfg.pump_high * 1.025).toFixed(6));
+      // 2. SL estructural: dynamic_high × 1.025 desde la señal (fallback: pump_high × 1.025)
+      const snapshotDynHigh = (decision.snapshot as MantisSignalSnapshot)
+        .dynamic_high;
+      const slPrice =
+        snapshotDynHigh > 0
+          ? parseFloat((snapshotDynHigh * 1.025).toFixed(8))
+          : parseFloat((cfg.pump_high * 1.025).toFixed(8));
 
       // 3. TP: entryPrice × (1 - tp_pct/100)
-      const tpPrice = parseFloat((entryPrice * (1 - tpPct / 100)).toFixed(6));
+      const tpPrice = parseFloat((entryPrice * (1 - tpPct / 100)).toFixed(8));
 
       // 4. Colocar SL + TP en paralelo
       const [slAlgoId, tpAlgoId] = await Promise.all([
@@ -645,7 +753,7 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // ─── RSI Wilder (usado por el scanner tick) ───────────────────────────────
+  // ─── RSI Wilder (usado por emitSignalAndWait para contexto 4h) ───────────
 
   private calcRSI(closes: number[], period = 14): number {
     if (closes.length < period + 1) return 50;
@@ -670,12 +778,260 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     return 100 - 100 / (1 + rs);
   }
 
+  // ─── Helpers de detección v3 ─────────────────────────────────────────────
+
+  /**
+   * Capa 0 — Verifica que el contexto de pump siga vigente.
+   * En el motor, pump_high fue configurado manualmente al activar Mantis.
+   * C0 valida que el precio no colapsó (>50% bajo pico) y que hubo pump real.
+   */
+  private capa0Watch(
+    completed15m: { o: number; h: number; l: number; c: number; vol: number }[],
+    currentPrice: number,
+    cfg: MantisConfig,
+  ): { watch: boolean; reason: string } {
+    const dropFromPeak =
+      cfg.pump_high > 0
+        ? (cfg.pump_high - currentPrice) / cfg.pump_high
+        : 0;
+
+    if (dropFromPeak > 0.5) {
+      return {
+        watch: false,
+        reason: `pump_colapsado: -${(dropFromPeak * 100).toFixed(1)}% desde pico`,
+      };
+    }
+
+    // Confirmar pump real en las últimas ~4h (16 velas 15m desde el índice -17)
+    if (completed15m.length >= 17) {
+      const price4hAgo = completed15m[completed15m.length - 17].c;
+      const pump4h =
+        price4hAgo > 0
+          ? ((cfg.pump_high - price4hAgo) / price4hAgo) * 100
+          : 0;
+      if (pump4h < 15) {
+        return {
+          watch: false,
+          reason: `pump_4h_weak=${pump4h.toFixed(1)}% (necesita ≥15%)`,
+        };
+      }
+    }
+
+    return {
+      watch: true,
+      reason: `ok drop=${(dropFromPeak * 100).toFixed(1)}% pump_high=${cfg.pump_high}`,
+    };
+  }
+
+  /**
+   * Capa 1 — Detecta distribución en las últimas `windowSize` velas 1m.
+   * 4 condiciones: lower_highs, vol_balance, weak_greens, tight_range.
+   * Activar distribución si count >= capa1_min (default 2).
+   */
+  private capa1Distribution(
+    completed1m: { o: number; h: number; l: number; c: number; vol: number }[],
+    windowSize = 8,
+    tightRangePct = 1.5,
+  ): {
+    count: number;
+    conditions: {
+      lower_highs: boolean;
+      vol_balance: boolean;
+      weak_greens: boolean;
+      tight_range: boolean;
+    };
+  } {
+    const noDistrib = {
+      count: 0,
+      conditions: {
+        lower_highs: false,
+        vol_balance: false,
+        weak_greens: false,
+        tight_range: false,
+      },
+    };
+    if (completed1m.length < windowSize) return noDistrib;
+
+    const w = completed1m.slice(-windowSize);
+    const highs = w.map((k) => k.h);
+    const price = w[w.length - 1].c;
+
+    // ① lower_highs: ≥3 pares consecutivos con high descendente en los últimos 4 pares
+    let lhCount = 0;
+    for (let i = highs.length - 1; i >= highs.length - 4 && i > 0; i--) {
+      if (highs[i] < highs[i - 1]) lhCount++;
+    }
+    const lower_highs = lhCount >= 3;
+
+    // ② vol_balance: promedio vol rojas > promedio vol verdes
+    const redVols = w.filter((k) => k.c < k.o).map((k) => k.vol);
+    const greenVols = w.filter((k) => k.c >= k.o).map((k) => k.vol);
+    const avgRed =
+      redVols.length > 0
+        ? redVols.reduce((s, v) => s + v, 0) / redVols.length
+        : 0;
+    const avgGreen =
+      greenVols.length > 0
+        ? greenVols.reduce((s, v) => s + v, 0) / greenVols.length
+        : 1;
+    const vol_balance = avgRed > avgGreen;
+
+    // ③ weak_greens: mayoría de velas verdes cierran bajo su midpoint (h+l)/2
+    const greens = w.filter((k) => k.c >= k.o);
+    const belowMid = greens.filter((k) => k.c < (k.h + k.l) / 2);
+    const weak_greens =
+      greens.length > 0 &&
+      belowMid.length >= Math.ceil(greens.length / 2);
+
+    // ④ tight_range: rango total de la ventana < tightRangePct% del precio
+    const windowHigh = Math.max(...w.map((k) => k.h));
+    const windowLowAll = Math.min(...w.map((k) => k.l));
+    const rangePct = price > 0 ? ((windowHigh - windowLowAll) / price) * 100 : 0;
+    const tight_range = rangePct < tightRangePct;
+
+    const conditions = { lower_highs, vol_balance, weak_greens, tight_range };
+    const count = Object.values(conditions).filter(Boolean).length;
+    return { count, conditions };
+  }
+
+  /**
+   * Capa 2 — Detecta patrón de trigger en la vela 1m actual.
+   * Patrón A: quiebre del window_low con volumen.
+   * Patrón B: wick de rechazo en dynamic_high con volumen bajo.
+   * Patrón C: vela roja fuerte con cuerpo >60% y volumen.
+   * Score confirmatorio: +1 martillo, +1 MACD↓, +1 funding>0.05%.
+   */
+  private capa2Trigger(
+    completed1m: { o: number; h: number; l: number; c: number; vol: number }[],
+    funding: number,
+    windowSize = 8,
+  ): {
+    pattern: 'A' | 'B' | 'C' | null;
+    score_conf: number;
+    dynamicHigh: number;
+    windowLow: number;
+    detail: { martillo: boolean; macd_neg: boolean; funding_hi: boolean };
+  } {
+    const noTrigger = {
+      pattern: null as 'A' | 'B' | 'C' | null,
+      score_conf: 0,
+      dynamicHigh: 0,
+      windowLow: 0,
+      detail: { martillo: false, macd_neg: false, funding_hi: false },
+    };
+
+    // Necesitamos ventana + 4 para dynamic_high (puede solapar con ventana)
+    if (completed1m.length < windowSize + 4) return noTrigger;
+
+    const w = completed1m.slice(-windowSize);
+    const cur = w[w.length - 1];
+
+    // avgVol excluye la vela actual
+    const avgVol =
+      w.slice(0, -1).reduce((s, k) => s + k.vol, 0) / (w.length - 1);
+
+    // dynamic_high: max high de las últimas 4 velas (puede incluir velas fuera de la ventana)
+    const last4 = completed1m.slice(-4);
+    const dynamicHigh = Math.max(...last4.map((k) => k.h));
+
+    // window_low: min low de la ventana, excluyendo la vela actual
+    const windowLow = Math.min(...w.slice(0, -1).map((k) => k.l));
+
+    // ── Patrones ───────────────────────────────────────────────────────────
+    let pattern: 'A' | 'B' | 'C' | null = null;
+
+    // Patrón A: quiebre del window_low + volumen ≥ 1.2×
+    if (cur.c < windowLow && cur.vol >= avgVol * 1.2) {
+      pattern = 'A';
+    }
+
+    // Patrón B: wick de rechazo en dynamic_high (toca, cierra >0.5% abajo, vol bajo)
+    if (!pattern) {
+      const touchedHigh = cur.h >= dynamicHigh * 0.999;
+      const closedBelow = cur.h > 0 && (cur.h - cur.c) / cur.h > 0.005;
+      const lowVol = cur.vol < avgVol;
+      if (touchedHigh && closedBelow && lowVol) pattern = 'B';
+    }
+
+    // Patrón C: vela roja fuerte (cuerpo >60% del rango) + volumen ≥ 1.3×
+    if (!pattern) {
+      const isRed = cur.c < cur.o;
+      const range = cur.h - cur.l;
+      const bodyPct = range > 0 ? Math.abs(cur.c - cur.o) / range : 0;
+      if (isRed && bodyPct > 0.6 && cur.vol >= avgVol * 1.3) pattern = 'C';
+    }
+
+    if (!pattern) return { ...noTrigger, dynamicHigh, windowLow };
+
+    // ── Score confirmatorio ────────────────────────────────────────────────
+
+    // +1 martillo invertido (shooting star) en las últimas 3 velas:
+    //    wick superior ≥ 2× cuerpo, wick inferior ≤ 30% cuerpo
+    let martillo = false;
+    for (const k of completed1m.slice(-3)) {
+      const body = Math.abs(k.c - k.o);
+      const upperWick = k.h - Math.max(k.c, k.o);
+      const lowerWick = Math.min(k.c, k.o) - k.l;
+      if (body > 0 && upperWick >= 2 * body && lowerWick <= 0.3 * body) {
+        martillo = true;
+        break;
+      }
+    }
+
+    // +1 MACD 1m histograma negativo
+    const closes = completed1m.map((k) => k.c);
+    const macdHist = this.calcMACD(closes);
+    const macd_neg = macdHist !== null && macdHist < 0;
+
+    // +1 funding elevado (>0.05%)
+    const funding_hi = funding > 0.05;
+
+    const score_conf = [martillo, macd_neg, funding_hi].filter(Boolean).length;
+
+    return {
+      pattern,
+      score_conf,
+      dynamicHigh,
+      windowLow,
+      detail: { martillo, macd_neg, funding_hi },
+    };
+  }
+
+  /**
+   * MACD histograma en 1m.
+   * Usa SMA como semilla (igual que backtest v3) para mayor precisión.
+   * Retorna null si no hay suficientes datos (necesita slow+signal velas).
+   */
+  private calcMACD(
+    closes: number[],
+    fast = 12,
+    slow = 26,
+    signal = 9,
+  ): number | null {
+    if (closes.length < slow + signal) return null;
+
+    const smaEma = (arr: number[], n: number): number => {
+      const k = 2 / (n + 1);
+      let e = arr.slice(0, n).reduce((s, v) => s + v, 0) / n; // SMA como semilla
+      for (let i = n; i < arr.length; i++) e = arr[i] * k + e * (1 - k);
+      return e;
+    };
+
+    // Construir serie de MACD
+    const macdSeries: number[] = [];
+    for (let i = slow - 1; i < closes.length; i++) {
+      const sl = closes.slice(0, i + 1);
+      macdSeries.push(smaEma(sl, fast) - smaEma(sl, slow));
+    }
+
+    if (macdSeries.length < signal) return null;
+    const sigEma = smaEma(macdSeries.slice(-signal - 5), signal);
+    return macdSeries[macdSeries.length - 1] - sigEma;
+  }
+
   // ─── Helpers para TpWatcherService ───────────────────────────────────────
 
-  private buildTpWatcherConfig(
-    pos: MantisPosition,
-    cfg?: MantisConfig,
-  ) {
+  private buildTpWatcherConfig(pos: MantisPosition, cfg?: MantisConfig) {
     return {
       symbol: pos.symbol,
       side: pos.side as 'SHORT' | 'LONG',
