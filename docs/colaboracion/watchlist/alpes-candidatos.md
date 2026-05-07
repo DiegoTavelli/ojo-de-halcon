@@ -31,12 +31,44 @@ Alertas en Binance app:
 
 ---
 
+## Candidatos futuros — en maduración (no operar aún)
+
+### PIEVERSEUSDT — Alpes Largo (seguimiento)
+**Detectado:** 2026-05-05
+**ATH:** $1.65 (20 abr 2026) — confirmado, 2 semanas sin superar
+**Pump:** +61% en 24h catalizado por listing Upbit
+**Proyecto:** "TimeFi ecosystem" — AI scheduling + blockchain rewards. Producto real, narrativa hype.
+**Estado actual:** cotizando ~$0.50 → colapso -70% desde ATH ya en curso
+**Señales Alpes:**
+- $16.5M liquidados en un día post-ATH ✅
+- $124M+ liquidaciones acumuladas ✅
+- ATH no superado en 2 semanas ✅
+- Perfil Largo: tiene producto/narrativa real, no meme puro ✅
+
+```
+Alertas sugeridas (cuando tengamos capital libre):
+  ↑ $0.62  → rebote técnico, evaluar retesteo de ATH
+  ↓ $0.42  → soporte roto, aceleración del colapso
+  ↓ $0.33  → zona de acumulación real
+```
+
+### AIGENSYNUSDT (Gensyn $AI) — evaluar después del 12 mayo
+**Detectado:** 2026-05-05
+**ATH:** ~$0.11 (29-30 abr 2026) — listing simultáneo en Binance + Coinbase + 3 más
+**Pump:** +250% desde lanzamiento ($0.031 → $0.11)
+**Proyecto:** red descentralizada de ML — GPU idle para AI. Mainnet 22 abr 2026. Producto real.
+**Riesgo clave:** solo 1.3B de 10B tokens en circulación — unlocks masivos pendientes
+**Estado:** listing muy reciente → esperar hasta ~12 mayo para analizar (regla protocolo 48-72h mínimo)
+
+---
+
 ## Descartados / Cerrados
 
 | Token | Fecha | Motivo descarte |
 |---|---|---|
 | DOGSUSDT | 2026-05-05 | Pump menor, perfil no claro para Alpes |
 | LABUSDT | 2026-05-05 | En operación activa (ver operaciones/activas/) |
+| MUSDT | 2026-05-05 | Funding 0.02%, vol -96% — no confirma Alpes |
 
 ---
 

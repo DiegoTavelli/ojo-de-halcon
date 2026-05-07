@@ -59,7 +59,7 @@ Antes de ver candidatos individuales, Claude siempre reporta el estado de BTC y 
 
 ## 1c — Análisis de moneda específica
 
-Cuando el usuario pregunta "cómo ves X" o "analizá X", el reporte siempre tiene esta estructura:
+Cuando el usuario pregunta "cómo ves X", "analizá X", "mira el momentum", o "cómo lo ves ahora", el reporte siempre tiene esta estructura:
 
 ```
 === XXXUSDT — análisis ===
@@ -71,13 +71,21 @@ Cuando el usuario pregunta "cómo ves X" o "analizá X", el reporte siempre tien
 📊 Señales técnicas
   Precio: $X.XX | 24h: +XX% | Pico: $X.XX | Dist desde pico: -X%
   RSI 1h: XX [sobreextendido / neutral / oversold]
-  Funding: X.XXXX% | Historial: X→X→X→X [tendencia: positiva / negativa]
-  OB ratio: X.XX [compradores / vendedores dominan]
-  Volumen: [cayendo X% desde pico / creciendo / estable]
+  RSI 15m: XX [confirma o diverge del 1h]
+  MACD 1h: histograma [creciendo / achicándose / cruzó negativo]
+  Funding: X.XXXX% | Historial: X→X→X→X [tendencia: subiendo / bajando]
+  OB ratio: X.XX → leer como: >3 compradores artificiales / 0.5-2 zona real / <0.5 vendedores dominan
+  Volumen 4h: [cayendo X% desde pico / creciendo / estable]
+  Volumen 15m: [X.Xx del promedio — muerto <0.3x / normal 0.7-1.3x / activo >2x]
 
 🕯️ Estructura de velas
-  4h (últimas 5): [patrón — ej. "pump gradual, Tipo A" o "vela única, Tipo B"]
-  15m (últimas 8): [dirección actual — ej. "bajista confirmado" / "rebotando" / "sin dirección"]
+  4h (últimas 5): [patrón — ej. "5 verdes con vol decreciente = distribución" o "primera roja = cambio"]
+  15m (últimas 6): [secuencia exacta 🟢🔴🟢🔴 + lectura: "sin dirección / bajista / rebote débil"]
+
+💧 Presión real de mercado (incluir siempre)
+  OB ratio en contexto: si OB >3 pero precio no sube → muro artificial, no demanda real
+  Vol 15m en la dirección: si precio sube con vol <0.3x → flotando en vacío, no pump real
+  Funding vs precio: si funding baja mientras precio sube → longs saliendo, distribución
 
 ⚡ Conclusión
   Setup: [✅ válido / ⚠️ señales mixtas / ❌ no operar]
@@ -85,6 +93,53 @@ Cuando el usuario pregunta "cómo ves X" o "analizá X", el reporte siempre tien
   Qué esperar: [escenario A y escenario B dependiendo del precio]
   Alarma sugerida: $X.XX [condición para que se active el setup]
 ```
+
+### Señales de distribución — leer siempre en posiciones SHORT activas
+
+Aprendidas en sesión LAB 2026-05-06 monitoreando en tiempo real:
+
+```
+DISTRIBUCIÓN ACTIVA (insiders vendiendo por tramos):
+  □ Precio sube suave con vol muy bajo (flota en vacío)
+  □ Aparece spike de precio → vela verde "quemada" a la mitad
+  □ En el spike: OB ratio alto (>5) pero precio cae igual con volumen
+  □ Funding bajando mientras precio lateral o sube levemente
+  □ Ciclo se repite: sube sin vol → vendedor grande aparece → vela quemada
+
+SOPORTE ARTIFICIAL (wallets coordinados sosteniendo):
+  □ OB ratio salta a >10:1 compradores de golpe
+  □ Precio no sube proporcionalmente al muro de compra
+  □ Muro se retira (OB vuelve a 1-2:1) en pocos minutos
+  □ Precio baja después del retiro del muro
+
+SEÑAL DE TECHO FORMÁNDOSE:
+  □ Funding bajando de pico >0.15% hacia <0.10%
+  □ Vol 4h en -70% o más desde el pico
+  □ ATH no retestado en 2h+ con vol muerto
+  □ Primera vela 4h ROJA después de serie de verdes
+```
+
+### Pre/post funding — patrón a observar
+
+```
+10-15 min antes del reset (00:00, 08:00, 16:00 UTC):
+  → Suelen comprimir precio arriba (para que shorts paguen más al settlement)
+  → Si hay compresión con vol bajo: es artificial, ignorar
+
+Inmediatamente post-funding:
+  → Si longs dominan: precio puede bajar levemente (cierran para no pagar siguiente)
+  → Si no baja → longs tienen convicción, cuidado en posiciones SHORT ajustadas
+
+Trazabilidad funding (hacer en sesiones largas):
+  → Anotar cada período: 0.22% → 0.19% → 0.15% → etc.
+  → Caída sostenida = presión estructural desapareciendo = tesis bajista avanzando
+```
+
+### Spot vs Futuros — cuándo existe spot
+
+Muchos tokens Alpes/Mantis solo existen en Futuros (ej: LAB, SKYAI).
+Antes de intentar consultar datos spot, verificar si tiene par XXXUSDT en spot.
+Si no existe → solo orderbook ratio y vol de futuros como proxy de presión real.
 
 ---
 

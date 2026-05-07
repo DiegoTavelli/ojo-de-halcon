@@ -6,6 +6,29 @@ Contiene el contexto esencial y los punteros a la documentación detallada.
 
 ---
 
+## 🕐 HORA Y SESIONES — ejecutar SIEMPRE al inicio
+
+Claude NO tiene acceso al reloj. Antes de dar cualquier referencia de horario, sesión o funding, ejecutar:
+
+```bash
+node scripts/utils/current-time.cjs
+```
+
+Esto devuelve hora ART exacta, sesión activa y tiempo al próximo funding.
+**Nunca asumir la hora — siempre ejecutar el script.**
+
+```
+Sesiones en hora Argentina (ART = UTC-3):
+  Asia:   21:00 – 06:00 ART
+  Europa: 04:00 – 13:00 ART
+  EEUU:   10:00 – 19:00 ART
+
+Funding: CADA 4 HORAS (no 8h)
+  21:00 / 01:00 / 05:00 / 09:00 / 13:00 / 17:00 ART
+```
+
+---
+
 ## ⚡ INICIO DE SESIÓN — validación automática al arrancar
 
 Al comenzar cada sesión Claude ejecuta en background `BinanceCustomFuturesAccount` y reporta el estado junto con su primera respuesta. No bloquea ni demora la respuesta — informa en paralelo.
@@ -491,6 +514,12 @@ La alerta de producción se muestra **siempre**, incluso si el usuario ya confir
 **Excepciones — NO pedir confirmación:**
 1. **Ojo de Halcón activo** — ejecución 100% autónoma, usuario no está disponible. Reportar cada paso en el chat pero jamás preguntar.
 2. **Permiso explícito puntual** — el usuario dijo explícitamente "ejecutá sin preguntar" o "te delego la ejecución" para esa operación en esa sesión.
+
+**⚠️ REGLA CRÍTICA — TP/SL: NUNCA colocar, cancelar o modificar órdenes sin confirmación explícita.**
+Esto incluye "reponer" un TP que desapareció, "actualizar" un SL, o cualquier orden condicional.
+Siempre mostrar primero: tipo de orden, precio, acción — y esperar "sí", "ok", "ejecutá".
+No hay excepción aunque parezca urgente o sea "la misma orden de antes".
+(Lección 2026-05-07: se repuso TP sin pedir confirmación — inaceptable con dinero real.)
 
 ### Protocolo Paños Fríos — fricción ante entrada urgente (lección LABUSDT 2026-05-02)
 

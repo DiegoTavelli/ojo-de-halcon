@@ -227,9 +227,33 @@ Si no llega al TP en 2 semanas → evaluar cierre manual.
 |---|---|---|---|---|---|
 | RAVEUSDT | Largo | $27.94 | ~$25 | $8 | −95% → TP ✅ |
 | SIRENUSDT | Largo | $3.83 | ~$3.50 | $1.05 | −93% → TP ✅ |
-| LABUSDT | Largo | $3.83 | ~$3.70 | $1.11 | En curso |
+| LABUSDT | Largo | $4.588 (pump2) | $2.4135 promediada | $0.20 | En curso (sesión 2026-05-06) |
 | MOODENGUSDT | Rápido | pico 48h | post-pico | −60% | referencia |
 | PNUTUSDT | Rápido | pico 48h | post-pico | −60% | referencia |
+
+### ⚠️ Lección crítica LAB — segundo pump (2026-05-06)
+
+LAB tuvo DOS ciclos de pump. El primero fue $0.20 → $3.83 (pump1, 2 mayo).
+El segundo fue $1.39 → $4.588 (pump2, 5-6 mayo) — inesperado, con catalizador real (app lanzada).
+
+```
+Qué pasó:
+  - Entry original: $1.6376 (subóptima, en rebote — no en ATH)
+  - Segundo pump elevó precio a $4.588 → posición bajo agua severa
+  - Se promedió a $2.4135 con capital Pilar 1 (violación de protocolo)
+  - Liq final: $6.6625 (margen cross de toda la cuenta)
+
+Lecciones:
+  1. En Alpes Largo con producto real → puede haber segundo pump con catalizador nuevo
+  2. Entrar en rebote (no en ATH) → margen de error muy pequeño si hay segundo pump
+  3. No promediar con capital Pilar 1 → mezcla de pilares = pérdida de estructura
+  4. Señal de distribución activa ≠ colapso inmediato → puede durar días
+  5. Funding alto (0.22%) sostenido = presión acumulada, pero no timing exacto
+
+Regla reforzada: Alpes solo se entra CERCA DEL ATH CONFIRMADO, nunca en el rebote.
+Si la posición va contra, el protocolo no contempla promediar — solo agregar margen hasta
+alejar la liq, o cerrar con pérdida limitada.
+```
 
 ---
 
