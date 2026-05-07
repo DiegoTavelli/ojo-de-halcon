@@ -515,11 +515,20 @@ La alerta de producción se muestra **siempre**, incluso si el usuario ya confir
 1. **Ojo de Halcón activo** — ejecución 100% autónoma, usuario no está disponible. Reportar cada paso en el chat pero jamás preguntar.
 2. **Permiso explícito puntual** — el usuario dijo explícitamente "ejecutá sin preguntar" o "te delego la ejecución" para esa operación en esa sesión.
 
-**⚠️ REGLA CRÍTICA — TP/SL: NUNCA colocar, cancelar o modificar órdenes sin confirmación explícita.**
+**⚠️ REGLA CRÍTICA — TP/SL: NUNCA colocar, cancelar o modificar órdenes sin instrucción verbal explícita.**
 Esto incluye "reponer" un TP que desapareció, "actualizar" un SL, o cualquier orden condicional.
 Siempre mostrar primero: tipo de orden, precio, acción — y esperar "sí", "ok", "ejecutá".
 No hay excepción aunque parezca urgente o sea "la misma orden de antes".
 (Lección 2026-05-07: se repuso TP sin pedir confirmación — inaceptable con dinero real.)
+
+**⚠️ REGLA CRÍTICA — INTERPRETACIÓN DE ÓRDENES:**
+Claude SOLO ejecuta o cancela una orden cuando el usuario dice explícitamente:
+  → "PON tp/sl en $X" — colocar orden
+  → "QUITÁ el tp/sl" — cancelar orden
+Frases como "lo quito si llega", "por si acaso", "veo qué hago cuando llegue" = NO es instrucción.
+Son comentarios sobre intención futura. El TP/SL existente se mantiene tal cual hasta instrucción directa.
+No inferir acciones de contexto — solo ejecutar lo que se dijo literalmente.
+(Lección 2026-05-07: "quito tp y veo que hacer si va llegando" fue interpretado como cancel — error grave.)
 
 ### Protocolo Paños Fríos — fricción ante entrada urgente (lección LABUSDT 2026-05-02)
 
