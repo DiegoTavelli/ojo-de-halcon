@@ -18,7 +18,8 @@ Margen:     ~$580 USDT en uso (más colateral cross del wallet)
 Liq:        $6.6625  ← actualizada 2026-05-06 (promedio + margen masivo agregado)
 ATH real:   $4.588 (5-6 mayo 2026) — pico del segundo pump
 Pico pump1: $3.83 (2 mayo 2026)
-TP:         $0.20 — algoId: 3000001451740029 (TAKE_PROFIT_MARKET, MARK_PRICE)
+TP:         $0.50 — algoId: 3000001478527498 (TAKE_PROFIT_MARKET, MARK_PRICE)
+            Anterior: $1.35 cancelado | $0.20 cancelado — actualizado 2026-05-08
 SL:         ninguno
 ```
 
@@ -59,14 +60,43 @@ Supply:       79% del 1B total no circula (equipo + bloqueados) → manipulació
 ATH $4.588:  no superado — tercer pump ya agotándose
 ```
 
-## Investigación fundamental (sesión 2026-05-06)
+## Investigación fundamental (sesión 2026-05-06 + 2026-05-07)
 
-- LAB ya tuvo crash -70% el 3 mayo (esto fue el SEGUNDO pump, no el primero)
-- Insider wallet confirmado por EmberCN: compró $0.20, vendió en ATH, ganó $1.13M
-- Supply: 1B total, solo 210M (21%) circulando — 282M equipo bloqueados, 508M TBD
+### Precio y pumps
+- LAB lanzó en diciembre 2025 a ~$0.07 (TGE Binance Alpha)
+- Primer pump: $0.80 → $3.83 (+379%) en 2 días — 2 mayo 2026
+- Crash -84% en 8h el 3 mayo — $12.7M en posiciones liquidadas
+- Segundo pump: $1.39 → $4.95 (+256%) — 5-6 mayo 2026 (ATH real)
 - Agrupado con RAVE, FF, STO como tokens pump/dump por medios especializados
 - Soporte crítico: $2.00 — ruptura podría cascade hacia $1.31
-- Compras anónimas aparecen en dips pero sin volumen suficiente para sostener
+
+### Distribución del supply (1,000,000,000 LAB total)
+
+| Grupo | % | Tokens | Quiénes son |
+|---|---|---|---|
+| Ecosystem & Community | 20% | 200M | Usuarios, incentivos, rewards |
+| Liquidity | 20% | 200M | Pools — equipo los controla |
+| Investors | 19.2% | 192M | Fondos de presale (~$0.07 entry) |
+| Marketing & Partnerships | 15.8% | 158M | Equipo — deals y promo |
+| Team & Advisors | 15% | 150M | Fundadores |
+| Airdrop | 10% | 100M | Comunidad temprana / whitelist |
+
+**Lectura crítica:**
+- Equipo + investors + marketing = **50% del supply** — la mitad en manos de insiders
+- Solo **7.65% desbloqueado** (76M de 1B) al 7 mayo 2026
+- Investors de presale entraron a ~$0.07 → precio actual $4.27 = **+6,000% de ganancia** sin realizar
+- Cada unlock de vesting es presión vendedora de alguien con +6,000% de profit
+- Vesting se extiende hasta 2027 — presión estructural garantizada por 18 meses más
+- 282M en allocations conocidas aún bloqueadas + 508M marcados como TBD
+
+### Insider confirmado
+- Wallet detectado por EmberCN: compró a $0.20, vendió en ATH → $1.13M de profit
+- Señal: el "smart money" original ya salió — no está sosteniendo el precio
+
+### Conclusión estructural
+El token tiene presión vendedora garantizada por estructura: insiders con +6,000% de ganancia
+esperando sus unlocks, equipo con 50% del supply, y vesting hasta 2027. No hay catalizador
+nuevo visible que justifique otro pump. La gravedad apunta a colapso gradual.
 
 ---
 
