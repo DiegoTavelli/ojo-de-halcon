@@ -1,7 +1,7 @@
-# Hub de Colaboración — Índice Maestro
+﻿# Hub de ColaboraciÃ³n â€” Ãndice Maestro
 
-Centro de coordinación entre Trader (Diego) y el Ingeniero (Claude).
-Todo lo que el agente necesita para tomar contexto fresco vive aquí.
+Centro de coordinaciÃ³n entre Trader (Diego) y el Ingeniero (Claude).
+Todo lo que el agente necesita para tomar contexto fresco vive aquÃ­.
 
 ---
 
@@ -9,54 +9,55 @@ Todo lo que el agente necesita para tomar contexto fresco vive aquí.
 
 ```
 colaboracion/
-├── canal/
-│   ├── para-ingeniero.md    ← tareas abiertas del Trader al Ingeniero
-│   └── para-trader.md       ← notas del Ingeniero al Trader
-├── operaciones/
-│   ├── activas/             ← posiciones abiertas ahora
-│   └── historial/           ← operaciones cerradas / post-mortem
-├── watchlist/
-│   ├── pilar1-diego.md      ← grids activos Pilar 1
-│   └── alpes-candidatos.md  ← candidatos pump/dump para estrategia Alpes
-└── pendientes/
-    └── sistema.md           ← backlog de desarrollo del sistema
+â”œâ”€â”€ canal/
+â”‚   â”œâ”€â”€ para-ingeniero.md    â† tareas abiertas del Trader al Ingeniero
+â”‚   â””â”€â”€ para-trader.md       â† notas del Ingeniero al Trader
+â”œâ”€â”€ operaciones/
+â”‚   â”œâ”€â”€ activas/             â† posiciones abiertas ahora
+â”‚   â””â”€â”€ historial/           â† operaciones cerradas / post-mortem
+â”œâ”€â”€ watchlist/
+â”‚   â”œâ”€â”€ pilar1-diego.md      â† grids activos Pilar 1
+â”‚   â””â”€â”€ alpes-candidatos.md  â† candidatos pump/dump para estrategia Alpes
+â””â”€â”€ pendientes/
+    â””â”€â”€ sistema.md           â† backlog de desarrollo del sistema
 ```
 
 ---
 
-## Inicio de sesión — qué lee el Ingeniero
+## Inicio de sesiÃ³n â€” quÃ© lee el Ingeniero
 
 ```
-1. canal/para-ingeniero.md       → ítems [ ] abiertos del Trader
-2. operaciones/activas/          → posiciones abiertas, estado y contexto
-3. watchlist/alpes-candidatos.md → candidatos en seguimiento con alertas activas
+1. canal/para-ingeniero.md       â†’ Ã­tems [ ] abiertos del Trader
+2. operaciones/activas/          â†’ posiciones abiertas, estado y contexto
+3. watchlist/alpes-candidatos.md â†’ candidatos en seguimiento con alertas activas
 ```
 
-Si hay ítems abiertos en `para-ingeniero.md` → mencionarlos en la primera respuesta.
-Al dejar algo para el Trader → escribir en `canal/para-trader.md` con fecha.
+Si hay Ã­tems abiertos en `para-ingeniero.md` â†’ mencionarlos en la primera respuesta.
+Al dejar algo para el Trader â†’ escribir en `canal/para-trader.md` con fecha.
 
 ---
 
 ## Referencias al protocolo operativo
 
-| Qué necesito | Dónde está |
+| QuÃ© necesito | DÃ³nde estÃ¡ |
 |---|---|
-| Flujo completo de operación | `docs/protocolo-operativo/README.md` |
-| Análisis y candidatos | `docs/protocolo-operativo/01-analisis.md` |
-| Funding y semáforo | `docs/protocolo-operativo/02-funding.md` |
+| Flujo completo de operaciÃ³n | `docs/protocolo-operativo/README.md` |
+| AnÃ¡lisis y candidatos | `docs/protocolo-operativo/01-analisis.md` |
+| Funding y semÃ¡foro | `docs/protocolo-operativo/02-funding.md` |
 | Estructuras SHORT / LONG | `docs/protocolo-operativo/03-estrategias.md` |
-| Ejecución y testnet | `docs/protocolo-operativo/04-ejecucion.md` |
+| EjecuciÃ³n y testnet | `docs/protocolo-operativo/04-ejecucion.md` |
 | Lecciones operativas | `docs/protocolo-operativo/lecciones.md` |
 | Estrategia Alpes | `docs/estrategias/alpes.md` |
-| Gestión de capital Pilar 2 | `docs/estrategias/gestion-capital-pilar2.md` |
-| Investigación de tokens | `docs/investigacion-tokens/README.md` |
-| Mantis — protocolo completo | `docs/equipo/agentes/mantis/mantis.md` |
-| Operador — TP Guard + Cascade | `docs/equipo/agentes/operador.md` |
+| GestiÃ³n de capital Pilar 2 | `docs/estrategias/gestion-capital-pilar2.md` |
+| InvestigaciÃ³n de tokens | `docs/analisis-mercado/investigacion-tokens/README.md` |
+| Mantis â€” protocolo completo | `docs/equipo/agentes/mantis/mantis.md` |
+| Operador â€” TP Guard + Cascade | `docs/equipo/agentes/operador.md` |
 
 ---
 
 ## Protocolo del canal
 
-**Trader:** dejar ítems con `- [ ]` en `canal/para-ingeniero.md`.
-**Ingeniero:** al resolver un ítem → cambiar `- [ ]` por `- [x]` + nota.
-**Operaciones:** al abrir posición → crear archivo en `operaciones/activas/`. Al cerrar → mover a `operaciones/historial/`.
+**Trader:** dejar Ã­tems con `- [ ]` en `canal/para-ingeniero.md`.
+**Ingeniero:** al resolver un Ã­tem â†’ cambiar `- [ ]` por `- [x]` + nota.
+**Operaciones:** al abrir posiciÃ³n â†’ crear archivo en `operaciones/activas/`. Al cerrar â†’ mover a `operaciones/historial/`.
+

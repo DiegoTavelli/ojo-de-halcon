@@ -1,64 +1,64 @@
-# Alpes — Candidatos en Seguimiento
+﻿# Alpes â€” Candidatos en Seguimiento
 
 > Tokens con perfil pump/dump en watchlist para estrategia Alpes.
-> Cuando suene una alerta → avisar al Ingeniero con el símbolo y cuál alerta.
-> Ver metodología completa en `docs/estrategias/alpes.md`.
+> Cuando suene una alerta â†’ avisar al Ingeniero con el sÃ­mbolo y cuÃ¡l alerta.
+> Ver metodologÃ­a completa en `docs/estrategias/alpes.md`.
 
 ---
 
 ## En seguimiento activo
 
-### FHEUSDT — Alpes Largo (candidato)
+### FHEUSDT â€” Alpes Largo (candidato)
 **Detectado:** 2026-05-05
-**Perfil:** FHE = Fully Homomorphic Encryption — narrativa técnica de privacidad. Tiene algo detrás.
-**Pump:** +66% desde mínimos. Pico: $0.0371.
-**Estado:** funding bajo (0.03%) — no confirmado como ATH aún.
+**Perfil:** FHE = Fully Homomorphic Encryption â€” narrativa tÃ©cnica de privacidad. Tiene algo detrÃ¡s.
+**Pump:** +66% desde mÃ­nimos. Pico: $0.0371.
+**Estado:** funding bajo (0.03%) â€” no confirmado como ATH aÃºn.
 
 ```
 Alertas en Binance app:
-  ↑ $0.0420  → pump continúa, nuevo ATH — avisarme
-  ↓ $0.0310  → techo posible, analizar 6 señales Alpes — avisarme
-  ↓ $0.0250  → colapso iniciado, evaluar entrada SHORT — avisarme
+  â†‘ $0.0420  â†’ pump continÃºa, nuevo ATH â€” avisarme
+  â†“ $0.0310  â†’ techo posible, analizar 6 seÃ±ales Alpes â€” avisarme
+  â†“ $0.0250  â†’ colapso iniciado, evaluar entrada SHORT â€” avisarme
 ```
 
-**Señales confirmadas hasta ahora:**
-- RSI 1h 79-82 (sobrecompra) ✅
-- Vol declinando (0.27x) ✅
-- Funding 0.03% (bajo — necesita >0.08%) ⚠️
-- Pico no retestado ⚠️
+**SeÃ±ales confirmadas hasta ahora:**
+- RSI 1h 79-82 (sobrecompra) âœ…
+- Vol declinando (0.27x) âœ…
+- Funding 0.03% (bajo â€” necesita >0.08%) âš ï¸
+- Pico no retestado âš ï¸
 
-**Pendiente:** funding subir >0.08% + caída >15% post-pico para confirmar ATH.
+**Pendiente:** funding subir >0.08% + caÃ­da >15% post-pico para confirmar ATH.
 
 ---
 
-## Candidatos futuros — en maduración (no operar aún)
+## Candidatos futuros â€” en maduraciÃ³n (no operar aÃºn)
 
-### PIEVERSEUSDT — Alpes Largo (seguimiento)
+### PIEVERSEUSDT â€” Alpes Largo (seguimiento)
 **Detectado:** 2026-05-05
-**ATH:** $1.65 (20 abr 2026) — confirmado, 2 semanas sin superar
+**ATH:** $1.65 (20 abr 2026) â€” confirmado, 2 semanas sin superar
 **Pump:** +61% en 24h catalizado por listing Upbit
-**Proyecto:** "TimeFi ecosystem" — AI scheduling + blockchain rewards. Producto real, narrativa hype.
-**Estado actual:** cotizando ~$0.50 → colapso -70% desde ATH ya en curso
-**Señales Alpes:**
-- $16.5M liquidados en un día post-ATH ✅
-- $124M+ liquidaciones acumuladas ✅
-- ATH no superado en 2 semanas ✅
-- Perfil Largo: tiene producto/narrativa real, no meme puro ✅
+**Proyecto:** "TimeFi ecosystem" â€” AI scheduling + blockchain rewards. Producto real, narrativa hype.
+**Estado actual:** cotizando ~$0.50 â†’ colapso -70% desde ATH ya en curso
+**SeÃ±ales Alpes:**
+- $16.5M liquidados en un dÃ­a post-ATH âœ…
+- $124M+ liquidaciones acumuladas âœ…
+- ATH no superado en 2 semanas âœ…
+- Perfil Largo: tiene producto/narrativa real, no meme puro âœ…
 
 ```
 Alertas sugeridas (cuando tengamos capital libre):
-  ↑ $0.62  → rebote técnico, evaluar retesteo de ATH
-  ↓ $0.42  → soporte roto, aceleración del colapso
-  ↓ $0.33  → zona de acumulación real
+  â†‘ $0.62  â†’ rebote tÃ©cnico, evaluar retesteo de ATH
+  â†“ $0.42  â†’ soporte roto, aceleraciÃ³n del colapso
+  â†“ $0.33  â†’ zona de acumulaciÃ³n real
 ```
 
-### AIGENSYNUSDT (Gensyn $AI) — evaluar después del 12 mayo
+### AIGENSYNUSDT (Gensyn $AI) â€” evaluar despuÃ©s del 12 mayo
 **Detectado:** 2026-05-05
-**ATH:** ~$0.11 (29-30 abr 2026) — listing simultáneo en Binance + Coinbase + 3 más
-**Pump:** +250% desde lanzamiento ($0.031 → $0.11)
-**Proyecto:** red descentralizada de ML — GPU idle para AI. Mainnet 22 abr 2026. Producto real.
-**Riesgo clave:** solo 1.3B de 10B tokens en circulación — unlocks masivos pendientes
-**Estado:** listing muy reciente → esperar hasta ~12 mayo para analizar (regla protocolo 48-72h mínimo)
+**ATH:** ~$0.11 (29-30 abr 2026) â€” listing simultÃ¡neo en Binance + Coinbase + 3 mÃ¡s
+**Pump:** +250% desde lanzamiento ($0.031 â†’ $0.11)
+**Proyecto:** red descentralizada de ML â€” GPU idle para AI. Mainnet 22 abr 2026. Producto real.
+**Riesgo clave:** solo 1.3B de 10B tokens en circulaciÃ³n â€” unlocks masivos pendientes
+**Estado:** listing muy reciente â†’ esperar hasta ~12 mayo para analizar (regla protocolo 48-72h mÃ­nimo)
 
 ---
 
@@ -67,19 +67,20 @@ Alertas sugeridas (cuando tengamos capital libre):
 | Token | Fecha | Motivo descarte |
 |---|---|---|
 | DOGSUSDT | 2026-05-05 | Pump menor, perfil no claro para Alpes |
-| LABUSDT | 2026-05-05 | En operación activa (ver operaciones/activas/) |
-| MUSDT | 2026-05-05 | Funding 0.02%, vol -96% — no confirma Alpes |
+| LABUSDT | 2026-05-05 | En operaciÃ³n activa (ver operaciones/activas/) |
+| MUSDT | 2026-05-05 | Funding 0.02%, vol -96% â€” no confirma Alpes |
 
 ---
 
-## Cómo agregar candidato
+## CÃ³mo agregar candidato
 
 Cuando detectes un pump >50% en Binance Futures:
 
 ```
-1. Verificar perfil del token (filtro en alpes.md → ¿Largo o Rápido?)
+1. Verificar perfil del token (filtro en alpes.md â†’ Â¿Largo o RÃ¡pido?)
 2. Aplicar 3 capas investigacion-tokens/README.md
-3. Calcular alertas: pico × 1.13 ↑ | pico × 0.84 ↓ | pico × 0.67 ↓↓
-4. Agregar sección aquí con fecha y alertas
+3. Calcular alertas: pico Ã— 1.13 â†‘ | pico Ã— 0.84 â†“ | pico Ã— 0.67 â†“â†“
+4. Agregar secciÃ³n aquÃ­ con fecha y alertas
 5. Poner alertas en Binance app
 ```
+

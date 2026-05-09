@@ -89,14 +89,32 @@ ATH $4.588:  no superado — tercer pump ya agotándose
 - Vesting se extiende hasta 2027 — presión estructural garantizada por 18 meses más
 - 282M en allocations conocidas aún bloqueadas + 508M marcados como TBD
 
-### Insider confirmado
-- Wallet detectado por EmberCN: compró a $0.20, vendió en ATH → $1.13M de profit
-- Señal: el "smart money" original ya salió — no está sosteniendo el precio
+### Insiders confirmados (actualizado 2026-05-08)
+
+**Actores identificados públicamente (fuente: @hodler2013 en X, 2026-05-08):**
+- `@vsadkovv` — Vova Sadkov, founder. Acusado por ZachXBT con $10K de recompensa. Silencio total.
+- `@LABtrade_` — cuenta oficial del token, coordinadora del pump
+- `@0x_Alexx` — colaborador insider, no identificado previamente
+- `@tokensaler` — nombre sugestivo, probable rol de distribución coordinada
+
+**Wallet on-chain (EmberCN):** compró a $0.20, vendió en ATH → $1.13M de profit
+Señal: el "smart money" original ya salió — no está sosteniendo el precio
+
+**Multi-exchange funding (2026-05-08):**
+- KuCoin funding: 0.0794% vs Binance 0.005% — longs coordinados en KuCoin no visibles desde Binance
+- Explica por qué la caída es más lenta: soporte desde exchanges secundarios
 
 ### Conclusión estructural
 El token tiene presión vendedora garantizada por estructura: insiders con +6,000% de ganancia
 esperando sus unlocks, equipo con 50% del supply, y vesting hasta 2027. No hay catalizador
 nuevo visible que justifique otro pump. La gravedad apunta a colapso gradual.
+
+---
+
+## Señal técnica — double top en $3 (2026-05-08)
+
+Comunidad en X identifica double top formándose. Señal: si cierra debajo de $3 en vela 15m →
+camino a $1.50 abierto. Consistente con soporte clave que ya teníamos marcado.
 
 ---
 
@@ -143,6 +161,20 @@ El segundo pump ($1.39→$2.88) es distribución fase 2 — insiders usando el r
 - FHE identificado como próximo candidato Alpes — ver `watchlist/alpes-candidatos.md`
 - Funding en escalada confirmando presión estructural de longs atrapados
 - No hay catalizador nuevo visible — hold pasivo hasta colapso
+
+## Notas de sesión 2026-05-08 (noche — data de exchanges e investigadores)
+
+**Nuevos datos confirmados esta sesión:**
+
+- **96 millones de LAB** transferidos a Bitget días antes del pump de mayo — esto es lo que usaron para distribuir en el ATH
+- **ZachXBT especificó 4 exchanges** bajo investigación: Bitget spot, Bybit perps, Binance perps, OKX perps — bounty $10K activo
+- **SpecterAnalyst** (segundo sleuth independiente) también publicó análisis: "LAB team controla porción significativa del supply, Bitget jugando el rol CEX habitual"
+- **Open Interest máximo:** $163M total, $89M concentrado en Binance — tamaño inusual para este perfil de token
+- **Sin respuesta pública del equipo al 8 mayo** — silencio total confirmado
+- **Precedente RAVE:** Binance + Bitget abrieron investigación formal después de acusaciones de ZachXBT → RAVE colapsó -95%. LAB tiene patrón idéntico.
+- **Bitget posición masiva:** $1.2B en LAB que puede desbloquear — el exchange mismo es un insider
+- **KuCoin funding giró negativo** -0.0275% al 23:40 ART — los longs coordinados en KuCoin se están soltando
+- **⚠️ PENDIENTE:** Ningún anuncio oficial de Binance investigando LAB al 8 mayo. Monitorear — si Binance abre investigación formal, el colapso puede ser vertical (precedente RAVE: -95% en 48h)
 
 ## Notas de sesión 2026-05-06 (sesión extensa — crisis de margen)
 
