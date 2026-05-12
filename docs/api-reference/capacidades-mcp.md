@@ -185,6 +185,42 @@ Para tipos de orden ya validados (LIMIT/MARKET), no hace falta re-validar en cad
 
 ---
 
+## Herramientas Multi-Exchange (CEX externos — sin auth)
+
+Tools que consultan exchanges fuera de Binance via APIs públicas. Críticas para detectar manipulación coordinada en casos Alpes/Bomb.
+
+| Tool | Exchanges | Qué detecta |
+|---|---|---|
+| `BinanceCustomMultiExchangeFunding` | Binance, Bybit, OKX, KuCoin, Gate, Bitget | Divergencia de funding = longs coordinados invisibles en Binance |
+| `BinanceCustomMultiExchangePrice` | Todos (via CoinGecko) | Gap de precio entre exchanges = soporte artificial |
+| `BinanceCustomMultiExchangeSpot` | Gate, Bitget, KuCoin | Volumen spot + presión OB direccional = canal de distribución activo |
+
+### `BinanceCustomMultiExchangeSpot` — Volumen spot y presión direccional
+
+Nuevo tool (2026-05-10). Cubre el gap de datos spot que CoinGlass tiene paywalled.
+
+**Qué devuelve por exchange:**
+- Precio spot y cambio 24h
+- Volumen 24h en USD y % del total combinado
+- Spread vs Binance (>1% = soporte artificial o distribución)
+- Bid/Ask ratio del orderbook (proxy de presión compradora/vendedora)
+
+**Cuándo usarlo:**
+- Para saber qué exchange está distribuyendo (vol alto + OB vendedor + precio bajo)
+- Para confirmar si el spread de Bitget/Gate vs Binance es artificial
+- Complemento de `BinanceCustomMultiExchangeFunding` — juntos dan el cuadro completo
+
+**Archivo:** [src/tools/custom/multiExchangeSpot.ts](../../src/tools/custom/multiExchangeSpot.ts)
+
+**APIs usadas (todas públicas, sin auth):**
+- Gate: `api.gateio.ws/api/v4/spot/tickers` + `order_book`
+- Bitget: `api.bitget.com/api/v2/spot/market/tickers` + `orderbook`
+- KuCoin: `api.kucoin.com/api/v1/market/stats` + `orderbook/level2_20`
+
+**Nota sobre net inflow:** el volumen 24h es bidireccional (compras + ventas), NO es net inflow. El net inflow real requiere rastreo on-chain de wallets de exchanges (CoinGlass plan pago) o prints manuales. Para proxy direccional usar el bid/ask ratio del OB.
+
+---
+
 ## Herramientas de Spot — para referencia
 
 > Estas tools existen en el MCP pero no se usan para futuros. Se listan para completitud.

@@ -217,11 +217,18 @@ Si investigadores on-chain ya denunciaron al proyecto, el colapso es prácticame
 inevitable — es cuestión de tiempo, no de "si".
 
 ```
-□ ¿ZachXBT, EmberCN o Lookonchain ya investigaron el token?
-  → Buscar: "ZachXBT [TOKEN]" | "EmberCN [TOKEN]" | "Lookonchain [TOKEN]"
+□ ¿ZachXBT, EmberCN, SpecterAnalyst o Lookonchain ya investigaron el token?
+  → Buscar en WebSearch: "ZachXBT [TOKEN]" | "EmberCN [TOKEN]" | "SpecterAnalyst [TOKEN]"
+  → Buscar en Binance Square (WebFetch): https://www.binance.com/en/square/search?query=[TOKEN]
   → ZachXBT con nombre del fundador = señal más bajista posible
-  → EmberCN con wallet identificado = distribución coordinada confirmada
+  → SpecterAnalyst + ZachXBT coincidiendo = convicción doble (caso LAB)
+  → EmberCN con wallet identificado = distribución coordinada confirmada on-chain
   → Si ninguno lo tocó aún → el pump puede estar en fase temprana
+
+  Regla de amplificación:
+  1 sleuth flaggea     →  watchlist, esperar más señales
+  2 sleuths coinciden  →  Nivel 2, investigar fondo
+  3+ sleuths o medios  →  Nivel 3, Bomb automática si confirma ATH
 
 □ ¿Quién es el fundador? ¿Tiene historial?
   → Buscar nombre del founder en Twitter, LinkedIn, CrunchBase
@@ -235,6 +242,14 @@ inevitable — es cuestión de tiempo, no de "si".
   → Exchange como holder = puede manipular precio coordinado con el equipo
   → Ejemplo LAB: Bitget con $1.2B en LAB → spoofing de orderbook coordinado
   → Si el exchange más activo en el par ES holder → el orderbook no es real
+  → Bitget historial: prometió investigar RAVE, nunca publicó resultados
+    → cuando Bitget "investiga" su propio token = conflicto de interés total
+
+□ ¿Hay movimientos en Tornado Cash o mixers?
+  → Buscar: "[TOKEN] Tornado Cash" | "[TOKEN] mixer" | "[TOKEN] money laundering"
+  → Depósitos en mixer = equipo borrando rastro on-chain = plan de salida activo
+  → Ejemplo LAB: 911 ETH en Tornado Cash confirmados → señal de desaparición inminente
+  → Si hay mixer + silencio del equipo → exit scam más que dump → colapso más rápido
 
 □ ¿El equipo respondió a las acusaciones públicamente?
   → Respuesta detallada con datos on-chain → puede haber explicación legítima
@@ -250,8 +265,23 @@ inevitable — es cuestión de tiempo, no de "si".
 
 □ ¿Hay investigación formal abierta?
   → Binance/Bybit/Bitget investigando = posible delisting futuro → colapso acelerado
-  → Ejemplo RAVE: Binance y Bitget abrieron investigación → -98% inevitable
+  → Ejemplo RAVE: Binance y Bitget abrieron investigación → -98% en 48h inevitable
   → Regulador nacional mencionado → riesgo de freeze de wallets
+  → DOJ activo en 2026 indictando market makers → contexto regulatorio adverso
+
+□ ¿El funding multi-exchange muestra divergencia?
+  → Ejecutar BinanceCustomMultiExchangeFunding
+  → Divergencia >0.05% entre exchanges = soporte coordinado no visible en Binance
+  → Exchange con funding muy alto = absorbiendo ventas ahí para no mover Binance
+  → Ejemplo LAB: KuCoin 0.1168% vs Binance 0.005% → longs coordinados en KuCoin
+  → Si funding alto en exchange secundario + Binance anclado = distribución activa
+
+□ ¿Hay movimientos on-chain en las últimas horas?
+  → Ejecutar BinanceCustomMultiChainWalletTracker con coinId del token
+  → Transfers grandes (>50K tokens) hacia CEX = distribución activa
+  → Mismo monto exacto en 3+ wallets distintas = split coordinado profesional
+  → Ejemplo LAB: 3 wallets con exactamente 714,300 LAB cada una = operación profesional
+  → Sin movimientos = MM sosteniendo precio artificialmente sin vender todavía
 ```
 
 **Semáforo Capa 4:**
@@ -261,13 +291,27 @@ inevitable — es cuestión de tiempo, no de "si".
 
 **Tabla de señales por investigador:**
 
-| Investigador | Qué significa si cubre el token |
-|---|---|
-| ZachXBT con nombre del founder | Manipulación confirmada al nivel más alto. Históricamente token no recupera. |
-| ZachXBT con wallets sospechosas | Alta probabilidad de coordinación — monitorear respuesta del equipo |
-| EmberCN con wallet identificado | Insider trading confirmado on-chain — distribución en curso |
-| Lookonchain con flujo a exchanges | Smart money saliendo — pump en fase final |
-| Bubblemaps con concentración >80% | Token manipulable a voluntad — no hay mercado libre |
+| Investigador | Foco | Qué significa si cubre el token |
+|---|---|---|
+| ZachXBT con nombre del founder | Manipulación CEX, bounties | Confirmada al nivel más alto. Históricamente token no recupera. |
+| ZachXBT con wallets sospechosas | Coordinación de mercado | Alta probabilidad — monitorear respuesta del equipo |
+| SpecterAnalyst | Supply concentrado, rol CEX | Confirma coordinación exchange-equipo. Potencia señal de ZachXBT. |
+| EmberCN con wallet identificado | Profit tracking on-chain | Insider trading confirmado — distribución en curso |
+| Lookonchain con flujo a exchanges | Movimientos de whales | Smart money saliendo — pump en fase final |
+| Bubblemaps con concentración >80% | Mapa de wallets | Token manipulable a voluntad — no hay mercado libre |
+
+**Fuentes web para buscar — ejecutar en este orden:**
+
+```
+1. WebSearch:    "ZachXBT [TOKEN]"        → cobertura de investigadores
+2. WebSearch:    "SpecterAnalyst [TOKEN]" → segunda opinión on-chain
+3. WebSearch:    "[TOKEN] manipulation"   → cobertura de medios
+4. WebSearch:    "[TOKEN] Tornado Cash"   → lavado de fondos
+5. Binance Square: https://www.binance.com/en/square/search?query=[TOKEN]
+   → posts frescos de comunidad, sleuths y medios en tiempo casi real
+6. CoinMarketCap: https://coinmarketcap.com/cmc-ai/[token]/latest-updates/
+   → resumen de novedades recientes del token
+```
 
 **Ejemplo LAB (lección 2026-05-08):**
 ```
@@ -314,6 +358,21 @@ No necesitás "leer el momentum" cada hora cuando ZachXBT ya nombró al fundador
 **Regla derivada:** cuando Capa 4 da señal máxima (ZachXBT + silencio equipo) →
 estrategia Bomb automática, hold pasivo, sin monitoreo activo. La tesis no cambia
 a menos que el equipo refute con datos on-chain verificables.
+
+---
+
+## Lección LAB — seguimiento sesión 2026-05-09
+
+**Lo nuevo que confirmamos en seguimiento activo:**
+
+- **Split coordinado on-chain:** 3 wallets con exactamente 714,300 LAB cada una moviéndose simultáneamente. Señal de operación profesional — no retail. El monto idéntico es la firma.
+- **Tornado Cash:** 911 ETH depositados por el equipo. Esto es más grave que un dump ordinario — es un plan de desaparición con rastro borrado.
+- **Exchange cómplice sin resolución:** Bitget prometió investigar RAVE, nunca publicó resultados. Historial documentado de no actuar contra sus propios tokens.
+- **Narrativa de roadmap como herramienta de sostenimiento:** airdrop en agosto 2026 publicado → da cobertura narrativa para mantener precio elevado 3 meses más mientras distribuyen.
+- **Regulación llegando pero lenta:** DOJ activo, SEC+CFTC cooperando, pero el ciclo dura semanas y la regulación tarda meses. La ventana de manipulación existe y la usan.
+
+**Regla nueva derivada:**
+Si el equipo publica roadmap con fechas concretas DESPUÉS de las acusaciones → es señal de que están comprando tiempo para distribuir, no de que el proyecto está sano. Cuanto más específico el roadmap post-acusación, más sospechoso.
 
 ---
 

@@ -68,6 +68,36 @@ async function fetchKucoinFunding(symbol: string): Promise<FundingResult> {
     }
 }
 
+async function fetchGateFunding(symbol: string): Promise<FundingResult> {
+    try {
+        // Gate usa formato LAB_USDT
+        const base = symbol.replace("USDT", "");
+        const gateSymbol = `${base}_USDT`;
+        const res = await fetch(`https://api.gateio.ws/api/v4/futures/usdt/contracts/${gateSymbol}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json() as any;
+        if (!d.funding_rate) throw new Error("sin datos");
+        return { exchange: "Gate", rate: parseFloat(d.funding_rate) * 100 };
+    } catch (e: any) {
+        return { exchange: "Gate", rate: null, error: e.message };
+    }
+}
+
+async function fetchBitgetFunding(symbol: string): Promise<FundingResult> {
+    try {
+        // Bitget usa formato LABUSDT (sin sufijo) en endpoint mix
+        const res = await fetch(`https://api.bitget.com/api/v2/mix/market/current-fund-rate?symbol=${symbol}&productType=USDT-FUTURES`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json() as any;
+        if (d.code !== "00000") throw new Error(d.msg || "error Bitget");
+        const rate = d.data?.[0]?.fundingRate;
+        if (rate === undefined) throw new Error("sin datos");
+        return { exchange: "Bitget", rate: parseFloat(rate) * 100 };
+    } catch (e: any) {
+        return { exchange: "Bitget", rate: null, error: e.message };
+    }
+}
+
 function fmtRate(r: number | null, error?: string): string {
     if (r === null) return `N/A (${error ?? "?"})`;
     const pct = r.toFixed(4) + "%";
@@ -80,7 +110,7 @@ function fmtRate(r: number | null, error?: string): string {
 export function registerBinanceMultiExchangeFunding(server: McpServer) {
     server.tool(
         "BinanceCustomMultiExchangeFunding",
-        "Compara funding rate en Binance, Bybit, OKX y KuCoin para detectar longs coordinados no visibles solo en Binance. Si un exchange tiene funding muy distinto al de Binance, hay presión coordinada invisible.",
+        "Compara funding rate en Binance, Bybit, OKX, KuCoin, Gate y Bitget para detectar longs coordinados no visibles solo en Binance. Si un exchange tiene funding muy distinto al de Binance, hay presión coordinada invisible.",
         {
             symbol: z.string().describe("Par de Binance Futures, ej: LABUSDT"),
         },
@@ -91,6 +121,8 @@ export function registerBinanceMultiExchangeFunding(server: McpServer) {
                     fetchBybitFunding(symbol),
                     fetchOkxFunding(symbol),
                     fetchKucoinFunding(symbol),
+                    fetchGateFunding(symbol),
+                    fetchBitgetFunding(symbol),
                 ]);
 
                 const valid = results.filter(r => r.rate !== null);

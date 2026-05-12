@@ -118,6 +118,28 @@ camino a $1.50 abierto. Consistente con soporte clave que ya teníamos marcado.
 
 ---
 
+## Data externa — qué prints pedir al trader
+
+Cuando Claude no puede obtener un dato vía MCP o script, pedir estas capturas:
+
+```
+CoinGlass (coinglass.com/futures/LAB):
+  → "Futures" tab → OI por exchange (tabla con KuCoin/Binance/Bitget)
+  → "Spot" tab → Net Inflow heatmap (7d view) — el que muestra Gate en rojo/verde
+  → Cualquier cambio en liquidaciones acumuladas
+
+KuCoin UI (cuando el script no alcanza):
+  → Orderbook con muros visibles + ASI indicator en 1h
+  → Funding rate en la pantalla de posición
+
+Bitget / Gate (cuando funding cambia bruscamente):
+  → Screenshot de funding actual + cambio en las últimas 4h
+```
+
+Estos datos son suficientes para confirmar o refutar las señales de colapso sin necesitar plan pago de CoinGlass.
+
+---
+
 ## Seguimiento — alertas en Binance app
 
 ```
@@ -174,7 +196,73 @@ El segundo pump ($1.39→$2.88) es distribución fase 2 — insiders usando el r
 - **Precedente RAVE:** Binance + Bitget abrieron investigación formal después de acusaciones de ZachXBT → RAVE colapsó -95%. LAB tiene patrón idéntico.
 - **Bitget posición masiva:** $1.2B en LAB que puede desbloquear — el exchange mismo es un insider
 - **KuCoin funding giró negativo** -0.0275% al 23:40 ART — los longs coordinados en KuCoin se están soltando
-- **⚠️ PENDIENTE:** Ningún anuncio oficial de Binance investigando LAB al 8 mayo. Monitorear — si Binance abre investigación formal, el colapso puede ser vertical (precedente RAVE: -95% en 48h)
+- **🚨 TORNADO CASH (Foresight News via Binance Square, 7 mayo):** 911 ETH depositados en mixer por direcciones asociadas al equipo. Señal de lavado de fondos — equipo borrando rastro on-chain. Esto es lo que hace un equipo que planea desaparecer.
+- Fuente: ChandlerZ / Foresight News en Binance Square
+- 100M tokens (~$65M) depositados en Bitget = 50% del circulante completo
+- 95% del supply confirmado en manos de insiders
+**⚠️ PENDIENTE:** Ningún anuncio oficial de Binance investigando LAB al 9 mayo. Monitorear — si Binance abre investigación formal, el colapso puede ser vertical (precedente RAVE: -95% en 48h)
+
+## Notas de sesión 2026-05-10 — estructura de distribución completa
+
+### Rol real de cada exchange (descubierto hoy)
+
+```
+Exchange   Rol                          Evidencia
+─────────────────────────────────────────────────────────────────
+Gate       Canal PRINCIPAL de venta     -$29.36M outflow spot 7d
+           spot. Pasó desapercibido     -$3.05M outflow 24h
+           porque no tenemos tool MCP   66% longs (retail atrapado)
+           para su funding              Funding bajo 0.017% (orgánico)
+
+Bitget     Distribuidor secundario +    Funding 0.107-0.118%
+           soporte coordinado           -$7.26M outflow spot 7d
+           Depositaron 96M LAB en       Cerró depósitos LAB
+           abril para distribuir        Anunciará cambio intervalo funding
+
+KuCoin     Soporte perpetuos            OI $193M (el más grande)
+           principal. No vende spot,    Funding 0.065-0.074%
+           sostiene precio con longs    L/S 64% long
+
+Binance    Piso artificial              Funding clavado 0.005%
+           Legitimidad del listing      OI $112M
+           Muros masivos en OB $5-6     L/S 51% short (shorts ganaron)
+
+Bybit/OKX  Soltaron soporte             Funding bajó 0.023% → 0.005%
+           Salieron de la ecuación      Ya no coordinados
+```
+
+### Funding Gate — historial descubierto hoy
+```
+20:00 ART:  0.0374%  ← máximo coordinado
+00:00 ART:  0.0214%
+04:00 ART:  0.0050%  ← soltaron
+08:00 ART:  0.0087%
+12:00 ART:  0.0050%  ← neutral
+Ahora:      0.0169%  ← rebote leve
+```
+Gate perps: 996 longs vs 3,481 shorts — los shorts ya son mayoría 3.5x.
+
+### Wallet Sadkov (0x1664...55D) — confirmada vacía
+Saldo actual: 0 LAB. Todo distribuido. El 2 de mayo depositó 500K LAB en KuCoin + Bybit + Gate.
+Investigado públicamente por @Army_Cryptos en respuesta a ZachXBT + SpecterAnalyst.
+
+### Script Gate disponible
+```
+node scripts/monitor/gate-lab-monitor.cjs          ← snapshot único
+node scripts/monitor/gate-lab-monitor.cjs --loop   ← loop cada 30s
+```
+Monitorea: funding actual + historial, precio spot + perp, OB agregado, OI, L/S.
+
+### Indicadores a monitorear para el colapso
+```
+1. Gate spot net inflow → cuando achique el outflow = terminaron de vender
+2. KuCoin funding → cuando caiga de 0.065% a ~0.01% = soltaron los longs
+3. Bitget funding → sigue bajando gradual (0.116→0.107), umbral crítico: <0.08%
+4. Anuncio formal Binance/Bitget investigando LAB → colapso vertical posible
+5. Wallet tracker: nuevas wallets del equipo depositando a CEX
+```
+
+---
 
 ## Notas de sesión 2026-05-06 (sesión extensa — crisis de margen)
 
