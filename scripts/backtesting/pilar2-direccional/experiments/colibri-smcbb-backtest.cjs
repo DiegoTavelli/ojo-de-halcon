@@ -13,8 +13,16 @@
  *
  * Uso:
  *   node colibri-smcbb-backtest.cjs --symbol=SOLUSDT --days=365 --export
+ *   node colibri-smcbb-backtest.cjs --symbol=SOLUSDT --days=365 --er4h --export
+ *   node colibri-smcbb-backtest.cjs --symbol=SOLUSDT --days=365 --smc4h --export
+ *   node colibri-smcbb-backtest.cjs --symbol=SOLUSDT --days=365 --er4h --smc4h --export
  *   node colibri-smcbb-backtest.cjs --symbol=XRPUSDT --days=180 --direction=BOTH --export
  *   node colibri-smcbb-backtest.cjs --symbol=ADAUSDT --days=365 --tp=1 --sl=0.5 --export
+ *
+ * Flags de régimen 4h (testear contra baseline sin flags):
+ *   --er4h              Bloquea señales counter-trend cuando ER 4h > 0.4
+ *   --er4h-threshold=X  Umbral ER (default 0.4)
+ *   --smc4h             Bloquea señales cuando SMC 4h contradice la dirección
  *
  * Exporta a binance-front/public/pilar2/:
  *   colibri-smcbb-${SYMBOL}-trades.json
@@ -279,9 +287,10 @@ function scoreSignal(direction, symBias, btcBias, rsi1h, volRatio, hasConfluence
 }
 
 // ─── Simulación de trade con velas 1m ────────────────────────────────────────
-// tpPct: TP % para este trade específico (puede ser asimétrico por dirección/régimen)
-function simulateTrade(raw15m, entryIdx, side, raw1m, m1StartIdx, tpPct = TP_PCT) {
-  const entry    = parseFloat(raw15m[entryIdx][4]);
+// tpPct: TP % para este trade específico
+// entryPriceOverride: precio de entrada desde vela 1m virtual (no desde cierre 15m)
+function simulateTrade(raw15m, entryIdx, side, raw1m, m1StartIdx, tpPct = TP_PCT, entryPriceOverride = null) {
+  const entry    = entryPriceOverride ?? parseFloat(raw15m[entryIdx][4]);
   const notional = CAPITAL * LEVERAGE;
   const slPrice  = side === 'SHORT' ? entry * (1 + SL_PCT / 100) : entry * (1 - SL_PCT / 100);
 
@@ -374,10 +383,11 @@ async function main() {
   console.log(` TP=${TP_PCT}% SL=${SL_PCT}% | $${CAPITAL} × ${LEVERAGE}x | threshold=${THRESHOLD}`);
   console.log(`${'═'.repeat(65)}\n`);
 
-  const [raw15m, rawSym1h, rawBtc4h, raw1m] = await Promise.all([
+  const [raw15m, rawSym1h, rawBtc4h, rawSol4h, raw1m] = await Promise.all([
     fetchAllKlines(SYMBOL,    '15m', DAYS),
     fetchAllKlines(SYMBOL,    '1h',  DAYS),
     fetchAllKlines('BTCUSDT', '4h',  DAYS),
+    fetchAllKlines(SYMBOL,    '4h',  DAYS),
     fetchAllKlines(SYMBOL,    '1m',  DAYS),
   ]);
 
@@ -394,13 +404,19 @@ async function main() {
     o: parseFloat(k[1]), h: parseFloat(k[2]), l: parseFloat(k[3]), c: parseFloat(k[4]),
     ts: parseInt(k[0]),
   }));
+  const sol4hAll = rawSol4h.map(k => ({
+    o: parseFloat(k[1]), h: parseFloat(k[2]), l: parseFloat(k[3]), c: parseFloat(k[4]),
+    ts: parseInt(k[0]),
+  }));
 
   // Pre-calcular closes 1h para RSI rolling
-  const closes1h = rawSym1h.map(k => parseFloat(k[4]));
+  const closes1h  = rawSym1h.map(k => parseFloat(k[4]));
+  const closes4h  = rawSol4h.map(k => parseFloat(k[4]));
 
   // Índices para lookup eficiente O(n) en vez de filter() en cada tick
   let h1Idx    = 0;
   let btc4hIdx = 0;
+  let sol4hIdx = 0;
 
   const WARMUP = 120;
   const trades = [];
@@ -411,9 +427,10 @@ async function main() {
   for (let i = WARMUP; i < raw15m.length - 1; i++) {
     const ts = parseInt(raw15m[i][0]);
 
-    // Avanzar índices 1h y 4h BTC hasta el momento ts
+    // Avanzar índices 1h y 4h BTC/SOL hasta el momento ts
     while (h1Idx < sym1hAll.length - 1 && sym1hAll[h1Idx + 1].ts <= ts) h1Idx++;
     while (btc4hIdx < btc4hAll.length - 1 && btc4hAll[btc4hIdx + 1].ts <= ts) btc4hIdx++;
+    while (sol4hIdx < sol4hAll.length - 1 && sol4hAll[sol4hIdx + 1].ts <= ts) sol4hIdx++;
 
     // Ventanas rolling (mismo tamaño que el scanner en producción)
     const win15m = raw15m.slice(i - 119, i + 1); // 120 velas 15m
@@ -505,59 +522,129 @@ async function main() {
       continue;
     }
 
-    // ── Filtro 3: Efficiency Ratio — régimen dinámico ─────────────────────────
-    // ER sobre closes 1h (20 períodos = ~20h de contexto)
-    const erWindow  = closes1h.slice(Math.max(0, h1Idx - 20), h1Idx + 1);
-    const { er, direction: erDir } = calcER(erWindow, 20);
-    const regime = er <= 0.3 ? 'LATERAL'
-                 : erDir === 'UP'   ? 'BULL'
-                 : 'BEAR';
+    // ── Régimen 4h: ER sobre SOL 4h (20 períodos = ~3.3 días) ────────────────
+    const closes4hWindow = closes4h.slice(Math.max(0, sol4hIdx - 21), sol4hIdx + 1);
+    const { er: er4h, direction: erDir4h } = calcER(closes4hWindow, 20);
 
-    // En tendencia: solo operar en la dirección del trend
-    if (regime === 'BULL' && direction === 'SHORT') { rejFilter++; continue; }
-    if (regime === 'BEAR' && direction === 'LONG')  { rejFilter++; continue; }
+    // ── SMC 4h bias de SOL (estructura de más largo plazo) ───────────────────
+    const sol4hWindow = sol4hAll.slice(Math.max(0, sol4hIdx - 59), sol4hIdx + 1);
+    const sol4hPivots = smcDetectPivots(sol4hWindow);
+    const sol4hBias   = smcBias(sol4hPivots);
 
-    // ── TP asimétrico según BTC bias — solo con --tp-asymmetric ─────────────
-    let tradeTpPct = TP_PCT > 0 ? TP_PCT : 1.0;
-    if (args['tp-asymmetric'] && TP_PCT > 0) {
-      if (btcBias === 'BULLISH') {
-        tradeTpPct = direction === 'LONG' ? 1.5 : 0.8;
-      } else if (btcBias === 'BEARISH') {
-        tradeTpPct = direction === 'SHORT' ? 1.5 : 0.8;
+    // ── Filtro ER 4h: si ER > 0.4 (tendencia real) bloquear señales contra-tendencia ──
+    // Lógica: en tendencia fuerte, el modelo BB (counter-trend) pierde su edge
+    // en contra de la tendencia; permitir solo señales con-tendencia o laterales
+    if (args['er4h']) {
+      const ER4H_THRESHOLD = parseFloat(args['er4h-threshold'] || 0.4);
+      if (er4h > ER4H_THRESHOLD) {
+        // Tendencia alcista fuerte → no shortear (BB upper puede romper)
+        if (erDir4h === 'UP'   && direction === 'SHORT') { rejFilter++; continue; }
+        // Tendencia bajista fuerte → no ir long (BB lower puede romper)
+        if (erDir4h === 'DOWN' && direction === 'LONG')  { rejFilter++; continue; }
       }
     }
 
-    // ── Trade válido ──────────────────────────────────────────────────────────
-    // Buscar el índice 1m correspondiente al cierre de la vela 15m de entrada
+    // ── Filtro SMC 4h: solo operar con SMC 4h alineado (o neutral) ───────────
+    if (args['smc4h']) {
+      // Bloquear cuando el bias 4h contradice directamente la señal
+      if (sol4hBias === 'BULLISH' && direction === 'SHORT') { rejFilter++; continue; }
+      if (sol4hBias === 'BEARISH' && direction === 'LONG')  { rejFilter++; continue; }
+    }
+
+    const regime = sol4hBias ?? 'NEUTRAL';
+    const er = er4h;
+
+    // TP por trade (fijo — asimétrico desactivado: no mejoró el modelo)
+    const tradeTpPct = TP_PCT > 0 ? TP_PCT : 1.0;
+
+    // ── Trade válido — detección por vela 15m virtual (1m loop) ──────────────
+    // Las BB ya están calculadas sobre los cierres históricos 15m (sin la vela actual).
+    // Ahora iteramos las velas 1m dentro del período 15m actual y construimos
+    // la "vela digital" acumulada. El primer minuto donde se cumple la condición
+    // BB + wick + cuerpo es el momento real de entrada.
     const entry15mTs  = parseInt(raw15m[i][0]);
-    const entry1mTs   = entry15mTs + 14 * 60 * 1000; // último minuto de la vela 15m
-    // Buscar el índice 1m más cercano (puede haber gaps mínimos)
-    let m1Start = m1TsToIdx.get(entry1mTs);
-    if (m1Start === undefined) {
-      // fallback: buscar el primer 1m >= entry15mTs
-      m1Start = m1TsToIdx.get(entry15mTs);
-      if (m1Start === undefined) {
-        // búsqueda lineal de emergencia (raro)
-        for (let k = 0; k < raw1m.length; k++) {
-          if (parseInt(raw1m[k][0]) >= entry15mTs) { m1Start = k; break; }
-        }
+    const entry15mEnd = entry15mTs + 15 * 60 * 1000;
+
+    // Índice 1m del inicio del período (fallback a búsqueda lineal si no está en el mapa)
+    let m1PeriodStart = m1TsToIdx.get(entry15mTs);
+    if (m1PeriodStart === undefined) {
+      for (let k = 0; k < raw1m.length; k++) {
+        if (parseInt(raw1m[k][0]) >= entry15mTs) { m1PeriodStart = k; break; }
       }
     }
-    const trade = simulateTrade(raw15m, i, direction, raw1m, m1Start ?? 0, tradeTpPct);
+    m1PeriodStart = m1PeriodStart ?? 0;
+
+    // Construir vela virtual minuto a minuto y detectar el primer disparo
+    let vOpen = null, vHigh = -Infinity, vLow = Infinity, vClose = 0, vVol = 0;
+    let virtualFiredAt = null; // índice 1m donde disparó la vela virtual
+    let virtualEntryPrice = null;
+    let virtualMinute = 0; // minuto dentro del período (0-14)
+
+    for (let m = m1PeriodStart; m < raw1m.length; m++) {
+      const ts1m = parseInt(raw1m[m][0]);
+      if (ts1m >= entry15mEnd) break;
+
+      // Acumular en la vela virtual
+      if (vOpen === null) vOpen = parseFloat(raw1m[m][1]);
+      const h1m = parseFloat(raw1m[m][2]);
+      const l1m = parseFloat(raw1m[m][3]);
+      const c1m = parseFloat(raw1m[m][4]);
+      const v1m = parseFloat(raw1m[m][5]);
+      if (h1m > vHigh) vHigh = h1m;
+      if (l1m < vLow)  vLow  = l1m;
+      vClose = c1m;
+      vVol  += v1m;
+
+      // Checkear condición BB sobre la vela virtual acumulada
+      const vRange   = vHigh - vLow;
+      const vWickTop = vHigh - Math.max(vClose, vOpen);
+      const vWickBot = Math.min(vClose, vOpen) - vLow;
+
+      const vBBShort = vRange > 0
+        && vHigh >= bbFast.upper && vHigh >= bbSlow.upper
+        && vClose < vOpen && (vWickTop / vRange) >= WICK_MIN_PCT;
+      const vBBLong  = vRange > 0
+        && vLow <= bbFast.lower && vLow <= bbSlow.lower
+        && vClose > vOpen && (vWickBot / vRange) >= WICK_MIN_PCT;
+
+      const vMatches = (direction === 'SHORT' && vBBShort) || (direction === 'LONG' && vBBLong);
+      if (vMatches) {
+        virtualFiredAt    = m;
+        virtualEntryPrice = vClose; // precio real de entrada: cierre del 1m que confirmó
+        virtualMinute     = Math.floor((ts1m - entry15mTs) / 60000);
+        break;
+      }
+    }
+
+    // Si la vela virtual nunca disparó (caso extremo: la vela 15m real sí cumplía
+    // pero la virtual construida minuto a minuto no, por diferencias de build-up),
+    // fallback al cierre del último 1m del período como antes.
+    const m1SimStart = virtualFiredAt !== null ? virtualFiredAt + 1 : (() => {
+      const fallbackTs = entry15mTs + 14 * 60 * 1000;
+      return m1TsToIdx.get(fallbackTs) ?? m1PeriodStart + 14;
+    })();
+    const entryPriceOverride = virtualFiredAt !== null ? virtualEntryPrice : null;
+
+    const trade = simulateTrade(raw15m, i, direction, raw1m, m1SimStart, tradeTpPct, entryPriceOverride);
+
+    // Precio de referencia: close real de la vela 15m (para comparar mejora)
+    const price15mClose = parseFloat(raw15m[i][4]);
 
     // Detector snapshot (mismo formato que el scanner)
     const rsi15 = calcRSI(closes15);
     const dt    = new Date(ts).toISOString().slice(0, 16).replace('T', ' ');
+    const entryDisplayPrice = trade.entry; // ya refleja el precio virtual
     const tpLine = trade.tpPrice
       ? `tp=${trade.tpPrice.toFixed(4)}`
       : `ts-activate=${TS_ACTIVATE}% ts-callback=${TS_CALLBACK}%`;
+    const minuteTag = virtualFiredAt !== null ? ` (min${virtualMinute})` : ' (fallback)';
     const detectorSnapshot = [
       `ALERT:COLIBRI:ENTRY_SIGNAL`,
-      `sym=${SYMBOL} dir=${direction} score=${score}/${THRESHOLD} ts=${dt}`,
-      `entry=${cur.c.toFixed(4)} ${tpLine} sl=${trade.slPrice.toFixed(4)}`,
+      `sym=${SYMBOL} dir=${direction} score=${score}/${THRESHOLD} ts=${dt}${minuteTag}`,
+      `entry=${entryDisplayPrice.toFixed(4)} ${tpLine} sl=${trade.slPrice.toFixed(4)}`,
       `rsi15m=${rsi15?.toFixed(1) ?? 'N/A'} rsi1h=${rsi1h?.toFixed(1) ?? 'N/A'}`,
       `vol=${volRatio.toFixed(2)}x fund=N/A (backtest)`,
-      `smcBias=${symBias ?? 'N/A'} btcBias=${btcBias ?? 'N/A'} confluence=${hasConfluence}`,
+      `smcBias=${symBias ?? 'N/A'} btcBias=${btcBias ?? 'N/A'} smc4h=${sol4hBias ?? 'N/A'} er4h=${er4h.toFixed(2)}(${erDir4h}) confluence=${hasConfluence}`,
       `reasons=[${reasons.join(',')}]`,
     ].join('\n');
 
@@ -567,7 +654,7 @@ async function main() {
     const claudeResponse = [
       `✅ ENTRADA AUTOMÁTICA — Score ${score}/${THRESHOLD}`,
       `Dir: ${direction} | Capital: $${CAPITAL} × ${LEVERAGE}x`,
-      `Entry: $${cur.c.toFixed(4)}`,
+      `Entry: $${entryDisplayPrice.toFixed(4)}${virtualFiredAt !== null ? ` (vela virtual min${virtualMinute})` : ''}`,
       modeLine,
       `R:R ${TP_PCT > 0 ? (TP_PCT/SL_PCT).toFixed(1) : 'variable'}:1`,
       `Razones: ${reasons.join(', ')}`,
@@ -580,6 +667,13 @@ async function main() {
     const mechaTop = range > 0 ? (wickTop / range) * 100 : 0;
     const mechaBot = range > 0 ? (wickBot / range) * 100 : 0;
     const mechaPct = direction === 'SHORT' ? mechaTop : mechaBot;
+
+    // Mejora de precio por detección anticipada
+    const priceImprovement = virtualFiredAt !== null
+      ? (direction === 'SHORT'
+          ? (virtualEntryPrice - price15mClose) / price15mClose * 100  // negativo = mejor para SHORT (entramos más alto)
+          : (price15mClose - virtualEntryPrice) / price15mClose * 100) // positivo = mejor para LONG (entramos más bajo)
+      : 0;
 
     trades.push({
       _entryIdx: i,
@@ -597,8 +691,14 @@ async function main() {
       rsi15m:     parseFloat((calcRSI(closes15) ?? 0).toFixed(1)),
       rsi1h:      parseFloat((rsi1h ?? 0).toFixed(1)),
       regime,
-      er:         parseFloat(er.toFixed(3)),
+      smc4hBias:  sol4hBias ?? 'NEUTRAL',
+      er:         parseFloat(er4h.toFixed(3)),
+      erDir:      erDir4h,
       tradeTpPct: parseFloat(tradeTpPct.toFixed(1)),
+      // Vela virtual 1m
+      virtualMinute:      virtualFiredAt !== null ? virtualMinute : 14,
+      priceImprovement:   parseFloat(priceImprovement.toFixed(4)),
+      price15mClose:      parseFloat(price15mClose.toFixed(4)),
       detectorSnapshot,
       claudeResponse,
       claudeDecision: 'ENTRAR',
@@ -644,7 +744,8 @@ ${'═'.repeat(65)}
    ──────────────────────────
    Trades ejecutados:         ${total}  (~${(total/DAYS*30).toFixed(1)}/mes)
    Shorts: ${shorts.length} | Longs: ${longs.length}
-   Régimen: ${trades.filter(t=>t.regime==='LATERAL').length} lateral | ${trades.filter(t=>t.regime==='BULL').length} bull | ${trades.filter(t=>t.regime==='BEAR').length} bear
+   SMC 4h: ${trades.filter(t=>t.smc4hBias==='BULLISH').length} bull | ${trades.filter(t=>t.smc4hBias==='BEARISH').length} bear | ${trades.filter(t=>t.smc4hBias==='NEUTRAL').length} neut
+   ER 4h:  ${trades.filter(t=>t.er<0.2).length} lateral(<0.2) | ${trades.filter(t=>t.er>=0.2&&t.er<0.4).length} medio(0.2-0.4) | ${trades.filter(t=>t.er>=0.4).length} trend(≥0.4)
 
  COMBINADO:
    Win rate:   ${wr}%  (${wins}W / ${losses}L)
@@ -656,6 +757,14 @@ ${'═'.repeat(65)}
    Expectancy: ${exp>=0?'+':''}$${exp}/trade
 
    Salidas:    ${trades.filter(t=>t.result==='TP').length} TP | ${trades.filter(t=>t.result==='TS').length} TS | ${trades.filter(t=>t.result==='SL').length} SL | ${trades.filter(t=>t.result==='MAX_TIME').length} MAX_TIME
+
+ VELA VIRTUAL 1m (detección anticipada):
+   Minuto promedio de entrada: ${(trades.reduce((a,t)=>a+t.virtualMinute,0)/total).toFixed(1)} / 14
+   Fallbacks (sin disparo virtual): ${trades.filter(t=>t.virtualMinute===14).length} / ${total}
+   Distribución: ${[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14].map(m=>`min${m}:${trades.filter(t=>t.virtualMinute===m).length}`).filter(s=>!s.endsWith(':0')).join(' | ')}
+   Mejora precio promedio (vs cierre 15m):
+     Shorts: ${(()=>{const g=trades.filter(t=>t.direction==='SHORT');return g.length?(g.reduce((a,t)=>a+t.priceImprovement,0)/g.length).toFixed(4):'N/A';})()}%
+     Longs:  ${(()=>{const g=trades.filter(t=>t.direction==='LONG');return g.length?(g.reduce((a,t)=>a+t.priceImprovement,0)/g.length).toFixed(4):'N/A';})()}%
 ${shorts.length > 0 ? `
  SHORTS (${shorts.length}):
    WR: ${(shorts.filter(t=>t.pnl>0).length/shorts.length*100).toFixed(1)}% | PnL: ${shorts.reduce((a,t)=>a+t.pnl,0)>=0?'+':''}$${shorts.reduce((a,t)=>a+t.pnl,0).toFixed(2)}` : ''}
@@ -750,9 +859,15 @@ ${'═'.repeat(65)}
       monthUTC: t.monthUTC,
       volRatio: t.volRatio,
       mechaPct: t.mechaPct,
-      btcBias:  t.btcBias,
-      rsi15m:   t.rsi15m,
-      rsi1h:    t.rsi1h,
+      btcBias:   t.btcBias,
+      smc4hBias:       t.smc4hBias,
+      er4h:            t.er,
+      erDir4h:         t.erDir,
+      virtualMinute:   t.virtualMinute,
+      priceImprovement: t.priceImprovement,
+      price15mClose:   t.price15mClose,
+      rsi15m:          t.rsi15m,
+      rsi1h:     t.rsi1h,
       detectorSnapshot: t.detectorSnapshot,
       claudeResponse:   t.claudeResponse,
       claudeDecision:   t.claudeDecision,

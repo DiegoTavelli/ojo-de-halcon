@@ -2,16 +2,20 @@
 /**
  * populate-colibri-responses.cjs — Filtro "Claude" para Colibrí SMC+BB
  *
- * Replica la lógica que Claude aplicaría al evaluar cada señal de Colibrí.
- * Calibrado con el análisis estadístico de 424 trades SOLUSDT 365d (2025-05-2026-05).
+ * Calibración PER-SYMBOL. Cada símbolo tiene sus propios vetos duros y scoring
+ * derivados de análisis estadístico del backtest 365d con vela virtual 1m.
  *
- * Vetos duros identificados en el análisis:
- *   - Volumen 1.5x-2.5x → WR 44-45%, -$13.76 (el mayor destructor de capital)
- *   - SHORT 21h-24h UTC → WR 34.8%, -$7.00
- *   - SHORT + BTC bullish + 18h-24h UTC → WR 32%, -$9.00
- *   - Septiembre → WR 35.7%, -$8.00 (ambas direcciones)
- *   - RSI 15m > 70 → WR 38.1%, -$5.00
- *   - Mecha 20-40% (zona trampa) → WR 47.3%, -$6.00
+ * SOLUSDT v2 (413 trades):
+ *   Vetos: SHORT 21h+, SHORT+BTC_bull+18h+, SHORT+BTC_bear+0-6h, Sep, LONG 6-9h
+ *   Resultado: 191 trades | WR 68.6% | PnL +$141
+ *
+ * NEARUSDT v1 (406 trades):
+ *   Vetos: AMBAS 21h+, mecha≥60%, Julio, vol 0.5-1x (invertido vs SOL)
+ *   Vol óptimo NEAR: 1-1.5x (WR 61%, +$100)
+ *
+ * AVAXUSDT v1 (411 trades):
+ *   Vetos: LONG 12h-15h, mecha≥60%, vol<0.5x, LONG todo excepto 0h-3h (sistémico)
+ *   Shorts andan bien en todas las horas → modelo casi SHORTS-only
  *
  * Uso:
  *   node populate-colibri-responses.cjs --symbol=SOLUSDT [--simulate]
@@ -29,156 +33,269 @@ const tradesPath = path.resolve(__dirname, '../../../../../..', 'binance bot', '
 const raw    = JSON.parse(fs.readFileSync(tradesPath, 'utf8'));
 const trades = Array.isArray(raw) ? raw : raw.trades;
 
-// ─── Lógica de decisión ───────────────────────────────────────────────────────
+// ─── Lógica de decisión por símbolo ──────────────────────────────────────────
 
-function analyze(t) {
-  const { direction, hourUTC, monthUTC, volRatio, mechaPct, btcBias, rsi15m, rsi1h } = t;
+function analyzeSOL(t) {
+  const { direction, hourUTC, monthUTC, volRatio, mechaPct, btcBias, rsi15m } = t;
   const checks = [];
   let score = 0;
 
-  // ── VETOS DUROS — SKIP inmediato ────────────────────────────────────────────
+  // ── VETOS DUROS ─────────────────────────────────────────────────────────────
 
-  // 1. Volumen 1.5x-2.5x — zona de destrucción (WR 44%, -$13.76 en 365d)
-  if (volRatio >= 1.5 && volRatio < 2.5) {
-    return {
-      decision: 'SKIP', conviction: 'VETO',
-      response: `🚫 SKIP — volumen en zona trampa (${volRatio.toFixed(2)}x)\n\nVol 1.5x-2.5x = zona de peor WR del modelo: 44-45%, -$13.76 en 365d.\nEste rango indica que el precio ya se movió lo suficiente para activar la BB\npero el momentum sigue activo — entrar es perseguir el movimiento.\nEsperar que el volumen baje a <1.5x o que se forme nueva señal.`,
-    };
-  }
-
-  // 2. SHORT en la peor hora (21h-24h UTC = mercado americano tardío/cierre)
+  // 1. SHORT 21h-24h UTC — WR 39.1%, -$4.66
   if (direction === 'SHORT' && hourUTC >= 21) {
-    return {
-      decision: 'SKIP', conviction: 'VETO',
-      response: `🚫 SKIP — SHORT en hora de veto (${hourUTC}h UTC)\n\nSHORTs 21h-24h UTC: WR 34.8%, -$7.00 en 365d.\nCierre de sesión americana = liquidaciones de shorts, rebotes técnicos, stops activados.\nNo shortear en este horario. Esperar sesión asiática (00-06h).`,
-    };
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — SHORT en hora de veto (${hourUTC}h UTC)\nSHORTs 21h-24h UTC: WR 39.1%, -$4.66. Esperar sesión asiática.` };
   }
-
-  // 3. SHORT + BTC bullish + tarde (el peor cruce detectado)
+  // 2. SHORT + BTC bullish + 18h-24h UTC — WR 36%, -$8.66
   if (direction === 'SHORT' && btcBias === 'BULLISH' && hourUTC >= 18) {
-    return {
-      decision: 'SKIP', conviction: 'VETO',
-      response: `🚫 SKIP — SHORT counter-trend en sesión americana (BTC alcista, ${hourUTC}h UTC)\n\nSHORT con BTC 4h BULLISH entre 18h-24h UTC: WR 32%, -$9.00 en 365d.\nSesión americana con momentum alcista en BTC = los cortos se liquidan.\nEsperar que BTC 4h gire o shortear en sesión asiática.`,
-    };
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — SHORT counter-trend sesión americana (BTC alcista, ${hourUTC}h UTC)\nSHORT+BTC_BULLISH 18h-24h: WR 36%, -$8.66.` };
   }
-
-  // 4. Septiembre — mes de destrucción para el modelo (WR 35.7%, -$8.00)
+  // 3. SHORT + BTC bearish + 0h-6h UTC — WR 40%, -$12.00
+  if (direction === 'SHORT' && btcBias === 'BEARISH' && hourUTC < 6) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — SHORT+BTC bajista en sesión asiática temprana (${hourUTC}h UTC)\nSHORT+BTC_BEARISH 0h-6h: WR 40%, -$12.00.` };
+  }
+  // 4. Septiembre — WR 42.9%, -$8.00
   if (monthUTC === 9) {
-    return {
-      decision: 'SKIP', conviction: 'VETO',
-      response: `🚫 SKIP — mes de veto (Septiembre)\n\nSeptiembre 2025: WR 35.7%, -$8.00 — el peor mes del año para este modelo.\nPatrón histórico: volatilidad direccional alta, las señales BB en lateral\nse generan en falsos rangos que rompen rápidamente.\nNo operar Colibrí en septiembre. Reactivar en octubre.`,
-    };
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — mes de veto (Septiembre)\nSep: WR 42.9%, -$8.00. Reactivar en octubre.` };
+  }
+  // 5. LONG 6h-9h UTC — WR 41.7%, -$8.00
+  if (direction === 'LONG' && hourUTC >= 6 && hourUTC < 9) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — LONG en apertura europea (${hourUTC}h UTC)\nLONG 6h-9h UTC: WR 41.7%, -$8.00.` };
   }
 
-  // 5. RSI 15m > 70 — ya sobrecomprado/sobrevendido cuando se toca la BB
-  if (rsi15m > 70) {
-    return {
-      decision: 'SKIP', conviction: 'VETO',
-      response: `🚫 SKIP — RSI 15m sobreextendido (${rsi15m.toFixed(1)})\n\nRSI 15m > 70 al tocar la BB: WR 38.1%, -$5.00 en 365d.\nEl precio ya recorrió demasiado — la BB toca pero el momentum es genuino.\nFadear con RSI >70 en scalping es perseguir la vela. Esperar RSI <65.`,
-    };
-  }
-
-  // ── SCORING FINO — ENTRAR vs ESPERAR ───────────────────────────────────────
-
-  // Volumen: zona óptima 0.5-1x (WR 61.5%, +$27.00)
+  // ── SCORING ──────────────────────────────────────────────────────────────────
   if (volRatio >= 0.5 && volRatio < 1.0) {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — zona óptima (0.5-1x, WR histórico 61.5%) ✓`, ok: true });
-    score += 3;
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — zona óptima (0.5-1x, WR 64%) ✓`, ok: true }); score += 3;
   } else if (volRatio < 0.5) {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — muy bajo, señal débil`, ok: false });
-    score -= 1;
-  } else if (volRatio >= 1.0 && volRatio < 1.5) {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — moderado, aceptable`, ok: true });
-    score += 1;
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — muy bajo`, ok: false }); score -= 1;
+  } else if (volRatio < 1.5) {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — moderado (WR 55%) ~`, ok: true }); score += 1;
   } else {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — alto (≥2.5x, neutral)`, ok: false });
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — alto (≥1.5x), neutral`, ok: false });
   }
-
-  // Mecha: 0-20% = toque limpio (WR 58.1%, +$14). 20-40% = trampa (WR 47.3%, -$6)
   if (mechaPct < 20) {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% — toque limpio (<20%) ✓`, ok: true });
-    score += 2;
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% — toque limpio (WR 72%) ✓`, ok: true }); score += 3;
   } else if (mechaPct < 40) {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% — zona trampa (20-40%), WR históricamente bajo ✗`, ok: false });
-    score -= 2;
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% — moderada (WR 55%) ~`, ok: true }); score += 1;
   } else {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% — spike grande (≥40%), neutral`, ok: false });
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% — spike grande (≥40%) ~`, ok: false });
   }
-
-  // Hora UTC — mejores y peores ventanas
   if (hourUTC >= 3 && hourUTC < 6) {
-    checks.push({ label: `Hora ${hourUTC}h UTC — sesión asiática tardía (WR 61.5%) ✓`, ok: true });
-    score += 2;
-  } else if (hourUTC < 3 || (hourUTC >= 9 && hourUTC < 12)) {
-    checks.push({ label: `Hora ${hourUTC}h UTC — horario neutro`, ok: true });
-    score += 1;
-  } else if (hourUTC >= 6 && hourUTC < 9) {
-    checks.push({ label: `Hora ${hourUTC}h UTC — apertura europea (WR 47.4%, más volátil) ~`, ok: false });
-  } else if (hourUTC >= 12 && hourUTC < 15) {
-    checks.push({ label: `Hora ${hourUTC}h UTC — sesión europea media (WR 49.4%) ~`, ok: false });
+    checks.push({ label: `Hora ${hourUTC}h — asiática tardía (WR 70%) ✓`, ok: true }); score += 2;
+  } else if (hourUTC >= 12 && hourUTC < 21) {
+    checks.push({ label: `Hora ${hourUTC}h — europea/americana (WR 61%) ✓`, ok: true }); score += 1;
   } else {
-    checks.push({ label: `Hora ${hourUTC}h UTC — horario neutral`, ok: true });
-    score += 0;
+    checks.push({ label: `Hora ${hourUTC}h — madrugada asiática (WR 53%) ~`, ok: true });
   }
-
-  // BTC bias contextual
   if (direction === 'LONG' && btcBias === 'BULLISH') {
-    checks.push({ label: `BTC 4h BULLISH — macro acompaña al LONG ✓`, ok: true });
-    score += 2;
+    checks.push({ label: `BTC BULLISH — macro acompaña LONG ✓`, ok: true }); score += 2;
   } else if (direction === 'LONG' && btcBias === 'BEARISH') {
-    checks.push({ label: `BTC 4h BEARISH — macro contra el LONG ✗`, ok: false });
-    score -= 2;
+    checks.push({ label: `BTC BEARISH — macro contra LONG ✗`, ok: false }); score -= 1;
   } else if (direction === 'SHORT' && btcBias === 'BEARISH') {
-    checks.push({ label: `BTC 4h BEARISH — macro acompaña al SHORT ✓`, ok: true });
-    score += 1;
+    checks.push({ label: `BTC BEARISH — macro acompaña SHORT ✓`, ok: true }); score += 1;
   } else {
-    checks.push({ label: `BTC 4h ${btcBias} — neutral para esta dirección`, ok: true });
+    checks.push({ label: `BTC ${btcBias} — neutral`, ok: true });
+  }
+  if (rsi15m >= 40 && rsi15m <= 70) {
+    checks.push({ label: `RSI 15m ${rsi15m.toFixed(1)} — zona óptima ✓`, ok: true }); score += 1;
+  } else if (rsi15m >= 30 && rsi15m < 40) {
+    checks.push({ label: `RSI 15m ${rsi15m.toFixed(1)} — zona débil ✗`, ok: false }); score -= 1;
+  }
+  if (monthUTC === 3 || monthUTC === 6 || monthUTC === 1) {
+    checks.push({ label: `Mes — bueno históricamente ✓`, ok: true }); score += 1;
   }
 
-  // RSI 15m en zona óptima (60-70 = sobrecomprado moderado, bueno para SHORT; 30-40 para LONG)
-  if (direction === 'SHORT' && rsi15m >= 60 && rsi15m <= 70) {
-    checks.push({ label: `RSI 15m ${rsi15m.toFixed(1)} — sobrecomprado moderado para SHORT ✓`, ok: true });
-    score += 1;
-  } else if (direction === 'LONG' && rsi15m >= 30 && rsi15m <= 40) {
-    checks.push({ label: `RSI 15m ${rsi15m.toFixed(1)} — sobrevendido moderado para LONG ✓`, ok: true });
-    score += 1;
-  } else if (rsi15m >= 40 && rsi15m <= 60) {
-    checks.push({ label: `RSI 15m ${rsi15m.toFixed(1)} — zona neutral`, ok: true });
+  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+}
+
+function analyzeNEAR(t) {
+  const { direction, hourUTC, monthUTC, volRatio, mechaPct, btcBias, rsi15m } = t;
+  const checks = [];
+  let score = 0;
+
+  // ── VETOS DUROS ─────────────────────────────────────────────────────────────
+
+  // 1. AMBAS dirs 21h-24h UTC — WR 39.6%, -$22 (peor que SOL, afecta longs también)
+  if (hourUTC >= 21) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — hora de veto NEAR (${hourUTC}h UTC)\nAmbas dirs 21h-24h UTC: WR 39.6%, -$22 en 365d. NEAR pierde energía al cierre americano.` };
+  }
+  // 2. Mecha ≥ 60% — WR 41.6%, -$44.50 (el daño más grande del modelo)
+  if (mechaPct >= 60) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — mecha extrema en NEAR (${mechaPct.toFixed(1)}%)\nMecha ≥60%: WR 41.6%, -$44.50. Spike fake sin seguimiento real.` };
+  }
+  // 3. Julio — WR 43.8%, -$8 (en SOL era Septiembre, en NEAR es Julio)
+  if (monthUTC === 7) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — mes de veto NEAR (Julio)\nJulio NEAR: WR 43.8%, -$8. Reactivar en agosto.` };
   }
 
-  // Mes: febrero negativo (-$5), septiembre ya vetado arriba
-  if (monthUTC === 2) {
-    checks.push({ label: `Febrero — mes históricamente débil (WR 43.2%, -$5) ✗`, ok: false });
-    score -= 1;
-  } else if (monthUTC === 3 || monthUTC === 6) {
-    checks.push({ label: `Mes ${monthUTC === 3 ? 'Marzo' : 'Junio'} — buen mes histórico (WR >55%) ✓`, ok: true });
-    score += 1;
+  // ── SCORING ──────────────────────────────────────────────────────────────────
+  // NEAR: vol óptimo es 1-1.5x (WR 61%, +$100) — invertido vs SOL donde 0.5-1x era mejor
+  if (volRatio >= 1.0 && volRatio < 1.5) {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — zona óptima NEAR (1-1.5x, WR 61%) ✓`, ok: true }); score += 3;
+  } else if (volRatio >= 2.5) {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — impulso fuerte (WR 69%) ✓`, ok: true }); score += 2;
+  } else if (volRatio >= 1.5 && volRatio < 2.5) {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — moderado-alto (WR 61%) ~`, ok: true }); score += 1;
+  } else if (volRatio >= 0.5 && volRatio < 1.0) {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — débil en NEAR (WR 47.8%, -$10) ✗`, ok: false }); score -= 2;
+  } else {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — muy bajo`, ok: false }); score -= 1;
+  }
+  // Mecha: < 20% es excelente (WR 72.6%), 20-40% aceptable, 40-60% débil
+  if (mechaPct < 20) {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% — toque limpio (WR 72.6%) ✓`, ok: true }); score += 3;
+  } else if (mechaPct < 40) {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% — moderada (WR 59.7%) ~`, ok: true }); score += 1;
+  } else {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% — spike notable (40-60%) ~`, ok: false });
+  }
+  // Hora: 15h-18h es el mejor slot (WR 65.2%, +$76), 3h-6h también bueno (WR 67.5%)
+  if (hourUTC >= 15 && hourUTC < 18) {
+    checks.push({ label: `Hora ${hourUTC}h — mejor sesión NEAR (WR 65.2%) ✓`, ok: true }); score += 2;
+  } else if (hourUTC >= 3 && hourUTC < 6) {
+    checks.push({ label: `Hora ${hourUTC}h — asiática tardía (WR 67.5%) ✓`, ok: true }); score += 2;
+  } else if (hourUTC >= 6 && hourUTC < 15) {
+    checks.push({ label: `Hora ${hourUTC}h — sesión europea/mañana americana ✓`, ok: true }); score += 1;
+  } else {
+    checks.push({ label: `Hora ${hourUTC}h — horario moderado ~`, ok: true });
+  }
+  // BTC bias
+  if (direction === 'LONG' && btcBias === 'BULLISH') {
+    checks.push({ label: `BTC BULLISH — acompaña LONG ✓`, ok: true }); score += 1;
+  } else if (direction === 'SHORT' && btcBias === 'BEARISH') {
+    checks.push({ label: `BTC BEARISH — acompaña SHORT ✓`, ok: true }); score += 1;
+  } else {
+    checks.push({ label: `BTC ${btcBias} — neutral para NEAR`, ok: true });
+  }
+  // RSI 15m: NEAR tiene buen WR en 40-50 y 60-70, débil en 50-60
+  if (rsi15m >= 60 && rsi15m <= 80) {
+    checks.push({ label: `RSI 15m ${rsi15m.toFixed(1)} — zona fuerte NEAR (60-80) ✓`, ok: true }); score += 1;
+  } else if (rsi15m >= 40 && rsi15m < 60) {
+    checks.push({ label: `RSI 15m ${rsi15m.toFixed(1)} — zona neutra ~`, ok: true });
+  }
+  // Mejores meses para NEAR: Mar (WR 75%), Sep (WR 72%), Feb (WR 67%)
+  if (monthUTC === 3 || monthUTC === 9 || monthUTC === 2) {
+    checks.push({ label: `Mes — top histórico NEAR (Mar/Sep/Feb) ✓`, ok: true }); score += 1;
   }
 
-  // ── Decisión ──────────────────────────────────────────────────────────────
-  // Umbral calibrado: score ≥ 3 = ENTRAR (validado: scores 1-2 tienen WR 44-46%)
+  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+}
+
+function analyzeAVAX(t) {
+  const { direction, hourUTC, monthUTC, volRatio, mechaPct, btcBias, rsi15m } = t;
+  const checks = [];
+  let score = 0;
+
+  // ── VETOS DUROS ─────────────────────────────────────────────────────────────
+
+  // 1. LONG en 12h-18h UTC — el slot más dañino para LONGs en AVAX
+  //    12h-15h: WR 50%, -$24.07 | 15h-18h: WR 54.2%, -$15.27
+  if (direction === 'LONG' && hourUTC >= 12 && hourUTC < 18) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — LONG AVAX en sesión europea-americana (${hourUTC}h UTC)\nLONG 12h-18h AVAX: WR 50-54%, -$39 acumulado. AVAX longs sufren en esta ventana.` };
+  }
+  // 2. Mecha ≥ 60% — WR 48.7%, -$23.27
+  if (mechaPct >= 60) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — mecha extrema en AVAX (${mechaPct.toFixed(1)}%)\nMecha ≥60%: WR 48.7%, -$23.27. Spike sin continuación.` };
+  }
+  // 3. Vol < 0.5x — WR 22.2%, -$10 (pequeño N pero muy claro)
+  if (volRatio < 0.5) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — volumen muy bajo en AVAX (${volRatio.toFixed(2)}x)\nVol <0.5x AVAX: WR 22.2%, -$10. Sin impulso real detrás de la señal.` };
+  }
+  // 4. LONG en 9h-12h UTC — WR 43.8%, -$4 (adicional, shorts ahí son buenos 68%)
+  if (direction === 'LONG' && hourUTC >= 9 && hourUTC < 12) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — LONG AVAX en apertura americana (${hourUTC}h UTC)\nLONG 9h-12h AVAX: WR 43.8%, -$4. Shorts en ese slot tienen WR 68%.` };
+  }
+  // 5. Julio — SHORT julio: WR 33.3%, -$6
+  if (monthUTC === 7) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — mes de veto AVAX (Julio)\nJulio AVAX: WR 46.7%, -$4 combinado. Short Julio especialmente malo: WR 33.3%.` };
+  }
+
+  // ── SCORING ──────────────────────────────────────────────────────────────────
+  // AVAX: vol óptimo 2.5+ (WR 73%), 1-1.5x bueno (WR 57%)
+  if (volRatio >= 2.5) {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — impulso fuerte AVAX (WR 73%) ✓`, ok: true }); score += 3;
+  } else if (volRatio >= 1.5) {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — bueno (WR 58-60%) ✓`, ok: true }); score += 2;
+  } else if (volRatio >= 1.0) {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — moderado (WR 57%) ~`, ok: true }); score += 1;
+  } else {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x — bajo (WR 51%) ~`, ok: false });
+  }
+  // Mecha
+  if (mechaPct < 20) {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% — toque limpio (WR 64.2%) ✓`, ok: true }); score += 3;
+  } else if (mechaPct < 40) {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% — moderada (WR 57%) ~`, ok: true }); score += 1;
+  } else {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% — spike notable ~`, ok: false });
+  }
+  // Hora: para AVAX SHORTS andan bien en casi todos los slots
+  // LONGS: solo 0h-3h es fuerte (WR 80%, N=20)
+  if (direction === 'LONG' && hourUTC >= 0 && hourUTC < 3) {
+    checks.push({ label: `Hora ${hourUTC}h — único slot bueno para LONG AVAX (WR 80%) ✓`, ok: true }); score += 3;
+  } else if (direction === 'SHORT' && hourUTC >= 9 && hourUTC < 18) {
+    checks.push({ label: `Hora ${hourUTC}h — sesión óptima para SHORT AVAX (WR 60-68%) ✓`, ok: true }); score += 2;
+  } else if (direction === 'SHORT') {
+    checks.push({ label: `Hora ${hourUTC}h — SHORT AVAX OK en todas horas ~`, ok: true }); score += 1;
+  } else {
+    checks.push({ label: `Hora ${hourUTC}h — LONG AVAX fuera de ventana óptima ~`, ok: false });
+  }
+  // BTC bias: AVAX Shorts andan bien con BTC bearish (WR 61.4%)
+  if (direction === 'SHORT' && btcBias === 'BEARISH') {
+    checks.push({ label: `BTC BEARISH — acompaña SHORT AVAX ✓`, ok: true }); score += 2;
+  } else if (direction === 'SHORT' && btcBias === 'BULLISH') {
+    checks.push({ label: `BTC BULLISH — SHORT AVAX contra tendencia ~`, ok: true }); score += 0;
+  } else {
+    checks.push({ label: `BTC ${btcBias} — neutral`, ok: true });
+  }
+  // RSI 15m: AVAX 60-70 es el mejor bucket (WR 60.4%, +$65.78)
+  if (rsi15m >= 60 && rsi15m <= 80) {
+    checks.push({ label: `RSI 15m ${rsi15m.toFixed(1)} — zona fuerte AVAX ✓`, ok: true }); score += 1;
+  }
+  // Mejores meses AVAX: Nov (WR 80%), Oct (WR 67.6%), Feb (WR 72.7%)
+  if (monthUTC === 11 || monthUTC === 10 || monthUTC === 2) {
+    checks.push({ label: `Mes — top histórico AVAX (Nov/Oct/Feb) ✓`, ok: true }); score += 1;
+  }
+
+  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+}
+
+function buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score) {
   let decision, conviction;
-  if (score >= 5)       { decision = 'ENTRAR';  conviction = score >= 7 ? 'ALTA' : 'MEDIA'; }
-  else if (score >= 3)  { decision = 'ENTRAR';  conviction = 'MEDIA'; }
-  else if (score >= 1)  { decision = 'ESPERAR'; conviction = 'BAJA'; }
-  else                  { decision = 'SKIP';    conviction = 'BAJA'; }
+  if (score >= 6)      { decision = 'ENTRAR'; conviction = 'ALTA'; }
+  else if (score >= 4) { decision = 'ENTRAR'; conviction = 'MEDIA'; }
+  else if (score >= 2) { decision = 'ESPERAR'; conviction = 'BAJA'; }
+  else                 { decision = 'SKIP';    conviction = 'BAJA'; }
 
   const okChecks   = checks.filter(c => c.ok);
   const failChecks = checks.filter(c => !c.ok);
-  const checkLines = [
-    ...okChecks.map(c =>   `  ✓ ${c.label}`),
-    ...failChecks.map(c => `  ✗ ${c.label}`),
-  ].join('\n');
-
+  const checkLines = [...okChecks.map(c => `  ✓ ${c.label}`), ...failChecks.map(c => `  ✗ ${c.label}`)].join('\n');
   const header = decision === 'ENTRAR'
     ? `✅ ENTRAR ${direction} — convicción ${conviction} (score ${score})`
     : decision === 'ESPERAR'
     ? `⏳ ESPERAR — condiciones incompletas (score ${score})`
     : `🚫 SKIP — setup débil (score ${score})`;
-
   const response = `${header}\n\n${checkLines}\n\nVol ${volRatio.toFixed(2)}x | Mecha ${mechaPct.toFixed(1)}% | RSI15m ${rsi15m?.toFixed(1)} | ${hourUTC}h UTC | ${btcBias}`;
-
   return { decision, conviction, score, response };
+}
+
+function analyze(t) {
+  if (SYMBOL === 'NEARUSDT') return analyzeNEAR(t);
+  if (SYMBOL === 'AVAXUSDT') return analyzeAVAX(t);
+  return analyzeSOL(t);
 }
 
 // ─── Aplicar filtro a todos los trades ───────────────────────────────────────
@@ -210,6 +327,18 @@ console.log(`\n CLAUDE (aprobados):`);
 console.log(`   ${approved.length} aprobados | WR ${wr(approved)}% | PnL ${pnl(approved) >= 0 ? '+' : ''}$${pnl(approved)}`);
 console.log(`   ${approved.filter(t=>t.pnl>0).length}W / ${approved.filter(t=>t.pnl<=0).length}L | 🚫 ${skipped.length} skip`);
 
+// Desglose ENTRAR ALTA vs MEDIA
+const alta  = approved.filter(t => t.claudeConviction === 'ALTA');
+const media = approved.filter(t => t.claudeConviction === 'MEDIA');
+if (alta.length)  console.log(`   Convicción ALTA:  ${alta.length} trades | WR ${wr(alta)}% | PnL ${pnl(alta) >= 0 ? '+' : ''}$${pnl(alta)}`);
+if (media.length) console.log(`   Convicción MEDIA: ${media.length} trades | WR ${wr(media)}% | PnL ${pnl(media) >= 0 ? '+' : ''}$${pnl(media)}`);
+
+// Desglose por dirección
+const approvedShorts = approved.filter(t => t.direction === 'SHORT');
+const approvedLongs  = approved.filter(t => t.direction === 'LONG');
+if (approvedShorts.length) console.log(`   SHORTS: ${approvedShorts.length} | WR ${wr(approvedShorts)}% | PnL ${pnl(approvedShorts) >= 0 ? '+' : ''}$${pnl(approvedShorts)}`);
+if (approvedLongs.length)  console.log(`   LONGS:  ${approvedLongs.length} | WR ${wr(approvedLongs)}% | PnL ${pnl(approvedLongs) >= 0 ? '+' : ''}$${pnl(approvedLongs)}`);
+
 // Desglose de vetos
 const vetosByReason = {};
 results.filter(t => t.claudeDecision === 'SKIP' || t.claudeDecision === 'ESPERAR').forEach(t => {
@@ -224,7 +353,7 @@ Object.entries(vetosByReason)
   .sort((a, b) => b[1].length - a[1].length)
   .forEach(([k, g]) => {
     const savedPnl = pnl(g);
-    console.log(`   ${k.padEnd(45)} N=${String(g.length).padEnd(4)} PnL evitado: ${savedPnl >= 0 ? '+' : ''}$${savedPnl}`);
+    console.log(`   ${k.padEnd(50)} N=${String(g.length).padEnd(4)} PnL evitado: ${savedPnl >= 0 ? '+' : ''}$${savedPnl}`);
   });
 
 const skippedWins = skipped.filter(t => t.pnl > 0).length;

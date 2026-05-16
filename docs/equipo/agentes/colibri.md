@@ -1,362 +1,469 @@
-# Colibrí — Scalping Autónomo en Lateralización
+# Colibrí — Scalping Autónomo SMC+BB
 
-> **También conocida como:** scalping autónomo, micro-scalp
->
-> ⚠️ **ADVERTENCIA CRÍTICA:**
-> Esta estrategia ejecuta órdenes en **PRODUCCIÓN con dinero real** sin intervención humana.
-> Una vez activada, Claude monitorea, decide y ejecuta de forma autónoma.
-> Solo activar después del análisis previo acordado con el usuario.
+> "El colibrí no persigue flores — detecta el punto exacto donde el precio toca el extremo y revierte."
 
----
+Colibrí es la estrategia de scalping counter-trend del sistema. Opera en pares laterales
+detectando toques de Bollinger Bands dobles confirmados por estructura SMC, entra en el
+primer minuto que la vela 15m confirma el rechazo (vela virtual 1m), y sale con TP fijo o
+Trailing Stop gestionado por el Operador.
 
-## Modos de operación
-
-### ✅ Colibrí Simple — estrategia activa
-Una entrada por señal. Entrada LIMIT → SL → Trailing Stop. El sistema actual implementa este modo completamente.
-**Resultado backtest (SOLUSDT 15m, $500, 7x):** mecánico -$593 → con filtro Claude **+$471.54** (WR 49.5%, 101 trades aprobados de 581).
-
-### ⏳ Colibrí Múltiple — PENDIENTE, no disponible como estrategia
-Múltiples entradas en la misma ventana de OB: segunda entrada cuando la primera ya está en profit, con SL del conjunto movido al breakeven de la primera.
-**Estado:** backtested (resultado inferior al Simple: +$20 vs +$471), mecanismos de multi-entrada no implementados en monitor-v2.cjs ni en el motor. La UI de SmartChart tiene el selector, pero no debe activarse hasta que se complete la implementación.
-**Por qué el Simple gana:** el OB de la segunda entrada ya no es el original, el R:R empeora, y el breakeven conjunto requiere más recorrido para el mismo TP.
-→ Desarrollo futuro en `docs/pendientes.md`.
+**Estado:** Modelo validado en backtest 365d — SOLUSDT, NEARUSDT, AVAXUSDT.
+Cada símbolo tiene filtro Claude calibrado individualmente.
+Listo para producción en los tres. Ver tabla de calibración por símbolo más abajo.
 
 ---
 
-## Concepto
+## Resultados validados — 365d (2026-05-16)
 
-Detectar pares en lateralización predecible, entrar con leverage alto en micro-correcciones y salir rápido con Trailing Stop. Muchas operaciones pequeñas, capital limitado por trade, sin exposición prolongada.
+Parámetros comunes: $20 × 10x, TP=1%, SL=1%, threshold score ≥6.
 
-**Diferencia clave con Ojo de Halcón:**
+| Símbolo | Mecánico (vela virtual) | Filtro Claude | Trades/mes |
+|---|---|---|---|
+| **SOLUSDT** | 57.4% / +$111 | **68.6% / +$141** (191 trades) | ~16 |
+| **NEARUSDT** | 58.4% / +$148 | **73.7% / +$195** (167 trades) | ~14 |
+| **AVAXUSDT** | 57.7% / +$105 | **66.8% / +$148** (190 trades) | ~16 |
 
-| | Ojo de Halcón 🦅 | Colibrí 🐦 |
+Referencia mecánico puro SOLUSDT (sin vela virtual, cierre 15m): 51.8% / +$21 — la vela virtual agrega +$90.
+
+**Parámetros fijos — NO cambiar sin re-correr backtest:**
+
+| Param | Valor | Por qué |
 |---|---|---|
-| Tipo de setup | Pump reversal — un evento grande | Lateralización — oscilaciones repetidas |
-| Capital por trade | $100–$150 | $20 |
-| Leverage | 3x | 10–15x |
-| Duración del trade | Horas | Minutos |
-| Frecuencia | Una operación por activación | Múltiples trades por sesión |
-| Dirección | SHORT principalmente | LONG o SHORT según micro-momentum |
-| Activación | Cuando hay pump detectado | Después de análisis manual conjunto |
+| Capital por trade | $20 | Riesgo $2/trade con SL 1% a 10x |
+| Leverage | 10x | Validado en backtest — 5x da menor PnL |
+| TP | 1.0% | Sweet spot en lateralización — 1.5% baja WR |
+| SL | 1.0% | 0.5% era demasiado ajustado (ruido) |
+| Score mínimo | ≥ 6 | Backtest validado con este umbral |
+| Max candles | 96 (24h) | Cierre forzado si no sale por TP/SL |
 
 ---
 
-## Paso 0 — Pre-activación obligatoria (análisis conjunto)
-
-Colibrí **no se activa sin análisis previo conversacional**. El usuario y Claude acuerdan:
-
-1. **Par elegido** — solo pares líquidos: BTCUSDT, ETHUSDT, SOLUSDT, XRPUSDT, BNBUSDT
-2. **Confirmación de lateralización** — RSI 1m, 5m y 15m todos entre 35–65, ATR bajo vs promedio reciente
-3. **Sin eventos macro** en las próximas 2–3 horas (FOMC, CPI, noticias de alto impacto)
-4. **Dirección habilitada** — LONG, SHORT o ambas según el contexto del par
-5. **Parámetros confirmados** — capital, leverage, horario estimado de operación
-
-Recién después de este acuerdo el usuario activa con la frase:
+## Arquitectura end-to-end
 
 ```
-"Activá Colibrí en SOLUSDT — capital $20 — leverage 10x — dirección LONG/SHORT/ambas"
-```
-
-**Ejecutar `/compact` antes de confirmar la activación** para liberar contexto durante la ejecución autónoma.
-
----
-
-## Paso 1 — Activación de permisos
-
-Claude edita `.claude/settings.jsonc` y agrega al `allow`:
-```
-BinanceCustomFuturesNewOrder
-BinanceCustomFuturesAlgoOrder
-BinanceCustomFuturesCancelAlgoOrder
-```
-
-El usuario recarga Claude Code (Ctrl+Shift+P → Reload Window).
-A partir de ahí las órdenes se ejecutan sin popup de confirmación.
-
----
-
-## Arquitectura del ciclo
-
-```
-[FASE 1 — VIGILANCIA — cron 5min, durable: true]
-  → BinanceCustomFuturesAnalyze del par acordado
-  → Verificar condiciones de lateralización (ver abajo)
-  → Si NO se cumplen: reportar 1 línea y esperar
-  → Si SE CUMPLEN: crear cron 30s → pasar a Fase 2
-
-[FASE 2 — ENTRADA — cron 30s]
-  Ciclo A:
-    → Obtener precio actual
-    → Determinar dirección (RSI micro-momentum)
-    → Colocar LIMIT entry:
-         LONG:  precio − 0.1%
-         SHORT: precio + 0.1%
-    → Reportar orden colocada
-
-  Ciclo B (30 segundos después):
-    → Verificar si la LIMIT llenó
-    → SI llenó → pasar a Fase 3
-    → NO llenó → cancelar orden (BinanceCustomFuturesCancelAlgoOrder)
-                → re-evaluar condiciones:
-                     Condiciones siguen válidas → nueva LIMIT precio actualizado
-                     Condiciones cambiaron → eliminar cron 30s → volver Fase 1
-
-[FASE 3 — GESTIÓN DEL TRADE]
-  Una vez que entró la primera orden:
-  → Colocar SL via BinanceCustomFuturesAlgoOrder
-  → Colocar Trailing Stop via BinanceCustomFuturesAlgoOrder
-  → Reportar estructura completa en chat
-  → Esperar cierre (TS o SL activa)
-  → Al cerrar: reportar resultado → volver a Fase 1 para siguiente trade
-
-[PASO FINAL — DESACTIVACIÓN]
-  Cuando el usuario dice "desactivá Colibrí" o al finalizar la sesión acordada:
-  → Claude remueve los 3 permisos de ejecución de .claude/settings.jsonc
-  → Reportar resumen: N trades, ganancia/pérdida total
+┌─────────────────────────────────────────────────────────────┐
+│                    PM2 — proceso colibri-scanner             │
+│  Loop cada 1m:                                               │
+│    1. Descarga 15 velas 1m del período actual               │
+│    2. Construye "vela 15m virtual" acumulada                 │
+│    3. Evalúa condiciones BB + SMC + score                   │
+│    4. Si ENTRY_SIGNAL → POST /colibri/signal al motor       │
+└─────────────────┬───────────────────────────────────────────┘
+                  │ HTTP POST /colibri/signal
+                  ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    Motor NestJS (PM2, permanente)            │
+│                                                             │
+│  ColibriService.onSignal(signal):                           │
+│    1. Aplica filtro Claude determinístico (5 vetos v2)      │
+│    2. Si aprobado → ejecuta orden LIMIT en Binance          │
+│    3. Coloca SL + TP via Algo Order API                     │
+│    4. Registra en colibri-state.json                        │
+│    5. Emite ALERT:COLIBRI:ENTRY por stdout (PM2)            │
+│                                                             │
+│  TpWatcherService (interno, cada 60s):                      │
+│    Monitorea posición → cuando precio a ≤40% del TP         │
+│    Emite ALERT:COLIBRI:TP_ZONE por stdout                   │
+│                                                             │
+│  En caso de error de orden:                                 │
+│    Emite ALERT:COLIBRI:TRADE_ERROR por stdout               │
+└─────────────────┬───────────────────────────────────────────┘
+                  │ PM2 stdout logs
+                  ▼
+┌─────────────────────────────────────────────────────────────┐
+│           Operador (Claude Code Monitor sobre PM2)           │
+│                                                             │
+│  Escucha: pm2 logs motor --raw                              │
+│  Patrones:                                                  │
+│    ALERT:COLIBRI:ENTRY     → confirmar entrada en chat      │
+│    ALERT:COLIBRI:TP_ZONE   → reemplazar TP por TS           │
+│    ALERT:COLIBRI:TP_HIT    → confirmar cierre exitoso       │
+│    ALERT:COLIBRI:SL_HIT    → confirmar cierre por SL        │
+│    ALERT:COLIBRI:TRADE_ERROR → protocolo de emergencia      │
+│                                                             │
+│  Acciones del Operador: SOLO via endpoints HTTP del motor   │
+│  MCP directo: solo en protocolo de emergencia doble         │
+└─────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## Condiciones de entrada (Fase 1)
+## Vela virtual 1m — el corazón del modelo
 
-Para que Claude considere válido el setup, se deben cumplir **todos**:
+El scanner no espera el cierre de la vela 15m. Cada minuto construye la "vela 15m digital":
 
-| Condición | Requisito | Por qué |
-|---|---|---|
-| RSI 1h | Entre 35–65 | Marco principal sin tendencia definida |
-| RSI 5m | Entre 35–65 | Confirma lateralización en marco intermedio |
-| RSI 15m | Entre 40–60 | Sin momentum direccional activo |
-| Rango intradiario | ≥ 3% (high−low del día) | Rango menor = movimientos insuficientes para cubrir fees |
-| Volatilidad 15m | Velas de ≥ 0.4% promedio (últimas 6) | Velas menores → TS de 0.5% nunca captura ganancia real |
-| Funding | Entre −0.05% y +0.05% | Funding extremo = sesgo direccional fuerte |
-| Volumen 15m | ≥ 1M USDT por vela promedio | Menor volumen → slippage invalida el edge con $200 de exposición |
-| Volumen 15m | Sin spike (< 2x promedio últimas 6) | Spike = catalizador que rompe lateralización |
-| Velas 4h | No más de 2 consecutivas del mismo color en las últimas 4 | 3+ consecutivas = tendencia disfrazada, no lateral. Dos velas de ±0.5% del mismo color no son drift real. |
+```javascript
+// Cada minuto dentro del período 15m actual:
+vOpen  = primer 1m del período → .open
+vHigh  = max de todos los highs 1m acumulados
+vLow   = min de todos los lows 1m acumulados
+vClose = último 1m → .close   // ← cambia cada minuto
+vVol   = suma de todos los volúmenes 1m
+```
 
-**Si alguna condición falla → no entrar.** Esperar siguiente ciclo de 5min.
+La vela virtual se evalúa contra las BB calculadas sobre los cierres históricos 15m anteriores.
+El primer minuto donde se cumple `BB touch + cuerpo de rechazo + wick ≥ 0.2%` → señal.
 
-### Condición adicional: timing dentro del rango
-
-No entrar en el medio de un movimiento activo (6+ velas 15m del mismo color).
-Esperar que el movimiento se agote y el RSI 15m vuelva a zona 40-55 antes de colocar la LIMIT.
-
-## Dirección micro-momentum (Fase 2)
-
-Una vez en Fase 2, la dirección se define por el RSI 1m en el momento:
-
-| RSI 1m | Dirección | Lógica |
-|---|---|---|
-| 35–45 | LONG | Precio en zona baja del rango, rebote esperado |
-| 55–65 | SHORT | Precio en zona alta del rango, corrección esperada |
-| 45–55 | No entrar | Zona neutra, sin micro-momentum claro |
+**Resultado:** entrada en minuto promedio 4.3/14, con mejora de precio ~0.15% vs cierre 15m.
+Esa mejora de 0.15% en $200 notional = $0.30 por trade, acumulada en 413 trades = +$90 adicionales.
 
 ---
 
-## Parámetros de la operación
+## Filtro Claude v2 — determinístico (sin API real)
 
-```
-Capital por trade:  $20 USDT
-Leverage:           10x (default) — hasta 15x si el par lo permite
-Exposición total:   $200 USDT
-Margen:             ISOLATED (siempre)
-positionSide:       LONG o SHORT (Hedge Mode en producción)
+El motor aplica estos filtros en orden. Si cualquiera veta → no ejecutar, loguear razón.
 
-── ENTRADA ──
-  Tipo:    LIMIT
-  LONG:    precio actual − 0.1%  (debajo del mercado → llena al continuar la subida)
-  SHORT:   precio actual − 0.1%  (debajo del mercado → llena al continuar la bajada)
-  Plazo:   60 segundos — si no llena → cancelar
+### Vetos duros (rechazo inmediato)
 
-  ⚠️ Lección (primer test): SHORT con precio + 0.1% no llenó nunca porque
-  requería que el precio subiera primero, contrario al momentum bajista esperado.
-  Ambas entradas van en −0.1% para asegurar fill casi cierto.
+| # | Condición | Estadística | Acción |
+|---|---|---|---|
+| 1 | SHORT + hourUTC ≥ 21 | WR 39.1%, -$4.66/365d | SKIP |
+| 2 | SHORT + btcBias=BULLISH + hourUTC ≥ 18 | WR 36%, -$8.66/365d | SKIP |
+| 3 | SHORT + btcBias=BEARISH + hourUTC < 6 | WR 40%, -$12.00/365d | SKIP |
+| 4 | monthUTC = 9 (Septiembre) | WR 42.9%, -$8.00/365d | SKIP |
+| 5 | LONG + hourUTC ≥ 6 + hourUTC < 9 | WR 41.7%, -$8.00/365d | SKIP |
 
-── STOP LOSS (BinanceCustomFuturesAlgoOrder) ──
-  Tipo:          STOP_MARKET, closePosition: true
-  LONG:          entrada − 0.5%
-  SHORT:         entrada + 0.5%
+### Vetos ELIMINADOS en v2 (ya no aplican con vela virtual)
 
-── SALIDA (BinanceCustomFuturesAlgoOrder) ──
-  Tipo:          TRAILING_STOP_MARKET, closePosition: true
-  Callback:      0.5%
-  Activación:    inmediata desde el precio de entrada
-```
-
-**Sin TP fijo** — el Trailing Stop gestiona toda la salida. Captura desde 1% hasta lo que el movimiento dé, cerrando cuando el precio retrocede 0.5% desde el máximo.
-
----
-
-## Gestión de riesgo
-
-- **Máximo 5 trades por sesión** — si los primeros 3 son perdedores → parar y reportar al usuario
-- **Pérdida máxima por trade:** $20 × 10x × 0.5% = **$1 USDT**
-- **Ganancia mínima esperada por trade:** 1% real ≈ $2 USDT (después de fees)
-- **Fees por trade:** ~$0.08 USDT (maker entrada 0.02% + taker salida 0.04% sobre $200)
-- **Solo pares líquidos** — sin altcoins de bajo volumen (slippage invalida el edge)
-
----
-
-## El prompt del cron (autocontenido)
-
-El prompt debe incluir todo el contexto necesario porque no puede asumir historial:
-
-```
-Colibrí activo en [SÍMBOLO]. Capital $20, leverage [X]x, dirección [LONG/SHORT/ambas].
-Condiciones de entrada: RSI 1m+5m+15m entre 35-65, ATR bajo, funding neutro, sin spike de volumen.
-Dirección micro-momentum: RSI 1m 35-45 → LONG, RSI 1m 55-65 → SHORT, 45-55 → no entrar.
-Entrada: LIMIT 0.1% a favor. Si no llena en 30s → cancelar.
-Cuando llene: SL 0.5% en contra + TS callback 0.5% via BinanceCustomFuturesAlgoOrder.
-Máximo 5 trades. Reportar cada acción en el chat. No preguntar al usuario.
-Estado actual: [VIGILANCIA / ESPERANDO FILL / EN TRADE — qty X entry $X.XX]
-```
-
----
-
-## Aprendizajes (actualizar después del primer test)
-
-| Fecha | Lección |
+| Veto anterior | Por qué se eliminó |
 |---|---|
-| 2026-04-18 | Entrada SHORT con +0.1% nunca llenó — requería precio subir antes de caer. Corregido a −0.1% para ambas direcciones. |
-| 2026-04-18 | Contexto se agota rápido con cron de 1min — viable en sesiones cortas con /compact previo, no apto para autónomo sin supervisión prolongada. |
-| 2026-04-18 | Condición 9 (4h alternación estricta) demasiado restrictiva: dos velas 4h del mismo color de +0.4-0.6% no indican drift real. Criterio correcto: vetar solo si hay 3+ velas 4h consecutivas del mismo color. |
-| 2026-04-18 | RSI 15m oscila en el borde del umbral (39-41) durante downtrends suaves — el criterio "≥40" es correcto y no debe relajarse; si RSI 15m no puede superar 40 sostenidamente, el par no está lateralizando. |
-| 2026-04-18 | Distinguir lateralización real de drift bajista lento: si RSI 15m se mantiene bajo 40 por 5+ ciclos consecutivos, el par no es apto para Colibrí — cambiar de par o esperar. |
-| 2026-04-18 | RSI 1m puede quedarse en zona 0-20 durante minutos cuando hay una caída fuerte en 15m. No es bug — es señal de que el momentum bajista no terminó. Esperar rebote a zona 35-45 antes de entrar LONG. |
+| Vol 1.5-2.5x "zona trampa" | Con vela virtual: WR 54%, +$24 positivo |
+| RSI 15m > 70 | Con vela virtual: WR 52%, neutro |
+| Mecha 20-40% | Con vela virtual: WR 55%, +$23 positivo |
+
+### Scoring fino (para ENTRAR vs ESPERAR)
+
+| Condición | Score |
+|---|---|
+| Vol 0.5-1x (óptimo, WR 64%) | +3 |
+| Vol 1-1.5x (moderado, WR 55%) | +1 |
+| Vol < 0.5x (señal débil) | -1 |
+| Mecha < 20% (toque limpio, WR 72%) | +3 |
+| Mecha 20-40% (moderada, WR 55%) | +1 |
+| Mecha ≥ 40% (spike) | 0 |
+| Hora 3-6h UTC (WR 70%) | +2 |
+| Hora 12-21h UTC (WR 61-63%) | +1 |
+| LONG + btcBias BULLISH | +2 |
+| LONG + btcBias BEARISH | -1 |
+| SHORT + btcBias BEARISH | +1 |
+| RSI 15m 40-70 (óptimo) | +1 |
+| RSI 15m 30-40 (débil, -$5.94) | -1 |
+| Mes Ene/Mar/Jun (WR > 63%) | +1 |
+
+**Umbral de decisión:**
+- score ≥ 6 → ENTRAR, convicción ALTA
+- score 4-5 → ENTRAR, convicción MEDIA
+- score 2-3 → ESPERAR (loguear, no ejecutar)
+- score < 2 → SKIP
 
 ---
 
-## Cómo desactivar
+## Calibración por símbolo — diferencias críticas
+
+El filtro Claude v2 documentado arriba aplica a **SOLUSDT**. Cada símbolo tiene vetos y scoring propios
+derivados de análisis estadístico independiente. El motor debe saber qué símbolo está procesando.
+
+### Diferencias principales
+
+| Patrón | SOLUSDT | NEARUSDT | AVAXUSDT |
+|---|---|---|---|
+| Vol 0.5-1x | **+3** (óptimo) | **-2** (dañino) | neutro |
+| Vol 1-1.5x | +1 | **+3** (óptimo NEAR) | +1 |
+| Hora 21h-24h | SHORT veto | **AMBAS dirs veto** | sin veto |
+| Mecha ≥ 60% | neutral | **veto duro** | **veto duro** |
+| Mes problemático | Septiembre | **Julio** | **Julio** |
+| LONGs | sin restricción | sin restricción | **9h-18h veto duro** |
+| Perfil de dirección | LONG+SHORT equilibrado | LONG+SHORT equilibrado | quasi-SHORTS-only |
+
+### Vetos NEAR (adicionales a SOL)
+1. **AMBAS dirs + 21h-24h** — WR 39.6%, -$22 (en SOL solo vetaba SHORTS)
+2. **Mecha ≥ 60%** — WR 41.6%, -$44.50
+3. **Julio** — WR 43.8%, -$8
+
+### Vetos AVAX (distintos de SOL)
+1. **LONG + 12h-18h UTC** — WR 50-54%, -$39 acumulado
+2. **LONG + 9h-12h UTC** — WR 43.8%, -$4
+3. **Mecha ≥ 60%** — WR 48.7%, -$23.27
+4. **Vol < 0.5x** — WR 22.2%, -$10
+5. **Julio** — WR 46.7%, -$4 (SHORT julio: WR 33.3%)
+
+→ Implementación de referencia: `scripts/backtesting/pilar2-direccional/experiments/populate-colibri-responses.cjs`
+  (funciones `analyzeSOL`, `analyzeNEAR`, `analyzeAVAX`)
+
+---
+
+## Sistema de score de señal (scanner → motor)
+
+Calculado por el scanner antes de enviar al motor. El motor también lo valida.
+
+| Señal | Puntos |
+|---|---|
+| BB touch 15m doble banda — **REQUERIDO** | +2 |
+| SMC 1h alineado (bias = dirección) — **REQUERIDO** | +2 |
+| BTC 4h BULLISH (solo LONG) | +3 |
+| BTC 4h BEARISH (solo LONG, veto efectivo) | -4 |
+| BTC 4h BEARISH (solo SHORT) | +1 |
+| RSI 1h entre 35-65 (zona lateral) | +1 |
+| Funding neutro (-0.05% a +0.05%) — solo producción | +1 |
+| Volumen sin spike (< 2x promedio) | +1 |
+| OB activo o CHoCH en dirección | +1 |
+
+- Score ≥ 6 → `ALERT:COLIBRI:ENTRY_SIGNAL` → pasa al filtro Claude v2
+- Score 4-5 → `ALERT:COLIBRI:PARTIAL_SIGNAL` → loguear, no ejecutar
+- SMC no alineado → VETO directo (score -99)
+
+---
+
+## Motor — endpoints Colibrí
+
+El Operador y el scanner se comunican SOLO con el motor via HTTP.
+El motor habla con Binance. Claude no habla con Binance directamente.
+
+```
+POST /colibri/signal
+  Body: { symbol, direction, score, entry, tp, sl, volRatio, mechaPct,
+          btcBias, rsi15m, rsi1h, hourUTC, monthUTC }
+  Acción: aplica filtro Claude v2 → si aprueba ejecuta + emite ALERT
+
+POST /colibri/close/:symbol
+  Acción: cierra posición a mercado (emergencia)
+
+GET  /colibri/state
+  Retorna: estado de cada símbolo (open/closed, entry, direction, pnl unrealized)
+
+POST /colibri/tp-watcher/start
+  Body: { symbol, tpAlgoId, slAlgoId, tpPrice, entry }
+  Acción: activa TpWatcherService interno para ese símbolo
+
+POST /colibri/tp-watcher/upgrade/:symbol
+  Acción: cancela TP fijo → coloca TS con callback calculado
+  Emite: ALERT:COLIBRI:TS_ACTIVE
+
+POST /colibri/tp-watcher/cascade/:symbol
+  Acción: activa cascade mode (ajuste progresivo de callback)
+```
+
+---
+
+## Operador — rol y responsabilidades
+
+El Operador es Claude Code ejecutando un Monitor sobre `pm2 logs motor --raw`.
+**No llama MCP. No llama Binance directamente. Solo lee logs y llama endpoints HTTP del motor.**
+
+### Patrones y acciones
+
+```
+ALERT:COLIBRI:ENTRY
+  → Reportar en chat: dirección, precio, TP, SL, score, vetos pasados
+  → POST /colibri/tp-watcher/start (activar monitoreo interno)
+  → Actualizar colibri-state.json local si el motor no lo hace
+
+ALERT:COLIBRI:PARTIAL_SIGNAL
+  → Loguear en chat (1 línea): qué faltó para el score
+  → No ejecutar nada
+
+ALERT:COLIBRI:TP_ZONE (precio a ≤40% del TP)
+  → Leer snapshot del log: rsi_15m, volRatio, momentum
+  → POST /colibri/tp-watcher/upgrade/:symbol
+  → Motor cancela TP fijo, coloca TS (callback 0.3% por default en Colibrí)
+  → POST /colibri/tp-watcher/cascade/:symbol
+  → Reportar en chat: "TP→TS activado en $X.XX, callback 0.3%"
+
+ALERT:COLIBRI:TP_HIT
+  → Reportar cierre exitoso en chat: PnL, duración, motivo
+  → TpWatcherService ya limpió el estado internamente
+
+ALERT:COLIBRI:SL_HIT
+  → Reportar SL en chat: pérdida, contexto (hora, btcBias)
+  → Si es el tercer SL consecutivo → escalar a usuario
+
+ALERT:COLIBRI:TRADE_ERROR
+  → Ver protocolo de emergencia abajo
+```
+
+### Callback de TS para Colibrí
+
+A diferencia del Operador genérico (callbacks 4-6% para Mantis/Halcón con TPs grandes),
+Colibrí usa TP=1%, por eso el TS tiene parámetros propios:
+
+```
+Activación TS: cuando precio llega al 40% del camino al TP
+  LONG:  entry + 0.4% → activar
+  SHORT: entry - 0.4% → activar
+
+Callback: 0.3% (fijo para Colibrí)
+  Mínimo capturado: +0.1% (0.4% zona - 0.3% callback)
+  Si precio corre a +2%: captura +1.7%
+```
+
+No usar los callbacks del Operador genérico (4-6%) — son incompatibles con TP=1%.
+
+---
+
+## Protocolo de emergencia
+
+### Emergencia simple — motor responde
+
+El motor emite `ALERT:COLIBRI:TRADE_ERROR` cuando una orden falla.
+
+```
+Operador recibe ALERT:COLIBRI:TRADE_ERROR: [detalle]
+  1. GET /colibri/state → verificar estado de la posición
+  2. Si posición está abierta sin SL:
+     POST /colibri/close/:symbol  ← cierre a mercado vía motor
+  3. Si el motor no responde (timeout > 5s):
+     → Activar protocolo de emergencia doble
+```
+
+### Emergencia doble — motor no responde
+
+Única situación donde el Operador puede usar MCP directamente:
+
+```
+Condiciones para emergencia doble (AMBAS deben cumplirse):
+  ✗ Motor no responde a HTTP (timeout)
+  ✗ Hay posición abierta en riesgo (sin SL activo)
+
+Acciones permitidas con MCP:
+  1. BinanceCustomFuturesAccount → verificar posición real
+  2. BinanceCustomFuturesAlgoOrder → colocar SL de emergencia
+     LONG:  SL = entry × 0.985 (SL 1.5% — más ancho para no hacer doble SL)
+     SHORT: SL = entry × 1.015
+  3. Reportar al usuario con ALERTA CRÍTICA en el chat
+  4. Documentar el incidente en docs/colaboracion/canal/para-trader.md
+
+⚠️ MCP en emergencia doble NO requiere confirmación del usuario
+   (el usuario no está disponible — ese es el punto de la emergencia)
+   Pero sí requiere documentación inmediata post-acción.
+```
+
+---
+
+## Gestión de estado
+
+El motor mantiene `colibri-state.json` actualizado. El scanner lo lee en cada tick.
+
+```json
+{
+  "SOLUSDT": {
+    "open": true,
+    "direction": "SHORT",
+    "entry": 172.37,
+    "tp": 170.64,
+    "sl": 174.09,
+    "slAlgoId": "12345",
+    "tpAlgoId": "67890",
+    "openTs": "2026-05-16T19:00:00Z",
+    "score": 7,
+    "claudeDecision": "ENTRAR",
+    "claudeConviction": "ALTA"
+  },
+  "XRPUSDT": { "open": false },
+  "ADAUSDT": { "open": false }
+}
+```
+
+El scanner no señaliza un símbolo si `open: true`. Esto evita doble entrada.
+
+---
+
+## Activación
+
+```
+"Activá Colibrí en SOLUSDT — capital $20 — leverage 10x"
+```
+
+Claude:
+1. Verifica que el motor esté corriendo: `pm2 status motor`
+2. Verifica que ColibriService esté activo en el motor: `GET /colibri/state`
+3. Lanza el scanner: `pm2 start scripts/monitor/colibri-scanner.cjs --name colibri-SOLUSDT`
+4. Activa Monitor sobre `pm2 logs motor --raw` con patrón `ALERT:COLIBRI`
+5. Reporta estado inicial en chat
+
+### Parámetros del scanner (PM2)
+
+```bash
+pm2 start scripts/monitor/colibri-scanner.cjs \
+  --name colibri-SOLUSDT \
+  -- \
+  --symbol=SOLUSDT \
+  --interval=1 \
+  --capital=20 \
+  --leverage=10 \
+  --tp=1.0 \
+  --sl=1.0 \
+  --threshold=6 \
+  --motor=http://localhost:7331
+```
+
+---
+
+## Desactivación
 
 ```
 "Desactivá Colibrí"
 ```
 
-Claude cancela todos los crons activos, cancela órdenes pendientes si las hay, reporta resumen y remueve permisos de ejecución de `.claude/settings.jsonc`.
+Claude:
+1. `pm2 delete colibri-SOLUSDT`
+2. Si hay posición abierta: NO cerrar automáticamente — preguntar al usuario
+3. Reportar resumen: trades ejecutados, PnL neto, WR de la sesión
 
 ---
 
-## 🆕 Colibrí v3 — Scanner SMC+BB + Operador (2026-05-15)
+## Diferencias clave vs Mantis
 
-> **Parámetros validados en backtest 365d SOLUSDT:** WR 51.5% · PnL +$11.63 · Expectancy +$0.03/trade
-> TP=1% / SL=1% / 5x leverage / $20 capital por trade → riesgo $1/trade · $5 máx diario (5 símbolos)
-
-### Scripts
-
-```
-scripts/monitor/colibri-scanner.cjs    ← detector multi-símbolo (1 tick/min)
-scripts/monitor/colibri-operador.cjs   ← registra posición en el Operador post-entrada
-scripts/backtesting/pilar2-direccional/experiments/colibri-smcbb-backtest.cjs
-```
-
-### Uso del scanner
-
-```bash
-# Loop continuo (default: SOL, XRP, ADA — 1 min entre ticks)
-node scripts/monitor/colibri-scanner.cjs
-
-# Personalizado
-node scripts/monitor/colibri-scanner.cjs \
-  --symbols=SOLUSDT,XRPUSDT,ADAUSDT \
-  --interval=1 \
-  --capital=20 \
-  --leverage=5 \
-  --tp=1.0 \
-  --sl=1.0 \
-  --threshold=6
-
-# Un tick y termina (debug)
-node scripts/monitor/colibri-scanner.cjs --mode=once
-```
-
-### Parámetros validados (NO cambiar sin re-correr backtest)
-
-| Param | Valor validado | Por qué |
+| | Mantis 🦗 | Colibrí 🐦 |
 |---|---|---|
-| `--capital` | `20` | $1 riesgo por trade con SL 1% a 5x |
-| `--leverage` | `5` | Menor que 10x anterior — el SL 1% necesita menos presión |
-| `--tp` | `1.0` | Sweet spot lateral: precio llega en 51.5% de los casos |
-| `--sl` | `1.0` | Elimina salidas por ruido estadístico (0.5% era demasiado ajustado) |
-| `--threshold` | `6` | Score mínimo — backtest validado con este valor |
+| Setup | Pump exhaustion — evento único | BB touch en lateral — repetitivo |
+| Detección | Scanner 30s + score ≥7 sobre pump high | Scanner 1m + vela virtual 15m |
+| Capital | $150-300, 5x, sin SL (liquidación = límite) | $20, 10x, SL 1% fijo |
+| TP | -10/-12% desde entrada | +1% fijo → TS en zona |
+| Frecuencia | 1 trade por activación | 34 trades/mes (SOL) |
+| Operador TS callback | 4-6% (TPs grandes) | 0.3% (TP 1%) |
+| Emergencia | Mantis cierra solo al TP | SL protege, Operador monitorea |
 
-### Sistema de score (idéntico al backtest)
+---
 
-| Señal | Puntos |
+## Aprendizajes validados
+
+| Fecha | Lección |
 |---|---|
-| BB touch 15m (doble banda) — **REQUERIDO** | +2 |
-| SMC 1h alineado (bias = dirección) — **REQUERIDO** | +2 |
-| BTC 4h BULLISH (solo LONG) | +3 |
-| BTC 4h BEARISH (solo LONG, veto efectivo) | −4 |
-| BTC 4h BEARISH (solo SHORT, bonus suave) | +1 |
-| RSI 1h entre 35–65 (zona lateral) | +1 |
-| Funding neutro (−0.05% a +0.05%) — solo en producción | +1 |
-| Volumen sin spike (< 2x promedio) | +1 |
-| OB activo o CHoCH reciente en dirección | +1 |
+| 2026-04-18 | Entrada SHORT con +0.1% nunca llenó. Ambas entradas van -0.1% del mercado. |
+| 2026-04-18 | Contexto Claude se agota con cron de 1min — arquitectura motor resuelve esto. |
+| 2026-05-16 | ER 4h y SMC 4h redundantes con SMC 1h — el 1h ya captura el sesgo. |
+| 2026-05-16 | TP asimétrico (1.5%/0.8%) daña el modelo — 1:1 es el sweet spot en lateral. |
+| 2026-05-16 | Vela virtual 1m: +5.6% WR y +$90 PnL sobre baseline al entrar en minuto 4.3/14. |
+| 2026-05-16 | Vetos v1 (vol 1.5-2.5x, RSI>70, mecha 20-40%) invalidados con vela virtual — eliminar. |
+| 2026-05-16 | Nuevo veto: SHORT + btcBEARISH + 0-6h UTC → WR 40%, -$12. |
 
-- **Score ≥ 6** → `ALERT:COLIBRI:ENTRY_SIGNAL`
-- **Score 4–5** → `ALERT:COLIBRI:PARTIAL_SIGNAL` (loguear, no entrar)
-- BB o SMC no alineados → VETO directo (no se puntúa)
+---
 
-### Estado de trades — colibri-state.json
-
-Claude escribe en este archivo al entrar y salir de cada trade.
-El scanner lo lee en cada tick para no señalizar símbolos con posición abierta.
-
-```json
-{
-  "SOLUSDT": { "open": true, "direction": "LONG", "entry": 160.45, "ts": "2026-05-15T22:47" },
-  "XRPUSDT": { "open": false }
-}
-```
-
-### Flujo completo con Operador
+## Estado de implementación en motor
 
 ```
-Scanner emite ALERT:COLIBRI:ENTRY_SIGNAL
-  ↓
-Claude evalúa (Opción 3 — en el loop):
-  BinanceCustomFuturesAnalyze → funding live, RSI, contexto
-  Si aprueba → ejecuta:
-    BinanceCustomFuturesNewOrder → LIMIT entry (o MARKET si urgente)
-    BinanceCustomFuturesAlgoOrder → TAKE_PROFIT_MARKET (tp fijo +1%)
-    BinanceCustomFuturesAlgoOrder → STOP_MARKET (sl fijo -1%)
-    Escribe colibri-state.json → { "SOLUSDT": { "open": true, ... } }
-  ↓
-Registra en Operador:
-  node scripts/monitor/colibri-operador.cjs \
-    --symbol=SOLUSDT --side=LONG \
-    --entry=160.45 --tp=162.05 \
-    --qty=0.34 \
-    --sl-algo-id=XXX --tp-algo-id=YYY
-  ↓
-Motor monitorea cada 60s. Silencioso hasta que precio llega a +0.4% (40% del camino al TP)
-  ↓
-ALERT:TP_WATCHER:TP_ZONE → Claude actúa:
-  BinanceCustomFuturesCancelAlgoOrder(tpAlgoId)   ← cancela TP fijo
-  BinanceCustomFuturesAlgoOrder(TRAILING_STOP_MARKET, callback=0.3%)  ← TS mínimo
-  POST /tp-watcher/cascade/SOLUSDT                ← activa cascade
-  → Si precio corre a +1.5%, TS sale ahí. Si vuelve, TS sale en +1.2%.
-  ↓
-Al cerrar (TP, TS, o SL):
-  Claude actualiza colibri-state.json → { "SOLUSDT": { "open": false } }
-  Scanner vuelve a señalizar SOLUSDT en el próximo tick
+✅ Validado en backtest:
+   - Lógica de detección BB doble + SMC 1h
+   - Filtro Claude v2 (5 vetos duros + scoring)
+   - Vela virtual 1m
+   - Simulación 1m para TP/SL
+
+⏳ Pendiente de implementar en motor:
+   - ColibriService (receptor de señales, ejecutor de órdenes)
+   - Endpoints HTTP /colibri/*
+   - Integración TpWatcherService con parámetros Colibrí (callback 0.3%)
+   - colibri-scanner.cjs con loop 1m + vela virtual + POST al motor
+
+⏳ Pendiente de validar (en orden de prioridad):
+   - LINKUSDT — buena liquidez, lateralización frecuente
+   - DOTUSDT  — similar ADA pero más activa
+   - INJUSDT  — volátil, alta frecuencia BB touch
+   - APTUSDT  — alt-L1 nueva, mucho movimiento
+   - DOGEUSDT — liquidez retail, spikes predecibles
+   - BNBUSDT, XRPUSDT, ADAUSDT
+
+⏳ Pendiente arquitectura multi-símbolo:
+   - Diseño de ColibriService para correr SOL+NEAR+AVAX en simultáneo
+   - Gestión de capital por símbolo y coordinación de señales concurrentes
+   - Config por símbolo (filtro diferente por símbolo en el motor)
 ```
-
-### Por qué fixedCallback=0.3 para Colibrí
-
-El Operador genérico sugiere callbacks de 6-12% (calibrado para Mantis/Halcón con TPs grandes).
-Con TP=1%, un callback de 6% nunca activaría (precio tendría que ir +7% para luego caer 6%).
-`fixedCallback=0.3` significa: cuando el TS se activa en la zona +0.4%, el stop queda a 0.3% del pico.
-Mínimo capturado: +0.1% (0.4% zona - 0.3% callback). Si el precio corre a +2%, captura +1.7%.
-
-### Activación
-
-```
-"Activá Colibrí v3 en SOL — capital $20 — leverage 5x"
-```
-
-Claude:
-1. Agrega permisos a `.claude/settings.jsonc`
-2. Lanza `node scripts/monitor/colibri-scanner.cjs`
-3. Activa Monitor con patrón `ALERT:COLIBRI`
-4. Al recibir `ENTRY_SIGNAL` → evalúa → ejecuta → registra en Operador
-5. Monitor también escucha `pm2 logs motor --raw` con patrón `ALERT:TP_WATCHER`

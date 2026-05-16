@@ -2,7 +2,9 @@
 const fs   = require('fs');
 const path = require('path');
 
-const tradesPath = path.resolve(__dirname, '../../../../../..', 'binance bot', 'binance-front', 'public', 'pilar2', 'colibri-smcbb-SOLUSDT-trades.json');
+const args   = Object.fromEntries(process.argv.slice(2).map(a => { const [k,...v] = a.replace('--','').split('='); return [k, v.join('=')]; }));
+const SYMBOL = args.symbol || 'SOLUSDT';
+const tradesPath = path.resolve(__dirname, '../../../../../..', 'binance bot', 'binance-front', 'public', 'pilar2', `colibri-smcbb-${SYMBOL}-trades.json`);
 const raw    = JSON.parse(fs.readFileSync(tradesPath, 'utf8'));
 const trades = Array.isArray(raw) ? raw : raw.trades;
 
