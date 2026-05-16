@@ -1,0 +1,786 @@
+'use strict';
+/**
+ * colibri-smcbb-backtest.cjs — Backtest Colibrí v3 (SMC+BB multi-símbolo)
+ *
+ * Replica exactamente la lógica de colibri-scanner.cjs:
+ *   BB 15m touch → score (SMC 1h bias + BTC 4h bias + RSI 1h + vol + confluence)
+ *   TP y SL fijos — sin Trailing Stop (misma arquitectura que producción)
+ *   Score ≥ threshold (default 6) → trade ejecutado
+ *
+ * Nota: funding rate no disponible en histórico — se omite del score.
+ *   En producción suma +1 cuando funding es neutro. Ajustar threshold en
+ *   producción si hay muchos trades con funding extremo (raro en lateralización).
+ *
+ * Uso:
+ *   node colibri-smcbb-backtest.cjs --symbol=SOLUSDT --days=365 --export
+ *   node colibri-smcbb-backtest.cjs --symbol=XRPUSDT --days=180 --direction=BOTH --export
+ *   node colibri-smcbb-backtest.cjs --symbol=ADAUSDT --days=365 --tp=1 --sl=0.5 --export
+ *
+ * Exporta a binance-front/public/pilar2/:
+ *   colibri-smcbb-${SYMBOL}-trades.json
+ *   colibri-smcbb-${SYMBOL}-15m-candles.csv
+ */
+
+const https  = require('https');
+const path   = require('path');
+const fs     = require('fs');
+require('dotenv').config({ path: path.resolve(__dirname, '../../../../build/.env') });
+
+// ─── Parámetros CLI ──────────────────────────────────────────────────────────
+const args = Object.fromEntries(
+  process.argv.slice(2).map(a => { const [k,...v] = a.replace('--','').split('='); return [k, v.join('=')]; })
+);
+
+const SYMBOL    = args.symbol    || 'SOLUSDT';
+const DAYS      = parseInt(args.days      || 365);
+const CAPITAL   = parseFloat(args.capital || 20);
+const LEVERAGE  = parseInt(args.leverage  || 10);
+const DIRECTION = (args.direction || 'BOTH').toUpperCase();
+const EXPORT    = 'export' in args;
+const END_TS    = args.to ? new Date(args.to).getTime() : Date.now();
+
+// Parámetros de señal BB (idénticos al scanner)
+const BB_FAST_PER = 4;  const BB_FAST_STD = 4;
+const BB_SLOW_PER = 20; const BB_SLOW_STD = 2;
+const WICK_MIN_PCT = 0.002; // 0.2% del rango
+
+// Salida de trades
+const TP_PCT       = parseFloat(args.tp  || 0);    // 0 = sin TP fijo (modo TS)
+const SL_PCT       = parseFloat(args.sl  || 1.0);
+const TS_ACTIVATE  = parseFloat(args['ts-activate'] || 1.0);  // % ganancia para activar TS
+const TS_CALLBACK  = parseFloat(args['ts-callback']  || 0.8); // % callback desde el pico
+const MAX_CANDLES  = parseInt(args['max-candles'] || 96); // 24h en 15m como fallback
+
+// Score
+const THRESHOLD         = parseInt(args.threshold || 6);
+const THRESHOLD_PARTIAL = THRESHOLD - 2;
+
+// SMC
+const SMC_PIVOT_SIZE = 5;
+const OB_TOLERANCE   = 0.01;
+
+// ─── API ──────────────────────────────────────────────────────────────────────
+function fetchJSON(urlPath) {
+  return new Promise((resolve, reject) => {
+    https.get(
+      { hostname: 'fapi.binance.com', path: urlPath, headers: { 'X-MBX-APIKEY': process.env.BINANCE_API_KEY || '' } },
+      res => { let d = ''; res.on('data', c => d += c); res.on('end', () => { try { resolve(JSON.parse(d)); } catch(e) { reject(e); } }); }
+    ).on('error', reject);
+  });
+}
+
+async function fetchAllKlines(symbol, interval, days) {
+  const msPerCandle = { '1m': 60000, '15m': 900000, '1h': 3600000, '4h': 14400000 }[interval] || 3600000;
+  const total  = Math.ceil(days * 86400000 / msPerCandle);
+  const batches = Math.ceil(total / 1000);
+  let all = [], endTime = END_TS;
+  process.stdout.write(`  Descargando ${symbol} ${interval}: ${total} velas en ${batches} lotes...\n`);
+  for (let b = 0; b < batches; b++) {
+    let url = `/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=1000`;
+    if (endTime) url += `&endTime=${endTime}`;
+    const batch = await fetchJSON(url);
+    if (!batch.length) break;
+    all = [...batch, ...all];
+    endTime = batch[0][0] - 1;
+    await new Promise(r => setTimeout(r, 150));
+  }
+  process.stdout.write(`  ${symbol} ${interval}: ${all.length} velas OK\n`);
+  return all;
+}
+
+// ─── Indicadores ──────────────────────────────────────────────────────────────
+function calcBB(values, period, stdMult) {
+  if (values.length < period) return null;
+  const slice = values.slice(-period);
+  const mean  = slice.reduce((a, b) => a + b, 0) / period;
+  const std   = Math.sqrt(slice.reduce((a, b) => a + (b - mean) ** 2, 0) / period);
+  return { upper: mean + stdMult * std, lower: mean - stdMult * std, mean };
+}
+
+// Kaufman Efficiency Ratio — mide si el mercado está en tendencia o lateral
+// ER → 1: tendencia limpia | ER → 0: ruido/lateral
+// Retorna { er, direction: 'UP'|'DOWN'|'FLAT' }
+function calcER(closes, period = 20) {
+  if (closes.length < period + 1) return { er: 0, direction: 'FLAT' };
+  const slice     = closes.slice(-period - 1);
+  const netMove   = Math.abs(slice[slice.length - 1] - slice[0]);
+  const totalPath = slice.reduce((sum, c, i) => i === 0 ? sum : sum + Math.abs(c - slice[i-1]), 0);
+  const er        = totalPath > 0 ? netMove / totalPath : 0;
+  const direction = slice[slice.length - 1] > slice[0] ? 'UP' : 'DOWN';
+  return { er, direction };
+}
+
+function calcRSI(closes, period = 14) {
+  if (closes.length < period + 1) return null;
+  let ag = 0, al = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = closes[i] - closes[i-1];
+    if (d > 0) ag += d; else al -= d;
+  }
+  ag /= period; al /= period;
+  for (let i = period + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i-1];
+    ag = (ag * (period-1) + Math.max(d, 0)) / period;
+    al = (al * (period-1) + Math.max(-d, 0)) / period;
+  }
+  return al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+}
+
+// ─── SMC ──────────────────────────────────────────────────────────────────────
+function smcLeg(candles, i, size) {
+  if (i < size) return -1;
+  const highs = candles.slice(i - size, i + 1).map(c => c.h);
+  const lows  = candles.slice(i - size, i + 1).map(c => c.l);
+  if (candles[i].h > Math.max(...highs.slice(0, -1))) return 0;
+  if (candles[i].l < Math.min(...lows.slice(0, -1)))  return 1;
+  return -1;
+}
+
+function smcDetectPivots(candles, size = SMC_PIVOT_SIZE) {
+  const pivots = []; let prevLeg = -1;
+  if (candles.length < size * 2 + 1) return pivots;
+  for (let i = size; i < candles.length - size; i++) {
+    const leg = smcLeg(candles, i, size);
+    if (leg === -1 || leg === prevLeg) continue;
+    const type = leg === 0 ? 'high' : 'low';
+    const val  = type === 'high' ? candles[i].h : candles[i].l;
+    const last = [...pivots].reverse().find(p => p.type === type);
+    let label;
+    if (last) label = type === 'high'
+      ? (val > last.level ? 'HH' : 'LH')
+      : (val < last.level ? 'LL' : 'HL');
+    const recent = pivots.slice(-4);
+    let b = 0, r = 0;
+    for (const p of recent) {
+      if (p.label === 'HH' || p.label === 'HL') b++;
+      if (p.label === 'LL' || p.label === 'LH') r++;
+    }
+    const trendCtx = b > r ? 'BULLISH' : r > b ? 'BEARISH' : 'NEUTRAL';
+    pivots.push({ level: val, type, label, trendCtx, idx: i, ts: candles[i].ts });
+    prevLeg = leg;
+  }
+  return pivots;
+}
+
+function smcBias(pivots) {
+  if (pivots.length < 4) return null;
+  const recent = pivots.slice(-6);
+  let b = 0, r = 0;
+  for (const p of recent) {
+    if (p.label === 'HH' || p.label === 'HL') b++;
+    if (p.label === 'LL' || p.label === 'LH') r++;
+  }
+  if (b > r) return 'BULLISH';
+  if (r > b) return 'BEARISH';
+  const last = [...pivots].reverse().find(p => p.label);
+  if (!last) return null;
+  return (last.label === 'HH' || last.label === 'HL') ? 'BULLISH' : 'BEARISH';
+}
+
+// Verifica OB activo o CHoCH reciente en la dirección dada
+function smcHasConfluence(pivots, price, side) {
+  for (let i = pivots.length - 1; i >= 1; i--) {
+    const prev = pivots[i-1], curr = pivots[i];
+    if (!curr.label) continue;
+    if (side === 'SHORT' && prev.type === 'high' && curr.type === 'low' && curr.label === 'LL') {
+      if (curr.trendCtx === 'BULLISH') return true; // CHoCH bearish
+      return true; // OB bearish zone (simplified — pivot pair present)
+    }
+    if (side === 'LONG' && prev.type === 'low' && curr.type === 'high' && curr.label === 'HH') {
+      if (curr.trendCtx === 'BEARISH') return true; // CHoCH bullish
+      return true; // OB bullish zone
+    }
+  }
+  return false;
+}
+
+// SMC y OBs para export de visualización
+function smcDetectOrderBlocks(candles, pivots) {
+  const obs = [];
+  for (let i = 1; i < pivots.length; i++) {
+    const prev = pivots[i-1], curr = pivots[i];
+    if (prev.type === 'low' && curr.type === 'high' && curr.label === 'HH') {
+      for (let j = curr.idx - 1; j >= 0; j--) {
+        if (candles[j] && candles[j].c < candles[j].o) {
+          obs.push({ high: candles[j].h, low: candles[j].l, ts: candles[j].ts, bias: 'BULLISH', invalidatedAt: null });
+          break;
+        }
+      }
+    }
+    if (prev.type === 'high' && curr.type === 'low' && curr.label === 'LL') {
+      for (let j = curr.idx - 1; j >= 0; j--) {
+        if (candles[j] && candles[j].c > candles[j].o) {
+          obs.push({ high: candles[j].h, low: candles[j].l, ts: candles[j].ts, bias: 'BEARISH', invalidatedAt: null });
+          break;
+        }
+      }
+    }
+  }
+  for (const ob of obs) {
+    for (const c of candles) {
+      if (c.ts <= ob.ts) continue;
+      if (ob.bias === 'BEARISH' && c.c > ob.high) { ob.invalidatedAt = c.ts; break; }
+      if (ob.bias === 'BULLISH' && c.c < ob.low)  { ob.invalidatedAt = c.ts; break; }
+    }
+  }
+  return obs;
+}
+
+function smcDetectStructureBreaks(pivots) {
+  const breaks = [];
+  for (let i = 2; i < pivots.length; i++) {
+    const curr = pivots[i];
+    if (!curr.label || curr.trendCtx === 'NEUTRAL') continue;
+    if (curr.type === 'high' && curr.label === 'HH')
+      breaks.push({ type: curr.trendCtx === 'BULLISH' ? 'BOS' : 'CHoCH', dir: 'BULLISH', price: curr.level, ts: curr.ts });
+    if (curr.type === 'low' && curr.label === 'LL')
+      breaks.push({ type: curr.trendCtx === 'BEARISH' ? 'BOS' : 'CHoCH', dir: 'BEARISH', price: curr.level, ts: curr.ts });
+  }
+  return breaks;
+}
+
+// ─── Score (idéntico a colibri-scanner.cjs) ────────────────────────────────────
+function scoreSignal(direction, symBias, btcBias, rsi1h, volRatio, hasConfluence) {
+  let score = 0;
+  const reasons = [];
+
+  // BB touch — ya validado antes de llamar esta función (+2, requerido)
+  score += 2; reasons.push('bb+2');
+
+  // SMC 1h alineado — REQUERIDO
+  const smcOk = direction === 'SHORT' ? symBias === 'BEARISH' : symBias === 'BULLISH';
+  if (!smcOk) return { score: -99, reasons: [`VETO:SMC_${symBias ?? 'NULL'}`] };
+  score += 2; reasons.push('smc+2');
+
+  // BTC 4h bias
+  if (direction === 'LONG') {
+    if (btcBias === 'BULLISH') { score += 3; reasons.push('btc_bull+3'); }
+    if (btcBias === 'BEARISH') { score -= 4; reasons.push('btc_bear-4'); }
+  } else {
+    if (btcBias === 'BEARISH') { score += 1; reasons.push('btc_bear+1'); }
+  }
+
+  // RSI 1h lateral (35–65)
+  if (rsi1h !== null && rsi1h >= 35 && rsi1h <= 65) {
+    score += 1; reasons.push('rsi1h_lat+1');
+  }
+
+  // Volumen sin spike (< 2x avg) — funding omitido en backtest
+  if (volRatio < 2.0) {
+    score += 1; reasons.push('vol_ok+1');
+  }
+
+  // OB o CHoCH presente
+  if (hasConfluence) {
+    score += 1; reasons.push('ob_choch+1');
+  }
+
+  return { score, reasons };
+}
+
+// ─── Simulación de trade con velas 1m ────────────────────────────────────────
+// tpPct: TP % para este trade específico (puede ser asimétrico por dirección/régimen)
+function simulateTrade(raw15m, entryIdx, side, raw1m, m1StartIdx, tpPct = TP_PCT) {
+  const entry    = parseFloat(raw15m[entryIdx][4]);
+  const notional = CAPITAL * LEVERAGE;
+  const slPrice  = side === 'SHORT' ? entry * (1 + SL_PCT / 100) : entry * (1 - SL_PCT / 100);
+
+  const tpPrice = tpPct > 0
+    ? (side === 'SHORT' ? entry * (1 - tpPct / 100) : entry * (1 + tpPct / 100))
+    : null;
+
+  const activateAt = side === 'SHORT'
+    ? entry * (1 - TS_ACTIVATE / 100)
+    : entry * (1 + TS_ACTIVATE / 100);
+  let tsActive = false;
+  let peak     = entry;
+  let tsStop   = null;
+
+  // Límite: MAX_CANDLES en 15m = MAX_CANDLES × 15 velas de 1m
+  const entryTs15  = parseInt(raw15m[entryIdx][0]);
+  const limitTs    = entryTs15 + MAX_CANDLES * 15 * 60 * 1000;
+  const m1Limit    = Math.min(m1StartIdx + MAX_CANDLES * 15, raw1m.length - 1);
+
+  let candles15 = 0; // para reportar duración en velas 15m (compatibilidad)
+  let lastTs15  = entryTs15;
+
+  for (let i = m1StartIdx; i <= m1Limit; i++) {
+    const ts1m = parseInt(raw1m[i][0]);
+    if (ts1m > limitTs) break;
+
+    // Contar velas 15m transcurridas (para i += trade.candles en el loop principal)
+    const ts15bucket = Math.floor((ts1m - entryTs15) / (15 * 60 * 1000));
+    if (ts15bucket > candles15) candles15 = ts15bucket;
+
+    const open = parseFloat(raw1m[i][1]);
+    const high = parseFloat(raw1m[i][2]);
+    const low  = parseFloat(raw1m[i][3]);
+
+    if (side === 'SHORT') {
+      // Dentro de una vela 1m: si open ya superó SL, SL primero
+      if (open >= slPrice) return { result: 'SL', pnl: -(SL_PCT/100)*notional, candles: candles15 || 1, entry, exit: slPrice, tpPrice, slPrice };
+      // TP primero si low lo toca antes (open OK → price went down first)
+      if (tpPrice && low <= tpPrice && high < slPrice) return { result: 'TP', pnl: (tpPct/100)*notional, candles: candles15 || 1, entry, exit: tpPrice, tpPrice, slPrice };
+      // Ambos en la misma vela 1m: orden por open
+      if (tpPrice && low <= tpPrice && high >= slPrice) {
+        // open más cerca de TP → TP; más cerca de SL → SL
+        const toTP = Math.abs(open - tpPrice);
+        const toSL = Math.abs(open - slPrice);
+        if (toTP <= toSL) return { result: 'TP', pnl: (tpPct/100)*notional, candles: candles15 || 1, entry, exit: tpPrice, tpPrice, slPrice };
+        else              return { result: 'SL', pnl: -(SL_PCT/100)*notional, candles: candles15 || 1, entry, exit: slPrice, tpPrice, slPrice };
+      }
+      if (high >= slPrice) return { result: 'SL', pnl: -(SL_PCT/100)*notional, candles: candles15 || 1, entry, exit: slPrice, tpPrice, slPrice };
+      // Trailing Stop
+      if (low < peak) peak = low;
+      if (!tsActive && low <= activateAt) tsActive = true;
+      if (tsActive) {
+        tsStop = peak * (1 + TS_CALLBACK / 100);
+        if (high >= tsStop) {
+          return { result: 'TS', pnl: (entry - tsStop) / entry * notional, candles: candles15 || 1, entry, exit: tsStop, tpPrice, slPrice, peak };
+        }
+      }
+    } else { // LONG
+      if (open <= slPrice) return { result: 'SL', pnl: -(SL_PCT/100)*notional, candles: candles15 || 1, entry, exit: slPrice, tpPrice, slPrice };
+      if (tpPrice && high >= tpPrice && low > slPrice) return { result: 'TP', pnl: (tpPct/100)*notional, candles: candles15 || 1, entry, exit: tpPrice, tpPrice, slPrice };
+      if (tpPrice && high >= tpPrice && low <= slPrice) {
+        const toTP = Math.abs(open - tpPrice);
+        const toSL = Math.abs(open - slPrice);
+        if (toTP <= toSL) return { result: 'TP', pnl: (tpPct/100)*notional, candles: candles15 || 1, entry, exit: tpPrice, tpPrice, slPrice };
+        else              return { result: 'SL', pnl: -(SL_PCT/100)*notional, candles: candles15 || 1, entry, exit: slPrice, tpPrice, slPrice };
+      }
+      if (low <= slPrice) return { result: 'SL', pnl: -(SL_PCT/100)*notional, candles: candles15 || 1, entry, exit: slPrice, tpPrice, slPrice };
+      if (high > peak) peak = high;
+      if (!tsActive && high >= activateAt) tsActive = true;
+      if (tsActive) {
+        tsStop = peak * (1 - TS_CALLBACK / 100);
+        if (low <= tsStop) {
+          return { result: 'TS', pnl: (tsStop - entry) / entry * notional, candles: candles15 || 1, entry, exit: tsStop, tpPrice, slPrice, peak };
+        }
+      }
+    }
+  }
+
+  const exitClose = parseFloat(raw1m[Math.min(m1StartIdx + MAX_CANDLES * 15, raw1m.length - 1)][4]);
+  const pnl = side === 'SHORT'
+    ? (entry - exitClose) / entry * notional
+    : (exitClose - entry) / entry * notional;
+  return { result: 'MAX_TIME', pnl, candles: candles15 || MAX_CANDLES, entry, exit: exitClose, tpPrice, slPrice };
+}
+
+// ─── Main ─────────────────────────────────────────────────────────────────────
+async function main() {
+  console.log(`\n${'═'.repeat(65)}`);
+  console.log(` BACKTEST Colibrí SMC+BB | ${SYMBOL} | ${DAYS} días | ${DIRECTION}`);
+  console.log(` TP=${TP_PCT}% SL=${SL_PCT}% | $${CAPITAL} × ${LEVERAGE}x | threshold=${THRESHOLD}`);
+  console.log(`${'═'.repeat(65)}\n`);
+
+  const [raw15m, rawSym1h, rawBtc4h, raw1m] = await Promise.all([
+    fetchAllKlines(SYMBOL,    '15m', DAYS),
+    fetchAllKlines(SYMBOL,    '1h',  DAYS),
+    fetchAllKlines('BTCUSDT', '4h',  DAYS),
+    fetchAllKlines(SYMBOL,    '1m',  DAYS),
+  ]);
+
+  // Índice 1m: mapa timestamp → índice para lookup O(1)
+  const m1TsToIdx = new Map();
+  for (let i = 0; i < raw1m.length; i++) m1TsToIdx.set(parseInt(raw1m[i][0]), i);
+
+  // Pre-convertir 1h y 4h a formato SMC
+  const sym1hAll = rawSym1h.map(k => ({
+    o: parseFloat(k[1]), h: parseFloat(k[2]), l: parseFloat(k[3]), c: parseFloat(k[4]),
+    ts: parseInt(k[0]),
+  }));
+  const btc4hAll = rawBtc4h.map(k => ({
+    o: parseFloat(k[1]), h: parseFloat(k[2]), l: parseFloat(k[3]), c: parseFloat(k[4]),
+    ts: parseInt(k[0]),
+  }));
+
+  // Pre-calcular closes 1h para RSI rolling
+  const closes1h = rawSym1h.map(k => parseFloat(k[4]));
+
+  // Índices para lookup eficiente O(n) en vez de filter() en cada tick
+  let h1Idx    = 0;
+  let btc4hIdx = 0;
+
+  const WARMUP = 120;
+  const trades = [];
+  let rejBB = 0, rejScore = 0, rejPartial = 0, rejFilter = 0;
+  // Filtro 2 — último SL por dirección (precio y timestamp)
+  const lastSL = { LONG: null, SHORT: null }; // { price, idx }
+
+  for (let i = WARMUP; i < raw15m.length - 1; i++) {
+    const ts = parseInt(raw15m[i][0]);
+
+    // Avanzar índices 1h y 4h BTC hasta el momento ts
+    while (h1Idx < sym1hAll.length - 1 && sym1hAll[h1Idx + 1].ts <= ts) h1Idx++;
+    while (btc4hIdx < btc4hAll.length - 1 && btc4hAll[btc4hIdx + 1].ts <= ts) btc4hIdx++;
+
+    // Ventanas rolling (mismo tamaño que el scanner en producción)
+    const win15m = raw15m.slice(i - 119, i + 1); // 120 velas 15m
+    const win1h  = sym1hAll.slice(Math.max(0, h1Idx - 149), h1Idx + 1); // 150 velas 1h
+    const win4h  = btc4hAll.slice(Math.max(0, btc4hIdx - 59), btc4hIdx + 1); // 60 velas 4h
+
+    // Vela actual
+    const closes15 = win15m.map(k => parseFloat(k[4]));
+    const opens15  = win15m.map(k => parseFloat(k[1]));
+    const highs15  = win15m.map(k => parseFloat(k[2]));
+    const lows15   = win15m.map(k => parseFloat(k[3]));
+    const vols15   = win15m.map(k => parseFloat(k[5]));
+
+    const cur = {
+      c: closes15.at(-1), o: opens15.at(-1),
+      h: highs15.at(-1),  l: lows15.at(-1),  v: vols15.at(-1),
+    };
+    const range   = cur.h - cur.l;
+    const wickTop = cur.h - Math.max(cur.c, cur.o);
+    const wickBot = Math.min(cur.c, cur.o) - cur.l;
+
+    // Double BB
+    const bbFast = calcBB(opens15.slice(0, -1), BB_FAST_PER, BB_FAST_STD);
+    const bbSlow = calcBB(closes15.slice(0, -1), BB_SLOW_PER, BB_SLOW_STD);
+
+    const bbShort = bbFast && bbSlow
+      && cur.h >= bbFast.upper && cur.h >= bbSlow.upper
+      && cur.c < cur.o && range > 0 && (wickTop / range) >= WICK_MIN_PCT;
+
+    const bbLong = bbFast && bbSlow
+      && cur.l <= bbFast.lower && cur.l <= bbSlow.lower
+      && cur.c > cur.o && range > 0 && (wickBot / range) >= WICK_MIN_PCT;
+
+    const wantShort = (DIRECTION === 'SHORT' || DIRECTION === 'BOTH') && bbShort;
+    const wantLong  = (DIRECTION === 'LONG'  || DIRECTION === 'BOTH') && bbLong;
+
+    if (!wantShort && !wantLong) { rejBB++; continue; }
+
+    const direction = wantShort ? 'SHORT' : 'LONG';
+
+    // SMC 1h bias
+    const symPivots = smcDetectPivots(win1h);
+    const symBias   = smcBias(symPivots);
+
+    // BTC 4h bias
+    const btcPivots = smcDetectPivots(win4h);
+    const btcBias   = smcBias(btcPivots);
+
+    // RSI 1h (usando closes 1h hasta el índice actual)
+    const rsi1hWindow = closes1h.slice(Math.max(0, h1Idx - 29), h1Idx + 1);
+    const rsi1h       = calcRSI(rsi1hWindow);
+
+    // Volumen ratio
+    const avg20vol = vols15.slice(-21, -1).reduce((a, b) => a + b, 0) / 20;
+    const volRatio = avg20vol > 0 ? cur.v / avg20vol : 0;
+
+    // OB / CHoCH
+    const hasConfluence = smcHasConfluence(symPivots, cur.c, direction);
+
+    // Score
+    const { score, reasons } = scoreSignal(direction, symBias, btcBias, rsi1h, volRatio, hasConfluence);
+
+    if (score < 0) {
+      // Veto SMC
+      rejScore++;
+      continue;
+    }
+
+    if (score < THRESHOLD_PARTIAL) {
+      rejBB++; // BB tocó pero score muy bajo
+      continue;
+    }
+
+    if (score < THRESHOLD) {
+      rejPartial++;
+      continue; // Solo registrar PARTIAL — no ejecutar en backtest
+    }
+
+    // ── Filtro 1: SHORT requiere btc_bear — solo con --btc-filter (daña 365d) ──
+    if (args['btc-filter'] && direction === 'SHORT' && btcBias !== 'BEARISH') {
+      rejFilter++;
+      continue;
+    }
+
+    // ── Filtro 2: no re-entrar si último SL fue <0.8% del precio actual ─────
+    const prevSL = lastSL[direction];
+    if (args['sl-zone-filter'] && prevSL && Math.abs(cur.c - prevSL.price) / prevSL.price < 0.008) {
+      rejFilter++;
+      continue;
+    }
+
+    // ── Filtro 3: Efficiency Ratio — régimen dinámico ─────────────────────────
+    // ER sobre closes 1h (20 períodos = ~20h de contexto)
+    const erWindow  = closes1h.slice(Math.max(0, h1Idx - 20), h1Idx + 1);
+    const { er, direction: erDir } = calcER(erWindow, 20);
+    const regime = er <= 0.3 ? 'LATERAL'
+                 : erDir === 'UP'   ? 'BULL'
+                 : 'BEAR';
+
+    // En tendencia: solo operar en la dirección del trend
+    if (regime === 'BULL' && direction === 'SHORT') { rejFilter++; continue; }
+    if (regime === 'BEAR' && direction === 'LONG')  { rejFilter++; continue; }
+
+    // ── TP asimétrico según BTC bias — solo con --tp-asymmetric ─────────────
+    let tradeTpPct = TP_PCT > 0 ? TP_PCT : 1.0;
+    if (args['tp-asymmetric'] && TP_PCT > 0) {
+      if (btcBias === 'BULLISH') {
+        tradeTpPct = direction === 'LONG' ? 1.5 : 0.8;
+      } else if (btcBias === 'BEARISH') {
+        tradeTpPct = direction === 'SHORT' ? 1.5 : 0.8;
+      }
+    }
+
+    // ── Trade válido ──────────────────────────────────────────────────────────
+    // Buscar el índice 1m correspondiente al cierre de la vela 15m de entrada
+    const entry15mTs  = parseInt(raw15m[i][0]);
+    const entry1mTs   = entry15mTs + 14 * 60 * 1000; // último minuto de la vela 15m
+    // Buscar el índice 1m más cercano (puede haber gaps mínimos)
+    let m1Start = m1TsToIdx.get(entry1mTs);
+    if (m1Start === undefined) {
+      // fallback: buscar el primer 1m >= entry15mTs
+      m1Start = m1TsToIdx.get(entry15mTs);
+      if (m1Start === undefined) {
+        // búsqueda lineal de emergencia (raro)
+        for (let k = 0; k < raw1m.length; k++) {
+          if (parseInt(raw1m[k][0]) >= entry15mTs) { m1Start = k; break; }
+        }
+      }
+    }
+    const trade = simulateTrade(raw15m, i, direction, raw1m, m1Start ?? 0, tradeTpPct);
+
+    // Detector snapshot (mismo formato que el scanner)
+    const rsi15 = calcRSI(closes15);
+    const dt    = new Date(ts).toISOString().slice(0, 16).replace('T', ' ');
+    const tpLine = trade.tpPrice
+      ? `tp=${trade.tpPrice.toFixed(4)}`
+      : `ts-activate=${TS_ACTIVATE}% ts-callback=${TS_CALLBACK}%`;
+    const detectorSnapshot = [
+      `ALERT:COLIBRI:ENTRY_SIGNAL`,
+      `sym=${SYMBOL} dir=${direction} score=${score}/${THRESHOLD} ts=${dt}`,
+      `entry=${cur.c.toFixed(4)} ${tpLine} sl=${trade.slPrice.toFixed(4)}`,
+      `rsi15m=${rsi15?.toFixed(1) ?? 'N/A'} rsi1h=${rsi1h?.toFixed(1) ?? 'N/A'}`,
+      `vol=${volRatio.toFixed(2)}x fund=N/A (backtest)`,
+      `smcBias=${symBias ?? 'N/A'} btcBias=${btcBias ?? 'N/A'} confluence=${hasConfluence}`,
+      `reasons=[${reasons.join(',')}]`,
+    ].join('\n');
+
+    const modeLine = TP_PCT > 0
+      ? `TP: $${trade.tpPrice?.toFixed(4)} (+${TP_PCT}%) | SL: $${trade.slPrice.toFixed(4)} (−${SL_PCT}%) | R:R ${(TP_PCT/SL_PCT).toFixed(1)}:1`
+      : `SL: $${trade.slPrice.toFixed(4)} (−${SL_PCT}%) | TS: activa en +${TS_ACTIVATE}% callback ${TS_CALLBACK}%`;
+    const claudeResponse = [
+      `✅ ENTRADA AUTOMÁTICA — Score ${score}/${THRESHOLD}`,
+      `Dir: ${direction} | Capital: $${CAPITAL} × ${LEVERAGE}x`,
+      `Entry: $${cur.c.toFixed(4)}`,
+      modeLine,
+      `R:R ${TP_PCT > 0 ? (TP_PCT/SL_PCT).toFixed(1) : 'variable'}:1`,
+      `Razones: ${reasons.join(', ')}`,
+      `→ Operador activo: alerta cuando precio llega a +${(TP_PCT*0.6).toFixed(1)}%`,
+    ].join('\n');
+
+    // Campos de análisis estadístico
+    const hourUTC  = new Date(ts).getUTCHours();
+    const monthUTC = new Date(ts).getUTCMonth() + 1;
+    const mechaTop = range > 0 ? (wickTop / range) * 100 : 0;
+    const mechaBot = range > 0 ? (wickBot / range) * 100 : 0;
+    const mechaPct = direction === 'SHORT' ? mechaTop : mechaBot;
+
+    trades.push({
+      _entryIdx: i,
+      direction,
+      bias:     symBias ?? 'NEUTRAL',
+      btcBias:  btcBias ?? 'NEUTRAL',
+      smcDetail: hasConfluence ? 'OB/CHoCH' : 'bias_only',
+      score, reasons,
+      capitalUsed: CAPITAL,
+      // Campos para análisis de vetos y régimen
+      hourUTC,
+      monthUTC,
+      volRatio:   parseFloat(volRatio.toFixed(2)),
+      mechaPct:   parseFloat(mechaPct.toFixed(1)),
+      rsi15m:     parseFloat((calcRSI(closes15) ?? 0).toFixed(1)),
+      rsi1h:      parseFloat((rsi1h ?? 0).toFixed(1)),
+      regime,
+      er:         parseFloat(er.toFixed(3)),
+      tradeTpPct: parseFloat(tradeTpPct.toFixed(1)),
+      detectorSnapshot,
+      claudeResponse,
+      claudeDecision: 'ENTRAR',
+      ...trade,
+    });
+
+    // Filtro 2 — actualizar lastSL
+    if (trade.result === 'SL') {
+      lastSL[direction] = { price: trade.entry };
+    } else {
+      lastSL[direction] = null; // reset después de un win
+    }
+
+    // Saltar velas del trade ya simulado
+    i += trade.candles;
+  }
+
+  // ─── Reporte ────────────────────────────────────────────────────────────────
+  const total  = trades.length;
+  const wins   = trades.filter(t => t.pnl > 0).length;
+  const losses = total - wins;
+  const totalPnl = trades.reduce((a, t) => a + t.pnl, 0);
+  const avgWin  = wins   ? trades.filter(t=>t.pnl>0).reduce((a,t)=>a+t.pnl,0)/wins   : 0;
+  const avgLoss = losses ? Math.abs(trades.filter(t=>t.pnl<=0).reduce((a,t)=>a+t.pnl,0)/losses) : 0;
+  const wr  = total ? (wins/total*100).toFixed(1) : 0;
+  const rr  = avgLoss > 0 ? (avgWin/avgLoss).toFixed(2) : '∞';
+  const exp = total  ? ((wins/total*avgWin)-(losses/total*avgLoss)).toFixed(3) : 0;
+
+  const shorts = trades.filter(t => t.direction === 'SHORT');
+  const longs  = trades.filter(t => t.direction === 'LONG');
+
+  console.log(`
+${'═'.repeat(65)}
+ RESULTADOS — Colibrí SMC+BB | ${SYMBOL}
+ $${CAPITAL}/trade × ${LEVERAGE}x | ${TP_PCT>0?`TP=${TP_PCT}%`:`TS activate=${TS_ACTIVATE}% cb=${TS_CALLBACK}%`} | SL=${SL_PCT}% | threshold=${THRESHOLD}
+${'═'.repeat(65)}
+
+ SEÑALES RECHAZADAS:
+   Sin señal BB 15m:          ${rejBB}
+   BB toca pero SMC veto:     ${rejScore}
+   Score parcial (${THRESHOLD_PARTIAL}-${THRESHOLD-1}):       ${rejPartial}
+   ER régimen + zona SL:      ${rejFilter}
+   ──────────────────────────
+   Trades ejecutados:         ${total}  (~${(total/DAYS*30).toFixed(1)}/mes)
+   Shorts: ${shorts.length} | Longs: ${longs.length}
+   Régimen: ${trades.filter(t=>t.regime==='LATERAL').length} lateral | ${trades.filter(t=>t.regime==='BULL').length} bull | ${trades.filter(t=>t.regime==='BEAR').length} bear
+
+ COMBINADO:
+   Win rate:   ${wr}%  (${wins}W / ${losses}L)
+   PnL total:  ${totalPnl>=0?'+':''}$${totalPnl.toFixed(2)}
+   PnL/trade:  ${total?(totalPnl/total>=0?'+':'')+'$'+(totalPnl/total).toFixed(2):'N/A'}
+   Avg win:    $${avgWin.toFixed(2)}
+   Avg loss:   $${avgLoss.toFixed(2)}
+   R:R:        ${rr}x
+   Expectancy: ${exp>=0?'+':''}$${exp}/trade
+
+   Salidas:    ${trades.filter(t=>t.result==='TP').length} TP | ${trades.filter(t=>t.result==='TS').length} TS | ${trades.filter(t=>t.result==='SL').length} SL | ${trades.filter(t=>t.result==='MAX_TIME').length} MAX_TIME
+${shorts.length > 0 ? `
+ SHORTS (${shorts.length}):
+   WR: ${(shorts.filter(t=>t.pnl>0).length/shorts.length*100).toFixed(1)}% | PnL: ${shorts.reduce((a,t)=>a+t.pnl,0)>=0?'+':''}$${shorts.reduce((a,t)=>a+t.pnl,0).toFixed(2)}` : ''}
+${longs.length > 0 ? `
+ LONGS (${longs.length}):
+   WR: ${(longs.filter(t=>t.pnl>0).length/longs.length*100).toFixed(1)}% | PnL: ${longs.reduce((a,t)=>a+t.pnl,0)>=0?'+':''}$${longs.reduce((a,t)=>a+t.pnl,0).toFixed(2)}` : ''}
+
+ TP asimétrico:
+   LONG  TP 1.5%: ${trades.filter(t=>t.direction==='LONG'  && t.tradeTpPct===1.5).length} trades | WR: ${(()=>{const g=trades.filter(t=>t.direction==='LONG'&&t.tradeTpPct===1.5);return g.length?(g.filter(t=>t.pnl>0).length/g.length*100).toFixed(1):'N/A';})()}% | PnL: $${trades.filter(t=>t.direction==='LONG'&&t.tradeTpPct===1.5).reduce((a,t)=>a+t.pnl,0).toFixed(2)}
+   LONG  TP 0.8%: ${trades.filter(t=>t.direction==='LONG'  && t.tradeTpPct===0.8).length} trades | WR: ${(()=>{const g=trades.filter(t=>t.direction==='LONG'&&t.tradeTpPct===0.8);return g.length?(g.filter(t=>t.pnl>0).length/g.length*100).toFixed(1):'N/A';})()}% | PnL: $${trades.filter(t=>t.direction==='LONG'&&t.tradeTpPct===0.8).reduce((a,t)=>a+t.pnl,0).toFixed(2)}
+   SHORT TP 1.5%: ${trades.filter(t=>t.direction==='SHORT' && t.tradeTpPct===1.5).length} trades | WR: ${(()=>{const g=trades.filter(t=>t.direction==='SHORT'&&t.tradeTpPct===1.5);return g.length?(g.filter(t=>t.pnl>0).length/g.length*100).toFixed(1):'N/A';})()}% | PnL: $${trades.filter(t=>t.direction==='SHORT'&&t.tradeTpPct===1.5).reduce((a,t)=>a+t.pnl,0).toFixed(2)}
+   SHORT TP 0.8%: ${trades.filter(t=>t.direction==='SHORT' && t.tradeTpPct===0.8).length} trades | WR: ${(()=>{const g=trades.filter(t=>t.direction==='SHORT'&&t.tradeTpPct===0.8);return g.length?(g.filter(t=>t.pnl>0).length/g.length*100).toFixed(1):'N/A';})()}% | PnL: $${trades.filter(t=>t.direction==='SHORT'&&t.tradeTpPct===0.8).reduce((a,t)=>a+t.pnl,0).toFixed(2)}
+
+ ⚠️  Nota: funding rate no disponible en histórico — omitido del score.
+    En producción suma +1 cuando funding es neutro (threshold efectivo puede bajar a 5).
+${'═'.repeat(65)}
+`);
+
+  // ─── Detalle por trade (si --detail) ────────────────────────────────────────
+  if ('detail' in args) {
+    console.log('\n DETALLE POR TRADE:\n' + '─'.repeat(65));
+    trades.forEach((t, idx) => {
+      const dt = new Date(t.entry * 1000 ?? 0).toISOString().slice(0,16).replace('T',' ');
+      const icon = t.pnl > 0 ? '✅' : '❌';
+      console.log(
+        `${icon} #${idx+1} ${t.direction.padEnd(5)} ${dt} | ` +
+        `score=${t.score} | entry=$${t.entry?.toFixed(3)} | ` +
+        `${t.result} (${t.candles}v) | pnl=${t.pnl>=0?'+':''}$${t.pnl.toFixed(2)}\n` +
+        `   btc=${t.reasons.find(r=>r.startsWith('btc'))??'btc_neut'} | ` +
+        `reasons=[${t.reasons.join(',')}]`
+      );
+    });
+    console.log('─'.repeat(65));
+  }
+
+  if (!EXPORT) return;
+
+  // ─── Export ────────────────────────────────────────────────────────────────
+  const outDir = path.resolve(__dirname, '../../../../../..', 'binance bot', 'binance-front', 'public', 'pilar2');
+  fs.mkdirSync(outDir, { recursive: true });
+
+  // Candles 15m CSV con BB para visualización
+  const m15Opens  = raw15m.map(k => parseFloat(k[1]));
+  const m15Closes = raw15m.map(k => parseFloat(k[4]));
+  const candlesCsv = [
+    'timestamp,open,high,low,close,volume,bb4_upper,bb4_lower,bb20_upper,bb20_lower',
+    ...raw15m.map((k, i) => {
+      const bb4  = calcBB(m15Opens.slice(0, i+1),  BB_FAST_PER, BB_FAST_STD);
+      const bb20 = calcBB(m15Closes.slice(0, i+1), BB_SLOW_PER, BB_SLOW_STD);
+      return [
+        parseInt(k[0]), k[1], k[2], k[3], k[4], k[5],
+        bb4  ? bb4.upper.toFixed(4)  : '', bb4  ? bb4.lower.toFixed(4)  : '',
+        bb20 ? bb20.upper.toFixed(4) : '', bb20 ? bb20.lower.toFixed(4) : '',
+      ].join(',');
+    }),
+  ].join('\n');
+  fs.writeFileSync(path.join(outDir, `colibri-smcbb-${SYMBOL}-15m-candles.csv`), candlesCsv);
+
+  // SMC completo para visualización OBs + breaks
+  const fullPivots = smcDetectPivots(sym1hAll);
+  const fullOBs    = smcDetectOrderBlocks(sym1hAll, fullPivots);
+  const fullBreaks = smcDetectStructureBreaks(fullPivots);
+
+  // Trades JSON
+  const exportTrades = trades.map((t, idx) => {
+    const entryTs = parseInt(raw15m[t._entryIdx]?.[0] ?? 0);
+    const exitTs  = parseInt(raw15m[Math.min(t._entryIdx + t.candles, raw15m.length-1)]?.[0] ?? 0);
+    const MAINT = 0.004;
+    const liqDistancePct = +((1 - MAINT) / LEVERAGE * 100).toFixed(2);
+    const liqPrice = t.direction === 'SHORT'
+      ? +(t.entry * (1 + (1 - MAINT) / LEVERAGE)).toFixed(4)
+      : +(t.entry * (1 - (1 - MAINT) / LEVERAGE)).toFixed(4);
+    return {
+      id: idx + 1,
+      direction: t.direction,
+      bias: t.bias,
+      smcDetail: t.smcDetail,
+      score: t.score,
+      entryTime:  Math.floor(entryTs / 1000),
+      entryPrice: t.entry,
+      exitTime:   Math.floor(exitTs / 1000),
+      exitPrice:  t.exit,
+      tpPrice:    t.tpPrice,
+      slPrice:    t.slPrice,
+      liqPrice, liqDistancePct,
+      result: t.result,
+      pnl: +t.pnl.toFixed(2),
+      win: t.pnl > 0,
+      capitalUsed: CAPITAL,
+      // Campos para análisis de vetos
+      hourUTC:  t.hourUTC,
+      monthUTC: t.monthUTC,
+      volRatio: t.volRatio,
+      mechaPct: t.mechaPct,
+      btcBias:  t.btcBias,
+      rsi15m:   t.rsi15m,
+      rsi1h:    t.rsi1h,
+      detectorSnapshot: t.detectorSnapshot,
+      claudeResponse:   t.claudeResponse,
+      claudeDecision:   t.claudeDecision,
+    };
+  });
+
+  const exportJson = {
+    symbol: SYMBOL,
+    mode: 'colibri-smcbb',
+    generatedAt: Date.now(),
+    params: { tp: TP_PCT, sl: SL_PCT, leverage: LEVERAGE, capital: CAPITAL, maxCandles: MAX_CANDLES, threshold: THRESHOLD },
+    trades: exportTrades,
+    orderBlocks: fullOBs.map(ob => ({
+      high: ob.high, low: ob.low, bias: ob.bias,
+      ts: Math.floor(ob.ts / 1000),
+      invalidatedAt: ob.invalidatedAt ? Math.floor(ob.invalidatedAt / 1000) : null,
+    })),
+    structureBreaks: fullBreaks.map(sb => ({
+      type: sb.type, direction: sb.dir, price: sb.price,
+      ts: Math.floor(sb.ts / 1000),
+    })),
+  };
+
+  const tradesFile = `colibri-smcbb-${SYMBOL}-trades.json`;
+  fs.writeFileSync(path.join(outDir, tradesFile), JSON.stringify(exportJson, null, 2));
+  console.log(`✅ Exportado: ${tradesFile}`);
+  console.log(`✅ Exportado: colibri-smcbb-${SYMBOL}-15m-candles.csv`);
+  console.log(`   → ${outDir}\n`);
+}
+
+main().catch(e => { console.error('[FATAL]', e.message); process.exit(1); });

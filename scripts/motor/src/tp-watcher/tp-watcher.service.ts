@@ -18,6 +18,12 @@ export interface TpWatcherConfig {
   tpAlgoId: number;
   /** Funding mínimo. Si cae por debajo → cierre de mercado. 0 = desactivado. */
   minFunding?: number;
+  /**
+   * Callback fijo (%) para el TS sugerido en ALERT:TP_ZONE.
+   * Si se omite → se usa el cálculo dinámico basado en RSI (6-12%, para Mantis/Halcón).
+   * Colibrí usa 0.3 — TP pequeño requiere callback pequeño.
+   */
+  fixedCallback?: number;
   /** Callback cuando la posición se cierra (TP, SL o cierre manual). */
   onClose?: (
     exitPrice: number,
@@ -37,6 +43,7 @@ interface PersistedState {
   slAlgoId: number;
   tpAlgoId: number;
   minFunding: number;
+  fixedCallback?: number;
   cascadeMode: boolean;
   ts1Callback: number;
   tpZoneAlertSent: boolean;
@@ -108,6 +115,7 @@ export class TpWatcherService implements OnModuleInit {
           slAlgoId: s.slAlgoId,
           tpAlgoId: s.tpAlgoId,
           minFunding: s.minFunding,
+          fixedCallback: s.fixedCallback,
         };
         this.startInternal(cfg, s.cascadeMode, s.ts1Callback, s);
       }
@@ -356,7 +364,8 @@ export class TpWatcherService implements OnModuleInit {
         const klines1h = await this.fetcher.symKlines(symbol, '1h', 22);
         const closes1h = klines1h.slice(0, -1).map((k) => k.c);
         const rsi1h = this.calcRSI(closes1h, 14);
-        const suggestedCallback = this.suggestCallback(rsi1h);
+        // fixedCallback override: Colibrí usa 0.3 (TP pequeño). Mantis/Halcón usan RSI dinámico.
+        const suggestedCallback = cfg.fixedCallback ?? this.suggestCallback(rsi1h);
 
         process.stdout.write(
           [
@@ -495,6 +504,7 @@ export class TpWatcherService implements OnModuleInit {
           slAlgoId: s.cfg.slAlgoId,
           tpAlgoId: s.cfg.tpAlgoId,
           minFunding: s.cfg.minFunding ?? 0,
+          fixedCallback: s.cfg.fixedCallback,
           cascadeMode: s.cascadeMode,
           ts1Callback: s.ts1Callback,
           tpZoneAlertSent: s.tpZoneAlertSent,

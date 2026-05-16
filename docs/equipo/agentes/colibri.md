@@ -232,3 +232,131 @@ Estado actual: [VIGILANCIA / ESPERANDO FILL / EN TRADE — qty X entry $X.XX]
 ```
 
 Claude cancela todos los crons activos, cancela órdenes pendientes si las hay, reporta resumen y remueve permisos de ejecución de `.claude/settings.jsonc`.
+
+---
+
+## 🆕 Colibrí v3 — Scanner SMC+BB + Operador (2026-05-15)
+
+> **Parámetros validados en backtest 365d SOLUSDT:** WR 51.5% · PnL +$11.63 · Expectancy +$0.03/trade
+> TP=1% / SL=1% / 5x leverage / $20 capital por trade → riesgo $1/trade · $5 máx diario (5 símbolos)
+
+### Scripts
+
+```
+scripts/monitor/colibri-scanner.cjs    ← detector multi-símbolo (1 tick/min)
+scripts/monitor/colibri-operador.cjs   ← registra posición en el Operador post-entrada
+scripts/backtesting/pilar2-direccional/experiments/colibri-smcbb-backtest.cjs
+```
+
+### Uso del scanner
+
+```bash
+# Loop continuo (default: SOL, XRP, ADA — 1 min entre ticks)
+node scripts/monitor/colibri-scanner.cjs
+
+# Personalizado
+node scripts/monitor/colibri-scanner.cjs \
+  --symbols=SOLUSDT,XRPUSDT,ADAUSDT \
+  --interval=1 \
+  --capital=20 \
+  --leverage=5 \
+  --tp=1.0 \
+  --sl=1.0 \
+  --threshold=6
+
+# Un tick y termina (debug)
+node scripts/monitor/colibri-scanner.cjs --mode=once
+```
+
+### Parámetros validados (NO cambiar sin re-correr backtest)
+
+| Param | Valor validado | Por qué |
+|---|---|---|
+| `--capital` | `20` | $1 riesgo por trade con SL 1% a 5x |
+| `--leverage` | `5` | Menor que 10x anterior — el SL 1% necesita menos presión |
+| `--tp` | `1.0` | Sweet spot lateral: precio llega en 51.5% de los casos |
+| `--sl` | `1.0` | Elimina salidas por ruido estadístico (0.5% era demasiado ajustado) |
+| `--threshold` | `6` | Score mínimo — backtest validado con este valor |
+
+### Sistema de score (idéntico al backtest)
+
+| Señal | Puntos |
+|---|---|
+| BB touch 15m (doble banda) — **REQUERIDO** | +2 |
+| SMC 1h alineado (bias = dirección) — **REQUERIDO** | +2 |
+| BTC 4h BULLISH (solo LONG) | +3 |
+| BTC 4h BEARISH (solo LONG, veto efectivo) | −4 |
+| BTC 4h BEARISH (solo SHORT, bonus suave) | +1 |
+| RSI 1h entre 35–65 (zona lateral) | +1 |
+| Funding neutro (−0.05% a +0.05%) — solo en producción | +1 |
+| Volumen sin spike (< 2x promedio) | +1 |
+| OB activo o CHoCH reciente en dirección | +1 |
+
+- **Score ≥ 6** → `ALERT:COLIBRI:ENTRY_SIGNAL`
+- **Score 4–5** → `ALERT:COLIBRI:PARTIAL_SIGNAL` (loguear, no entrar)
+- BB o SMC no alineados → VETO directo (no se puntúa)
+
+### Estado de trades — colibri-state.json
+
+Claude escribe en este archivo al entrar y salir de cada trade.
+El scanner lo lee en cada tick para no señalizar símbolos con posición abierta.
+
+```json
+{
+  "SOLUSDT": { "open": true, "direction": "LONG", "entry": 160.45, "ts": "2026-05-15T22:47" },
+  "XRPUSDT": { "open": false }
+}
+```
+
+### Flujo completo con Operador
+
+```
+Scanner emite ALERT:COLIBRI:ENTRY_SIGNAL
+  ↓
+Claude evalúa (Opción 3 — en el loop):
+  BinanceCustomFuturesAnalyze → funding live, RSI, contexto
+  Si aprueba → ejecuta:
+    BinanceCustomFuturesNewOrder → LIMIT entry (o MARKET si urgente)
+    BinanceCustomFuturesAlgoOrder → TAKE_PROFIT_MARKET (tp fijo +1%)
+    BinanceCustomFuturesAlgoOrder → STOP_MARKET (sl fijo -1%)
+    Escribe colibri-state.json → { "SOLUSDT": { "open": true, ... } }
+  ↓
+Registra en Operador:
+  node scripts/monitor/colibri-operador.cjs \
+    --symbol=SOLUSDT --side=LONG \
+    --entry=160.45 --tp=162.05 \
+    --qty=0.34 \
+    --sl-algo-id=XXX --tp-algo-id=YYY
+  ↓
+Motor monitorea cada 60s. Silencioso hasta que precio llega a +0.4% (40% del camino al TP)
+  ↓
+ALERT:TP_WATCHER:TP_ZONE → Claude actúa:
+  BinanceCustomFuturesCancelAlgoOrder(tpAlgoId)   ← cancela TP fijo
+  BinanceCustomFuturesAlgoOrder(TRAILING_STOP_MARKET, callback=0.3%)  ← TS mínimo
+  POST /tp-watcher/cascade/SOLUSDT                ← activa cascade
+  → Si precio corre a +1.5%, TS sale ahí. Si vuelve, TS sale en +1.2%.
+  ↓
+Al cerrar (TP, TS, o SL):
+  Claude actualiza colibri-state.json → { "SOLUSDT": { "open": false } }
+  Scanner vuelve a señalizar SOLUSDT en el próximo tick
+```
+
+### Por qué fixedCallback=0.3 para Colibrí
+
+El Operador genérico sugiere callbacks de 6-12% (calibrado para Mantis/Halcón con TPs grandes).
+Con TP=1%, un callback de 6% nunca activaría (precio tendría que ir +7% para luego caer 6%).
+`fixedCallback=0.3` significa: cuando el TS se activa en la zona +0.4%, el stop queda a 0.3% del pico.
+Mínimo capturado: +0.1% (0.4% zona - 0.3% callback). Si el precio corre a +2%, captura +1.7%.
+
+### Activación
+
+```
+"Activá Colibrí v3 en SOL — capital $20 — leverage 5x"
+```
+
+Claude:
+1. Agrega permisos a `.claude/settings.jsonc`
+2. Lanza `node scripts/monitor/colibri-scanner.cjs`
+3. Activa Monitor con patrón `ALERT:COLIBRI`
+4. Al recibir `ENTRY_SIGNAL` → evalúa → ejecuta → registra en Operador
+5. Monitor también escucha `pm2 logs motor --raw` con patrón `ALERT:TP_WATCHER`
