@@ -51,6 +51,8 @@ const LIVE_OPS_DIR = path.resolve(
   '../../../../scripts/motor/data/live-operations',
 );
 
+const CAPITAL_FLOOR = 8; // mínimo absoluto para abrir operación ($)
+
 // ─── Service ──────────────────────────────────────────────────────────────────
 
 @Injectable()
@@ -151,25 +153,38 @@ export class ColibriService {
 
     // 4. Filtro determinístico per-símbolo
     const filter: FilterResult = cfg.filter(signal);
-    process.stdout.write(
-      `ALERT:COLIBRI:SIGNAL sym=${symbol} dir=${direction} score=${signal.score} filter=${filter.decision} conviction=${filter.conviction} | ${filter.reason}\n`,
-    );
+    const alertLine = `ALERT:COLIBRI:SIGNAL sym=${symbol} dir=${direction} score=${signal.score} filter=${filter.decision} conviction=${filter.conviction} | ${filter.reason}`;
+    process.stdout.write(`${alertLine}\n`);
+    this.appendSignalLog(alertLine);
 
     if (!filter.approved) {
       this.logger.debug(`${symbol} filtrado: ${filter.reason}`);
       return { accepted: false, reason: filter.reason };
     }
 
-    // 5. Ejecutar entrada
+    // 5. Chequeo de balance — capital dinámico con piso
+    const balance = await this.executor.getUsdtBalance();
+    const effectiveCapital = Math.min(params.capital, balance * 0.995);
+    if (effectiveCapital < CAPITAL_FLOOR) {
+      const msg = `Balance insuficiente: $${balance.toFixed(2)} disponible (piso $${CAPITAL_FLOOR}) — skip`;
+      this.logger.warn(`[${symbol}] ${msg}`);
+      this.appendSignalLog(`ALERT:COLIBRI:BALANCE_SKIP sym=${symbol} | ${msg}`);
+      return { accepted: false, reason: msg };
+    }
+    if (effectiveCapital < params.capital) {
+      this.logger.warn(`[${symbol}] Capital ajustado: $${params.capital} → $${effectiveCapital.toFixed(2)} (balance $${balance.toFixed(2)})`);
+    }
+
+    // 6. Ejecutar entrada
     process.stdout.write(
-      `ALERT:COLIBRI:ENTRY_APPROVED sym=${symbol} dir=${direction} score=${filter.score} conviction=${filter.conviction} capital=${params.capital} leverage=${params.leverage}x\n`,
+      `ALERT:COLIBRI:ENTRY_APPROVED sym=${symbol} dir=${direction} score=${filter.score} conviction=${filter.conviction} capital=${effectiveCapital.toFixed(2)} leverage=${params.leverage}x\n`,
     );
 
     try {
       const result = await this.executor.execute(symbol, {
         type: 'MARKET',
         side: direction,
-        capital: params.capital,
+        capital: effectiveCapital,
         leverage: params.leverage,
         sl_pct: params.sl_pct,
         tp_pct: params.tp_pct,
@@ -286,6 +301,17 @@ export class ColibriService {
       fs.writeFileSync(filePath, JSON.stringify(trades, null, 2));
     } catch (e: unknown) {
       this.logger.error(`appendLiveOp error: ${(e as Error).message}`);
+    }
+  }
+
+  private appendSignalLog(line: string): void {
+    try {
+      if (!fs.existsSync(LIVE_OPS_DIR)) fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
+      const filePath = path.join(LIVE_OPS_DIR, 'signals.log');
+      const ts = new Date().toISOString();
+      fs.appendFileSync(filePath, `${ts} | ${line}\n`);
+    } catch (e: unknown) {
+      this.logger.error(`appendSignalLog error: ${(e as Error).message}`);
     }
   }
 
