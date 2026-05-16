@@ -281,9 +281,112 @@ function buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, ch
   return { decision, conviction, score, response };
 }
 
+/**
+ * DOTUSDT v1 (412 trades mecánicos)
+ * SHORT: WR 58.3% +$134 | LONG: WR 51.8% -$32
+ * Patrón: LONG sistémicamente malo con BTC BULLISH (131 trades WR 51%, -$37)
+ *         Mecha ≥70% destroza ambas dirs | SHORT 18-19h UTC muy malo
+ *         LONG 0h (WR 33%), 9h (WR 14%), 22h (WR 20%) — desastres locales
+ */
+function analyzeDOT(t) {
+  const { direction, hourUTC, volRatio, mechaPct, btcBias, rsi15m } = t;
+
+  // ── VETOS DUROS ─────────────────────────────────────────────────────────────
+
+  // 1. LONG en horas de colapso — 0h (WR 33%), 9h (WR 14%), 22h (WR 20%)
+  if (direction === 'LONG' && (hourUTC === 0 || hourUTC === 9 || hourUTC === 22)) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — LONG DOT en hora de veto (${hourUTC}h UTC)\n0h WR 33%, 9h WR 14%, 22h WR 20% — horas sistemáticamente perdedoras para LONG.` };
+  }
+
+  // 3. SHORT en 18-19h UTC — WR 25%, -$14
+  if (direction === 'SHORT' && (hourUTC === 18 || hourUTC === 19)) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — SHORT DOT en cierre americano (${hourUTC}h UTC)\nSHORT 18-19h: WR 25%, -$14. Cierre de sesión USA genera rebotes.` };
+  }
+
+  // 4. Mecha ≥ 70% — WR 46%, -$7.20
+  if (mechaPct >= 70) {
+    return { decision: 'SKIP', conviction: 'VETO',
+      response: `🚫 SKIP — mecha extrema DOT (${mechaPct.toFixed(0)}%)\nMecha≥70%: WR 46%, -$7. Spike de volatilidad — señal no confiable.` };
+  }
+
+  // ── SCORING ──────────────────────────────────────────────────────────────────
+
+  const checks = [];
+  let score = 0;
+
+  // Mecha limpia < 30% — mejor zona (WR 66%)
+  if (mechaPct < 30) {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(0)}% limpia (WR 66%)`, ok: true });
+    score += 2;
+  } else if (mechaPct < 50) {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(0)}% moderada`, ok: true });
+    score += 1;
+  } else {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(0)}% alta — señal débil`, ok: false });
+    score -= 1;
+  }
+
+  // Volumen (DOT: sin piso duro, pero >1.2x es buena señal)
+  if (volRatio >= 1.2) {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x elevado`, ok: true });
+    score += 1;
+  } else if (volRatio >= 0.5) {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x normal`, ok: true });
+    score += 0;
+  } else {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x muy bajo`, ok: false });
+    score -= 1;
+  }
+
+  // RSI 15m
+  if (rsi15m !== undefined) {
+    if (direction === 'SHORT' && rsi15m >= 60) {
+      checks.push({ label: `RSI ${rsi15m.toFixed(1)} sobrecomprado — favorece SHORT`, ok: true });
+      score += 2;
+    } else if (direction === 'LONG' && rsi15m <= 40) {
+      checks.push({ label: `RSI ${rsi15m.toFixed(1)} sobrevendido — favorece LONG`, ok: true });
+      score += 2;
+    } else if (rsi15m >= 45 && rsi15m <= 55) {
+      checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona media`, ok: true });
+      score += 1;
+    } else {
+      checks.push({ label: `RSI ${rsi15m.toFixed(1)} neutro`, ok: false });
+    }
+  }
+
+  // BTC bias — sin impacto en DOT (variante C: filtro BTC no aporta valor estadístico)
+
+  // SHORT en buenas horas (1h, 3-4h, 7h, 10h, 17h — WR 77-86%)
+  if (direction === 'SHORT' && [1, 3, 4, 7, 10, 17].includes(hourUTC)) {
+    checks.push({ label: `Hora ${hourUTC}h UTC óptima para SHORT DOT`, ok: true });
+    score += 1;
+  }
+
+  // Decisión
+  let decision, conviction;
+  if (score >= 4)      { decision = 'ENTRAR'; conviction = 'ALTA'; }
+  else if (score >= 2) { decision = 'ENTRAR'; conviction = 'MEDIA'; }
+  else if (score >= 0) { decision = 'ESPERAR'; conviction = 'BAJA'; }
+  else                 { decision = 'SKIP'; conviction = 'BAJA'; }
+
+  const okChecks   = checks.filter(c => c.ok);
+  const failChecks = checks.filter(c => !c.ok);
+  const checkLines = [...okChecks.map(c => `  ✓ ${c.label}`), ...failChecks.map(c => `  ✗ ${c.label}`)].join('\n');
+  const header = decision === 'ENTRAR'
+    ? `✅ ENTRAR ${direction} — convicción ${conviction} (score ${score})`
+    : decision === 'ESPERAR'
+    ? `⏳ ESPERAR — condiciones incompletas (score ${score})`
+    : `🚫 SKIP — setup débil (score ${score})`;
+  const response = `${header}\n\n${checkLines}\n\nVol ${volRatio.toFixed(2)}x | Mecha ${mechaPct.toFixed(1)}% | RSI15m ${rsi15m?.toFixed(1)} | ${hourUTC}h UTC | ${btcBias}`;
+  return { decision, conviction, score, response };
+}
+
 function analyze(t) {
   if (SYMBOL === 'NEARUSDT') return analyzeNEAR(t);
   if (SYMBOL === 'AVAXUSDT') return analyzeAVAX(t);
+  if (SYMBOL === 'DOTUSDT')  return analyzeDOT(t);
   return analyzeSOL(t);
 }
 
