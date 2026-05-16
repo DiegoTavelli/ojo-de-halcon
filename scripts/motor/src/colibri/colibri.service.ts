@@ -155,7 +155,6 @@ export class ColibriService {
     const filter: FilterResult = cfg.filter(signal);
     const alertLine = `ALERT:COLIBRI:SIGNAL sym=${symbol} dir=${direction} score=${signal.score} filter=${filter.decision} conviction=${filter.conviction} | ${filter.reason}`;
     process.stdout.write(`${alertLine}\n`);
-    this.appendSignalLog(alertLine);
 
     if (!filter.approved) {
       this.logger.debug(`${symbol} filtrado: ${filter.reason}`);
@@ -176,9 +175,9 @@ export class ColibriService {
     }
 
     // 6. Ejecutar entrada
-    process.stdout.write(
-      `ALERT:COLIBRI:ENTRY_APPROVED sym=${symbol} dir=${direction} score=${filter.score} conviction=${filter.conviction} capital=${effectiveCapital.toFixed(2)} leverage=${params.leverage}x\n`,
-    );
+    const entryLine = `ALERT:COLIBRI:ENTRY_APPROVED sym=${symbol} dir=${direction} score=${filter.score} conviction=${filter.conviction} capital=${effectiveCapital.toFixed(2)} leverage=${params.leverage}x`;
+    process.stdout.write(`${entryLine}\n`);
+    this.appendSignalLog(entryLine);
 
     try {
       const result = await this.executor.execute(symbol, {
@@ -260,9 +259,9 @@ export class ColibriService {
         ? (pos.entry! - exitPrice) * pos.qty!
         : (exitPrice - pos.entry!) * pos.qty!;
 
-    process.stdout.write(
-      `ALERT:COLIBRI:${outcome} sym=${symbol} dir=${pos.direction} entry=${pos.entry?.toFixed(4)} exit=${exitPrice.toFixed(4)} pnl=${pnl.toFixed(2)}\n`,
-    );
+    const closeLine = `ALERT:COLIBRI:${outcome} sym=${symbol} dir=${pos.direction} entry=${pos.entry?.toFixed(4)} exit=${exitPrice.toFixed(4)} pnl=${pnl.toFixed(2)}`;
+    process.stdout.write(`${closeLine}\n`);
+    this.appendSignalLog(closeLine);
 
     this.appendLiveOp(symbol, pos, exitPrice, pnl, outcome);
     this.state[symbol] = { open: false };
