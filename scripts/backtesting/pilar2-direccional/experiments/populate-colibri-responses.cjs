@@ -57,11 +57,7 @@ function analyzeSOL(t) {
     return { decision: 'SKIP', conviction: 'VETO',
       response: `🚫 SKIP — SHORT+BTC bajista en sesión asiática temprana (${hourUTC}h UTC)\nSHORT+BTC_BEARISH 0h-6h: WR 40%, -$12.00.` };
   }
-  // 4. Septiembre — WR 42.9%, -$8.00
-  if (monthUTC === 9) {
-    return { decision: 'SKIP', conviction: 'VETO',
-      response: `🚫 SKIP — mes de veto (Septiembre)\nSep: WR 42.9%, -$8.00. Reactivar en octubre.` };
-  }
+  // 4. Septiembre — DESACTIVADO (1 sola muestra, no estadísticamente confiable)
   // 5. LONG 6h-9h UTC — WR 41.7%, -$8.00
   if (direction === 'LONG' && hourUTC >= 6 && hourUTC < 9) {
     return { decision: 'SKIP', conviction: 'VETO',
@@ -131,10 +127,7 @@ function analyzeNEAR(t) {
       response: `🚫 SKIP — mecha extrema en NEAR (${mechaPct.toFixed(1)}%)\nMecha ≥60%: WR 41.6%, -$44.50. Spike fake sin seguimiento real.` };
   }
   // 3. Julio — WR 43.8%, -$8 (en SOL era Septiembre, en NEAR es Julio)
-  if (monthUTC === 7) {
-    return { decision: 'SKIP', conviction: 'VETO',
-      response: `🚫 SKIP — mes de veto NEAR (Julio)\nJulio NEAR: WR 43.8%, -$8. Reactivar en agosto.` };
-  }
+  // Julio NEAR — DESACTIVADO (1 sola muestra, no estadísticamente confiable)
 
   // ── SCORING ──────────────────────────────────────────────────────────────────
   // NEAR: vol óptimo es 1-1.5x (WR 61%, +$100) — invertido vs SOL donde 0.5-1x era mejor
@@ -217,11 +210,7 @@ function analyzeAVAX(t) {
     return { decision: 'SKIP', conviction: 'VETO',
       response: `🚫 SKIP — LONG AVAX en apertura americana (${hourUTC}h UTC)\nLONG 9h-12h AVAX: WR 43.8%, -$4. Shorts en ese slot tienen WR 68%.` };
   }
-  // 5. Julio — SHORT julio: WR 33.3%, -$6
-  if (monthUTC === 7) {
-    return { decision: 'SKIP', conviction: 'VETO',
-      response: `🚫 SKIP — mes de veto AVAX (Julio)\nJulio AVAX: WR 46.7%, -$4 combinado. Short Julio especialmente malo: WR 33.3%.` };
-  }
+  // 5. Julio AVAX — DESACTIVADO (1 sola muestra, no estadísticamente confiable)
 
   // ── SCORING ──────────────────────────────────────────────────────────────────
   // AVAX: vol óptimo 2.5+ (WR 73%), 1-1.5x bueno (WR 57%)

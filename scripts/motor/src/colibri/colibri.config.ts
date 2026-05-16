@@ -123,7 +123,7 @@ function filterSOL(s: ColibriSignal): FilterResult {
     return veto(`SHORT+BTC_BULLISH 18h+ — WR 36%, -$8.66/365d`);
   if (direction === 'SHORT' && btcBias === 'BEARISH' && hourUTC < 6)
     return veto(`SHORT+BTC_BEARISH 0-6h — WR 40%, -$12/365d`);
-  if (monthUTC === 9) return veto(`Septiembre — WR 42.9%, -$8/365d`);
+  // Septiembre SOL — DESACTIVADO (1 sola muestra, no estadísticamente confiable)
   if (direction === 'LONG' && hourUTC >= 6 && hourUTC < 9)
     return veto(`LONG 6-9h UTC — WR 41.7%, -$8/365d`);
 
@@ -219,7 +219,7 @@ function filterNEAR(s: ColibriSignal): FilterResult {
   if (hourUTC >= 21)
     return veto(`NEAR ambas dirs 21h-24h — WR 39.6%, -$22/365d`);
   if (mechaPct >= 60) return veto(`NEAR mecha≥60% — WR 41.6%, -$44.50/365d`);
-  if (monthUTC === 7) return veto(`NEAR Julio — WR 43.8%, -$8/365d`);
+  // Julio NEAR — DESACTIVADO (1 sola muestra, no estadísticamente confiable)
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
@@ -335,7 +335,7 @@ function filterAVAX(s: ColibriSignal): FilterResult {
     return veto(`AVAX LONG 9h-12h — WR 43.8%, -$4/365d`);
   if (mechaPct >= 60) return veto(`AVAX mecha≥60% — WR 48.7%, -$23.27/365d`);
   if (volRatio < 0.5) return veto(`AVAX vol<0.5x — WR 22.2%, -$10/365d`);
-  if (monthUTC === 7) return veto(`AVAX Julio — SHORT Julio WR 33.3%`);
+  // Julio AVAX — DESACTIVADO (1 sola muestra, no estadísticamente confiable)
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
