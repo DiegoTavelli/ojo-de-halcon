@@ -30,6 +30,15 @@
       "sl_pct": 1.0,
       "ts_callback": 0.3,
       "ts_activation_pct": 0.4
+    },
+    "DOTUSDT": {
+      "enabled": true,
+      "capital": 20,
+      "leverage": 12,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "ts_callback": 0.3,
+      "ts_activation_pct": 0.4
     }
   }
 }

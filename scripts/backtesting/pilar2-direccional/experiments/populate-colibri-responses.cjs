@@ -160,14 +160,7 @@ function analyzeNEAR(t) {
   } else {
     checks.push({ label: `Hora ${hourUTC}h — horario moderado ~`, ok: true });
   }
-  // BTC bias
-  if (direction === 'LONG' && btcBias === 'BULLISH') {
-    checks.push({ label: `BTC BULLISH — acompaña LONG ✓`, ok: true }); score += 1;
-  } else if (direction === 'SHORT' && btcBias === 'BEARISH') {
-    checks.push({ label: `BTC BEARISH — acompaña SHORT ✓`, ok: true }); score += 1;
-  } else {
-    checks.push({ label: `BTC ${btcBias} — neutral para NEAR`, ok: true });
-  }
+  // BTC bias — sin impacto en NEAR (variante C: quitar BTC mejora PnL +$12 con 63 trades extra)
   // RSI 15m: NEAR tiene buen WR en 40-50 y 60-70, débil en 50-60
   if (rsi15m >= 60 && rsi15m <= 80) {
     checks.push({ label: `RSI 15m ${rsi15m.toFixed(1)} — zona fuerte NEAR (60-80) ✓`, ok: true }); score += 1;
