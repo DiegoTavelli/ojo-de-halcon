@@ -12,9 +12,10 @@ import { CapitalModule } from './capital/capital-state.module';
 import { AlertModule } from './alert/alert.module';
 import { BinanceGatewayModule } from './binance-gateway/binance-gateway.module';
 import { TpWatcherModule } from './tp-watcher/tp-watcher.module';
+import { ColibriModule } from './colibri/colibri.module';
 
 @Module({
-  imports: [SessionModule, SignalModule, FetcherModule, TradesModule, ExecutorModule, MonitorModule, NotifyModule, MantisModule, CapitalModule, AlertModule, BinanceGatewayModule, TpWatcherModule],
+  imports: [SessionModule, SignalModule, FetcherModule, TradesModule, ExecutorModule, MonitorModule, NotifyModule, MantisModule, CapitalModule, AlertModule, BinanceGatewayModule, TpWatcherModule, ColibriModule],
   controllers: [AppController],
 })
 export class AppModule {}

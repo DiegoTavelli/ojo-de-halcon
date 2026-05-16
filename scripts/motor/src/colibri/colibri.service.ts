@@ -1,0 +1,324 @@
+import { Injectable, Logger } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
+import { ExecutorService } from '../executor/executor.service';
+import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
+import {
+  COLIBRI_SYMBOLS,
+  type ColibriSignal,
+  type ColibriSymbolParams,
+  type FilterResult,
+} from './colibri.config';
+
+// ─── Tipos ────────────────────────────────────────────────────────────────────
+
+export interface ColibriPosition {
+  open: boolean;
+  direction?: 'SHORT' | 'LONG';
+  entry?: number;
+  tp?: number;
+  sl?: number;
+  qty?: number;
+  slAlgoId?: number;
+  tpAlgoId?: number;
+  openTs?: string;
+  score?: number;
+  conviction?: string;
+  reason?: string;
+}
+
+export type ColibriState = Record<string, ColibriPosition>;
+
+interface ColibriParamsFile {
+  global: { enabled: boolean };
+  symbols: Record<string, ColibriSymbolParams>;
+}
+
+// ─── Paths ────────────────────────────────────────────────────────────────────
+
+const STATE_PATH = path.resolve(
+  __dirname,
+  '../../../../scripts/motor/data/colibri-state.json',
+);
+
+const PARAMS_PATH = path.resolve(
+  __dirname,
+  '../../../../scripts/motor/data/colibri-params.json',
+);
+
+const LIVE_OPS_DIR = path.resolve(
+  __dirname,
+  '../../../../scripts/motor/data/live-operations',
+);
+
+// ─── Service ──────────────────────────────────────────────────────────────────
+
+@Injectable()
+export class ColibriService {
+  private readonly logger = new Logger(ColibriService.name);
+  private state: ColibriState = {};
+
+  constructor(
+    private readonly executor: ExecutorService,
+    private readonly tpWatcher: TpWatcherService,
+  ) {
+    this.loadState();
+  }
+
+  // ─── Params en vivo (leídos en cada señal) ────────────────────────────────────
+
+  private loadParams(): ColibriParamsFile | null {
+    try {
+      return JSON.parse(
+        fs.readFileSync(PARAMS_PATH, 'utf-8'),
+      ) as ColibriParamsFile;
+    } catch {
+      this.logger.error('No se pudo leer colibri-params.json');
+      return null;
+    }
+  }
+
+  // ─── Estado ──────────────────────────────────────────────────────────────────
+
+  private loadState(): void {
+    try {
+      if (fs.existsSync(STATE_PATH)) {
+        this.state = JSON.parse(fs.readFileSync(STATE_PATH, 'utf-8'));
+      }
+    } catch {
+      this.state = {};
+    }
+    for (const sym of Object.keys(COLIBRI_SYMBOLS)) {
+      if (!this.state[sym]) this.state[sym] = { open: false };
+    }
+    this.persistState();
+  }
+
+  private persistState(): void {
+    fs.writeFileSync(STATE_PATH, JSON.stringify(this.state, null, 2));
+  }
+
+  getState(): ColibriState {
+    return this.state;
+  }
+
+  // ─── Señal entrante del scanner ──────────────────────────────────────────────
+
+  async onSignal(
+    signal: ColibriSignal,
+  ): Promise<{ accepted: boolean; reason: string }> {
+    const { symbol, direction } = signal;
+
+    // 1. Símbolo soportado en el registro de filtros
+    const cfg = COLIBRI_SYMBOLS[symbol];
+    if (!cfg) {
+      const msg = `Símbolo no configurado: ${symbol}`;
+      this.logger.warn(msg);
+      return { accepted: false, reason: msg };
+    }
+
+    // 2. Leer params operativos en vivo desde colibri-params.json
+    const paramsFile = this.loadParams();
+    if (!paramsFile) {
+      return { accepted: false, reason: 'colibri-params.json no disponible' };
+    }
+
+    if (!paramsFile.global.enabled) {
+      const msg = 'Colibrí deshabilitado globalmente (global.enabled=false)';
+      this.logger.debug(msg);
+      return { accepted: false, reason: msg };
+    }
+
+    const params = paramsFile.symbols[symbol];
+    if (!params) {
+      const msg = `${symbol} no tiene params en colibri-params.json`;
+      this.logger.warn(msg);
+      return { accepted: false, reason: msg };
+    }
+
+    if (!params.enabled) {
+      const msg = `${symbol} deshabilitado en colibri-params.json`;
+      this.logger.debug(msg);
+      return { accepted: false, reason: msg };
+    }
+
+    // 3. Sin posición abierta en ese símbolo
+    if (this.state[symbol]?.open) {
+      const msg = `${symbol} ya tiene posición abierta — señal ignorada`;
+      this.logger.debug(msg);
+      return { accepted: false, reason: msg };
+    }
+
+    // 4. Filtro determinístico per-símbolo
+    const filter: FilterResult = cfg.filter(signal);
+    process.stdout.write(
+      `ALERT:COLIBRI:SIGNAL sym=${symbol} dir=${direction} score=${signal.score} filter=${filter.decision} conviction=${filter.conviction} | ${filter.reason}\n`,
+    );
+
+    if (!filter.approved) {
+      this.logger.debug(`${symbol} filtrado: ${filter.reason}`);
+      return { accepted: false, reason: filter.reason };
+    }
+
+    // 5. Ejecutar entrada
+    process.stdout.write(
+      `ALERT:COLIBRI:ENTRY_APPROVED sym=${symbol} dir=${direction} score=${filter.score} conviction=${filter.conviction} capital=${params.capital} leverage=${params.leverage}x\n`,
+    );
+
+    try {
+      const result = await this.executor.execute(symbol, {
+        type: 'MARKET',
+        side: direction,
+        capital: params.capital,
+        leverage: params.leverage,
+        sl_pct: params.sl_pct,
+        tp_pct: params.tp_pct,
+        monitor_params: {
+          ob_high: null,
+          ob_low: null,
+          choch_level: null,
+          rsi_entry: signal.rsi15m,
+        },
+      });
+
+      // 6. Actualizar estado
+      const pos: ColibriPosition = {
+        open: true,
+        direction,
+        entry: result.fill.price
+          ? parseFloat(result.fill.price as unknown as string)
+          : result.tpPrice / (1 + params.tp_pct / 100),
+        tp: result.tpPrice,
+        sl: result.slPrice,
+        qty: result.fill.qty,
+        slAlgoId: result.slAlgoId,
+        tpAlgoId: result.tpAlgoId,
+        openTs: new Date().toISOString(),
+        score: filter.score,
+        conviction: filter.conviction,
+        reason: filter.reason,
+      };
+      this.state[symbol] = pos;
+      this.persistState();
+
+      // 7. Activar TpWatcher
+      this.tpWatcher.start({
+        symbol,
+        side: direction,
+        entry: pos.entry!,
+        tp: pos.tp!,
+        qty: pos.qty!,
+        slAlgoId: pos.slAlgoId!,
+        tpAlgoId: pos.tpAlgoId!,
+        fixedCallback: params.ts_callback,
+        onClose: (exitPrice, outcome) =>
+          this.onClose(symbol, exitPrice, outcome),
+      });
+
+      process.stdout.write(
+        `ALERT:COLIBRI:ENTRY sym=${symbol} dir=${direction} entry=${pos.entry?.toFixed(4)} tp=${pos.tp?.toFixed(4)} sl=${pos.sl?.toFixed(4)} score=${filter.score} conviction=${filter.conviction}\n`,
+      );
+
+      return { accepted: true, reason: filter.reason };
+    } catch (err: unknown) {
+      const msg = (err as Error).message;
+      process.stdout.write(
+        `ALERT:COLIBRI:TRADE_ERROR sym=${symbol} error=${msg}\n`,
+      );
+      this.logger.error(`Error ejecutando entrada ${symbol}: ${msg}`);
+      return { accepted: false, reason: `Error de ejecución: ${msg}` };
+    }
+  }
+
+  // ─── Cierre de posición (callback de TpWatcher) ──────────────────────────────
+
+  private onClose(
+    symbol: string,
+    exitPrice: number,
+    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
+  ): void {
+    const pos = this.state[symbol];
+    if (!pos?.open) return;
+
+    const pnl =
+      pos.direction === 'SHORT'
+        ? (pos.entry! - exitPrice) * pos.qty!
+        : (exitPrice - pos.entry!) * pos.qty!;
+
+    process.stdout.write(
+      `ALERT:COLIBRI:${outcome} sym=${symbol} dir=${pos.direction} entry=${pos.entry?.toFixed(4)} exit=${exitPrice.toFixed(4)} pnl=${pnl.toFixed(2)}\n`,
+    );
+
+    this.appendLiveOp(symbol, pos, exitPrice, pnl, outcome);
+    this.state[symbol] = { open: false };
+    this.persistState();
+  }
+
+  private appendLiveOp(
+    symbol: string,
+    pos: ColibriPosition,
+    exitPrice: number,
+    pnl: number,
+    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
+  ): void {
+    try {
+      if (!fs.existsSync(LIVE_OPS_DIR)) fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
+      const date = new Date().toISOString().slice(0, 10);
+      const filePath = path.join(LIVE_OPS_DIR, `colibri-${date}.json`);
+      const trades = fs.existsSync(filePath)
+        ? (JSON.parse(fs.readFileSync(filePath, 'utf-8')) as object[])
+        : [];
+      trades.push({
+        ts_open:   pos.openTs,
+        ts_close:  new Date().toISOString(),
+        symbol,
+        direction: pos.direction,
+        entry:     pos.entry,
+        exit:      exitPrice,
+        tp:        pos.tp,
+        sl:        pos.sl,
+        qty:       pos.qty,
+        pnl_usdt:  parseFloat(pnl.toFixed(2)),
+        outcome,
+        score:     pos.score,
+        conviction: pos.conviction,
+      });
+      fs.writeFileSync(filePath, JSON.stringify(trades, null, 2));
+    } catch (e: unknown) {
+      this.logger.error(`appendLiveOp error: ${(e as Error).message}`);
+    }
+  }
+
+  // ─── Cierre de emergencia ─────────────────────────────────────────────────────
+
+  async closeEmergency(
+    symbol: string,
+  ): Promise<{ ok: boolean; message: string }> {
+    const pos = this.state[symbol];
+    if (!pos?.open) {
+      return { ok: false, message: `${symbol} no tiene posición abierta` };
+    }
+
+    try {
+      const exitPrice = await this.executor.closeMarket(
+        symbol,
+        pos.direction!,
+        pos.qty!,
+      );
+      this.onClose(symbol, exitPrice, 'MANUAL');
+      process.stdout.write(
+        `ALERT:COLIBRI:EMERGENCY_CLOSE sym=${symbol} exit=${exitPrice}\n`,
+      );
+      return {
+        ok: true,
+        message: `${symbol} cerrado a mercado @ ${exitPrice}`,
+      };
+    } catch (err: unknown) {
+      const msg = (err as Error).message;
+      process.stdout.write(
+        `ALERT:COLIBRI:TRADE_ERROR sym=${symbol} emergencia error=${msg}\n`,
+      );
+      return { ok: false, message: msg };
+    }
+  }
+}
