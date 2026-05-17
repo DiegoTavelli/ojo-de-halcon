@@ -1,4 +1,7 @@
 {
+  "global": {
+    "enabled": true
+  },
   "SOLUSDT": {
     "enabled": true,
     "capital": 25,
