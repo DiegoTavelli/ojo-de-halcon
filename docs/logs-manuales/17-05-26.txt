@@ -1,0 +1,789 @@
+1|colibri-scanner  | [TICK] 2026-05-17T09:49 btc=BEAR | SOLUSDT:51.1rsi|BEAR | NEARUSDT:77.3rsi|BEAR | AVAXUSDT:60.3rsi|BEAR | DOTUSDT:62.8rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T09:50 btc=BEAR | SOLUSDT:50.7rsi|BEAR | NEARUSDT:77.3rsi|BEAR | AVAXUSDT:60.8rsi|BEAR | DOTUSDT:61.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T09:51 btc=BEAR | SOLUSDT:53.7rsi|BEAR | NEARUSDT:77.3rsi|BEAR | AVAXUSDT:61.6rsi|BEAR | DOTUSDT:64.1rsi|BEAR
+0|motor            | [HALCON] 09:52 SOLUSDT $86.79 rsi=53.7 btc=NEUTRAL fund=-0.888% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T09:52 btc=BEAR | SOLUSDT:54.0rsi|BEAR | NEARUSDT:76.8rsi|BEAR | AVAXUSDT:62.9rsi|BEAR | DOTUSDT:65.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T09:53 btc=BEAR | SOLUSDT:53.3rsi|BEAR | NEARUSDT:76.8rsi|BEAR | AVAXUSDT:63.4rsi|BEAR | DOTUSDT:65.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T09:54 btc=BEAR | SOLUSDT:53.0rsi|BEAR | NEARUSDT:76.8rsi|BEAR | AVAXUSDT:63.6rsi|BEAR | DOTUSDT:65.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T09:55 btc=BEAR | SOLUSDT:52.6rsi|BEAR | NEARUSDT:76.8rsi|BEAR | AVAXUSDT:64.0rsi|BEAR | DOTUSDT:65.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T09:56 btc=BEAR | SOLUSDT:53.7rsi|BEAR | NEARUSDT:77.3rsi|BEAR | AVAXUSDT:65.8rsi|BEAR | DOTUSDT:66.5rsi|BEAR
+0|motor            | [HALCON] 09:57 SOLUSDT $86.78 rsi=53.3 btc=NEUTRAL fund=-0.904% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T09:57 btc=BEAR | SOLUSDT:55.7rsi|BEAR | NEARUSDT:78.2rsi|BEAR | AVAXUSDT:67.5rsi|BEAR | DOTUSDT:67.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T09:58 btc=BEAR | SOLUSDT:55.7rsi|BEAR | NEARUSDT:77.3rsi|BEAR | AVAXUSDT:65.8rsi|BEAR | DOTUSDT:65.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T09:59 btc=BEAR | SOLUSDT:55.0rsi|BEAR | NEARUSDT:76.8rsi|BEAR | AVAXUSDT:64.9rsi|BEAR | DOTUSDT:66.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:00 btc=BEAR | SOLUSDT:55.8rsi|BEAR | NEARUSDT:77.3rsi|BEAR | AVAXUSDT:66.7rsi|BEAR | DOTUSDT:66.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:01 btc=BEAR | SOLUSDT:55.1rsi|BEAR | NEARUSDT:77.8rsi|BEAR | AVAXUSDT:67.7rsi|BEAR | DOTUSDT:66.6rsi|BEAR
+0|motor            | [HALCON] 10:02 SOLUSDT $86.81 rsi=54.3 btc=BEARISH fund=-0.919% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T10:02 btc=BEAR | SOLUSDT:57.1rsi|BEAR | NEARUSDT:73.5rsi|BEAR | AVAXUSDT:68.9rsi|BEAR | DOTUSDT:66.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:03 btc=BEAR | SOLUSDT:57.7rsi|BEAR | NEARUSDT:75.1rsi|BEAR | AVAXUSDT:69.7rsi|BEAR | DOTUSDT:66.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:04 btc=BEAR | SOLUSDT:62.7rsi|BEAR | NEARUSDT:78.3rsi|BEAR | AVAXUSDT:72.4rsi|BEAR | DOTUSDT:67.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:05 btc=BEAR | SOLUSDT:59.2rsi|BEAR | NEARUSDT:78.3rsi|BEAR | AVAXUSDT:70.4rsi|BEAR | DOTUSDT:67.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:06 btc=BEAR | SOLUSDT:59.2rsi|BEAR | NEARUSDT:78.3rsi|BEAR | AVAXUSDT:70.7rsi|BEAR | DOTUSDT:67.7rsi|BEAR
+0|motor            | [HALCON] 10:07 SOLUSDT $86.97 rsi=59.5 btc=BEARISH fund=-0.926% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T10:07 btc=BEAR | SOLUSDT:60.6rsi|BEAR | NEARUSDT:78.3rsi|BEAR | AVAXUSDT:71.2rsi|BEAR | DOTUSDT:68.8rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:08 btc=BEAR | SOLUSDT:60.9rsi|BEAR | NEARUSDT:78.3rsi|BEAR | AVAXUSDT:71.4rsi|BEAR | DOTUSDT:67.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:09 btc=BEAR | SOLUSDT:60.1rsi|BEAR | NEARUSDT:78.3rsi|BEAR | AVAXUSDT:71.4rsi|BEAR | DOTUSDT:68.8rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:10 btc=BEAR | SOLUSDT:59.5rsi|BEAR | NEARUSDT:77.3rsi|BEAR | AVAXUSDT:70.9rsi|BEAR | DOTUSDT:68.8rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:11 btc=BEAR | SOLUSDT:59.5rsi|BEAR | NEARUSDT:76.8rsi|BEAR | AVAXUSDT:71.2rsi|BEAR | DOTUSDT:68.8rsi|BEAR
+0|motor            | [HALCON] 10:12 SOLUSDT $86.98 rsi=59.8 btc=BEARISH fund=-0.947% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T10:12 btc=BEAR | SOLUSDT:63.4rsi|BEAR | NEARUSDT:78.7rsi|BEAR | AVAXUSDT:73.7rsi|BEAR | DOTUSDT:72.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:13 btc=BEAR | SOLUSDT:62.7rsi|BEAR | NEARUSDT:78.3rsi|BEAR | AVAXUSDT:72.6rsi|BEAR | DOTUSDT:71.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:14 btc=BEAR | SOLUSDT:62.5rsi|BEAR | NEARUSDT:79.2rsi|BEAR | AVAXUSDT:72.1rsi|BEAR | DOTUSDT:70.8rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:15 btc=BEAR | SOLUSDT:63.8rsi|BEAR | NEARUSDT:75.4rsi|BEAR | AVAXUSDT:73.3rsi|BEAR | DOTUSDT:71.6rsi|BEAR
+0|motor            | [Nest] 20036  - 17/05/2026, 7:16:53     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor            | ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT score=0 filter=SKIP conviction=BAJA | SKIP BAJA (score 1) — ✓ 10h madrugada asiática | ✓ BTC BEARISH acompaña SHORT | ✓ RSI 60.1 óptimo — ✗ Vol 0.34x muy bajo | ✗ Mecha 60.0% spike | Vol 0.34x Mecha 60.0% RSI 60.1 10h BEARISH
+1|colibri-scanner  | [POST] 2026-05-17T10:16 SOLUSDT SHORT vol=0.34x mecha=60.0% → motor:rejected — SKIP BAJA (score 1) — ✓ 10h madrugada asiática | ✓ BTC BEARISH acompaña SHORT | ✓ RSI 60.1 óptimo — ✗ Vol 0.34x muy bajo | ✗ Mecha 60.0% spike | Vol 0.34x Mecha 60.0% RSI 60.1 10h BEARISH
+0|motor            | [Nest] 20036  - 17/05/2026, 7:16:55     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+0|motor            | ALERT:COLIBRI:SIGNAL sym=AVAXUSDT dir=SHORT score=0 filter=SKIP conviction=VETO | VETO — AVAX mecha≥60% — WR 48.7%, -$23.27/365d
+1|colibri-scanner  | [POST] 2026-05-17T10:16 AVAXUSDT SHORT vol=0.42x mecha=64.7% → motor:rejected — VETO — AVAX mecha≥60% — WR 48.7%, -$23.27/365d
+1|colibri-scanner  | [TICK] 2026-05-17T10:16 btc=BEAR | NEARUSDT:75.4rsi|BEAR | DOTUSDT:71.6rsi|BEAR
+0|motor            | [HALCON] 10:17 SOLUSDT $87.03 rsi=60.5 btc=BEARISH fund=-0.964% — SHORT: SKIP(-99) | LONG: NO_BB(0)
+0|motor            | [Nest] 20036  - 17/05/2026, 7:17:55     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+0|motor            | ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=SHORT score=0 filter=ENTRAR conviction=MEDIA | ENTRAR MEDIA (score 3) — ✓ Mecha 33% moderada | ✓ RSI 69.4 sobrecomprado — favorece SHORT | ✓ 10h UTC óptimo SHORT DOT (WR 77-86%) — ✗ Vol 0.33x muy bajo | Vol 0.33x Mecha 33.3% RSI 69.4 10h BEARISH
+0|motor            | ALERT:COLIBRI:ENTRY_APPROVED sym=DOTUSDT dir=SHORT score=3 conviction=MEDIA capital=20.00 leverage=12x
+0|motor            | [Nest] 20036  - 17/05/2026, 7:18:00     LOG [ExecutorService] MARKET fill: DOTUSDT SHORT qty=185.9 price=1.291
+0|motor            | [Nest] 20036  - 17/05/2026, 7:18:00    WARN [ExecutorService] [retry 1/2] /fapi/v1/algo/futures/newOrderStopLoss devolvió HTML — verificando si ya existe en Binance
+0|motor            | [Nest] 20036  - 17/05/2026, 7:18:03    WARN [ExecutorService] [retry 2/2] /fapi/v1/algo/futures/newOrderStopLoss devolvió HTML — verificando si ya existe en Binance
+0|motor            | ALERT:COLIBRI:TRADE_ERROR sym=DOTUSDT error=JSON parse error: <!DOCTYPE html>
+0|motor            | <!-- saved from url=(0032)https://www.binance.com/en/error -->
+0|motor            | <html>
+0|motor            | <head>
+0|motor            |   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+0|motor            |   <meta name="format-detection" con
+0|motor            | [Nest] 20036  - 17/05/2026, 7:18:07   ERROR [ColibriService] Error ejecutando entrada DOTUSDT: JSON parse error: <!DOCTYPE html>
+0|motor            | <!-- saved from url=(0032)https://www.binance.com/en/error -->
+0|motor            | <html>
+0|motor            | <head>
+0|motor            |   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+0|motor            |   <meta name="format-detection" con
+0|motor            | ALERT:TRADE_ERROR:   <meta name="format-detection" con
+0|motor            | [Nest] 20036  - 17/05/2026, 7:18:10    WARN [ColibriService] [DOTUSDT] Posición huérfana detectada — intentando colocar SL=1.3029 TP=1.2771
+0|motor            | [Nest] 20036  - 17/05/2026, 7:18:10    WARN [ExecutorService] [retry 1/2] /fapi/v1/algo/futures/newOrderStopLoss devolvió HTML — verificando si ya existe en Binance
+0|motor            | [Nest] 20036  - 17/05/2026, 7:18:13    WARN [ExecutorService] [retry 2/2] /fapi/v1/algo/futures/newOrderStopLoss devolvió HTML — verificando si ya existe en Binance
+0|motor            | [Nest] 20036  - 17/05/2026, 7:18:18   ERROR [ColibriService] [DOTUSDT] No se pudo colocar SL/TP en posición huérfana: JSON parse error: <!DOCTYPE html>
+0|motor            | <!-- saved from url=(0032)https://www.binance.com/en/error -->
+0|motor            | <html>
+0|motor            | <head>
+0|motor            |   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+0|motor            |   <meta name="format-detection" con
+0|motor            | ALERT:COLIBRI:ORPHAN_UNPROTECTED sym=DOTUSDT entry=1.29 — SL/TP fallaron, intervención manual urgente
+1|colibri-scanner  | [POST] 2026-05-17T10:17 DOTUSDT SHORT vol=0.33x mecha=33.3% → motor:rejected — Error de ejecución: JSON parse error: <!DOCTYPE html>
+1|colibri-scanner  | <!-- saved from url=(0032)https://www.binance.com/en/error -->
+1|colibri-scanner  | <html>
+1|colibri-scanner  | <head>
+1|colibri-scanner  |   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+1|colibri-scanner  |   <meta name="format-detection" con
+0|motor            | ALERT:TRADE_ERROR:   <meta name="format-detection" con
+1|colibri-scanner  | [TICK] 2026-05-17T10:17 btc=BEAR | SOLUSDT:63.0rsi|BEAR | NEARUSDT:73.8rsi|BEAR | AVAXUSDT:72.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:18 btc=BEAR | SOLUSDT:63.0rsi|BEAR | NEARUSDT:72.3rsi|BEAR | AVAXUSDT:72.4rsi|BEAR | DOTUSDT:72.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$131.54 expected=$150.00 diff=$18.46
+0|motor            | [Nest] 20036  - 17/05/2026, 7:19:18    WARN [CapitalStateService] Discrepancia capital: Binance=$131.54 JSON=$150.00 diff=$18.46
+0|motor            | ALERT:CAPITAL:ORPHAN symbol=DOTUSDT margin=$19.98 — no coincide con ninguna estrategia
+0|motor            | [Nest] 20036  - 17/05/2026, 7:19:18     LOG [CapitalReconcilerService] Reconciler: DOTUSDT SHORT — no coincide con ninguna estrategia → orphaned
+0|motor            | [Nest] 20036  - 17/05/2026, 7:19:53     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor            | ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT score=0 filter=ENTRAR conviction=MEDIA | ENTRAR MEDIA (score 5) — ✓ Vol 0.75x óptimo (WR 64%) | ✓ 10h madrugada asiática | ✓ BTC BEARISH acompaña SHORT | ✓ RSI 60.9 óptimo — ✗ Mecha 60.0% spike | Vol 0.75x Mecha 60.0% RSI 60.9 10h BEARISH
+0|motor            | ALERT:COLIBRI:ENTRY_APPROVED sym=SOLUSDT dir=SHORT score=5 conviction=MEDIA capital=20.00 leverage=12x
+0|motor            | [Nest] 20036  - 17/05/2026, 7:19:56     LOG [ExecutorService] MARKET fill: SOLUSDT SHORT qty=2.75 price=87.04
+0|motor            | [Nest] 20036  - 17/05/2026, 7:19:57    WARN [ExecutorService] [retry 1/2] /fapi/v1/algo/futures/newOrderStopLoss devolvió HTML — verificando si ya existe en Binance
+0|motor            | [Nest] 20036  - 17/05/2026, 7:19:59    WARN [ExecutorService] [retry 2/2] /fapi/v1/algo/futures/newOrderStopLoss devolvió HTML — verificando si ya existe en Binance
+0|motor            | ALERT:COLIBRI:TRADE_ERROR sym=SOLUSDT error=JSON parse error: <!DOCTYPE html>
+0|motor            | <!-- saved from url=(0032)https://www.binance.com/en/error -->
+0|motor            | <html>
+0|motor            | <head>
+0|motor            |   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+0|motor            |   <meta name="format-detection" con
+0|motor            | [Nest] 20036  - 17/05/2026, 7:20:04   ERROR [ColibriService] Error ejecutando entrada SOLUSDT: JSON parse error: <!DOCTYPE html>
+0|motor            | <!-- saved from url=(0032)https://www.binance.com/en/error -->
+0|motor            | <html>
+0|motor            | <head>
+0|motor            |   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+0|motor            |   <meta name="format-detection" con
+0|motor            | ALERT:TRADE_ERROR:   <meta name="format-detection" con
+0|motor            | [Nest] 20036  - 17/05/2026, 7:20:07    WARN [ColibriService] [SOLUSDT] Posición huérfana detectada — intentando colocar SL=87.9003 TP=86.1597
+0|motor            | [Nest] 20036  - 17/05/2026, 7:20:08    WARN [ExecutorService] [retry 1/2] /fapi/v1/algo/futures/newOrderStopLoss devolvió HTML — verificando si ya existe en Binance
+0|motor            | [Nest] 20036  - 17/05/2026, 7:20:10    WARN [ExecutorService] [retry 2/2] /fapi/v1/algo/futures/newOrderStopLoss devolvió HTML — verificando si ya existe en Binance
+0|motor            | [Nest] 20036  - 17/05/2026, 7:20:15   ERROR [ColibriService] [SOLUSDT] No se pudo colocar SL/TP en posición huérfana: JSON parse error: <!DOCTYPE html>
+0|motor            | <!-- saved from url=(0032)https://www.binance.com/en/error -->
+0|motor            | <html>
+0|motor            | <head>
+0|motor            |   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+0|motor            |   <meta name="format-detection" con
+0|motor            | ALERT:COLIBRI:ORPHAN_UNPROTECTED sym=SOLUSDT entry=87.03 — SL/TP fallaron, intervención manual urgente
+1|colibri-scanner  | [POST] 2026-05-17T10:19 SOLUSDT SHORT vol=0.75x mecha=60.0% → motor:rejected — Error de ejecución: JSON parse error: <!DOCTYPE html>
+1|colibri-scanner  | <!-- saved from url=(0032)https://www.binance.com/en/error -->
+1|colibri-scanner  | <html>
+1|colibri-scanner  | <head>
+1|colibri-scanner  |   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+1|colibri-scanner  |   <meta name="format-detection" con
+0|motor            | ALERT:TRADE_ERROR:   <meta name="format-detection" con
+1|colibri-scanner  | [TICK] 2026-05-17T10:19 btc=BEAR | NEARUSDT:75.4rsi|BEAR | AVAXUSDT:72.3rsi|BEAR | DOTUSDT:72.5rsi|BEAR
+0|motor            | [Nest] 20036  - 17/05/2026, 7:20:53     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:20 SOLUSDT SHORT vol=0.87x mecha=60.0% → motor:rejected — SOLUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T10:20 btc=BEAR | NEARUSDT:75.4rsi|BEAR | AVAXUSDT:71.7rsi|BEAR | DOTUSDT:72.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$111.51 expected=$150.00 diff=$38.49
+0|motor            | [Nest] 20036  - 17/05/2026, 7:21:18    WARN [CapitalStateService] Discrepancia capital: Binance=$111.51 JSON=$150.00 diff=$38.49
+0|motor            | ALERT:CAPITAL:ORPHAN symbol=SOLUSDT margin=$19.94 — no coincide con ninguna estrategia
+0|motor            | [Nest] 20036  - 17/05/2026, 7:21:18     LOG [CapitalReconcilerService] Reconciler: SOLUSDT SHORT — no coincide con ninguna estrategia → orphaned
+0|motor            | [Nest] 20036  - 17/05/2026, 7:21:53     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:21 SOLUSDT SHORT vol=0.95x mecha=52.9% → motor:rejected — SOLUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 7:21:54     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+0|motor            | ALERT:COLIBRI:SIGNAL sym=AVAXUSDT dir=SHORT score=0 filter=ENTRAR conviction=MEDIA | ENTRAR MEDIA (score 5) — ✓ 10h óptimo SHORT AVAX (WR 60-68%) | ✓ BTC BEARISH acompaña SHORT AVAX | ✓ RSI 68.6 zona fuerte AVAX — ✗ Vol 0.80x bajo (WR 51%) | ✗ Mecha 55.0% spike 40-60% | Vol 0.80x Mecha 55.0% RSI 68.6 10h BEARISH
+0|motor            | ALERT:COLIBRI:ENTRY_APPROVED sym=AVAXUSDT dir=SHORT score=5 conviction=MEDIA capital=20.00 leverage=12x
+0|motor            | [Nest] 20036  - 17/05/2026, 7:21:58     LOG [ExecutorService] MARKET fill: AVAXUSDT SHORT qty=25 price=9.387
+0|motor            | [Nest] 20036  - 17/05/2026, 7:21:59    WARN [ExecutorService] [retry 1/2] /fapi/v1/algo/futures/newOrderStopLoss devolvió HTML — verificando si ya existe en Binance
+0|motor            | [Nest] 20036  - 17/05/2026, 7:22:01    WARN [ExecutorService] [retry 2/2] /fapi/v1/algo/futures/newOrderStopLoss devolvió HTML — verificando si ya existe en Binance
+0|motor            | ALERT:COLIBRI:TRADE_ERROR sym=AVAXUSDT error=JSON parse error: <!DOCTYPE html>
+0|motor            | <!-- saved from url=(0032)https://www.binance.com/en/error -->
+0|motor            | <html>
+0|motor            | <head>
+0|motor            |   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+0|motor            |   <meta name="format-detection" con
+0|motor            | [Nest] 20036  - 17/05/2026, 7:22:06   ERROR [ColibriService] Error ejecutando entrada AVAXUSDT: JSON parse error: <!DOCTYPE html>
+0|motor            | <!-- saved from url=(0032)https://www.binance.com/en/error -->
+0|motor            | <html>
+0|motor            | <head>
+0|motor            |   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+0|motor            |   <meta name="format-detection" con
+0|motor            | ALERT:TRADE_ERROR:   <meta name="format-detection" con
+0|motor            | [Nest] 20036  - 17/05/2026, 7:22:09    WARN [ColibriService] [AVAXUSDT] Posición huérfana detectada — intentando colocar SL=9.4778 TP=9.2902
+0|motor            | [Nest] 20036  - 17/05/2026, 7:22:10    WARN [ExecutorService] [retry 1/2] /fapi/v1/algo/futures/newOrderStopLoss devolvió HTML — verificando si ya existe en Binance
+0|motor            | [Nest] 20036  - 17/05/2026, 7:22:12    WARN [ExecutorService] [retry 2/2] /fapi/v1/algo/futures/newOrderStopLoss devolvió HTML — verificando si ya existe en Binance
+0|motor            | [Nest] 20036  - 17/05/2026, 7:22:17   ERROR [ColibriService] [AVAXUSDT] No se pudo colocar SL/TP en posición huérfana: JSON parse error: <!DOCTYPE html>
+0|motor            | <!-- saved from url=(0032)https://www.binance.com/en/error -->
+0|motor            | <html>
+0|motor            | <head>
+0|motor            |   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+0|motor            |   <meta name="format-detection" con
+0|motor            | ALERT:COLIBRI:ORPHAN_UNPROTECTED sym=AVAXUSDT entry=9.384 — SL/TP fallaron, intervención manual urgente
+1|colibri-scanner  | [POST] 2026-05-17T10:21 AVAXUSDT SHORT vol=0.80x mecha=55.0% → motor:rejected — Error de ejecución: JSON parse error: <!DOCTYPE html>
+1|colibri-scanner  | <!-- saved from url=(0032)https://www.binance.com/en/error -->
+1|colibri-scanner  | <html>
+1|colibri-scanner  | <head>
+1|colibri-scanner  |   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+1|colibri-scanner  |   <meta name="format-detection" con
+0|motor            | ALERT:TRADE_ERROR:   <meta name="format-detection" con
+0|motor            | [HALCON] 10:22 SOLUSDT $87.00 rsi=59.3 btc=BEARISH fund=-0.974% — SHORT: SKIP(-99) | LONG: NO_BB(0)
+0|motor            | [Nest] 20036  - 17/05/2026, 7:22:18     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:21 DOTUSDT SHORT vol=0.65x mecha=33.3% → motor:rejected — DOTUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T10:21 btc=BEAR | NEARUSDT:77.0rsi|BEAR
+0|motor            | [Nest] 20036  - 17/05/2026, 7:22:53     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:22 SOLUSDT SHORT vol=0.99x mecha=50.0% → motor:rejected — SOLUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 7:22:54     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:22 AVAXUSDT SHORT vol=0.84x mecha=52.4% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 7:22:55     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:22 DOTUSDT SHORT vol=0.74x mecha=33.3% → motor:rejected — DOTUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T10:22 btc=BEAR | NEARUSDT:77.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:23:19    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+0|motor            | ALERT:CAPITAL:ORPHAN symbol=AVAXUSDT margin=$19.55 — no coincide con ninguna estrategia
+0|motor            | [Nest] 20036  - 17/05/2026, 7:23:19     LOG [CapitalReconcilerService] Reconciler: AVAXUSDT SHORT — no coincide con ninguna estrategia → orphaned
+0|motor            | [Nest] 20036  - 17/05/2026, 7:23:54     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:23 AVAXUSDT SHORT vol=0.88x mecha=52.4% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T10:23 btc=BEAR | SOLUSDT:62.2rsi|BEAR | NEARUSDT:72.3rsi|BEAR | DOTUSDT:72.5rsi|BEAR
+0|motor            | [Nest] 20036  - 17/05/2026, 7:24:54     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:24 AVAXUSDT SHORT vol=0.95x mecha=52.4% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 7:24:55     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:24 DOTUSDT SHORT vol=0.88x mecha=33.3% → motor:rejected — DOTUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T10:24 btc=BEAR | SOLUSDT:63.0rsi|BEAR | NEARUSDT:75.4rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:25:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:25:54     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:25 AVAXUSDT SHORT vol=0.99x mecha=52.4% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T10:25 btc=BEAR | SOLUSDT:62.5rsi|BEAR | NEARUSDT:73.8rsi|BEAR | DOTUSDT:71.6rsi|BEAR
+0|motor            | [Nest] 20036  - 17/05/2026, 7:26:53     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:26 SOLUSDT SHORT vol=1.30x mecha=50.0% → motor:rejected — SOLUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 7:26:54     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:26 AVAXUSDT SHORT vol=1.06x mecha=52.4% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 7:26:55     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:26 DOTUSDT SHORT vol=1.01x mecha=33.3% → motor:rejected — DOTUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T10:26 btc=BEAR | NEARUSDT:69.5rsi|BEAR
+0|motor            | [HALCON] 10:27 SOLUSDT $87.09 rsi=62.7 btc=BEARISH fund=-0.992% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:27:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:27 btc=BEAR | SOLUSDT:63.0rsi|BEAR | NEARUSDT:72.3rsi|BEAR | AVAXUSDT:72.1rsi|BEAR | DOTUSDT:71.6rsi|BEAR
+0|motor            | [Nest] 20036  - 17/05/2026, 7:28:54     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:28 AVAXUSDT SHORT vol=1.26x mecha=52.4% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T10:28 btc=BEAR | SOLUSDT:64.0rsi|BEAR | NEARUSDT:70.9rsi|BEAR | DOTUSDT:71.6rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:29:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:29:54     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:29 AVAXUSDT SHORT vol=1.33x mecha=52.4% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 7:29:55     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-17T10:29 DOTUSDT SHORT vol=1.45x mecha=33.3% → motor:rejected — DOTUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T10:29 btc=BEAR | SOLUSDT:61.8rsi|BEAR | NEARUSDT:69.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:30 btc=BEAR | SOLUSDT:60.4rsi|BEAR | NEARUSDT:70.1rsi|BEAR | AVAXUSDT:68.6rsi|BEAR | DOTUSDT:65.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:31:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:31 btc=BEAR | SOLUSDT:59.1rsi|BEAR | NEARUSDT:71.3rsi|BEAR | AVAXUSDT:67.8rsi|BEAR | DOTUSDT:65.1rsi|BEAR
+0|motor            | [HALCON] 10:32 SOLUSDT $87.05 rsi=61.3 btc=BEARISH fund=-1.008% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T10:32 btc=BEAR | SOLUSDT:59.5rsi|BEAR | NEARUSDT:70.7rsi|BEAR | AVAXUSDT:68.6rsi|BEAR | DOTUSDT:63.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:33:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:33 btc=BEAR | SOLUSDT:56.6rsi|BEAR | NEARUSDT:70.7rsi|BEAR | AVAXUSDT:67.5rsi|BEAR | DOTUSDT:61.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:34 btc=BEAR | SOLUSDT:56.6rsi|BEAR | NEARUSDT:70.7rsi|BEAR | AVAXUSDT:67.8rsi|BEAR | DOTUSDT:65.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:35:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:35 btc=BEAR | SOLUSDT:58.6rsi|BEAR | NEARUSDT:71.3rsi|BEAR | AVAXUSDT:69.2rsi|BEAR | DOTUSDT:67.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:36 btc=BEAR | SOLUSDT:59.5rsi|BEAR | NEARUSDT:71.3rsi|BEAR | AVAXUSDT:69.7rsi|BEAR | DOTUSDT:65.1rsi|BEAR
+0|motor            | [HALCON] 10:37 SOLUSDT $86.98 rsi=58.2 btc=BEARISH fund=-1.029% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:37:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:37 btc=BEAR | SOLUSDT:57.0rsi|BEAR | NEARUSDT:72.4rsi|BEAR | AVAXUSDT:68.2rsi|BEAR | DOTUSDT:65.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:38 btc=BEAR | SOLUSDT:59.1rsi|BEAR | NEARUSDT:73.4rsi|BEAR | AVAXUSDT:69.7rsi|BEAR | DOTUSDT:67.3rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:39:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:39 btc=BEAR | SOLUSDT:57.4rsi|BEAR | NEARUSDT:72.9rsi|BEAR | AVAXUSDT:69.2rsi|BEAR | DOTUSDT:67.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:40 btc=BEAR | SOLUSDT:53.9rsi|BEAR | NEARUSDT:72.4rsi|BEAR | AVAXUSDT:67.1rsi|BEAR | DOTUSDT:65.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:41:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:41 btc=BEAR | SOLUSDT:53.9rsi|BEAR | NEARUSDT:72.4rsi|BEAR | AVAXUSDT:67.1rsi|BEAR | DOTUSDT:65.1rsi|BEAR
+0|motor            | [HALCON] 10:42 SOLUSDT $86.85 rsi=53.2 btc=BEARISH fund=-1.051% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T10:42 btc=BEAR | SOLUSDT:53.2rsi|BEAR | NEARUSDT:72.9rsi|BEAR | AVAXUSDT:66.7rsi|BEAR | DOTUSDT:61.2rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:43:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:43 btc=BEAR | SOLUSDT:53.2rsi|BEAR | NEARUSDT:73.9rsi|BEAR | AVAXUSDT:66.7rsi|BEAR | DOTUSDT:61.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:44 btc=BEAR | SOLUSDT:54.3rsi|BEAR | NEARUSDT:73.9rsi|BEAR | AVAXUSDT:66.7rsi|BEAR | DOTUSDT:63.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:45:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:45 btc=BEAR | SOLUSDT:54.6rsi|BEAR | NEARUSDT:72.9rsi|BEAR | AVAXUSDT:66.5rsi|BEAR | DOTUSDT:63.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:46 btc=BEAR | SOLUSDT:53.6rsi|BEAR | NEARUSDT:73.5rsi|BEAR | AVAXUSDT:65.9rsi|BEAR | DOTUSDT:64.3rsi|BEAR
+0|motor            | [HALCON] 10:47 SOLUSDT $86.87 rsi=53.9 btc=BEARISH fund=-1.053% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:47:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:47 btc=BEAR | SOLUSDT:53.6rsi|BEAR | NEARUSDT:74.0rsi|BEAR | AVAXUSDT:66.3rsi|BEAR | DOTUSDT:64.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:48 btc=BEAR | SOLUSDT:53.6rsi|BEAR | NEARUSDT:72.9rsi|BEAR | AVAXUSDT:65.1rsi|BEAR | DOTUSDT:64.3rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:49:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:49 btc=BEAR | SOLUSDT:54.6rsi|BEAR | NEARUSDT:73.5rsi|BEAR | AVAXUSDT:65.1rsi|BEAR | DOTUSDT:64.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:50 btc=BEAR | SOLUSDT:53.6rsi|BEAR | NEARUSDT:74.0rsi|BEAR | AVAXUSDT:63.3rsi|BEAR | DOTUSDT:61.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:51:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:51 btc=BEAR | SOLUSDT:53.9rsi|BEAR | NEARUSDT:73.5rsi|BEAR | AVAXUSDT:62.9rsi|BEAR | DOTUSDT:63.1rsi|BEAR
+0|motor            | [HALCON] 10:52 SOLUSDT $86.86 rsi=53.6 btc=BEARISH fund=-1.053% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T10:52 btc=BEAR | SOLUSDT:54.3rsi|BEAR | NEARUSDT:74.0rsi|BEAR | AVAXUSDT:65.1rsi|BEAR | DOTUSDT:61.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:53:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:53 btc=BEAR | SOLUSDT:53.9rsi|BEAR | NEARUSDT:73.5rsi|BEAR | AVAXUSDT:63.3rsi|BEAR | DOTUSDT:61.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:54 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:74.0rsi|BEAR | AVAXUSDT:61.5rsi|BEAR | DOTUSDT:59.2rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:55:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:55 btc=BEAR | SOLUSDT:51.7rsi|BEAR | NEARUSDT:75.4rsi|BEAR | AVAXUSDT:61.1rsi|BEAR | DOTUSDT:59.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:56 btc=BEAR | SOLUSDT:51.0rsi|BEAR | NEARUSDT:73.5rsi|BEAR | AVAXUSDT:59.5rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+0|motor            | [HALCON] 10:57 SOLUSDT $86.80 rsi=51.4 btc=BEARISH fund=-1.062% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:57:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:57 btc=BEAR | SOLUSDT:50.0rsi|BEAR | NEARUSDT:73.5rsi|BEAR | AVAXUSDT:58.5rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T10:58 btc=BEAR | SOLUSDT:49.7rsi|BEAR | NEARUSDT:70.1rsi|BEAR | AVAXUSDT:58.5rsi|BEAR | DOTUSDT:55.7rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 7:59:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T10:59 btc=BEAR | SOLUSDT:55.5rsi|BEAR | NEARUSDT:71.5rsi|BEAR | AVAXUSDT:62.2rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:00 btc=BEAR | SOLUSDT:55.0rsi|BEAR | NEARUSDT:71.4rsi|BEAR | AVAXUSDT:59.3rsi|BEAR | DOTUSDT:55.6rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:01:19    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:01 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:64.5rsi|BEAR | AVAXUSDT:55.4rsi|BEAR | DOTUSDT:53.9rsi|BEAR
+0|motor            | [HALCON] 11:02 SOLUSDT $86.79 rsi=50.6 btc=BEARISH fund=-1.075% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T11:02 btc=BEAR | SOLUSDT:51.3rsi|BEAR | NEARUSDT:61.0rsi|BEAR | AVAXUSDT:54.8rsi|BEAR | DOTUSDT:53.9rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:03:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:03 btc=BEAR | SOLUSDT:51.6rsi|BEAR | NEARUSDT:61.0rsi|BEAR | AVAXUSDT:55.4rsi|BEAR | DOTUSDT:53.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:04 btc=BEAR | SOLUSDT:53.5rsi|BEAR | NEARUSDT:61.0rsi|BEAR | AVAXUSDT:57.0rsi|BEAR | DOTUSDT:53.9rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:05:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:05 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:62.1rsi|BEAR | AVAXUSDT:57.0rsi|BEAR | DOTUSDT:53.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:06 btc=BEAR | SOLUSDT:52.7rsi|BEAR | NEARUSDT:61.0rsi|BEAR | AVAXUSDT:55.4rsi|BEAR | DOTUSDT:52.3rsi|BEAR
+0|motor            | [HALCON] 11:07 SOLUSDT $86.85 rsi=52.7 btc=BEARISH fund=-1.086% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:07:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:07 btc=BEAR | SOLUSDT:53.1rsi|BEAR | NEARUSDT:63.3rsi|BEAR | AVAXUSDT:56.3rsi|BEAR | DOTUSDT:53.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:08 btc=BEAR | SOLUSDT:53.9rsi|BEAR | NEARUSDT:63.3rsi|BEAR | AVAXUSDT:56.7rsi|BEAR | DOTUSDT:52.3rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:09:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:09 btc=BEAR | SOLUSDT:55.4rsi|BEAR | NEARUSDT:63.3rsi|BEAR | AVAXUSDT:58.3rsi|BEAR | DOTUSDT:53.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:10 btc=BEAR | SOLUSDT:55.0rsi|BEAR | NEARUSDT:62.1rsi|BEAR | AVAXUSDT:57.6rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:11:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:11 btc=BEAR | SOLUSDT:53.9rsi|BEAR | NEARUSDT:62.1rsi|BEAR | AVAXUSDT:57.3rsi|BEAR | DOTUSDT:58.7rsi|BEAR
+0|motor            | [HALCON] 11:12 SOLUSDT $86.88 rsi=53.9 btc=BEARISH fund=-1.104% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T11:12 btc=BEAR | SOLUSDT:53.5rsi|BEAR | NEARUSDT:63.3rsi|BEAR | AVAXUSDT:57.0rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:13:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:13 btc=BEAR | SOLUSDT:52.7rsi|BEAR | NEARUSDT:61.0rsi|BEAR | AVAXUSDT:56.0rsi|BEAR | DOTUSDT:58.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:14 btc=BEAR | SOLUSDT:51.3rsi|BEAR | NEARUSDT:59.9rsi|BEAR | AVAXUSDT:54.5rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:15:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:15 btc=BEAR | SOLUSDT:50.5rsi|BEAR | NEARUSDT:60.7rsi|BEAR | AVAXUSDT:53.3rsi|BEAR | DOTUSDT:55.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:16 btc=BEAR | SOLUSDT:50.5rsi|BEAR | NEARUSDT:59.9rsi|BEAR | AVAXUSDT:53.6rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+0|motor            | [HALCON] 11:17 SOLUSDT $86.81 rsi=51.3 btc=BEARISH fund=-1.130% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:17:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:17 btc=BEAR | SOLUSDT:50.9rsi|BEAR | NEARUSDT:60.7rsi|BEAR | AVAXUSDT:54.5rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:18 btc=BEAR | SOLUSDT:51.3rsi|BEAR | NEARUSDT:60.7rsi|BEAR | AVAXUSDT:55.3rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:19:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:19 btc=BEAR | SOLUSDT:50.5rsi|BEAR | NEARUSDT:61.4rsi|BEAR | AVAXUSDT:53.9rsi|BEAR | DOTUSDT:55.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:20 btc=BEAR | SOLUSDT:49.5rsi|BEAR | NEARUSDT:61.4rsi|BEAR | AVAXUSDT:53.0rsi|BEAR | DOTUSDT:53.6rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:21:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:21 btc=BEAR | SOLUSDT:50.9rsi|BEAR | NEARUSDT:62.1rsi|BEAR | AVAXUSDT:54.2rsi|BEAR | DOTUSDT:55.5rsi|BEAR
+0|motor            | [HALCON] 11:22 SOLUSDT $86.82 rsi=51.6 btc=BEARISH fund=-1.144% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T11:22 btc=BEAR | SOLUSDT:51.6rsi|BEAR | NEARUSDT:63.4rsi|BEAR | AVAXUSDT:54.5rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:23:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:23 btc=BEAR | SOLUSDT:51.3rsi|BEAR | NEARUSDT:64.1rsi|BEAR | AVAXUSDT:54.5rsi|BEAR | DOTUSDT:55.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:24 btc=BEAR | SOLUSDT:51.6rsi|BEAR | NEARUSDT:63.4rsi|BEAR | AVAXUSDT:55.5rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:25:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:25 btc=BEAR | SOLUSDT:51.3rsi|BEAR | NEARUSDT:63.4rsi|BEAR | AVAXUSDT:55.3rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:26 btc=BEAR | SOLUSDT:52.0rsi|BEAR | NEARUSDT:62.1rsi|BEAR | AVAXUSDT:55.5rsi|BEAR | DOTUSDT:57.4rsi|BEAR
+0|motor            | [HALCON] 11:27 SOLUSDT $86.83 rsi=52.0 btc=BEARISH fund=-1.150% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:27:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:27 btc=BEAR | SOLUSDT:49.8rsi|BEAR | NEARUSDT:60.7rsi|BEAR | AVAXUSDT:53.9rsi|BEAR | DOTUSDT:55.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:28 btc=BEAR | SOLUSDT:50.2rsi|BEAR | NEARUSDT:60.7rsi|BEAR | AVAXUSDT:54.5rsi|BEAR | DOTUSDT:53.6rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:29:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:29 btc=BEAR | SOLUSDT:49.8rsi|BEAR | NEARUSDT:61.4rsi|BEAR | AVAXUSDT:54.2rsi|BEAR | DOTUSDT:55.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:30 btc=BEAR | SOLUSDT:51.0rsi|BEAR | NEARUSDT:60.9rsi|BEAR | AVAXUSDT:55.3rsi|BEAR | DOTUSDT:55.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:31:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:31 btc=BEAR | SOLUSDT:48.7rsi|BEAR | NEARUSDT:62.1rsi|BEAR | AVAXUSDT:53.0rsi|BEAR | DOTUSDT:53.5rsi|BEAR
+0|motor            | [HALCON] 11:32 SOLUSDT $86.73 rsi=48.3 btc=BEARISH fund=-1.159% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T11:32 btc=BEAR | SOLUSDT:49.8rsi|BEAR | NEARUSDT:62.8rsi|BEAR | AVAXUSDT:55.3rsi|BEAR | DOTUSDT:55.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:33:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:33 btc=BEAR | SOLUSDT:52.7rsi|BEAR | NEARUSDT:60.9rsi|BEAR | AVAXUSDT:57.6rsi|BEAR | DOTUSDT:57.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:34 btc=BEAR | SOLUSDT:53.1rsi|BEAR | NEARUSDT:60.9rsi|BEAR | AVAXUSDT:57.8rsi|BEAR | DOTUSDT:58.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:35:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:35 btc=BEAR | SOLUSDT:52.0rsi|BEAR | NEARUSDT:60.9rsi|BEAR | AVAXUSDT:56.6rsi|BEAR | DOTUSDT:57.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:36 btc=BEAR | SOLUSDT:50.6rsi|BEAR | NEARUSDT:59.8rsi|BEAR | AVAXUSDT:56.1rsi|BEAR | DOTUSDT:57.0rsi|BEAR
+0|motor            | [HALCON] 11:37 SOLUSDT $86.79 rsi=50.6 btc=BEARISH fund=-1.163% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:37:19    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:37 btc=BEAR | SOLUSDT:51.0rsi|BEAR | NEARUSDT:59.8rsi|BEAR | AVAXUSDT:56.1rsi|BEAR | DOTUSDT:55.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:38 btc=BEAR | SOLUSDT:50.6rsi|BEAR | NEARUSDT:59.8rsi|BEAR | AVAXUSDT:56.8rsi|BEAR | DOTUSDT:55.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:39:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:39 btc=BEAR | SOLUSDT:51.0rsi|BEAR | NEARUSDT:60.9rsi|BEAR | AVAXUSDT:56.8rsi|BEAR | DOTUSDT:55.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:40 btc=BEAR | SOLUSDT:53.1rsi|BEAR | NEARUSDT:59.8rsi|BEAR | AVAXUSDT:57.1rsi|BEAR | DOTUSDT:58.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:41:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:41 btc=BEAR | SOLUSDT:53.4rsi|BEAR | NEARUSDT:59.8rsi|BEAR | AVAXUSDT:57.8rsi|BEAR | DOTUSDT:55.5rsi|BEAR
+0|motor            | [HALCON] 11:42 SOLUSDT $86.89 rsi=54.1 btc=BEARISH fund=-1.178% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T11:42 btc=BEAR | SOLUSDT:53.7rsi|BEAR | NEARUSDT:63.5rsi|BEAR | AVAXUSDT:57.8rsi|BEAR | DOTUSDT:57.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:43:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:43 btc=BEAR | SOLUSDT:53.7rsi|BEAR | NEARUSDT:64.8rsi|BEAR | AVAXUSDT:58.1rsi|BEAR | DOTUSDT:57.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:44 btc=BEAR | SOLUSDT:54.7rsi|BEAR | NEARUSDT:66.1rsi|BEAR | AVAXUSDT:58.1rsi|BEAR | DOTUSDT:57.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:45:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:45 btc=BEAR | SOLUSDT:56.0rsi|BEAR | NEARUSDT:67.3rsi|BEAR | AVAXUSDT:59.5rsi|BEAR | DOTUSDT:57.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:46 btc=BEAR | SOLUSDT:54.7rsi|BEAR | NEARUSDT:66.1rsi|BEAR | AVAXUSDT:58.3rsi|BEAR | DOTUSDT:57.0rsi|BEAR
+0|motor            | [HALCON] 11:47 SOLUSDT $86.89 rsi=54.0 btc=BEARISH fund=-1.176% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:47:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:47 btc=BEAR | SOLUSDT:52.8rsi|BEAR | NEARUSDT:66.1rsi|BEAR | AVAXUSDT:57.0rsi|BEAR | DOTUSDT:54.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:48 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:66.7rsi|BEAR | AVAXUSDT:55.7rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:49:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:49 btc=BEAR | SOLUSDT:53.6rsi|BEAR | NEARUSDT:66.1rsi|BEAR | AVAXUSDT:57.4rsi|BEAR | DOTUSDT:54.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:50 btc=BEAR | SOLUSDT:53.6rsi|BEAR | NEARUSDT:64.9rsi|BEAR | AVAXUSDT:58.3rsi|BEAR | DOTUSDT:57.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:51:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:51 btc=BEAR | SOLUSDT:52.8rsi|BEAR | NEARUSDT:62.5rsi|BEAR | AVAXUSDT:57.0rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+0|motor            | [HALCON] 11:52 SOLUSDT $86.86 rsi=52.8 btc=BEARISH fund=-1.192% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T11:52 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:62.5rsi|BEAR | AVAXUSDT:57.7rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:53:19    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:53 btc=BEAR | SOLUSDT:52.8rsi|BEAR | NEARUSDT:63.7rsi|BEAR | AVAXUSDT:57.0rsi|BEAR | DOTUSDT:54.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:54 btc=BEAR | SOLUSDT:51.3rsi|BEAR | NEARUSDT:62.5rsi|BEAR | AVAXUSDT:57.0rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:55:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:55 btc=BEAR | SOLUSDT:51.7rsi|BEAR | NEARUSDT:64.9rsi|BEAR | AVAXUSDT:57.0rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:56 btc=BEAR | SOLUSDT:50.9rsi|BEAR | NEARUSDT:64.9rsi|BEAR | AVAXUSDT:56.4rsi|BEAR | DOTUSDT:51.2rsi|BEAR
+0|motor            | [HALCON] 11:57 SOLUSDT $86.81 rsi=50.9 btc=BEARISH fund=-1.194% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:57:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:57 btc=BEAR | SOLUSDT:50.9rsi|BEAR | NEARUSDT:64.9rsi|BEAR | AVAXUSDT:57.0rsi|BEAR | DOTUSDT:51.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T11:58 btc=BEAR | SOLUSDT:52.0rsi|BEAR | NEARUSDT:66.1rsi|BEAR | AVAXUSDT:56.7rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 8:59:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T11:59 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:66.1rsi|BEAR | AVAXUSDT:57.0rsi|BEAR | DOTUSDT:51.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:00 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:66.1rsi|BEAR | AVAXUSDT:57.8rsi|BEAR | DOTUSDT:51.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:01:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:01 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:64.8rsi|BEAR | AVAXUSDT:57.8rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+0|motor            | [HALCON] 12:02 SOLUSDT $86.84 rsi=52.0 btc=BEARISH fund=-1.191% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T12:02 btc=BEAR | SOLUSDT:52.0rsi|BEAR | NEARUSDT:66.1rsi|BEAR | AVAXUSDT:58.9rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:03:19    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:03 btc=BEAR | SOLUSDT:52.8rsi|BEAR | NEARUSDT:66.1rsi|BEAR | AVAXUSDT:59.8rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:04 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:64.8rsi|BEAR | AVAXUSDT:59.1rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:05:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:05 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:66.8rsi|BEAR | AVAXUSDT:59.4rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:06 btc=BEAR | SOLUSDT:51.6rsi|BEAR | NEARUSDT:66.8rsi|BEAR | AVAXUSDT:59.4rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+0|motor            | [HALCON] 12:07 SOLUSDT $86.82 rsi=51.2 btc=BEARISH fund=-1.192% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:07:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:07 btc=BEAR | SOLUSDT:50.8rsi|BEAR | NEARUSDT:66.1rsi|BEAR | AVAXUSDT:58.9rsi|BEAR | DOTUSDT:49.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:08 btc=BEAR | SOLUSDT:50.8rsi|BEAR | NEARUSDT:66.1rsi|BEAR | AVAXUSDT:58.9rsi|BEAR | DOTUSDT:51.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:09:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:09 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:66.1rsi|BEAR | AVAXUSDT:60.1rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:10 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:64.8rsi|BEAR | AVAXUSDT:60.1rsi|BEAR | DOTUSDT:51.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:11:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:11 btc=BEAR | SOLUSDT:54.2rsi|BEAR | NEARUSDT:64.8rsi|BEAR | AVAXUSDT:61.9rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+0|motor            | [HALCON] 12:12 SOLUSDT $86.89 rsi=53.8 btc=BEARISH fund=-1.194% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T12:12 btc=BEAR | SOLUSDT:53.5rsi|BEAR | NEARUSDT:66.8rsi|BEAR | AVAXUSDT:62.1rsi|BEAR | DOTUSDT:56.3rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:13:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:13 btc=BEAR | SOLUSDT:54.5rsi|BEAR | NEARUSDT:66.8rsi|BEAR | AVAXUSDT:61.7rsi|BEAR | DOTUSDT:53.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:14 btc=BEAR | SOLUSDT:53.5rsi|BEAR | NEARUSDT:68.0rsi|BEAR | AVAXUSDT:61.0rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:15:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:15 btc=BEAR | SOLUSDT:53.5rsi|BEAR | NEARUSDT:64.1rsi|BEAR | AVAXUSDT:61.3rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:16 btc=BEAR | SOLUSDT:53.9rsi|BEAR | NEARUSDT:64.1rsi|BEAR | AVAXUSDT:61.8rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+0|motor            | [HALCON] 12:17 SOLUSDT $86.89 rsi=53.9 btc=BEARISH fund=-1.201% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:17:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:17 btc=BEAR | SOLUSDT:54.3rsi|BEAR | NEARUSDT:64.1rsi|BEAR | AVAXUSDT:62.0rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:18 btc=BEAR | SOLUSDT:55.0rsi|BEAR | NEARUSDT:66.7rsi|BEAR | AVAXUSDT:63.1rsi|BEAR | DOTUSDT:58.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:19:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:19 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:61.7rsi|BEAR | AVAXUSDT:60.8rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:20 btc=BEAR | SOLUSDT:52.0rsi|BEAR | NEARUSDT:60.5rsi|BEAR | AVAXUSDT:59.2rsi|BEAR | DOTUSDT:52.7rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:21:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:21 btc=BEAR | SOLUSDT:50.7rsi|BEAR | NEARUSDT:60.5rsi|BEAR | AVAXUSDT:58.8rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+0|motor            | [HALCON] 12:22 SOLUSDT $86.85 rsi=52.4 btc=BEARISH fund=-1.214% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T12:22 btc=BEAR | SOLUSDT:52.4rsi|BEAR | NEARUSDT:60.5rsi|BEAR | AVAXUSDT:59.2rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:23:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:23 btc=BEAR | SOLUSDT:53.9rsi|BEAR | NEARUSDT:60.5rsi|BEAR | AVAXUSDT:61.3rsi|BEAR | DOTUSDT:56.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:24 btc=BEAR | SOLUSDT:53.5rsi|BEAR | NEARUSDT:62.8rsi|BEAR | AVAXUSDT:61.5rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:25:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:25 btc=BEAR | SOLUSDT:53.2rsi|BEAR | NEARUSDT:61.7rsi|BEAR | AVAXUSDT:61.0rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:26 btc=BEAR | SOLUSDT:53.5rsi|BEAR | NEARUSDT:61.7rsi|BEAR | AVAXUSDT:60.8rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+0|motor            | [HALCON] 12:27 SOLUSDT $86.87 rsi=53.2 btc=BEARISH fund=-1.208% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:27:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:27 btc=BEAR | SOLUSDT:52.8rsi|BEAR | NEARUSDT:62.8rsi|BEAR | AVAXUSDT:60.6rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:28 btc=BEAR | SOLUSDT:54.6rsi|BEAR | NEARUSDT:62.8rsi|BEAR | AVAXUSDT:61.8rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:29:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:29 btc=BEAR | SOLUSDT:53.2rsi|BEAR | NEARUSDT:64.1rsi|BEAR | AVAXUSDT:61.5rsi|BEAR | DOTUSDT:54.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:30 btc=BEAR | SOLUSDT:53.6rsi|BEAR | NEARUSDT:65.5rsi|BEAR | AVAXUSDT:62.0rsi|BEAR | DOTUSDT:54.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:31:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:31 btc=BEAR | SOLUSDT:54.4rsi|BEAR | NEARUSDT:65.5rsi|BEAR | AVAXUSDT:61.8rsi|BEAR | DOTUSDT:54.5rsi|BEAR
+0|motor            | [HALCON] 12:32 SOLUSDT $86.86 rsi=52.8 btc=BEARISH fund=-1.213% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T12:32 btc=BEAR | SOLUSDT:51.4rsi|BEAR | NEARUSDT:64.8rsi|BEAR | AVAXUSDT:59.2rsi|BEAR | DOTUSDT:52.7rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:33:19    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:33 btc=BEAR | SOLUSDT:51.4rsi|BEAR | NEARUSDT:64.8rsi|BEAR | AVAXUSDT:58.8rsi|BEAR | DOTUSDT:50.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:34 btc=BEAR | SOLUSDT:53.2rsi|BEAR | NEARUSDT:65.5rsi|BEAR | AVAXUSDT:61.8rsi|BEAR | DOTUSDT:54.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:35:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:35 btc=BEAR | SOLUSDT:54.4rsi|BEAR | NEARUSDT:66.2rsi|BEAR | AVAXUSDT:62.0rsi|BEAR | DOTUSDT:52.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:36 btc=BEAR | SOLUSDT:55.5rsi|BEAR | NEARUSDT:66.8rsi|BEAR | AVAXUSDT:63.0rsi|BEAR | DOTUSDT:56.2rsi|BEAR
+0|motor            | [HALCON] 12:37 SOLUSDT $86.91 rsi=54.8 btc=BEARISH fund=-1.214% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:37:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:37 btc=BEAR | SOLUSDT:55.2rsi|BEAR | NEARUSDT:66.2rsi|BEAR | AVAXUSDT:63.0rsi|BEAR | DOTUSDT:57.8rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:38 btc=BEAR | SOLUSDT:53.6rsi|BEAR | NEARUSDT:64.1rsi|BEAR | AVAXUSDT:60.3rsi|BEAR | DOTUSDT:56.2rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:39:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:39 btc=BEAR | SOLUSDT:53.2rsi|BEAR | NEARUSDT:62.8rsi|BEAR | AVAXUSDT:59.6rsi|BEAR | DOTUSDT:56.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:40 btc=BEAR | SOLUSDT:52.3rsi|BEAR | NEARUSDT:64.8rsi|BEAR | AVAXUSDT:59.6rsi|BEAR | DOTUSDT:54.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:41:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:41 btc=BEAR | SOLUSDT:53.2rsi|BEAR | NEARUSDT:64.1rsi|BEAR | AVAXUSDT:60.7rsi|BEAR | DOTUSDT:56.2rsi|BEAR
+0|motor            | [HALCON] 12:42 SOLUSDT $86.87 rsi=53.2 btc=BEARISH fund=-1.214% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T12:42 btc=BEAR | SOLUSDT:52.3rsi|BEAR | NEARUSDT:64.8rsi|BEAR | AVAXUSDT:61.1rsi|BEAR | DOTUSDT:54.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:43:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:43 btc=BEAR | SOLUSDT:53.2rsi|BEAR | NEARUSDT:60.3rsi|BEAR | AVAXUSDT:59.9rsi|BEAR | DOTUSDT:56.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:44 btc=BEAR | SOLUSDT:53.6rsi|BEAR | NEARUSDT:62.8rsi|BEAR | AVAXUSDT:59.6rsi|BEAR | DOTUSDT:54.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:45:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:45 btc=BEAR | SOLUSDT:53.6rsi|BEAR | NEARUSDT:61.4rsi|BEAR | AVAXUSDT:58.8rsi|BEAR | DOTUSDT:56.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:46 btc=BEAR | SOLUSDT:56.1rsi|BEAR | NEARUSDT:62.8rsi|BEAR | AVAXUSDT:58.0rsi|BEAR | DOTUSDT:56.2rsi|BEAR
+0|motor            | [HALCON] 12:47 SOLUSDT $86.92 rsi=55.3 btc=BEARISH fund=-1.218% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:47:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:47 btc=BEAR | SOLUSDT:54.5rsi|BEAR | NEARUSDT:60.1rsi|BEAR | AVAXUSDT:56.9rsi|BEAR | DOTUSDT:56.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:48 btc=BEAR | SOLUSDT:51.7rsi|BEAR | NEARUSDT:61.4rsi|BEAR | AVAXUSDT:57.2rsi|BEAR | DOTUSDT:54.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:49:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:49 btc=BEAR | SOLUSDT:49.5rsi|BEAR | NEARUSDT:58.9rsi|BEAR | AVAXUSDT:54.7rsi|BEAR | DOTUSDT:52.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:50 btc=BEAR | SOLUSDT:48.6rsi|BEAR | NEARUSDT:60.1rsi|BEAR | AVAXUSDT:55.1rsi|BEAR | DOTUSDT:50.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:51:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:51 btc=BEAR | SOLUSDT:49.9rsi|BEAR | NEARUSDT:62.8rsi|BEAR | AVAXUSDT:54.7rsi|BEAR | DOTUSDT:52.0rsi|BEAR
+0|motor            | [HALCON] 12:52 SOLUSDT $86.78 rsi=49.0 btc=BEARISH fund=-1.238% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T12:52 btc=BEAR | SOLUSDT:49.0rsi|BEAR | NEARUSDT:62.8rsi|BEAR | AVAXUSDT:54.4rsi|BEAR | DOTUSDT:50.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:53:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:53 btc=BEAR | SOLUSDT:47.8rsi|BEAR | NEARUSDT:61.4rsi|BEAR | AVAXUSDT:53.7rsi|BEAR | DOTUSDT:52.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:54 btc=BEAR | SOLUSDT:48.2rsi|BEAR | NEARUSDT:62.8rsi|BEAR | AVAXUSDT:54.0rsi|BEAR | DOTUSDT:54.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:55:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:55 btc=BEAR | SOLUSDT:48.6rsi|BEAR | NEARUSDT:61.4rsi|BEAR | AVAXUSDT:55.4rsi|BEAR | DOTUSDT:52.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:56 btc=BEAR | SOLUSDT:49.0rsi|BEAR | NEARUSDT:61.4rsi|BEAR | AVAXUSDT:53.7rsi|BEAR | DOTUSDT:50.1rsi|BEAR
+0|motor            | [HALCON] 12:57 SOLUSDT $86.68 rsi=45.2 btc=BEARISH fund=-1.252% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:57:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:57 btc=BEAR | SOLUSDT:44.8rsi|BEAR | NEARUSDT:61.4rsi|BEAR | AVAXUSDT:51.1rsi|BEAR | DOTUSDT:46.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T12:58 btc=BEAR | SOLUSDT:45.9rsi|BEAR | NEARUSDT:62.8rsi|BEAR | AVAXUSDT:51.8rsi|BEAR | DOTUSDT:46.7rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 9:59:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T12:59 btc=BEAR | SOLUSDT:45.9rsi|BEAR | NEARUSDT:62.8rsi|BEAR | AVAXUSDT:52.1rsi|BEAR | DOTUSDT:50.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:00 btc=BEAR | SOLUSDT:44.7rsi|BEAR | NEARUSDT:59.9rsi|BEAR | AVAXUSDT:50.1rsi|BEAR | DOTUSDT:48.2rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:01:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:01 btc=BEAR | SOLUSDT:43.3rsi|BEAR | NEARUSDT:56.1rsi|BEAR | AVAXUSDT:49.8rsi|BEAR | DOTUSDT:48.2rsi|BEAR
+0|motor            | [HALCON] 13:02 SOLUSDT $86.60 rsi=42.2 btc=BEARISH fund=-1.266% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T13:02 btc=BEAR | SOLUSDT:40.9rsi|BEAR | NEARUSDT:54.9rsi|BEAR | AVAXUSDT:46.6rsi|BEAR | DOTUSDT:44.9rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:03:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:03 btc=BEAR | SOLUSDT:43.3rsi|BEAR | NEARUSDT:57.3rsi|BEAR | AVAXUSDT:49.2rsi|BEAR | DOTUSDT:46.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:04 btc=BEAR | SOLUSDT:44.4rsi|BEAR | NEARUSDT:58.6rsi|BEAR | AVAXUSDT:49.2rsi|BEAR | DOTUSDT:46.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:05:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:05 btc=BEAR | SOLUSDT:45.9rsi|BEAR | NEARUSDT:57.3rsi|BEAR | AVAXUSDT:50.4rsi|BEAR | DOTUSDT:48.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:06 btc=BEAR | SOLUSDT:44.7rsi|BEAR | NEARUSDT:56.1rsi|BEAR | AVAXUSDT:49.8rsi|BEAR | DOTUSDT:48.2rsi|BEAR
+0|motor            | [HALCON] 13:07 SOLUSDT $86.64 rsi=43.6 btc=BEARISH fund=-1.271% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:07:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:07 btc=BEAR | SOLUSDT:44.0rsi|BEAR | NEARUSDT:53.8rsi|BEAR | AVAXUSDT:48.9rsi|BEAR | DOTUSDT:48.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:08 btc=BEAR | SOLUSDT:42.6rsi|BEAR | NEARUSDT:53.8rsi|BEAR | AVAXUSDT:48.3rsi|BEAR | DOTUSDT:46.5rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:09:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:09 btc=BEAR | SOLUSDT:42.6rsi|BEAR | NEARUSDT:53.8rsi|BEAR | AVAXUSDT:47.2rsi|BEAR | DOTUSDT:48.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:10 btc=BEAR | SOLUSDT:41.9rsi|BEAR | NEARUSDT:53.8rsi|BEAR | AVAXUSDT:46.9rsi|BEAR | DOTUSDT:48.2rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:11:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:11 btc=BEAR | SOLUSDT:42.6rsi|BEAR | NEARUSDT:53.8rsi|BEAR | AVAXUSDT:48.0rsi|BEAR | DOTUSDT:48.2rsi|BEAR
+0|motor            | [HALCON] 13:12 SOLUSDT $86.62 rsi=42.9 btc=BEARISH fund=-1.285% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T13:12 btc=BEAR | SOLUSDT:38.3rsi|BEAR | NEARUSDT:51.7rsi|BEAR | AVAXUSDT:43.6rsi|BEAR | DOTUSDT:44.9rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:13:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:13 btc=BEAR | SOLUSDT:37.2rsi|BEAR | NEARUSDT:51.7rsi|BEAR | AVAXUSDT:44.6rsi|BEAR | DOTUSDT:44.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:14 btc=BEAR | SOLUSDT:37.2rsi|BEAR | NEARUSDT:49.8rsi|BEAR | AVAXUSDT:43.6rsi|BEAR | DOTUSDT:42.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:15:19    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:15 btc=BEAR | SOLUSDT:36.9rsi|BEAR | NEARUSDT:48.0rsi|BEAR | AVAXUSDT:41.4rsi|BEAR | DOTUSDT:42.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:16 btc=BEAR | SOLUSDT:35.9rsi|BEAR | NEARUSDT:48.0rsi|BEAR | AVAXUSDT:41.6rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+0|motor            | [HALCON] 13:17 SOLUSDT $86.32 rsi=34.4 btc=BEARISH fund=-1.303% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:17:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:17 btc=BEAR | SOLUSDT:34.4rsi|BEAR | NEARUSDT:46.2rsi|BEAR | AVAXUSDT:40.5rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:18 btc=BEAR | SOLUSDT:35.1rsi|BEAR | NEARUSDT:46.2rsi|BEAR | AVAXUSDT:41.6rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:19:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:19 btc=BEAR | SOLUSDT:35.9rsi|BEAR | NEARUSDT:46.2rsi|BEAR | AVAXUSDT:41.4rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:20 btc=BEAR | SOLUSDT:34.1rsi|BEAR | NEARUSDT:46.2rsi|BEAR | AVAXUSDT:40.7rsi|BEAR | DOTUSDT:39.3rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:21:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:21 btc=BEAR | SOLUSDT:34.6rsi|BEAR | NEARUSDT:45.3rsi|BEAR | AVAXUSDT:41.2rsi|BEAR | DOTUSDT:39.3rsi|BEAR
+0|motor            | [HALCON] 13:22 SOLUSDT $86.33 rsi=34.6 btc=BEARISH fund=-1.316% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T13:22 btc=BEAR | SOLUSDT:34.6rsi|BEAR | NEARUSDT:45.3rsi|BEAR | AVAXUSDT:41.4rsi|BEAR | DOTUSDT:39.3rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:23:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:23 btc=BEAR | SOLUSDT:34.6rsi|BEAR | NEARUSDT:44.5rsi|BEAR | AVAXUSDT:42.3rsi|BEAR | DOTUSDT:39.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:24 btc=BEAR | SOLUSDT:34.6rsi|BEAR | NEARUSDT:44.5rsi|BEAR | AVAXUSDT:41.6rsi|BEAR | DOTUSDT:39.3rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:25:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:25 btc=BEAR | SOLUSDT:34.8rsi|BEAR | NEARUSDT:47.0rsi|BEAR | AVAXUSDT:42.6rsi|BEAR | DOTUSDT:38.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:26 btc=BEAR | SOLUSDT:35.1rsi|BEAR | NEARUSDT:48.0rsi|BEAR | AVAXUSDT:43.3rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+0|motor            | [HALCON] 13:27 SOLUSDT $86.39 rsi=36.1 btc=BEARISH fund=-1.321% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:27:19    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:27 btc=BEAR | SOLUSDT:36.6rsi|BEAR | NEARUSDT:51.7rsi|BEAR | AVAXUSDT:45.5rsi|BEAR | DOTUSDT:42.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:28 btc=BEAR | SOLUSDT:35.3rsi|BEAR | NEARUSDT:50.8rsi|BEAR | AVAXUSDT:43.9rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:29:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:29 btc=BEAR | SOLUSDT:36.6rsi|BEAR | NEARUSDT:49.0rsi|BEAR | AVAXUSDT:45.5rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:30 btc=BEAR | SOLUSDT:36.0rsi|BEAR | NEARUSDT:49.9rsi|BEAR | AVAXUSDT:43.7rsi|BEAR | DOTUSDT:39.2rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:31:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:31 btc=BEAR | SOLUSDT:36.9rsi|BEAR | NEARUSDT:48.9rsi|BEAR | AVAXUSDT:44.5rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+0|motor            | [HALCON] 13:32 SOLUSDT $86.40 rsi=36.3 btc=BEARISH fund=-1.314% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T13:32 btc=BEAR | SOLUSDT:36.0rsi|BEAR | NEARUSDT:48.9rsi|BEAR | AVAXUSDT:44.2rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:33:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:33 btc=BEAR | SOLUSDT:36.9rsi|BEAR | NEARUSDT:50.9rsi|BEAR | AVAXUSDT:45.0rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:34 btc=BEAR | SOLUSDT:39.2rsi|BEAR | NEARUSDT:51.9rsi|BEAR | AVAXUSDT:46.1rsi|BEAR | DOTUSDT:42.7rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:35:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:35 btc=BEAR | SOLUSDT:41.0rsi|BEAR | NEARUSDT:53.7rsi|BEAR | AVAXUSDT:48.6rsi|BEAR | DOTUSDT:44.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:36 btc=BEAR | SOLUSDT:42.3rsi|BEAR | NEARUSDT:53.7rsi|BEAR | AVAXUSDT:50.0rsi|BEAR | DOTUSDT:44.7rsi|BEAR
+0|motor            | [HALCON] 13:37 SOLUSDT $86.55 rsi=42.8 btc=BEARISH fund=-1.310% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:37:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:37 btc=BEAR | SOLUSDT:42.3rsi|BEAR | NEARUSDT:50.9rsi|BEAR | AVAXUSDT:49.4rsi|BEAR | DOTUSDT:44.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:38 btc=BEAR | SOLUSDT:41.9rsi|BEAR | NEARUSDT:51.9rsi|BEAR | AVAXUSDT:45.0rsi|BEAR | DOTUSDT:42.7rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:39:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:39 btc=BEAR | SOLUSDT:40.6rsi|BEAR | NEARUSDT:53.7rsi|BEAR | AVAXUSDT:47.7rsi|BEAR | DOTUSDT:44.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:40 btc=BEAR | SOLUSDT:38.2rsi|BEAR | NEARUSDT:52.8rsi|BEAR | AVAXUSDT:46.7rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:41:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:41 btc=BEAR | SOLUSDT:39.6rsi|BEAR | NEARUSDT:53.7rsi|BEAR | AVAXUSDT:47.7rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+0|motor            | [HALCON] 13:42 SOLUSDT $86.48 rsi=39.6 btc=BEARISH fund=-1.315% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T13:42 btc=BEAR | SOLUSDT:37.2rsi|BEAR | NEARUSDT:52.8rsi|BEAR | AVAXUSDT:46.7rsi|BEAR | DOTUSDT:42.7rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:43:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:43 btc=BEAR | SOLUSDT:38.7rsi|BEAR | NEARUSDT:49.9rsi|BEAR | AVAXUSDT:47.4rsi|BEAR | DOTUSDT:42.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:44 btc=BEAR | SOLUSDT:37.7rsi|BEAR | NEARUSDT:48.9rsi|BEAR | AVAXUSDT:47.4rsi|BEAR | DOTUSDT:42.7rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:45:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:45 btc=BEAR | SOLUSDT:40.3rsi|BEAR | NEARUSDT:52.0rsi|BEAR | AVAXUSDT:49.0rsi|BEAR | DOTUSDT:42.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:46 btc=BEAR | SOLUSDT:39.3rsi|BEAR | NEARUSDT:51.0rsi|BEAR | AVAXUSDT:48.7rsi|BEAR | DOTUSDT:45.0rsi|BEAR
+0|motor            | [HALCON] 13:47 SOLUSDT $86.48 rsi=39.8 btc=BEARISH fund=-1.317% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:47:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:47 btc=BEAR | SOLUSDT:39.8rsi|BEAR | NEARUSDT:52.0rsi|BEAR | AVAXUSDT:48.3rsi|BEAR | DOTUSDT:45.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:48 btc=BEAR | SOLUSDT:41.3rsi|BEAR | NEARUSDT:52.0rsi|BEAR | AVAXUSDT:50.2rsi|BEAR | DOTUSDT:46.9rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:49:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:49 btc=BEAR | SOLUSDT:40.3rsi|BEAR | NEARUSDT:52.0rsi|BEAR | AVAXUSDT:49.6rsi|BEAR | DOTUSDT:46.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:50 btc=BEAR | SOLUSDT:41.3rsi|BEAR | NEARUSDT:53.9rsi|BEAR | AVAXUSDT:50.5rsi|BEAR | DOTUSDT:46.9rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:51:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:51 btc=BEAR | SOLUSDT:41.3rsi|BEAR | NEARUSDT:53.9rsi|BEAR | AVAXUSDT:49.3rsi|BEAR | DOTUSDT:46.9rsi|BEAR
+0|motor            | [HALCON] 13:52 SOLUSDT $86.50 rsi=40.8 btc=BEARISH fund=-1.315% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T13:52 btc=BEAR | SOLUSDT:41.7rsi|BEAR | NEARUSDT:54.7rsi|BEAR | AVAXUSDT:50.5rsi|BEAR | DOTUSDT:45.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:53:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:53 btc=BEAR | SOLUSDT:37.7rsi|BEAR | NEARUSDT:52.9rsi|BEAR | AVAXUSDT:47.7rsi|BEAR | DOTUSDT:45.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:54 btc=BEAR | SOLUSDT:35.0rsi|BEAR | NEARUSDT:52.0rsi|BEAR | AVAXUSDT:47.1rsi|BEAR | DOTUSDT:45.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:55:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:55 btc=BEAR | SOLUSDT:34.4rsi|BEAR | NEARUSDT:52.0rsi|BEAR | AVAXUSDT:46.2rsi|BEAR | DOTUSDT:42.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:56 btc=BEAR | SOLUSDT:34.2rsi|BEAR | NEARUSDT:50.0rsi|BEAR | AVAXUSDT:46.2rsi|BEAR | DOTUSDT:40.6rsi|BEAR
+0|motor            | [HALCON] 13:57 SOLUSDT $86.34 rsi=34.7 btc=BEARISH fund=-1.335% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:57:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:57 btc=BEAR | SOLUSDT:35.0rsi|BEAR | NEARUSDT:50.0rsi|BEAR | AVAXUSDT:46.8rsi|BEAR | DOTUSDT:42.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T13:58 btc=BEAR | SOLUSDT:35.6rsi|BEAR | NEARUSDT:50.0rsi|BEAR | AVAXUSDT:46.8rsi|BEAR | DOTUSDT:42.9rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 10:59:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T13:59 btc=BEAR | SOLUSDT:34.7rsi|BEAR | NEARUSDT:47.9rsi|BEAR | AVAXUSDT:46.5rsi|BEAR | DOTUSDT:42.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:00 btc=BEAR | SOLUSDT:31.9rsi|BEAR | NEARUSDT:47.9rsi|BEAR | AVAXUSDT:42.2rsi|BEAR | DOTUSDT:39.6rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:01:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:01 btc=BEAR | SOLUSDT:33.3rsi|BEAR | NEARUSDT:46.8rsi|BEAR | AVAXUSDT:41.7rsi|BEAR | DOTUSDT:39.6rsi|BEAR
+0|motor            | [HALCON] 14:02 SOLUSDT $86.30 rsi=33.5 btc=BEARISH fund=-1.346% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T14:02 btc=BEAR | SOLUSDT:35.0rsi|BEAR | NEARUSDT:46.8rsi|BEAR | AVAXUSDT:41.7rsi|BEAR | DOTUSDT:41.2rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:03:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:03 btc=BEAR | SOLUSDT:35.0rsi|BEAR | NEARUSDT:46.8rsi|BEAR | AVAXUSDT:43.3rsi|BEAR | DOTUSDT:41.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:04 btc=BEAR | SOLUSDT:34.7rsi|BEAR | NEARUSDT:45.8rsi|BEAR | AVAXUSDT:42.5rsi|BEAR | DOTUSDT:38.2rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:05:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:05 btc=BEAR | SOLUSDT:33.5rsi|BEAR | NEARUSDT:44.9rsi|BEAR | AVAXUSDT:41.0rsi|BEAR | DOTUSDT:39.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:06 btc=BEAR | SOLUSDT:33.3rsi|BEAR | NEARUSDT:41.4rsi|BEAR | AVAXUSDT:39.8rsi|BEAR | DOTUSDT:38.2rsi|BEAR
+0|motor            | [HALCON] 14:07 SOLUSDT $86.25 rsi=32.2 btc=BEARISH fund=-1.361% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:07:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:07 btc=BEAR | SOLUSDT:34.4rsi|BEAR | NEARUSDT:40.6rsi|BEAR | AVAXUSDT:39.6rsi|BEAR | DOTUSDT:38.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:08 btc=BEAR | SOLUSDT:34.4rsi|BEAR | NEARUSDT:40.6rsi|BEAR | AVAXUSDT:39.8rsi|BEAR | DOTUSDT:38.2rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:09:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:09 btc=BEAR | SOLUSDT:33.5rsi|BEAR | NEARUSDT:38.4rsi|BEAR | AVAXUSDT:38.7rsi|BEAR | DOTUSDT:36.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:10 btc=BEAR | SOLUSDT:33.5rsi|BEAR | NEARUSDT:41.4rsi|BEAR | AVAXUSDT:38.7rsi|BEAR | DOTUSDT:36.9rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:11:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:11 btc=BEAR | SOLUSDT:33.3rsi|BEAR | NEARUSDT:40.6rsi|BEAR | AVAXUSDT:38.3rsi|BEAR | DOTUSDT:36.9rsi|BEAR
+0|motor            | [HALCON] 14:12 SOLUSDT $86.28 rsi=33.0 btc=BEARISH fund=-1.363% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T14:12 btc=BEAR | SOLUSDT:33.5rsi|BEAR | NEARUSDT:40.6rsi|BEAR | AVAXUSDT:38.3rsi|BEAR | DOTUSDT:36.9rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:13:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:13 btc=BEAR | SOLUSDT:32.2rsi|BEAR | NEARUSDT:40.6rsi|BEAR | AVAXUSDT:38.5rsi|BEAR | DOTUSDT:35.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:14 btc=BEAR | SOLUSDT:33.0rsi|BEAR | NEARUSDT:40.6rsi|BEAR | AVAXUSDT:38.5rsi|BEAR | DOTUSDT:36.9rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:15:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:15 btc=BEAR | SOLUSDT:30.1rsi|BEAR | NEARUSDT:37.5rsi|BEAR | AVAXUSDT:35.9rsi|BEAR | DOTUSDT:30.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:16 btc=BEAR | SOLUSDT:26.8rsi|BEAR | NEARUSDT:36.8rsi|BEAR | AVAXUSDT:34.0rsi|BEAR | DOTUSDT:31.0rsi|BEAR
+0|motor            | [HALCON] 14:17 SOLUSDT $86.11 rsi=28.7 btc=BEARISH fund=-1.375% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:17:19    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:17 btc=BEAR | SOLUSDT:27.2rsi|BEAR | NEARUSDT:36.1rsi|BEAR | AVAXUSDT:33.9rsi|BEAR | DOTUSDT:31.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:18 btc=BEAR | SOLUSDT:27.0rsi|BEAR | NEARUSDT:34.9rsi|BEAR | AVAXUSDT:33.7rsi|BEAR | DOTUSDT:31.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:19:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:19 btc=BEAR | SOLUSDT:28.9rsi|BEAR | NEARUSDT:36.8rsi|BEAR | AVAXUSDT:34.8rsi|BEAR | DOTUSDT:32.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:20 btc=BEAR | SOLUSDT:28.5rsi|BEAR | NEARUSDT:36.8rsi|BEAR | AVAXUSDT:34.4rsi|BEAR | DOTUSDT:32.0rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:21:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:21 btc=BEAR | SOLUSDT:29.8rsi|BEAR | NEARUSDT:36.8rsi|BEAR | AVAXUSDT:34.6rsi|BEAR | DOTUSDT:32.0rsi|BEAR
+0|motor            | [HALCON] 14:22 SOLUSDT $86.13 rsi=29.1 btc=BEARISH fund=-1.391% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T14:22 btc=BEAR | SOLUSDT:29.8rsi|BEAR | NEARUSDT:36.8rsi|BEAR | AVAXUSDT:34.8rsi|BEAR | DOTUSDT:33.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:23:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:23 btc=BEAR | SOLUSDT:31.1rsi|BEAR | NEARUSDT:38.2rsi|BEAR | AVAXUSDT:35.9rsi|BEAR | DOTUSDT:33.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:24 btc=BEAR | SOLUSDT:30.8rsi|BEAR | NEARUSDT:39.0rsi|BEAR | AVAXUSDT:36.1rsi|BEAR | DOTUSDT:34.3rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:25:19    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:25 btc=BEAR | SOLUSDT:31.8rsi|BEAR | NEARUSDT:39.8rsi|BEAR | AVAXUSDT:37.2rsi|BEAR | DOTUSDT:34.3rsi|BEAR
+0|motor            | [Nest] 20036  - 17/05/2026, 11:26:54     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=0
+1|colibri-scanner  | [POST] 2026-05-17T14:26 SOLUSDT LONG vol=2.99x mecha=83.0% → motor:rejected — SOLUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 11:26:56     LOG [ColibriController] Signal recibida: AVAXUSDT LONG score=0
+1|colibri-scanner  | [POST] 2026-05-17T14:26 AVAXUSDT LONG vol=1.70x mecha=90.0% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T14:26 btc=BEAR | NEARUSDT:39.0rsi|BEAR | DOTUSDT:35.5rsi|BEAR
+0|motor            | [HALCON] 14:27 SOLUSDT $86.38 rsi=38.2 btc=BEARISH fund=-1.386% — SHORT: NO_BB(0) | LONG: SKIP(-99)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:27:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:27:54     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=0
+1|colibri-scanner  | [POST] 2026-05-17T14:27 SOLUSDT LONG vol=3.07x mecha=78.0% → motor:rejected — SOLUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 11:27:56     LOG [ColibriController] Signal recibida: AVAXUSDT LONG score=0
+1|colibri-scanner  | [POST] 2026-05-17T14:27 AVAXUSDT LONG vol=1.73x mecha=83.3% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 11:27:57     LOG [ColibriController] Signal recibida: DOTUSDT LONG score=0
+1|colibri-scanner  | [POST] 2026-05-17T14:27 DOTUSDT LONG vol=2.73x mecha=88.9% → motor:rejected — DOTUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T14:27 btc=BEAR | NEARUSDT:39.8rsi|BEAR
+0|motor            | [Nest] 20036  - 17/05/2026, 11:28:54     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=0
+1|colibri-scanner  | [POST] 2026-05-17T14:28 SOLUSDT LONG vol=3.16x mecha=75.0% → motor:rejected — SOLUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 11:28:55     LOG [ColibriController] Signal recibida: NEARUSDT LONG score=0
+0|motor            | ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG score=0 filter=SKIP conviction=VETO | VETO — NEAR mecha≥60% — WR 41.6%, -$44.50/365d
+1|colibri-scanner  | [POST] 2026-05-17T14:28 NEARUSDT LONG vol=2.17x mecha=85.7% → motor:rejected — VETO — NEAR mecha≥60% — WR 41.6%, -$44.50/365d
+0|motor            | [Nest] 20036  - 17/05/2026, 11:28:56     LOG [ColibriController] Signal recibida: AVAXUSDT LONG score=0
+1|colibri-scanner  | [POST] 2026-05-17T14:28 AVAXUSDT LONG vol=1.77x mecha=80.4% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 11:28:57     LOG [ColibriController] Signal recibida: DOTUSDT LONG score=0
+1|colibri-scanner  | [POST] 2026-05-17T14:28 DOTUSDT LONG vol=2.73x mecha=88.9% → motor:rejected — DOTUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T14:28 btc=BEAR |
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:29:18    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:29:54     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=0
+1|colibri-scanner  | [POST] 2026-05-17T14:29 SOLUSDT LONG vol=3.22x mecha=75.0% → motor:rejected — SOLUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 20036  - 17/05/2026, 11:29:56     LOG [ColibriController] Signal recibida: AVAXUSDT LONG score=0
+1|colibri-scanner  | [POST] 2026-05-17T14:29 AVAXUSDT LONG vol=1.79x mecha=80.4% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-17T14:29 btc=BEAR | NEARUSDT:40.6rsi|BEAR | DOTUSDT:36.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:30 btc=BEAR | SOLUSDT:36.0rsi|BEAR | NEARUSDT:41.5rsi|BEAR | AVAXUSDT:40.0rsi|BEAR | DOTUSDT:36.9rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$91.80 expected=$150.00 diff=$58.20
+0|motor            | [Nest] 20036  - 17/05/2026, 11:31:19    WARN [CapitalStateService] Discrepancia capital: Binance=$91.80 JSON=$150.00 diff=$58.20
+1|colibri-scanner  | [TICK] 2026-05-17T14:31 btc=BEAR | SOLUSDT:32.1rsi|BEAR | NEARUSDT:39.0rsi|BEAR | AVAXUSDT:36.0rsi|BEAR | DOTUSDT:34.1rsi|BEAR
+0|motor            | [HALCON] 14:32 SOLUSDT $86.16 rsi=29.6 btc=BEARISH fund=-1.375% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-17T14:32 btc=BEAR | SOLUSDT:29.9rsi|BEAR | NEARUSDT:37.4rsi|BEAR | AVAXUSDT:35.6rsi|BEAR | DOTUSDT:32.8rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$137.76 expected=$150.00 diff=$12.24
+0|motor            | [Nest] 20036  - 17/05/2026, 11:33:18    WARN [CapitalStateService] Discrepancia capital: Binance=$137.76 JSON=$150.00 diff=$12.24
+0|motor            | [Nest] 20036  - 17/05/2026, 11:33:18     LOG [CapitalReconcilerService] Reconciler: DOTUSDT huérfana cerrada en Binance — removida
+0|motor            | [Nest] 20036  - 17/05/2026, 11:33:18     LOG [CapitalReconcilerService] Reconciler: SOLUSDT huérfana cerrada en Binance — removida
+1|colibri-scanner  | [TICK] 2026-05-17T14:33 btc=BEAR | SOLUSDT:30.1rsi|BEAR | NEARUSDT:40.3rsi|BEAR | AVAXUSDT:35.6rsi|BEAR | DOTUSDT:32.8rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:34 btc=BEAR | SOLUSDT:31.5rsi|BEAR | NEARUSDT:40.3rsi|BEAR | AVAXUSDT:36.7rsi|BEAR | DOTUSDT:35.4rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$159.68 expected=$150.00 diff=$9.68
+0|motor            | [Nest] 20036  - 17/05/2026, 11:35:18    WARN [CapitalStateService] Discrepancia capital: Binance=$159.68 JSON=$150.00 diff=$9.68
+0|motor            | [Nest] 20036  - 17/05/2026, 11:35:18     LOG [CapitalReconcilerService] Reconciler: AVAXUSDT huérfana cerrada en Binance — removida
+1|colibri-scanner  | [TICK] 2026-05-17T14:35 btc=BEAR | SOLUSDT:31.5rsi|BEAR | NEARUSDT:41.5rsi|BEAR | AVAXUSDT:35.8rsi|BEAR | DOTUSDT:35.4rsi|BEAR
+0|motor            | ALERT:TRADE_ERROR:   <meta name="format-detection" con
+1|colibri-scanner  | [TICK] 2026-05-17T14:36 btc=BEAR | SOLUSDT:31.2rsi|BEAR | NEARUSDT:39.0rsi|BEAR | AVAXUSDT:35.8rsi|BEAR | DOTUSDT:35.4rsi|BEAR
+0|motor            | [HALCON] 14:37 SOLUSDT $86.25 rsi=32.1 btc=BEARISH fund=-1.383% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$159.68 expected=$150.00 diff=$9.68
+0|motor            | [Nest] 20036  - 17/05/2026, 11:37:18    WARN [CapitalStateService] Discrepancia capital: Binance=$159.68 JSON=$150.00 diff=$9.68
+1|colibri-scanner  | [TICK] 2026-05-17T14:37 btc=BEAR | SOLUSDT:32.1rsi|BEAR | NEARUSDT:41.5rsi|BEAR | AVAXUSDT:36.0rsi|BEAR | DOTUSDT:34.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-17T14:38 btc=BEAR | SOLUSDT:31.8rsi|BEAR | NEARUSDT:41.5rsi|BEAR | AVAXUSDT:36.0rsi|BEAR | DOTUSDT:34.1rsi|BEAR
+0|motor            | ALERT:CAPITAL:DISCREPANCY balance_binance=$159.68 expected=$150.00 diff=$9.68
+0|motor            | [Nest] 20036  - 17/05/2026, 11:39:19    WARN [CapitalStateService] Discrepancia capital: Binance=$159.68 JSON=$150.00 diff=$9.68

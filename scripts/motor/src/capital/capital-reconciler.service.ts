@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleInit,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { ExecutorService } from '../executor/executor.service';
 import { CapitalStateService, CapitalOperation } from './capital-state.service';
 import { TradeLogService } from './trade-log.service';
@@ -19,7 +24,9 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     setTimeout(() => this.sync(), 5_000);
     this.timer = setInterval(() => this.sync(), SYNC_INTERVAL_MS);
-    this.logger.log(`CapitalReconciler activo — sincronización cada ${SYNC_INTERVAL_MS / 1000}s`);
+    this.logger.log(
+      `CapitalReconciler activo — sincronización cada ${SYNC_INTERVAL_MS / 1000}s`,
+    );
   }
 
   onModuleDestroy(): void {
@@ -44,9 +51,20 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
       // 3. Posiciones en Binance pero NO en ninguna estrategia del JSON → orphaned
       for (const pos of positions) {
         if (!jsonSymbols.has(pos.symbol)) {
-          const direction: 'LONG' | 'SHORT' = pos.positionAmt > 0 ? 'LONG' : 'SHORT';
+          // positionSide de Binance es más fiable que inferir del signo de positionAmt en hedge mode
+          const direction: 'LONG' | 'SHORT' =
+            pos.positionSide === 'SHORT'
+              ? 'SHORT'
+              : pos.positionSide === 'LONG'
+                ? 'LONG'
+                : pos.positionAmt > 0
+                  ? 'LONG'
+                  : 'SHORT';
           const margin = parseFloat(
-            ((Math.abs(pos.positionAmt) * pos.entryPrice) / pos.leverage).toFixed(2),
+            (
+              (Math.abs(pos.positionAmt) * pos.entryPrice) /
+              pos.leverage
+            ).toFixed(2),
           );
           const op: CapitalOperation = {
             symbol: pos.symbol,
@@ -74,7 +92,9 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
           if (strategy === 'orphaned') {
             // Posición huérfana cerrada → solo remover
             this.capital.removeOrphaned(op.symbol);
-            this.logger.log(`Reconciler: ${op.symbol} huérfana cerrada en Binance — removida`);
+            this.logger.log(
+              `Reconciler: ${op.symbol} huérfana cerrada en Binance — removida`,
+            );
             continue;
           }
 
@@ -102,7 +122,6 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
           );
         }
       }
-
     } catch (e) {
       this.logger.error(`Reconciler sync error: ${(e as Error).message}`);
     }

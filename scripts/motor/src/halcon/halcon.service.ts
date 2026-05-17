@@ -94,6 +94,14 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
   // ─── Tick principal — cada 5 minutos ────────────────────────────────────────
 
   async tick(): Promise<void> {
+    const paramsFile = this.loadParamsFile();
+    if (paramsFile?.global.enabled === false) {
+      this.logger.debug(
+        'Halcón deshabilitado globalmente (global.enabled=false)',
+      );
+      return;
+    }
+
     for (const symbol of this.activeSymbols) {
       const cfg = HALCON_SYMBOLS[symbol];
       if (!cfg) continue;
@@ -900,13 +908,27 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
 
   // ─── Params ──────────────────────────────────────────────────────────────────
 
+  private loadParamsFile(): {
+    global: { enabled: boolean };
+    [k: string]: unknown;
+  } | null {
+    try {
+      return JSON.parse(fs.readFileSync(PARAMS_PATH, 'utf-8')) as {
+        global: { enabled: boolean };
+        [k: string]: unknown;
+      };
+    } catch {
+      return null;
+    }
+  }
+
   private loadParams(symbol: string): HalconSymbolParams | null {
     try {
-      const all = JSON.parse(fs.readFileSync(PARAMS_PATH, 'utf-8')) as Record<
+      const all = this.loadParamsFile() as Record<
         string,
         HalconSymbolParams
-      >;
-      return all[symbol] ?? null;
+      > | null;
+      return all?.[symbol] ?? null;
     } catch {
       return null;
     }

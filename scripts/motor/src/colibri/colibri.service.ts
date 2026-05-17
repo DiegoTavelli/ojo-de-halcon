@@ -69,6 +69,36 @@ export class ColibriService implements OnModuleInit {
 
   onModuleInit(): void {
     this.recoverActiveTpWatchers();
+    // Async: valida estado vs Binance para limpiar entradas huérfanas sin TpWatcher
+    void this.validateStateVsBinance();
+  }
+
+  // ─── Startup: limpia open:true que no existen en Binance ─────────────────────
+
+  private async validateStateVsBinance(): Promise<void> {
+    try {
+      const positions = await this.executor.getOpenPositions();
+      const binanceSymbols = new Set(
+        positions
+          .filter((p) => Math.abs(p.positionAmt) > 0)
+          .map((p) => p.symbol),
+      );
+      let changed = false;
+      for (const [symbol, pos] of Object.entries(this.state)) {
+        if (pos.open && !binanceSymbols.has(symbol)) {
+          this.logger.warn(
+            `[startup] ${symbol} marcado open:true pero no existe en Binance — reseteando`,
+          );
+          this.state[symbol] = { open: false };
+          changed = true;
+        }
+      }
+      if (changed) this.persistState();
+    } catch (e: unknown) {
+      this.logger.warn(
+        `[startup] validateStateVsBinance error: ${(e as Error).message}`,
+      );
+    }
   }
 
   // ─── Recovery al arrancar — re-activa TpWatcher para posiciones abiertas ─────
@@ -394,6 +424,18 @@ export class ColibriService implements OnModuleInit {
             this.logger.error(
               `[${symbol}] No se pudo colocar SL/TP en posición huérfana: ${(slTpErr as Error).message}`,
             );
+            // Registrar en capital-state aunque no haya SL/TP — la posición existe en Binance
+            // y el reconciler necesita saber que está en uso para no alertar discrepancia.
+            this.capitalState.onOpen('colibri', {
+              symbol,
+              model: 'COLIBRI',
+              direction: side,
+              entry_price: entryPrice,
+              qty,
+              leverage: params.leverage,
+              sl_algo_id: 0,
+              tp_algo_id: 0,
+            });
             process.stdout.write(
               `ALERT:COLIBRI:ORPHAN_UNPROTECTED sym=${symbol} entry=${entryPrice} — SL/TP fallaron, intervención manual urgente\n`,
             );
