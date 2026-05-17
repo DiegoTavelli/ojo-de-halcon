@@ -515,6 +515,23 @@ async function main() {
       continue;
     }
 
+    // ── Filtro: mecha CONTRA la dirección (spike veto) ──────────────────────
+    // Para LONG: wickTop grande = "trampa alcista" (precio rechazado desde arriba)
+    // Para SHORT: wickBot grande = "trampa bajista"
+    const contraMecha = direction === 'LONG'
+      ? (range > 0 ? (wickTop / range * 100) : 0)
+      : (range > 0 ? (wickBot / range * 100) : 0);
+    if (args['mecha-veto'] && contraMecha >= parseFloat(args['mecha-veto'])) {
+      rejFilter++;
+      continue;
+    }
+
+    // ── Filtro: BTC BEARISH bloquea LONG / BTC BULLISH bloquea SHORT ─────────
+    if (args['btc-dir-veto']) {
+      if (direction === 'LONG' && btcBias === 'BEARISH') { rejFilter++; continue; }
+      if (direction === 'SHORT' && btcBias === 'BULLISH') { rejFilter++; continue; }
+    }
+
     // ── Filtro 2: no re-entrar si último SL fue <0.8% del precio actual ─────
     const prevSL = lastSL[direction];
     if (args['sl-zone-filter'] && prevSL && Math.abs(cur.c - prevSL.price) / prevSL.price < 0.008) {

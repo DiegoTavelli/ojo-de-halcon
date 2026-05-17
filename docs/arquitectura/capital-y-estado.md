@@ -307,3 +307,4 @@ POST /halcon/close/:symbol    → forzar cierre
 | 2026-05-17 | `hadReconcilerClose` flag — evita confundir PnL real con retiro (fix Gap 1) |
 | 2026-05-17 | Reconciler reordenado: primero reconcilia posiciones, luego llama `updateWalletBalance` |
 | 2026-05-17 | `preTradeCheck` chequeo cross-estrategia por `symbol:direction` — bloquea fusión de posiciones en Hedge Mode |
+| 2026-05-17 | `executor.service.ts` — SL/TP migrados a `/fapi/v1/algoOrder` (algoType: CONDITIONAL, triggerPrice). El endpoint clásico devuelve -4120 en Hedge Mode producción. Afectaba a `execute()`, `placeAlgoSL()` y `placeAlgoTP()`. |

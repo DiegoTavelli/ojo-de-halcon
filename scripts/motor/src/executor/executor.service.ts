@@ -98,33 +98,51 @@ export class ExecutorService implements OnModuleInit {
   }
 
   /**
-   * Coloca SL/TP via endpoint clásico (/fapi/v1/order) con STOP_MARKET / TAKE_PROFIT_MARKET.
-   * Mismo tier WAF que las órdenes MARKET — mucho más estable que el algo endpoint.
-   * Retorna el orderId (se almacena en slAlgoId/tpAlgoId para compatibilidad).
+   * Coloca SL/TP via Algo Order API (/fapi/v1/algoOrder, algoType: CONDITIONAL).
+   * El endpoint clásico /fapi/v1/order devuelve -4120 en Hedge Mode producción para
+   * STOP_MARKET/TAKE_PROFIT_MARKET. El algo endpoint acepta `triggerPrice` y devuelve `algoId`.
    * Delays WAF: 5s → 15s → 30s antes de rendirse.
    */
-  private async postClassicOrder(
-    params: Record<string, string | number>,
+  private async postConditionalAlgoOrder(
+    params: {
+      symbol: string;
+      side: 'BUY' | 'SELL';
+      positionSide: 'LONG' | 'SHORT';
+      type: 'STOP_MARKET' | 'TAKE_PROFIT_MARKET';
+      triggerPrice: number;
+      closePosition?: 'true';
+    },
     label: string,
-  ): Promise<{ orderId: number }> {
+  ): Promise<{ algoId: number }> {
+    const p: Record<string, string | number> = {
+      algoType: 'CONDITIONAL',
+      symbol: params.symbol,
+      side: params.side,
+      positionSide: params.positionSide,
+      type: params.type,
+      triggerPrice: params.triggerPrice,
+    };
+    if (params.closePosition) p.closePosition = params.closePosition;
+
     const delays = [5000, 15000, 30000];
     let lastErr: Error = new Error('unknown');
     for (let attempt = 0; attempt <= delays.length; attempt++) {
       try {
-        return await this.post<{ orderId: number }>('/fapi/v1/order', params);
+        return await this.post<{ algoId: number }>('/fapi/v1/algoOrder', p);
       } catch (e: unknown) {
         lastErr = e as Error;
         const isHtml = lastErr.message.startsWith('JSON parse error:');
         if (!isHtml || attempt === delays.length) break;
         const wait = delays[attempt] ?? 30000;
         this.logger.warn(
-          `[classic ${label} retry ${attempt + 1}/${delays.length}] WAF — reintentando en ${wait / 1000}s`,
+          `[algo ${label} retry ${attempt + 1}/${delays.length}] WAF — reintentando en ${wait / 1000}s`,
         );
         await this.sleep(wait);
       }
     }
     throw lastErr;
   }
+
 
   /**
    * DELETE clásico para cancelar orden estándar (orderId de STOP_MARKET / TAKE_PROFIT_MARKET).
@@ -347,10 +365,12 @@ export class ExecutorService implements OnModuleInit {
    */
   async getUsdtBalance(): Promise<number> {
     const data = await this.getAuth<
-      { asset: string; availableBalance: string }[]
+      { asset: string; balance: string; availableBalance: string }[]
     >('/fapi/v2/balance', {});
     const usdt = data.find((b) => b.asset === 'USDT');
-    return usdt ? parseFloat(usdt.availableBalance) : 0;
+    // balance = wallet balance total (incluye margen locked en posiciones)
+    // availableBalance = balance - margen locked → abrir una posición parece un retiro
+    return usdt ? parseFloat(usdt.balance) : 0;
   }
 
   async execute(
@@ -439,9 +459,9 @@ export class ExecutorService implements OnModuleInit {
         ? parseFloat((entryPrice * (1 - tp_pct / 100)).toFixed(4))
         : parseFloat((entryPrice * (1 + tp_pct / 100)).toFixed(4));
 
-    // 5 & 6. SL + TP — endpoint clásico (/fapi/v1/order) en producción, omitidos en testnet.
-    // Usamos STOP_MARKET y TAKE_PROFIT_MARKET via el endpoint estándar (mismo tier WAF que MARKET).
-    // Solo TRAILING_STOP requiere el algo endpoint — SL/TP fijos funcionan en el clásico.
+    // 5 & 6. SL + TP — Algo Order API (/fapi/v1/algoOrder, algoType: CONDITIONAL).
+    // El endpoint clásico /fapi/v1/order devuelve -4120 en Hedge Mode producción.
+    // Omitidos en testnet (One-way Mode, no hay positionSide).
     let slAlgoId = 0;
     let tpAlgoId = 0;
     const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
@@ -452,52 +472,50 @@ export class ExecutorService implements OnModuleInit {
         `TESTNET: SL/TP no disponibles — colocar manualmente @ SL=${slPrice} TP=${tpPrice}`,
       );
     } else {
-      let slOrder: { orderId: number };
+      let slOrder: { algoId: number };
       try {
-        slOrder = await this.postClassicOrder(
+        slOrder = await this.postConditionalAlgoOrder(
           {
             symbol,
             side: closeSide,
             positionSide: posSide,
             type: 'STOP_MARKET',
-            stopPrice: slPrice,
+            triggerPrice: slPrice,
             closePosition: 'true',
-            timeInForce: 'GTE_GTC',
           },
           `SL ${symbol}`,
         );
       } catch (e: unknown) {
         this.logTradeError(
-          `SL_CLASSIC ${symbol} ${side}`,
+          `SL_ALGO ${symbol} ${side}`,
           (e as Error).message,
         );
         throw e;
       }
-      let tpOrder: { orderId: number };
+      let tpOrder: { algoId: number };
       try {
-        tpOrder = await this.postClassicOrder(
+        tpOrder = await this.postConditionalAlgoOrder(
           {
             symbol,
             side: closeSide,
             positionSide: posSide,
             type: 'TAKE_PROFIT_MARKET',
-            stopPrice: tpPrice,
+            triggerPrice: tpPrice,
             closePosition: 'true',
-            timeInForce: 'GTE_GTC',
           },
           `TP ${symbol}`,
         );
       } catch (e: unknown) {
         this.logTradeError(
-          `TP_CLASSIC ${symbol} ${side}`,
+          `TP_ALGO ${symbol} ${side}`,
           (e as Error).message,
         );
         throw e;
       }
-      slAlgoId = slOrder.orderId;
-      tpAlgoId = tpOrder.orderId;
+      slAlgoId = slOrder.algoId;
+      tpAlgoId = tpOrder.algoId;
       this.logger.log(
-        `[classic] SL orderId=${slAlgoId} @ ${slPrice} | TP orderId=${tpAlgoId} @ ${tpPrice}`,
+        `[algo] SL algoId=${slAlgoId} @ ${slPrice} | TP algoId=${tpAlgoId} @ ${tpPrice}`,
       );
     }
 
@@ -654,8 +672,8 @@ export class ExecutorService implements OnModuleInit {
   }
 
   /**
-   * SL con precio absoluto via endpoint clásico (STOP_MARKET).
-   * Usado por Halcón y Mantis. Retorna orderId (almacenado como algoId para compatibilidad).
+   * SL con precio absoluto via Algo Order API (STOP_MARKET, algoType: CONDITIONAL).
+   * Usado por Halcón y Mantis. Retorna algoId.
    */
   async placeAlgoSL(
     symbol: string,
@@ -671,36 +689,35 @@ export class ExecutorService implements OnModuleInit {
       return 0;
     }
     const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
-    let slOrder: { orderId: number };
+    let slOrder: { algoId: number };
     try {
-      slOrder = await this.postClassicOrder(
+      slOrder = await this.postConditionalAlgoOrder(
         {
           symbol,
           side: closeSide,
           positionSide: side,
           type: 'STOP_MARKET',
-          stopPrice: slAbsPrice,
+          triggerPrice: slAbsPrice,
           closePosition: 'true',
-          timeInForce: 'GTE_GTC',
         },
         `SL-ABS ${symbol}`,
       );
     } catch (e: unknown) {
       this.logTradeError(
-        `SL_CLASSIC_ABS ${symbol} ${side}`,
+        `SL_ALGO_ABS ${symbol} ${side}`,
         (e as Error).message,
       );
       throw e;
     }
     this.logger.log(
-      `[classic] SL estructural: orderId=${slOrder.orderId} @ ${slAbsPrice}`,
+      `[algo] SL estructural: algoId=${slOrder.algoId} @ ${slAbsPrice}`,
     );
-    return slOrder.orderId;
+    return slOrder.algoId;
   }
 
   /**
-   * TP con precio absoluto via endpoint clásico (TAKE_PROFIT_MARKET).
-   * Usado por Halcón y Mantis. Retorna orderId (almacenado como algoId para compatibilidad).
+   * TP con precio absoluto via Algo Order API (TAKE_PROFIT_MARKET, algoType: CONDITIONAL).
+   * Usado por Halcón y Mantis. Retorna algoId.
    */
   async placeAlgoTP(
     symbol: string,
@@ -716,29 +733,28 @@ export class ExecutorService implements OnModuleInit {
       return 0;
     }
     const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
-    let tpOrder: { orderId: number };
+    let tpOrder: { algoId: number };
     try {
-      tpOrder = await this.postClassicOrder(
+      tpOrder = await this.postConditionalAlgoOrder(
         {
           symbol,
           side: closeSide,
           positionSide: side,
           type: 'TAKE_PROFIT_MARKET',
-          stopPrice: tpAbsPrice,
+          triggerPrice: tpAbsPrice,
           closePosition: 'true',
-          timeInForce: 'GTE_GTC',
         },
         `TP-ABS ${symbol}`,
       );
     } catch (e: unknown) {
       this.logTradeError(
-        `TP_CLASSIC_ABS ${symbol} ${side}`,
+        `TP_ALGO_ABS ${symbol} ${side}`,
         (e as Error).message,
       );
       throw e;
     }
-    this.logger.log(`[classic] TP: orderId=${tpOrder.orderId} @ ${tpAbsPrice}`);
-    return tpOrder.orderId;
+    this.logger.log(`[algo] TP: algoId=${tpOrder.algoId} @ ${tpAbsPrice}`);
+    return tpOrder.algoId;
   }
 
   /**

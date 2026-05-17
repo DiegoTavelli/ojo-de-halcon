@@ -46,3 +46,5 @@
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
   <meta name="format-detection" con
+[2026-05-17T18:29:17.647Z] [SL_CLASSIC SOLUSDT LONG] ERROR: Binance error -4120: Order type not supported for this endpoint. Please use the Algo Order API endpoints instead.
+[2026-05-17T18:29:21.152Z] [SL_CLASSIC_ABS SOLUSDT LONG] ERROR: Binance error -4120: Order type not supported for this endpoint. Please use the Algo Order API endpoints instead.
