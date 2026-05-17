@@ -97,23 +97,44 @@ export class ExecutorService implements OnModuleInit {
     return new Promise(r => setTimeout(r, ms));
   }
 
-  private async postWithRetry<T>(
+  /**
+   * Retry seguro para algo orders (SL/TP).
+   * Antes de cada reintento verifica si el order ya existe en Binance
+   * para evitar duplicados — Binance acepta múltiples SL/TP simultáneos.
+   */
+  private async postAlgoWithRetry(
     endpoint: string,
     params: Record<string, string | number>,
+    symbol: string,
+    expectedType: 'STOP' | 'TP' | 'TS',
     retries = 2,
     delayMs = 2000,
-  ): Promise<T> {
+  ): Promise<{ algoId: number }> {
     let lastErr: Error = new Error('unknown');
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
-        return await this.post<T>(endpoint, params);
+        return await this.post<{ algoId: number }>(endpoint, params);
       } catch (e: unknown) {
         lastErr = e as Error;
         const isHtml = lastErr.message.startsWith('JSON parse error:');
         if (!isHtml || attempt === retries) break;
-        this.logger.warn(`[retry ${attempt + 1}/${retries}] ${endpoint} falló con HTML — esperando ${delayMs}ms`);
+
+        this.logger.warn(`[retry ${attempt + 1}/${retries}] ${endpoint} devolvió HTML — verificando si ya existe en Binance`);
         await this.sleep(delayMs);
-        delayMs *= 2; // backoff exponencial
+        delayMs *= 2;
+
+        // Antes de reintentar: verificar si el order ya fue creado
+        try {
+          const existing = await this.getAlgoOrders(symbol);
+          const typeMap = { STOP: 'STOP_LOSS', TP: 'TAKE_PROFIT', TS: 'TRAILING_STOP' };
+          const match = existing.find(o => String(o.type).includes(typeMap[expectedType]));
+          if (match) {
+            this.logger.warn(`[retry] ${expectedType} ya existe en Binance (algoId=${match.algoId}) — skip retry`);
+            return { algoId: match.algoId };
+          }
+        } catch {
+          // Si getAlgoOrders falla, seguir con el reintento normal
+        }
       }
     }
     throw lastErr;
@@ -299,6 +320,10 @@ export class ExecutorService implements OnModuleInit {
       throw e;
     }
 
+    // Pausa para que Binance propague la posición antes de colocar algo orders.
+    // Sin esto el SL/TP llega antes de que la posición sea visible → HTML error del WAF.
+    await this.sleep(1500);
+
     const entryPrice =
       parseFloat((fill as any).avgPrice) ||
       parseFloat(fill.price as unknown as string) ||
@@ -360,9 +385,8 @@ export class ExecutorService implements OnModuleInit {
       };
       let slOrder: { algoId: number };
       try {
-        slOrder = await this.postWithRetry<{ algoId: number }>(
-          '/fapi/v1/algo/futures/newOrderStopLoss',
-          slBase,
+        slOrder = await this.postAlgoWithRetry(
+          '/fapi/v1/algo/futures/newOrderStopLoss', slBase, symbol, 'STOP',
         );
       } catch (e: unknown) {
         this.logTradeError(`SL_ALGO ${symbol} ${side}`, (e as Error).message);
@@ -370,9 +394,8 @@ export class ExecutorService implements OnModuleInit {
       }
       let tpOrder: { algoId: number };
       try {
-        tpOrder = await this.postWithRetry<{ algoId: number }>(
-          '/fapi/v1/algo/futures/newOrderTakeProfit',
-          tpBase,
+        tpOrder = await this.postAlgoWithRetry(
+          '/fapi/v1/algo/futures/newOrderTakeProfit', tpBase, symbol, 'TP',
         );
       } catch (e: unknown) {
         this.logTradeError(`TP_ALGO ${symbol} ${side}`, (e as Error).message);
@@ -544,7 +567,7 @@ export class ExecutorService implements OnModuleInit {
     const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
     let slOrder: { algoId: number };
     try {
-      slOrder = await this.postWithRetry<{ algoId: number }>(
+      slOrder = await this.postAlgoWithRetry(
         '/fapi/v1/algo/futures/newOrderStopLoss',
         {
           symbol,
@@ -555,6 +578,7 @@ export class ExecutorService implements OnModuleInit {
           triggerType: 'MARK_PRICE',
           closePosition: 'true',
         },
+        symbol, 'STOP',
       );
     } catch (e: unknown) {
       this.logTradeError(`SL_ALGO_ABS ${symbol} ${side}`, (e as Error).message);
@@ -584,7 +608,7 @@ export class ExecutorService implements OnModuleInit {
     const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
     let tpOrder: { algoId: number };
     try {
-      tpOrder = await this.postWithRetry<{ algoId: number }>(
+      tpOrder = await this.postAlgoWithRetry(
         '/fapi/v1/algo/futures/newOrderTakeProfit',
         {
           symbol,
@@ -595,6 +619,7 @@ export class ExecutorService implements OnModuleInit {
           triggerType: 'MARK_PRICE',
           closePosition: 'true',
         },
+        symbol, 'TP',
       );
     } catch (e: unknown) {
       this.logTradeError(`TP_ALGO_ABS ${symbol} ${side}`, (e as Error).message);

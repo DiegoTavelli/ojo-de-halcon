@@ -249,6 +249,10 @@ export class ColibriService {
       );
       this.logger.error(`Error ejecutando entrada ${symbol}: ${msg}`);
 
+      // Esperar antes de verificar — si el MARKET entró pero devolvió HTML,
+      // la posición puede tardar en aparecer en getOpenPositions().
+      await new Promise(r => setTimeout(r, 2000));
+
       // Verificar si la posición realmente existe en Binance antes de liberar el lock.
       // Si existe → mantener lock (el reconciler completará el estado en el próximo ciclo).
       // Si no existe → liberar lock para que futuras señales puedan entrar.

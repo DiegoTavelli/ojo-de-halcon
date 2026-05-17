@@ -6,7 +6,8 @@
     "open": false
   },
   "AVAXUSDT": {
-    "open": false
+    "open": true,
+    "direction": "LONG"
   },
   "DOTUSDT": {
     "open": false
