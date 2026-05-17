@@ -1,0 +1,10 @@
+[
+  {
+    "symbol": "TSTUSDT",
+    "pump_high": 0.0348,
+    "capital": 10,
+    "leverage": 5,
+    "active": true,
+    "tp_pct": 20
+  }
+]

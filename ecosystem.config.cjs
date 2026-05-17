@@ -10,9 +10,9 @@ module.exports = {
       restart_delay: 3000,
     },
     {
-      name: 'detector',
-      script: 'scripts/monitor/detector-v2.cjs',
-      args: '--symbol=SOLUSDT',
+      name: 'colibri-scanner',
+      script: 'scripts/monitor/colibri-scanner.cjs',
+      args: '--symbols=SOLUSDT,NEARUSDT,AVAXUSDT,DOTUSDT',
       cwd: 'd:\\PROGRAMACION\\binance bot\\binance-mcp',
       autorestart: true,
       watch: false,

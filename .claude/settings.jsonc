@@ -1,5 +1,7 @@
 {
-  "enabledMcpjsonServers": ["binance"],
+  "enabledMcpjsonServers": ["binance"]
+
+  ,
   "permissions": {
     "allow": [
 

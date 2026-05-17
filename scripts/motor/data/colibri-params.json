@@ -1,0 +1,44 @@
+{
+  "_comment": "Parámetros operativos de Colibrí. Editar a mano — el motor los lee en cada señal sin restart.",
+  "global": {
+    "enabled": true
+  },
+  "symbols": {
+    "SOLUSDT": {
+      "enabled": true,
+      "capital": 20,
+      "leverage": 12,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "ts_callback": 0.3,
+      "ts_activation_pct": 0.4
+    },
+    "NEARUSDT": {
+      "enabled": true,
+      "capital": 20,
+      "leverage": 12,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "ts_callback": 0.3,
+      "ts_activation_pct": 0.4
+    },
+    "AVAXUSDT": {
+      "enabled": true,
+      "capital": 20,
+      "leverage": 12,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "ts_callback": 0.3,
+      "ts_activation_pct": 0.4
+    },
+    "DOTUSDT": {
+      "enabled": true,
+      "capital": 20,
+      "leverage": 12,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "ts_callback": 0.3,
+      "ts_activation_pct": 0.4
+    }
+  }
+}

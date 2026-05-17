@@ -55,6 +55,23 @@ export class FetcherService {
     return parseFloat(data.lastFundingRate) * 100;
   }
 
+  /**
+   * Mark price + funding rate en un solo call.
+   * fundingRate está en porcentaje (× 100), igual que symFunding.
+   */
+  async symMarkPriceAndFunding(
+    symbol: string,
+  ): Promise<{ markPrice: number; fundingRate: number }> {
+    const data = await this.get<{
+      markPrice: string;
+      lastFundingRate: string;
+    }>(`${BASE_FAPI}/fapi/v1/premiumIndex?symbol=${symbol}`);
+    return {
+      markPrice: parseFloat(data.markPrice),
+      fundingRate: parseFloat(data.lastFundingRate) * 100,
+    };
+  }
+
   async symOiCurrent(symbol: string): Promise<number> {
     const data = await this.get<{ openInterest: string }>(
       `${BASE_FAPI}/fapi/v1/openInterest?symbol=${symbol}`,
@@ -80,6 +97,26 @@ export class FetcherService {
       [number, string, string, string, string, string][]
     >(
       `${BASE_FAPI}/fapi/v1/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`,
+    );
+    return raw.map(([ts, o, h, l, c, v]) => ({
+      ts: Math.floor(ts / 1000),
+      o: parseFloat(o),
+      h: parseFloat(h),
+      l: parseFloat(l),
+      c: parseFloat(c),
+      vol: parseFloat(v),
+    }));
+  }
+
+  async symKlines(
+    symbol: string,
+    interval: string,
+    limit: number,
+  ): Promise<{ ts: number; o: number; h: number; l: number; c: number; vol: number }[]> {
+    const raw = await this.get<
+      [number, string, string, string, string, string][]
+    >(
+      `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
     );
     return raw.map(([ts, o, h, l, c, v]) => ({
       ts: Math.floor(ts / 1000),

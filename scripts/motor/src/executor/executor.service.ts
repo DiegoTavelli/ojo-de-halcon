@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as https from 'https';
 import * as crypto from 'crypto';
 import * as path from 'path';
@@ -44,8 +44,42 @@ export interface ExecutionResult {
 }
 
 @Injectable()
-export class ExecutorService {
+export class ExecutorService implements OnModuleInit {
   private readonly logger = new Logger(ExecutorService.name);
+
+  private readonly errorLogPath = path.resolve(
+    __dirname,
+    '../../../../scripts/motor/data/trade-error.log',
+  );
+
+  onModuleInit(): void {
+    // Asegurar que el archivo existe antes de watchear
+    if (!fs.existsSync(this.errorLogPath)) {
+      fs.writeFileSync(this.errorLogPath, '');
+    }
+    // fs.watch usa eventos nativos del OS — 0% CPU cuando no hay errores
+    fs.watch(this.errorLogPath, () => {
+      try {
+        const content = fs.readFileSync(this.errorLogPath, 'utf-8').trim();
+        if (!content) return;
+        const lines = content.split('\n').filter(Boolean);
+        const last = lines[lines.length - 1];
+        process.stdout.write(`ALERT:TRADE_ERROR: ${last}\n`);
+      } catch {
+        // silencioso — no queremos un loop de errores
+      }
+    });
+    this.logger.log('Watcher trade-error.log activo');
+  }
+
+  logTradeError(context: string, error: string): void {
+    const line = `[${new Date().toISOString()}] [${context}] ERROR: ${error}\n`;
+    try {
+      fs.appendFileSync(this.errorLogPath, line);
+    } catch {
+      this.logger.error(`No se pudo escribir en trade-error.log: ${error}`);
+    }
+  }
 
   private sign(params: Record<string, string | number>): string {
     const apiSecret = process.env.BINANCE_API_SECRET ?? '';
@@ -57,6 +91,53 @@ export class ExecutorService {
       '&signature=' +
       crypto.createHmac('sha256', apiSecret).update(query).digest('hex')
     );
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise(r => setTimeout(r, ms));
+  }
+
+  /**
+   * Retry seguro para algo orders (SL/TP).
+   * Antes de cada reintento verifica si el order ya existe en Binance
+   * para evitar duplicados — Binance acepta múltiples SL/TP simultáneos.
+   */
+  private async postAlgoWithRetry(
+    endpoint: string,
+    params: Record<string, string | number>,
+    symbol: string,
+    expectedType: 'STOP' | 'TP' | 'TS',
+    retries = 2,
+    delayMs = 2000,
+  ): Promise<{ algoId: number }> {
+    let lastErr: Error = new Error('unknown');
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        return await this.post<{ algoId: number }>(endpoint, params);
+      } catch (e: unknown) {
+        lastErr = e as Error;
+        const isHtml = lastErr.message.startsWith('JSON parse error:');
+        if (!isHtml || attempt === retries) break;
+
+        this.logger.warn(`[retry ${attempt + 1}/${retries}] ${endpoint} devolvió HTML — verificando si ya existe en Binance`);
+        await this.sleep(delayMs);
+        delayMs *= 2;
+
+        // Antes de reintentar: verificar si el order ya fue creado
+        try {
+          const existing = await this.getAlgoOrders(symbol);
+          const typeMap = { STOP: 'STOP_LOSS', TP: 'TAKE_PROFIT', TS: 'TRAILING_STOP' };
+          const match = existing.find(o => String(o.type).includes(typeMap[expectedType]));
+          if (match) {
+            this.logger.warn(`[retry] ${expectedType} ya existe en Binance (algoId=${match.algoId}) — skip retry`);
+            return { algoId: match.algoId };
+          }
+        } catch {
+          // Si getAlgoOrders falla, seguir con el reintento normal
+        }
+      }
+    }
+    throw lastErr;
   }
 
   private post<T>(
@@ -101,6 +182,91 @@ export class ExecutorService {
     });
   }
 
+  private getAuth<T>(
+    endpoint: string,
+    params: Record<string, string | number>,
+  ): Promise<T> {
+    const apiKey = process.env.BINANCE_API_KEY ?? '';
+    const query = this.sign({ ...params, timestamp: Date.now() });
+
+    return new Promise((resolve, reject) => {
+      https
+        .get(
+          {
+            hostname: new URL(BASE_FAPI).hostname,
+            path: `${endpoint}?${query}`,
+            headers: { 'X-MBX-APIKEY': apiKey },
+          },
+          (res) => {
+            let data = '';
+            res.on('data', (chunk) => (data += chunk));
+            res.on('end', () => {
+              try {
+                const parsed = JSON.parse(data);
+                if (parsed.code && parsed.code < 0) {
+                  reject(
+                    new Error(`Binance error ${parsed.code}: ${parsed.msg}`),
+                  );
+                } else {
+                  resolve(parsed);
+                }
+              } catch {
+                reject(new Error(`JSON parse error: ${data.slice(0, 200)}`));
+              }
+            });
+          },
+        )
+        .on('error', reject);
+    });
+  }
+
+  /**
+   * Órdenes algo activas para un símbolo.
+   * Usada por MantisService para detectar si Binance cerró el TP/SL.
+   */
+  async getAlgoOrders(
+    symbol: string,
+  ): Promise<{ algoId: number; type: string; side: string; status: string }[]> {
+    const data = await this.getAuth<{
+      orders: { algoId: number; type: string; side: string; status: string }[];
+    }>('/fapi/v1/openAlgoOrders', { symbol });
+    return data.orders ?? [];
+  }
+
+  /**
+   * Posiciones abiertas en Binance (positionAmt != 0).
+   * Usado por el CapitalReconcilerService para sincronización automática.
+   */
+  async getOpenPositions(): Promise<
+    { symbol: string; positionAmt: number; entryPrice: number; leverage: number; unrealizedProfit: number; positionSide: string }[]
+  > {
+    const data = await this.getAuth<
+      { symbol: string; positionAmt: string; entryPrice: string; leverage: string; unrealizedProfit: string; positionSide: string }[]
+    >('/fapi/v2/positionRisk', {});
+    return data
+      .filter((p) => Math.abs(parseFloat(p.positionAmt)) > 0)
+      .map((p) => ({
+        symbol: p.symbol,
+        positionAmt: parseFloat(p.positionAmt),
+        entryPrice: parseFloat(p.entryPrice),
+        leverage: parseInt(p.leverage),
+        unrealizedProfit: parseFloat(p.unrealizedProfit),
+        positionSide: p.positionSide,
+      }));
+  }
+
+  /**
+   * Balance USDT disponible en la cuenta de futuros.
+   * Usado por el CapitalReconcilerService.
+   */
+  async getUsdtBalance(): Promise<number> {
+    const data = await this.getAuth<
+      { asset: string; availableBalance: string }[]
+    >('/fapi/v2/balance', {});
+    const usdt = data.find((b) => b.asset === 'USDT');
+    return usdt ? parseFloat(usdt.availableBalance) : 0;
+  }
+
   async execute(
     symbol: string,
     params: ExecuteParams,
@@ -143,14 +309,38 @@ export class ExecutorService {
     if (!isTestnet)
       orderParams.positionSide = side === 'SHORT' ? 'SHORT' : 'LONG';
 
-    const fill = await this.post<FillResult>('/fapi/v1/order', orderParams);
+    let fill: FillResult;
+    try {
+      fill = await this.post<FillResult>('/fapi/v1/order', orderParams);
+    } catch (e: unknown) {
+      this.logTradeError(
+        `MARKET_ENTRY ${symbol} ${side}`,
+        (e as Error).message,
+      );
+      throw e;
+    }
 
-    const entryPrice = (fill as any).avgPrice
-      ? parseFloat((fill as any).avgPrice)
-      : parseFloat(fill.price as unknown as string) || priceRaw;
+    // Pausa para que Binance propague la posición antes de colocar algo orders.
+    // Sin esto el SL/TP llega antes de que la posición sea visible → HTML error del WAF.
+    await this.sleep(1500);
+
+    const entryPrice =
+      parseFloat((fill as any).avgPrice) ||
+      parseFloat(fill.price as unknown as string) ||
+      priceRaw;
     this.logger.log(
       `MARKET fill: ${symbol} ${side} qty=${qty} price=${entryPrice}`,
     );
+
+    if (entryPrice <= 0) {
+      this.logTradeError(
+        `MARKET_ENTRY ${symbol} ${side}`,
+        `entryPrice inválido (${entryPrice}) — avgPrice=${(fill as any).avgPrice} price=${fill.price} priceRaw=${priceRaw}`,
+      );
+      throw new Error(
+        `entryPrice inválido (${entryPrice}) — posición abierta en Binance, SL/TP NO colocados`,
+      );
+    }
 
     // 4. Calcular SL y TP
     const slPrice =
@@ -193,14 +383,24 @@ export class ExecutorService {
         triggerType: 'MARK_PRICE',
         closePosition: 'true',
       };
-      const slOrder = await this.post<{ algoId: number }>(
-        '/fapi/v1/algo/futures/newOrderStopLoss',
-        slBase,
-      );
-      const tpOrder = await this.post<{ algoId: number }>(
-        '/fapi/v1/algo/futures/newOrderTakeProfit',
-        tpBase,
-      );
+      let slOrder: { algoId: number };
+      try {
+        slOrder = await this.postAlgoWithRetry(
+          '/fapi/v1/algo/futures/newOrderStopLoss', slBase, symbol, 'STOP',
+        );
+      } catch (e: unknown) {
+        this.logTradeError(`SL_ALGO ${symbol} ${side}`, (e as Error).message);
+        throw e;
+      }
+      let tpOrder: { algoId: number };
+      try {
+        tpOrder = await this.postAlgoWithRetry(
+          '/fapi/v1/algo/futures/newOrderTakeProfit', tpBase, symbol, 'TP',
+        );
+      } catch (e: unknown) {
+        this.logTradeError(`TP_ALGO ${symbol} ${side}`, (e as Error).message);
+        throw e;
+      }
       slAlgoId = slOrder.algoId;
       tpAlgoId = tpOrder.algoId;
     }
@@ -252,6 +452,7 @@ export class ExecutorService {
       algoId,
     }).catch((e: Error) => {
       this.logger.warn(`cancelAlgoOrder ${algoId}: ${e.message}`);
+      this.logTradeError(`CANCEL_ALGO ${symbol} algoId=${algoId}`, e.message);
     });
   }
 
@@ -270,11 +471,245 @@ export class ExecutorService {
       reduceOnly: 'true',
     };
     if (!isTestnet) params.positionSide = side === 'SHORT' ? 'SHORT' : 'LONG';
-    const fill = await this.post<FillResult>('/fapi/v1/order', params);
+    let fill: FillResult;
+    try {
+      fill = await this.post<FillResult>('/fapi/v1/order', params);
+    } catch (e: unknown) {
+      this.logTradeError(
+        `CLOSE_MARKET ${symbol} ${side}`,
+        (e as Error).message,
+      );
+      throw e;
+    }
     return (fill as any).avgPrice
       ? parseFloat((fill as any).avgPrice)
       : parseFloat(fill.price as unknown as string);
   }
+
+  // ─── Métodos para Mantis (entry + SL/TP con precios absolutos) ─────────────
+
+  /**
+   * Entrada MARKET sin SL/TP. Devuelve fill, qty calculada y precio de entrada.
+   * Usar cuando el SL/TP se va a colocar con precios absolutos (Mantis).
+   */
+  async executeMarketOnly(
+    symbol: string,
+    side: 'SHORT' | 'LONG',
+    capital: number,
+    leverage: number,
+  ): Promise<{ fill: FillResult; qty: number; entryPrice: number }> {
+    await this.post('/fapi/v1/leverage', { symbol, leverage }).catch(() => {});
+    await this.post('/fapi/v1/marginType', {
+      symbol,
+      marginType: 'ISOLATED',
+    }).catch(() => {});
+
+    const [priceRaw, stepSize] = await Promise.all([
+      this.getPrice(symbol),
+      this.getStepSize(symbol),
+    ]);
+    const rawQty = (capital * leverage) / priceRaw;
+    const qty = parseFloat(
+      (Math.floor(rawQty / stepSize) * stepSize)
+        .toFixed(8)
+        .replace(/\.?0+$/, ''),
+    );
+
+    const isTestnet = process.env.BINANCE_ENV === 'testnet';
+    const orderSide = side === 'SHORT' ? 'SELL' : 'BUY';
+    const orderParams: Record<string, string | number> = {
+      symbol,
+      side: orderSide,
+      type: 'MARKET',
+      quantity: qty,
+    };
+    if (!isTestnet) orderParams.positionSide = side;
+
+    let fill: FillResult;
+    try {
+      fill = await this.post<FillResult>('/fapi/v1/order', orderParams);
+    } catch (e: unknown) {
+      this.logTradeError(
+        `MARKET_ENTRY ${symbol} ${side}`,
+        (e as Error).message,
+      );
+      throw e;
+    }
+
+    const entryPrice = (fill as any).avgPrice
+      ? parseFloat((fill as any).avgPrice)
+      : parseFloat(fill.price as unknown as string) || priceRaw;
+
+    this.logger.log(
+      `MARKET fill: ${symbol} ${side} qty=${qty} price=${entryPrice}`,
+    );
+    return { fill, qty, entryPrice };
+  }
+
+  /**
+   * SL con precio absoluto via Algo Order API.
+   * Para Mantis: slAbsPrice = pump_high × 1.025
+   * Devuelve algoId (0 en testnet).
+   */
+  async placeAlgoSL(
+    symbol: string,
+    side: 'SHORT' | 'LONG',
+    qty: number,
+    slAbsPrice: number,
+  ): Promise<number> {
+    const isTestnet = process.env.BINANCE_ENV === 'testnet';
+    if (isTestnet) {
+      this.logger.warn(
+        `TESTNET: SL estructural omitido — colocar manualmente @ ${slAbsPrice}`,
+      );
+      return 0;
+    }
+    const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
+    let slOrder: { algoId: number };
+    try {
+      slOrder = await this.postAlgoWithRetry(
+        '/fapi/v1/algo/futures/newOrderStopLoss',
+        {
+          symbol,
+          side: closeSide,
+          positionSide: side,
+          quantity: qty,
+          stopPrice: slAbsPrice,
+          triggerType: 'MARK_PRICE',
+          closePosition: 'true',
+        },
+        symbol, 'STOP',
+      );
+    } catch (e: unknown) {
+      this.logTradeError(`SL_ALGO_ABS ${symbol} ${side}`, (e as Error).message);
+      throw e;
+    }
+    this.logger.log(`SL estructural: algoId=${slOrder.algoId} @ ${slAbsPrice}`);
+    return slOrder.algoId;
+  }
+
+  /**
+   * TP con precio absoluto via Algo Order API.
+   * Devuelve algoId (0 en testnet).
+   */
+  async placeAlgoTP(
+    symbol: string,
+    side: 'SHORT' | 'LONG',
+    qty: number,
+    tpAbsPrice: number,
+  ): Promise<number> {
+    const isTestnet = process.env.BINANCE_ENV === 'testnet';
+    if (isTestnet) {
+      this.logger.warn(
+        `TESTNET: TP omitido — colocar manualmente @ ${tpAbsPrice}`,
+      );
+      return 0;
+    }
+    const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
+    let tpOrder: { algoId: number };
+    try {
+      tpOrder = await this.postAlgoWithRetry(
+        '/fapi/v1/algo/futures/newOrderTakeProfit',
+        {
+          symbol,
+          side: closeSide,
+          positionSide: side,
+          quantity: qty,
+          stopPrice: tpAbsPrice,
+          triggerType: 'MARK_PRICE',
+          closePosition: 'true',
+        },
+        symbol, 'TP',
+      );
+    } catch (e: unknown) {
+      this.logTradeError(`TP_ALGO_ABS ${symbol} ${side}`, (e as Error).message);
+      throw e;
+    }
+    this.logger.log(`TP: algoId=${tpOrder.algoId} @ ${tpAbsPrice}`);
+    return tpOrder.algoId;
+  }
+
+  /**
+   * Trailing Stop via Algo Order API.
+   * activationPrice es opcional — si se omite, Binance activa desde el precio actual.
+   * Devuelve algoId (0 en testnet).
+   */
+  async placeAlgoTS(
+    symbol: string,
+    side: 'SHORT' | 'LONG',
+    qty: number,
+    callbackRate: number,
+    activationPrice?: number,
+  ): Promise<number> {
+    const isTestnet = process.env.BINANCE_ENV === 'testnet';
+    if (isTestnet) {
+      this.logger.warn(
+        `TESTNET: TS omitido — callback=${callbackRate}% activationPrice=${activationPrice ?? 'market'}`,
+      );
+      return 0;
+    }
+    const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
+    const params: Record<string, string | number> = {
+      symbol,
+      side: closeSide,
+      positionSide: side,
+      quantity: qty,
+      callbackRate,
+      triggerType: 'MARK_PRICE',
+      closePosition: 'true',
+    };
+    if (activationPrice) {
+      params.activationPrice = activationPrice;
+    }
+    let result: { algoId: number };
+    try {
+      result = await this.post<{ algoId: number }>(
+        '/fapi/v1/algo/futures/newOrderTrailingStop',
+        params,
+      );
+    } catch (e: unknown) {
+      this.logTradeError(
+        `TS_ALGO ${symbol} ${side} callback=${callbackRate}%`,
+        (e as Error).message,
+      );
+      throw e;
+    }
+    if (!result.algoId) {
+      throw new Error(
+        `Binance TS sin algoId — respuesta: ${JSON.stringify(result)}`,
+      );
+    }
+    this.logger.log(
+      `TS placed: ${symbol} ${side} callback=${callbackRate}% activationPrice=${activationPrice ?? 'market'} algoId=${result.algoId}`,
+    );
+    return result.algoId;
+  }
+
+  /**
+   * Cancela todos los trailing stops activos para un símbolo.
+   * Usado por TpWatcherService al escalar el cascade (TS2 → TS3).
+   */
+  async cancelAllTrailingStops(symbol: string): Promise<void> {
+    const orders = await this.getAlgoOrders(symbol);
+    const tsOrders = orders.filter((o) => {
+      const t = (o as Record<string, unknown>).orderType ?? o.type ?? '';
+      return (
+        t === 'TRAILING_STOP_MARKET' ||
+        t === 'TRAILING_STOP' ||
+        String(t).includes('TRAILING')
+      );
+    });
+    for (const o of tsOrders) {
+      await this.cancelAlgoOrder(symbol, o.algoId);
+    }
+    if (tsOrders.length > 0) {
+      this.logger.log(
+        `cancelAllTrailingStops: ${symbol} — cancelados ${tsOrders.length} TS`,
+      );
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
 
   launchMonitor(
     signalId: string,

@@ -51,9 +51,12 @@ const BB_SLOW_STD  = parseFloat(args['bb-slow-std']  || 2);
 const WICK_MIN_PCT = parseFloat(args['wick-min']     || 0.2); // mecha como % del rango
 
 // Salidas
-// En modo colibri: sin TP fijo, TS act=2% cb=0.5%, MAX=16 velas (4h)
+// En modo colibri: sin TP fijo por default, TS act=2% cb=0.5%, MAX=16 velas (4h)
+// Pasar --tp=X para testear TP fijo en colibri (experimento)
 const isColibri     = MODE === 'colibri';
-const TP_PCT        = isColibri ? 999  : parseFloat(args['tp']     || 4);  // colibri: sin TP fijo
+const TP_PCT        = isColibri
+  ? (args['tp'] ? parseFloat(args['tp']) : 999)   // colibri: 999 = sin TP, override con --tp=X
+  : parseFloat(args['tp'] || 4);
 const SL_PCT        = parseFloat(args['sl']          || (isColibri ? 1 : 2));
 const TS_ACTIVATION = parseFloat(args['ts-act']      || (isColibri ? 2 : 50));
 const TS_CALLBACK   = parseFloat(args['ts-cb']       || (isColibri ? 0.5 : 1.5));
@@ -569,7 +572,7 @@ ${longs.length > 0 ? `
  Fecha       Lado   Bias      SMC-Detail         Entry       Capital    PnL        Salida
  ${'─'.repeat(90)}
 ${trades.map(t =>
-  ` ${t.date}  ${t.side.padEnd(5)}  ${t.bias.padEnd(8)}  ${t.smcDetail.padEnd(18)}` +
+  ` ${t.date}  ${(t.side??'').padEnd(5)}  ${(t.bias??'NEUTRAL').padEnd(8)}  ${(t.smcDetail??'').padEnd(18)}` +
   `  $${t.entry.toFixed(3).padStart(8)}  $${t.capitalUsed.toFixed(2).padStart(8)}  ${((t.pnl>=0?'+$':'-$')+Math.abs(t.pnl).toFixed(2)).padEnd(10)}  ${t.result}`
 ).join('\n')}
 ══════════════════════════════════════════════════════════════════════

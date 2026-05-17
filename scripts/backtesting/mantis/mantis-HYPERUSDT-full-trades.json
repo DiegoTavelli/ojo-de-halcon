@@ -1,0 +1,15 @@
+{
+  "symbol": "HYPERUSDT",
+  "generatedAt": 1777954925146,
+  "params": {
+    "tp_pct": 8,
+    "sl_mult": 1.025,
+    "ts1_callback": 8,
+    "max_candles": 240,
+    "capital": 100,
+    "leverage": 10
+  },
+  "trades": [],
+  "orderBlocks": [],
+  "structureBreaks": []
+}

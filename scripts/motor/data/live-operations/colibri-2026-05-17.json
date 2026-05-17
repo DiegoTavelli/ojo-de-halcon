@@ -1,0 +1,17 @@
+[
+  {
+    "ts_open": "2026-05-17T01:47:11.605Z",
+    "ts_close": "2026-05-17T04:06:53.609Z",
+    "symbol": "AVAXUSDT",
+    "direction": "LONG",
+    "entry": 9.21,
+    "exit": 9.298,
+    "tp": 9.302,
+    "sl": 9.118,
+    "qty": 26,
+    "pnl_usdt": 2.29,
+    "outcome": "SL_HIT",
+    "score": 6,
+    "conviction": "ALTA"
+  }
+]

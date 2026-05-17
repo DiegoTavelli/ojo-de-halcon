@@ -1,0 +1,63 @@
+/**
+ * colibri.config.ts — Tipos y registro de símbolos Colibrí.
+ *
+ * Para agregar un nuevo símbolo:
+ *   1. Correr backtest 365d + populate-colibri-responses.cjs --symbol=XXXUSDT
+ *   2. Crear filters/xxx.filter.ts con los vetos y scoring calibrados
+ *   3. Agregar la entrada en COLIBRI_SYMBOLS abajo
+ *   Cero cambios en colibri.service.ts ni en el controller.
+ */
+
+// ─── Tipos ────────────────────────────────────────────────────────────────────
+
+export interface ColibriSignal {
+  symbol: string;
+  direction: 'SHORT' | 'LONG';
+  score: number;
+  entry: number;
+  tp: number;
+  sl: number;
+  volRatio: number;
+  mechaPct: number;
+  btcBias: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+  rsi15m: number;
+  rsi1h: number;
+  hourUTC: number;
+  monthUTC: number;
+}
+
+export interface FilterResult {
+  approved: boolean;
+  decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
+  conviction: 'ALTA' | 'MEDIA' | 'BAJA' | 'VETO';
+  score: number;
+  reason: string;
+}
+
+export interface ColibriSymbolParams {
+  enabled: boolean;
+  capital: number;
+  leverage: number;
+  tp_pct: number;
+  sl_pct: number;
+  ts_callback: number;
+  ts_activation_pct: number;
+}
+
+export interface SymbolConfig {
+  filter: (signal: ColibriSignal) => FilterResult;
+}
+
+// ─── Registro de símbolos ─────────────────────────────────────────────────────
+
+import { filterSOL } from './filters/sol.filter';
+import { filterNEAR } from './filters/near.filter';
+import { filterAVAX } from './filters/avax.filter';
+import { filterDOT } from './filters/dot.filter';
+
+export const COLIBRI_SYMBOLS: Record<string, SymbolConfig> = {
+  SOLUSDT: { filter: filterSOL },
+  NEARUSDT: { filter: filterNEAR },
+  AVAXUSDT: { filter: filterAVAX },
+  DOTUSDT: { filter: filterDOT },
+};

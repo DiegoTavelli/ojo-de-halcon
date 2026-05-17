@@ -7,6 +7,11 @@ import { registerBinanceFuturesAnalyze } from "./futuresAnalyze.js";
 import { registerBinanceFuturesAccount } from "./futuresAccount.js";
 import { registerBinanceFuturesBotStatus } from "./futuresBotStatus.js";
 import { registerBinanceFuturesAlgoOrder } from "./futuresAlgoOrder.js";
+import { registerBinanceMultiExchangePrice } from "./multiExchangePrice.js";
+import { registerBinanceMultiExchangeFunding } from "./multiExchangeFunding.js";
+import { registerBinanceMultiChainWalletTracker } from "./multiChainWalletTracker.js";
+import { registerBinanceMultiExchangeSpot } from "./multiExchangeSpot.js";
+import { registerBinanceMultiExchangeNetFlow } from "./multiExchangeNetFlow.js";
 
 export function registerBinanceCustomTools(server: McpServer) {
     registerBinanceTotalEstimatedValue(server);
@@ -16,4 +21,9 @@ export function registerBinanceCustomTools(server: McpServer) {
     registerBinanceFuturesAnalyze(server);
     registerBinanceFuturesAccount(server);
     registerBinanceFuturesBotStatus(server);
+    registerBinanceMultiExchangePrice(server);
+    registerBinanceMultiExchangeFunding(server);
+    registerBinanceMultiChainWalletTracker(server);
+    registerBinanceMultiExchangeSpot(server);
+    registerBinanceMultiExchangeNetFlow(server);
 }
