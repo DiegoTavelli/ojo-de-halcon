@@ -54,10 +54,12 @@ import { filterSOL } from './filters/sol.filter';
 import { filterNEAR } from './filters/near.filter';
 import { filterAVAX } from './filters/avax.filter';
 import { filterDOT } from './filters/dot.filter';
+import { filterLINK } from './filters/link.filter';
 
 export const COLIBRI_SYMBOLS: Record<string, SymbolConfig> = {
   SOLUSDT: { filter: filterSOL },
   NEARUSDT: { filter: filterNEAR },
   AVAXUSDT: { filter: filterAVAX },
   DOTUSDT: { filter: filterDOT },
+  LINKUSDT: { filter: filterLINK },
 };

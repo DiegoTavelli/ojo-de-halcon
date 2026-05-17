@@ -45,6 +45,12 @@ export interface CapitalState {
   _comment: string;
   wallet_balance_usdt: number;
   last_sync: string;
+  /**
+   * Suma acumulada de retiros manuales desde Binance (ganancias enviadas a spot, etc.).
+   * Se suma al expected para que no dispare falsa discrepancia.
+   * Actualizar via POST /capital/withdraw cuando se retire manualmente.
+   */
+  withdrawn_usdt: number;
   strategies: Record<string, StrategyState>;
   /** Posiciones detectadas por el reconciler que no coinciden con ninguna estrategia. */
   orphaned_operations: CapitalOperation[];
@@ -63,6 +69,14 @@ export interface PreTradeCheckResult {
 export class CapitalStateService {
   private readonly logger = new Logger(CapitalStateService.name);
 
+  // Throttle discrepancy alert: timestamp + last diff seen
+  private lastDiscrepancyAlert = 0;
+  private lastDiscrepancyDiff = 0;
+  private readonly DISCREPANCY_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6h
+  private readonly DISCREPANCY_GROWTH_THRESHOLD = 10; // re-alertar si diff crece >$10
+  // Tracking de pnl_net entre ciclos — si no cambió y el balance bajó → retiro
+  private lastCyclePnlNet: number | null = null;
+
   private read(): CapitalState {
     try {
       return JSON.parse(fs.readFileSync(STATE_PATH, 'utf-8')) as CapitalState;
@@ -71,6 +85,7 @@ export class CapitalStateService {
         _comment: 'Estado del capital Pilar 2.',
         wallet_balance_usdt: 0,
         last_sync: new Date().toISOString(),
+        withdrawn_usdt: 0,
         strategies: {},
         orphaned_operations: [],
       };
@@ -117,6 +132,7 @@ export class CapitalStateService {
     strategy: string,
     params: {
       symbol: string;
+      direction: 'LONG' | 'SHORT';
       margin_usdt: number;
       leverage: number;
       sl_pct: number;
@@ -169,6 +185,25 @@ export class CapitalStateService {
         max_loss_usdt: max_loss,
         available_usdt: s.available_usdt,
       };
+    }
+
+    // ④ Chequeo cross-estrategia: bloquear si otra estrategia ya tiene el mismo símbolo+dirección.
+    // En Hedge Mode, Binance fusiona posiciones del mismo lado — dos estrategias en el mismo
+    // symbol:direction compartirían posición y sus cierres (TP/SL) se pisarían mutuamente.
+    for (const [name, other] of Object.entries(state.strategies)) {
+      if (name === strategy) continue;
+      const conflict = other.operations.find(
+        (op) =>
+          op.symbol === params.symbol && op.direction === params.direction,
+      );
+      if (conflict) {
+        return {
+          ok: false,
+          reason: `${params.symbol} ${params.direction} ya abierto en estrategia '${name}' — Binance fusionaría posiciones`,
+          max_loss_usdt: max_loss,
+          available_usdt: s.available_usdt,
+        };
+      }
     }
 
     return { ok: true, max_loss_usdt: max_loss, available_usdt: s.available_usdt };
@@ -275,29 +310,121 @@ export class CapitalStateService {
 
   /**
    * Actualiza el balance real de Binance (llamado por el reconciler cada 2 min).
-   * También detecta discrepancias entre el JSON y el balance real.
+   * Detecta discrepancias reales descontando retiros manuales registrados.
+   * hadReconcilerClose: si el reconciler ya cerró posiciones con pnl=0 en este ciclo,
+   * el diff negativo podría ser PnL real — no auto-registrar como retiro, alertar.
+   * Throttle: no repite alerta por 6h salvo que el diff crezca >$10.
    */
-  updateWalletBalance(balance: number): void {
+  updateWalletBalance(balance: number, hadReconcilerClose = false): void {
     const state = this.read();
     state.wallet_balance_usdt = parseFloat(balance.toFixed(2));
     state.last_sync = new Date().toISOString();
 
-    // Sanity check: suma de (capital + pnl_net) de todas las estrategias vs balance real
+    const withdrawn = state.withdrawn_usdt ?? 0;
     const expectedTotal = Object.values(state.strategies).reduce(
       (sum, s) => sum + s.capital_usdt + s.pnl_net_usdt,
       0,
     );
-    const diff = Math.abs(balance - expectedTotal);
-    if (expectedTotal > 0 && diff > 5) {
-      process.stdout.write(
-        `ALERT:CAPITAL:DISCREPANCY balance_binance=$${balance.toFixed(2)} expected=$${expectedTotal.toFixed(2)} diff=$${diff.toFixed(2)}\n`,
-      );
-      this.logger.warn(
-        `Discrepancia capital: Binance=$${balance.toFixed(2)} JSON=$${expectedTotal.toFixed(2)} diff=$${diff.toFixed(2)}`,
-      );
+    const currentPnlNet = Object.values(state.strategies).reduce(
+      (sum, s) => sum + s.pnl_net_usdt,
+      0,
+    );
+
+    // Balance esperado = capital asignado + ganancias acumuladas - retiros registrados
+    const expectedNet = expectedTotal - withdrawn;
+    const diff = parseFloat((balance - expectedNet).toFixed(2));
+    const absDiff = Math.abs(diff);
+
+    if (expectedTotal > 0 && absDiff > 5) {
+      if (diff < 0) {
+        // Balance cayó. Determinar si fue retiro o pérdida no registrada.
+        // Si pnl_net no cambió desde el ciclo anterior → ninguna operación cerró → retiro.
+        // Si pnl_net cambió → hubo cierre; el expected ya se ajustó solo; si diff persiste es anómalo.
+        const pnlUnchanged =
+          this.lastCyclePnlNet === null ||
+          Math.abs(currentPnlNet - this.lastCyclePnlNet) < 0.01;
+
+        if (hadReconcilerClose) {
+          // El reconciler cerró posición con pnl=0 este ciclo — el diff es PnL real desconocido.
+          // No auto-registrar como retiro: alertar para verificación manual en Binance.
+          const now = Date.now();
+          const cooldownExpired = now - this.lastDiscrepancyAlert > this.DISCREPANCY_COOLDOWN_MS;
+          if (cooldownExpired || absDiff > this.lastDiscrepancyDiff + this.DISCREPANCY_GROWTH_THRESHOLD) {
+            process.stdout.write(
+              `ALERT:CAPITAL:RECONCILER_CLOSE_PNL diff=-$${absDiff.toFixed(2)} — posición cerrada externamente. Verificar PnL real en Binance y ajustar pnl_net manualmente.\n`,
+            );
+            this.logger.warn(
+              `Discrepancia post-RECONCILER_CLOSE: diff=-$${absDiff.toFixed(2)} — el PnL real no fue capturado. Verificar en Binance.`,
+            );
+            this.lastDiscrepancyAlert = now;
+            this.lastDiscrepancyDiff = absDiff;
+          }
+        } else if (pnlUnchanged) {
+          state.withdrawn_usdt = parseFloat((withdrawn + absDiff).toFixed(2));
+          this.logger.log(
+            `Retiro auto-detectado: $${absDiff.toFixed(2)} — pnl_net sin cambios entre ciclos. withdrawn_total=$${state.withdrawn_usdt}`,
+          );
+          this.lastDiscrepancyDiff = 0;
+          this.lastDiscrepancyAlert = 0;
+        } else {
+          // pnl_net cambió pero diff persiste → pérdida registrada no alcanza a explicar el gap
+          const now = Date.now();
+          const diffGrew = absDiff > this.lastDiscrepancyDiff + this.DISCREPANCY_GROWTH_THRESHOLD;
+          const cooldownExpired = now - this.lastDiscrepancyAlert > this.DISCREPANCY_COOLDOWN_MS;
+          if (cooldownExpired || diffGrew) {
+            process.stdout.write(
+              `ALERT:CAPITAL:DISCREPANCY balance_binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=-$${absDiff.toFixed(2)} — pérdida registrada no explica el gap completo\n`,
+            );
+            this.logger.warn(
+              `Discrepancia capital: Binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=-$${absDiff.toFixed(2)} — pérdida registrada no explica el gap completo`,
+            );
+            this.lastDiscrepancyAlert = now;
+            this.lastDiscrepancyDiff = absDiff;
+          }
+        }
+      } else {
+        // Surplus inesperado (Binance > expected) — podría ser depósito no registrado
+        const now = Date.now();
+        const diffGrew = absDiff > this.lastDiscrepancyDiff + this.DISCREPANCY_GROWTH_THRESHOLD;
+        const cooldownExpired = now - this.lastDiscrepancyAlert > this.DISCREPANCY_COOLDOWN_MS;
+        if (cooldownExpired || diffGrew) {
+          process.stdout.write(
+            `ALERT:CAPITAL:DISCREPANCY balance_binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=+$${absDiff.toFixed(2)} — surplus inesperado (¿depósito no registrado?)\n`,
+          );
+          this.logger.warn(
+            `Discrepancia capital: Binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=+$${absDiff.toFixed(2)} — surplus inesperado`,
+          );
+          this.lastDiscrepancyAlert = now;
+          this.lastDiscrepancyDiff = absDiff;
+        }
+      }
+    } else if (this.lastDiscrepancyDiff > 0) {
+      // Diff resuelto — resetear throttle
+      this.logger.log(`Discrepancia capital resuelta — diff=$${absDiff.toFixed(2)} (dentro del umbral)`);
+      this.lastDiscrepancyDiff = 0;
+      this.lastDiscrepancyAlert = 0;
     }
 
+    this.lastCyclePnlNet = currentPnlNet;
+
     this.write(state);
+  }
+
+  /**
+   * Registra un retiro manual de ganancias desde Binance (e.g. envío a spot).
+   * Incrementa withdrawn_usdt para que el sanity check lo descuente del expected.
+   */
+  registerWithdrawal(amount: number, note?: string): void {
+    if (amount <= 0) {
+      this.logger.warn(`registerWithdrawal: monto inválido $${amount}`);
+      return;
+    }
+    const state = this.read();
+    state.withdrawn_usdt = parseFloat(((state.withdrawn_usdt ?? 0) + amount).toFixed(2));
+    this.write(state);
+    this.logger.log(
+      `Retiro registrado: $${amount.toFixed(2)}${note ? ` (${note})` : ''} — withdrawn_total=$${state.withdrawn_usdt}`,
+    );
   }
 
   /**

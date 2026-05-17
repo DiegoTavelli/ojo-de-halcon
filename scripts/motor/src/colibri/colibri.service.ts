@@ -231,8 +231,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
     // 4. Filtro determinístico per-símbolo
     const filter: FilterResult = cfg.filter(signal);
-    const alertLine = `ALERT:COLIBRI:SIGNAL sym=${symbol} dir=${direction} score=${signal.score} filter=${filter.decision} conviction=${filter.conviction} | ${filter.reason}`;
-    process.stdout.write(`${alertLine}\n`);
+    process.stdout.write(this.formatSignalBox(symbol, direction, signal.score, filter) + '\n');
 
     if (!filter.approved) {
       this.logger.debug(`${symbol} filtrado: ${filter.reason}`);
@@ -242,6 +241,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // 5. Chequeo de capital centralizado
     const check = this.capitalState.preTradeCheck('colibri', {
       symbol,
+      direction,
       margin_usdt: params.capital,
       leverage: params.leverage,
       sl_pct: params.sl_pct,
@@ -532,6 +532,76 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     } catch (e: unknown) {
       this.logger.error(`appendSignalLog error: ${(e as Error).message}`);
     }
+  }
+
+  // ─── Formato visual de señal ─────────────────────────────────────────────────
+
+  private formatSignalBox(
+    symbol: string,
+    direction: string,
+    scannerScore: number,
+    filter: FilterResult,
+  ): string {
+    const R     = '\x1b[0m';
+    const B     = '\x1b[1m';
+    const DIM   = '\x1b[2m';
+    const GREEN  = '\x1b[32m';
+    const YELLOW = '\x1b[33m';
+    const RED    = '\x1b[31m';
+    const CYAN   = '\x1b[36m';
+
+    const fs = filter.score; // score del filtro (no del scanner BB)
+
+    // Colores según decisión
+    const decColor = filter.decision === 'ENTRAR' ? GREEN
+      : filter.decision === 'ESPERAR' ? YELLOW : RED;
+    const decIcon  = filter.decision === 'ENTRAR' ? '✅'
+      : filter.decision === 'ESPERAR' ? '||' : 'XX';
+    const dirIcon  = direction === 'LONG' ? '▲' : '▼';
+
+    // Barra de progreso hacia threshold ENTRAR (6 pts)
+    // Usamos chars ASCII para evitar problemas de ancho en cualquier terminal
+    const THRESHOLD = 6;
+    const BAR_W = 8;
+    const filled  = Math.min(Math.max(fs, 0), BAR_W);
+    const empty   = BAR_W - filled;
+    const barBody = '█'.repeat(filled) + '░'.repeat(empty);
+    const barColor = fs >= THRESHOLD ? GREEN : fs >= 4 ? YELLOW : RED;
+    const bar = `${barColor}[${barBody}]${R}`;
+    const ptsLabel = fs >= THRESHOLD
+      ? `${GREEN}${B}${fs}/8 ok${R}`
+      : `${DIM}${fs}/8 (min 6)${R}`;
+
+    // Separar checks positivos y negativos del reason
+    const parts = filter.reason.split(/\s*[|—]\s*/);
+    const pos = parts.filter(p => p.startsWith('✓')).join('  ');
+    const neg = parts.filter(p => p.startsWith('✗')).join('  ');
+
+    const W   = 62;
+    const sep = '─'.repeat(W);
+
+    const lines: string[] = [];
+    lines.push(`${CYAN}┌─ 🐦 COLIBRI ${'─'.repeat(W - 12)}┐${R}`);
+    lines.push(
+      `${CYAN}|${R}  ${decColor}${B}${decIcon} ${filter.decision}${R}` +
+      `  ${B}${symbol}${R}  ${decColor}${dirIcon} ${direction}${R}` +
+      `  ${bar}  ${ptsLabel}  ${decColor}${filter.conviction}${R}`,
+    );
+    if (pos) lines.push(`${CYAN}|${R}  ${GREEN}${pos}${R}`);
+    if (neg) {
+      const faltanPts = Math.max(0, THRESHOLD - fs);
+      const faltanStr = faltanPts > 0 ? `  ${DIM}— faltan ${faltanPts} pt${faltanPts > 1 ? 's' : ''}${R}` : '';
+      lines.push(`${CYAN}|${R}  ${RED}${neg}${R}${faltanStr}`);
+    }
+    lines.push(`${CYAN}└${sep}┘${R}`);
+
+    // Línea máquina (sin ANSI) — compatible con grep y monitor
+    lines.push(
+      `${DIM}  ALERT:COLIBRI:SIGNAL sym=${symbol} dir=${direction}` +
+      ` bbScore=${scannerScore} filterScore=${fs} filter=${filter.decision} conviction=${filter.conviction}${R}`,
+    );
+
+    return lines.join('\n');
   }
 
   // ─── Cierre de emergencia ─────────────────────────────────────────────────────
