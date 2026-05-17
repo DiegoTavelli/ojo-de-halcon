@@ -24,6 +24,8 @@ export interface TpWatcherConfig {
    * Colibrí usa 0.3 — TP pequeño requiere callback pequeño.
    */
   fixedCallback?: number;
+  /** Si true, suprime ALERT:TP_ZONE. Útil en scalps con TP pequeño (Colibrí). */
+  suppressTpZone?: boolean;
   /** Callback cuando la posición se cierra (TP, SL o cierre manual). */
   onClose?: (
     exitPrice: number,
@@ -360,7 +362,7 @@ export class TpWatcherService implements OnModuleInit {
       const inZone =
         cfg.side === 'SHORT' ? price <= state.m40 : price >= state.m40;
 
-      if (!state.tpZoneAlertSent && inZone) {
+      if (!state.tpZoneAlertSent && inZone && !cfg.suppressTpZone) {
         const klines1h = await this.fetcher.symKlines(symbol, '1h', 22);
         const closes1h = klines1h.slice(0, -1).map((k) => k.c);
         const rsi1h = this.calcRSI(closes1h, 14);

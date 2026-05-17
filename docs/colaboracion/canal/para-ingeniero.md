@@ -36,6 +36,28 @@ Los pasos 1-3 son seguros y mejoran el sistema sin romper nada. Los pasos 4-6 so
 
 ---
 
+## 🔲 Pendientes sesión 2026-05-17 — nuevos
+
+- [ ] 2026-05-17 — **[REFACTOR] Separar PositionWatcherService de TpWatcherService**
+
+  TpWatcherService es un servicio compartido que mezcla lógica de Mantis/Halcón (cascade, TS steps, funding auto-close) con la de Colibrí (solo detección de cierre + BE). Para Colibrí el nombre y la función son incorrectos.
+
+  **Plan:**
+  - Crear `PositionWatcherService` — loop 60s, solo detecta si la posición cerró en Binance y llama `onClose()`. Sin cascade, sin TS, sin TP_ZONE.
+  - Renombrar `TpWatcherService` → `CascadeWatcherService` — exclusivo Mantis/Halcón.
+  - ColibriService usa `PositionWatcherService`. Mantis/Halcón usan `CascadeWatcherService`.
+  - Crear `PositionWatcherModule` e importarlo donde corresponda.
+
+  **Estado actual:** workaround funcional con `suppressTpZone: true`. No urgente.
+
+- [ ] 2026-05-17 — **[MEJORA] Agregar taker buy/sell ratio al scanner de Colibrí**
+
+  Dato más relevante para validar reversiones en scalp 15m. Indica si los compradores/vendedores agresivos confirman el rechazo en la BB.
+
+  **Implementación:** agregar llamada a `/fapi/v1/takerbuybasevolume` en `buildSnap()` del `colibri-scanner.cjs`. Enviar como campo `takerRatio` en la señal al motor. El filtro per-símbolo puede usarlo como condición adicional.
+
+  **Segundo candidato:** Open Interest delta (3 velas) via `/fapi/v1/openInterest` — diferencia OI nuevo vs liquidaciones. Evaluar después del taker ratio.
+
 ## 🔲 Pendientes sesión 2026-05-05 — nuevos
 
 - [ ] 2026-05-05 — **[LECCIÓN ALPES] Entrada manual LABUSDT en zona alcista — posición bajo agua**

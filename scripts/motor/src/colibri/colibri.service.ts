@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ExecutorService } from '../executor/executor.service';
@@ -56,7 +56,7 @@ const CAPITAL_FLOOR = 8; // mínimo absoluto para abrir operación ($)
 // ─── Service ──────────────────────────────────────────────────────────────────
 
 @Injectable()
-export class ColibriService {
+export class ColibriService implements OnModuleInit {
   private readonly logger = new Logger(ColibriService.name);
   private state: ColibriState = {};
 
@@ -65,6 +65,40 @@ export class ColibriService {
     private readonly tpWatcher: TpWatcherService,
   ) {
     this.loadState();
+  }
+
+  onModuleInit(): void {
+    this.recoverActiveTpWatchers();
+  }
+
+  // ─── Recovery al arrancar — re-activa TpWatcher para posiciones abiertas ─────
+
+  private recoverActiveTpWatchers(): void {
+    const paramsFile = this.loadParams();
+    if (!paramsFile) return;
+
+    for (const [symbol, pos] of Object.entries(this.state)) {
+      if (!pos.open || !pos.slAlgoId || !pos.tpAlgoId) continue;
+
+      const params = paramsFile.symbols[symbol];
+      if (!params) continue;
+
+      this.logger.warn(`[recovery] Re-activando TpWatcher para ${symbol} (slAlgoId=${pos.slAlgoId} tpAlgoId=${pos.tpAlgoId})`);
+      this.tpWatcher.start({
+        symbol,
+        side: pos.direction!,
+        entry: pos.entry!,
+        tp: pos.tp!,
+        qty: pos.qty!,
+        slAlgoId: pos.slAlgoId,
+        tpAlgoId: pos.tpAlgoId,
+        fixedCallback: params.ts_callback,
+        suppressTpZone: true,
+        onClose: (exitPrice, outcome) => this.onClose(symbol, exitPrice, outcome),
+      });
+
+      process.stdout.write(`ALERT:COLIBRI:RECOVERY sym=${symbol} dir=${pos.direction} entry=${pos.entry} sl=${pos.sl} tp=${pos.tp} slAlgoId=${pos.slAlgoId} tpAlgoId=${pos.tpAlgoId}\n`);
+    }
   }
 
   // ─── Params en vivo (leídos en cada señal) ────────────────────────────────────
@@ -233,6 +267,7 @@ export class ColibriService {
         slAlgoId: pos.slAlgoId!,
         tpAlgoId: pos.tpAlgoId!,
         fixedCallback: params.ts_callback,
+        suppressTpZone: true,
         onClose: (exitPrice, outcome) =>
           this.onClose(symbol, exitPrice, outcome),
       });
