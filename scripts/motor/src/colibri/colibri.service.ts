@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ExecutorService } from '../executor/executor.service';
 import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
+import { CapitalStateService } from '../capital/capital-state.service';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -51,8 +52,6 @@ const LIVE_OPS_DIR = path.resolve(
   '../../../../scripts/motor/data/live-operations',
 );
 
-const CAPITAL_FLOOR = 8; // mínimo absoluto para abrir operación ($)
-
 // ─── Service ──────────────────────────────────────────────────────────────────
 
 @Injectable()
@@ -63,6 +62,7 @@ export class ColibriService implements OnModuleInit {
   constructor(
     private readonly executor: ExecutorService,
     private readonly tpWatcher: TpWatcherService,
+    private readonly capitalState: CapitalStateService,
   ) {
     this.loadState();
   }
@@ -83,7 +83,9 @@ export class ColibriService implements OnModuleInit {
       const params = paramsFile.symbols[symbol];
       if (!params) continue;
 
-      this.logger.warn(`[recovery] Re-activando TpWatcher para ${symbol} (slAlgoId=${pos.slAlgoId} tpAlgoId=${pos.tpAlgoId})`);
+      this.logger.warn(
+        `[recovery] Re-activando TpWatcher para ${symbol} (slAlgoId=${pos.slAlgoId} tpAlgoId=${pos.tpAlgoId})`,
+      );
       this.tpWatcher.start({
         symbol,
         side: pos.direction!,
@@ -94,10 +96,13 @@ export class ColibriService implements OnModuleInit {
         tpAlgoId: pos.tpAlgoId,
         fixedCallback: params.ts_callback,
         suppressTpZone: true,
-        onClose: (exitPrice, outcome) => this.onClose(symbol, exitPrice, outcome),
+        onClose: (exitPrice, outcome) =>
+          this.onClose(symbol, exitPrice, outcome),
       });
 
-      process.stdout.write(`ALERT:COLIBRI:RECOVERY sym=${symbol} dir=${pos.direction} entry=${pos.entry} sl=${pos.sl} tp=${pos.tp} slAlgoId=${pos.slAlgoId} tpAlgoId=${pos.tpAlgoId}\n`);
+      process.stdout.write(
+        `ALERT:COLIBRI:RECOVERY sym=${symbol} dir=${pos.direction} entry=${pos.entry} sl=${pos.sl} tp=${pos.tp} slAlgoId=${pos.slAlgoId} tpAlgoId=${pos.tpAlgoId}\n`,
+      );
     }
   }
 
@@ -195,18 +200,22 @@ export class ColibriService implements OnModuleInit {
       return { accepted: false, reason: filter.reason };
     }
 
-    // 5. Chequeo de balance — capital dinámico con piso
-    const balance = await this.executor.getUsdtBalance();
-    const effectiveCapital = Math.min(params.capital, balance * 0.995);
-    if (effectiveCapital < CAPITAL_FLOOR) {
-      const msg = `Balance insuficiente: $${balance.toFixed(2)} disponible (piso $${CAPITAL_FLOOR}) — skip`;
+    // 5. Chequeo de capital centralizado
+    const check = this.capitalState.preTradeCheck('colibri', {
+      symbol,
+      margin_usdt: params.capital,
+      leverage: params.leverage,
+      sl_pct: params.sl_pct,
+    });
+    if (!check.ok) {
+      const msg = check.reason ?? 'Capital insuficiente';
       this.logger.warn(`[${symbol}] ${msg}`);
-      this.appendSignalLog(`ALERT:COLIBRI:BALANCE_SKIP sym=${symbol} | ${msg}`);
+      this.appendSignalLog(
+        `ALERT:COLIBRI:CAPITAL_BLOCK sym=${symbol} | ${msg}`,
+      );
       return { accepted: false, reason: msg };
     }
-    if (effectiveCapital < params.capital) {
-      this.logger.warn(`[${symbol}] Capital ajustado: $${params.capital} → $${effectiveCapital.toFixed(2)} (balance $${balance.toFixed(2)})`);
-    }
+    const effectiveCapital = params.capital;
 
     // 6. Ejecutar entrada — lock optimista ANTES de llamar a Binance
     // Si execute() lanza (ej. entryPrice=0 → SL/TP fallan), el estado queda `open: true`
@@ -257,6 +266,18 @@ export class ColibriService implements OnModuleInit {
       this.state[symbol] = pos;
       this.persistState();
 
+      // Registrar en capital central
+      this.capitalState.onOpen('colibri', {
+        symbol,
+        model: 'COLIBRI',
+        direction,
+        entry_price: entryPrice,
+        qty: result.fill.qty,
+        leverage: params.leverage,
+        sl_algo_id: result.slAlgoId,
+        tp_algo_id: result.tpAlgoId,
+      });
+
       // 7. Activar TpWatcher
       this.tpWatcher.start({
         symbol,
@@ -286,7 +307,7 @@ export class ColibriService implements OnModuleInit {
 
       // Esperar antes de verificar — si el MARKET entró pero devolvió HTML,
       // la posición puede tardar en aparecer en getOpenPositions().
-      await new Promise(r => setTimeout(r, 2000));
+      await new Promise((r) => setTimeout(r, 2000));
 
       // Verificar si la posición realmente existe en Binance antes de liberar el lock.
       // Si existe → mantener lock (el reconciler completará el estado en el próximo ciclo).
@@ -299,50 +320,90 @@ export class ColibriService implements OnModuleInit {
         if (!hasPos) {
           this.state[symbol] = { open: false };
           this.persistState();
-          this.logger.warn(`[${symbol}] Error en execute + sin posición en Binance — lock liberado`);
+          this.logger.warn(
+            `[${symbol}] Error en execute + sin posición en Binance — lock liberado`,
+          );
         } else {
           // Posición huérfana: entró pero SL/TP no se colocaron. Recuperar e intentar protegerla.
-          const livePos = positions.find(p => p.symbol === symbol && Math.abs(p.positionAmt) > 0)!;
+          const livePos = positions.find(
+            (p) => p.symbol === symbol && Math.abs(p.positionAmt) > 0,
+          )!;
           const entryPrice = livePos.entryPrice;
           const qty = Math.abs(livePos.positionAmt);
-          const side: 'SHORT' | 'LONG' = livePos.positionAmt < 0 ? 'SHORT' : 'LONG';
+          const side: 'SHORT' | 'LONG' =
+            livePos.positionAmt < 0 ? 'SHORT' : 'LONG';
           const slPct = params.sl_pct / 100;
           const tpPct = params.tp_pct / 100;
-          const slPrice = side === 'SHORT'
-            ? parseFloat((entryPrice * (1 + slPct)).toFixed(4))
-            : parseFloat((entryPrice * (1 - slPct)).toFixed(4));
-          const tpPrice = side === 'SHORT'
-            ? parseFloat((entryPrice * (1 - tpPct)).toFixed(4))
-            : parseFloat((entryPrice * (1 + tpPct)).toFixed(4));
+          const slPrice =
+            side === 'SHORT'
+              ? parseFloat((entryPrice * (1 + slPct)).toFixed(4))
+              : parseFloat((entryPrice * (1 - slPct)).toFixed(4));
+          const tpPrice =
+            side === 'SHORT'
+              ? parseFloat((entryPrice * (1 - tpPct)).toFixed(4))
+              : parseFloat((entryPrice * (1 + tpPct)).toFixed(4));
 
-          this.logger.warn(`[${symbol}] Posición huérfana detectada — intentando colocar SL=${slPrice} TP=${tpPrice}`);
+          this.logger.warn(
+            `[${symbol}] Posición huérfana detectada — intentando colocar SL=${slPrice} TP=${tpPrice}`,
+          );
           try {
-            const slAlgoId = await this.executor.placeAlgoSL(symbol, side, qty, slPrice);
-            const tpAlgoId = await this.executor.placeAlgoTP(symbol, side, qty, tpPrice);
+            const slAlgoId = await this.executor.placeAlgoSL(
+              symbol,
+              side,
+              qty,
+              slPrice,
+            );
+            const tpAlgoId = await this.executor.placeAlgoTP(
+              symbol,
+              side,
+              qty,
+              tpPrice,
+            );
             const pos: ColibriPosition = {
-              open: true, direction: side, entry: entryPrice,
-              tp: tpPrice, sl: slPrice, qty,
-              slAlgoId, tpAlgoId,
+              open: true,
+              direction: side,
+              entry: entryPrice,
+              tp: tpPrice,
+              sl: slPrice,
+              qty,
+              slAlgoId,
+              tpAlgoId,
               openTs: new Date().toISOString(),
-              score: filter.score, conviction: filter.conviction, reason: filter.reason,
+              score: filter.score,
+              conviction: filter.conviction,
+              reason: filter.reason,
             };
             this.state[symbol] = pos;
             this.persistState();
             this.tpWatcher.start({
-              symbol, side, entry: entryPrice, tp: tpPrice, qty,
-              slAlgoId, tpAlgoId,
+              symbol,
+              side,
+              entry: entryPrice,
+              tp: tpPrice,
+              qty,
+              slAlgoId,
+              tpAlgoId,
               fixedCallback: params.ts_callback,
-              onClose: (exitPrice, outcome) => this.onClose(symbol, exitPrice, outcome),
+              onClose: (exitPrice, outcome) =>
+                this.onClose(symbol, exitPrice, outcome),
             });
-            process.stdout.write(`ALERT:COLIBRI:ORPHAN_RECOVERED sym=${symbol} dir=${side} entry=${entryPrice} sl=${slPrice} tp=${tpPrice}\n`);
+            process.stdout.write(
+              `ALERT:COLIBRI:ORPHAN_RECOVERED sym=${symbol} dir=${side} entry=${entryPrice} sl=${slPrice} tp=${tpPrice}\n`,
+            );
           } catch (slTpErr: unknown) {
-            this.logger.error(`[${symbol}] No se pudo colocar SL/TP en posición huérfana: ${(slTpErr as Error).message}`);
-            process.stdout.write(`ALERT:COLIBRI:ORPHAN_UNPROTECTED sym=${symbol} entry=${entryPrice} — SL/TP fallaron, intervención manual urgente\n`);
+            this.logger.error(
+              `[${symbol}] No se pudo colocar SL/TP en posición huérfana: ${(slTpErr as Error).message}`,
+            );
+            process.stdout.write(
+              `ALERT:COLIBRI:ORPHAN_UNPROTECTED sym=${symbol} entry=${entryPrice} — SL/TP fallaron, intervención manual urgente\n`,
+            );
           }
         }
       } catch {
         // Si getOpenPositions también falla (Binance caído), mantener lock por seguridad
-        this.logger.warn(`[${symbol}] No se pudo verificar posición post-error — lock mantenido por seguridad`);
+        this.logger.warn(
+          `[${symbol}] No se pudo verificar posición post-error — lock mantenido por seguridad`,
+        );
       }
 
       return { accepted: false, reason: `Error de ejecución: ${msg}` };
@@ -368,6 +429,7 @@ export class ColibriService implements OnModuleInit {
     process.stdout.write(`${closeLine}\n`);
     this.appendSignalLog(closeLine);
 
+    this.capitalState.onClose('colibri', symbol, pnl, outcome);
     this.appendLiveOp(symbol, pos, exitPrice, pnl, outcome);
     this.state[symbol] = { open: false };
     this.persistState();
@@ -381,25 +443,26 @@ export class ColibriService implements OnModuleInit {
     outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
   ): void {
     try {
-      if (!fs.existsSync(LIVE_OPS_DIR)) fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
+      if (!fs.existsSync(LIVE_OPS_DIR))
+        fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
       const date = new Date().toISOString().slice(0, 10);
       const filePath = path.join(LIVE_OPS_DIR, `colibri-${date}.json`);
       const trades = fs.existsSync(filePath)
         ? (JSON.parse(fs.readFileSync(filePath, 'utf-8')) as object[])
         : [];
       trades.push({
-        ts_open:   pos.openTs,
-        ts_close:  new Date().toISOString(),
+        ts_open: pos.openTs,
+        ts_close: new Date().toISOString(),
         symbol,
         direction: pos.direction,
-        entry:     pos.entry,
-        exit:      exitPrice,
-        tp:        pos.tp,
-        sl:        pos.sl,
-        qty:       pos.qty,
-        pnl_usdt:  parseFloat(pnl.toFixed(2)),
+        entry: pos.entry,
+        exit: exitPrice,
+        tp: pos.tp,
+        sl: pos.sl,
+        qty: pos.qty,
+        pnl_usdt: parseFloat(pnl.toFixed(2)),
         outcome,
-        score:     pos.score,
+        score: pos.score,
         conviction: pos.conviction,
       });
       fs.writeFileSync(filePath, JSON.stringify(trades, null, 2));
@@ -410,7 +473,8 @@ export class ColibriService implements OnModuleInit {
 
   private appendSignalLog(line: string): void {
     try {
-      if (!fs.existsSync(LIVE_OPS_DIR)) fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
+      if (!fs.existsSync(LIVE_OPS_DIR))
+        fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
       const filePath = path.join(LIVE_OPS_DIR, 'signals.log');
       const ts = new Date().toISOString();
       fs.appendFileSync(filePath, `${ts} | ${line}\n`);

@@ -1,12 +1,41 @@
 {
-  "_comment": "Estado del capital Pilar 2. El reconciler actualiza wallet/margins cada 2 min. fund_target_usdt y daily_budget_usdt son configuración manual.",
-  "fund_target_usdt": 20,
-  "daily_budget_usdt": 100,
+  "_comment": "Fuente de verdad del capital Pilar 2. Cada estrategia tiene su pool aislado. El reconciler actualiza wallet_balance_usdt cada 2 min y detecta discrepancias.",
   "wallet_balance_usdt": 101.66,
-  "margin_in_use_usdt": 0,
-  "available_usdt": 101.66,
-  "daily_loss_usdt": 0,
-  "daily_loss_date": "2026-05-05",
-  "last_sync": "2026-05-17T05:30:48.238Z",
-  "operations": []
+  "last_sync": "2026-05-17T05:49:35.146Z",
+  "strategies": {
+    "colibri": {
+      "capital_usdt": 100,
+      "op_size_usdt": 20,
+      "min_available_usdt": 15,
+      "available_usdt": 101.66,
+      "margin_in_use_usdt": 0,
+      "pnl_net_usdt": 0,
+      "pnl_today_usdt": 0,
+      "pnl_date": "2026-05-17",
+      "operations": []
+    },
+    "halcon": {
+      "capital_usdt": 50,
+      "op_size_usdt": 50,
+      "min_available_usdt": 30,
+      "available_usdt": 0,
+      "margin_in_use_usdt": 0,
+      "pnl_net_usdt": 0,
+      "pnl_today_usdt": 0,
+      "pnl_date": "2026-05-17",
+      "operations": []
+    },
+    "mantis": {
+      "capital_usdt": 0,
+      "op_size_usdt": 0,
+      "min_available_usdt": 0,
+      "available_usdt": 0,
+      "margin_in_use_usdt": 0,
+      "pnl_net_usdt": 0,
+      "pnl_today_usdt": 0,
+      "pnl_date": "2026-05-17",
+      "operations": []
+    }
+  },
+  "orphaned_operations": []
 }

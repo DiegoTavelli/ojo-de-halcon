@@ -721,7 +721,7 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
       // );
 
       // 8. Registrar en capital-state
-      this.capitalState.onOpen({
+      this.capitalState.onOpen('mantis', {
         symbol,
         model: 'mantis',
         direction: 'SHORT',
@@ -1072,7 +1072,7 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
         closed_ts: Date.now(),
       });
 
-      this.capitalState.onClose(symbol, pnl, resolvedOutcome);
+      this.capitalState.onClose('mantis', symbol, pnl, resolvedOutcome);
       this.positions.delete(symbol);
       this.savePositions();
     };

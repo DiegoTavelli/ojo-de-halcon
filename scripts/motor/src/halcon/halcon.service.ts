@@ -1,8 +1,9 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ExecutorService } from '../executor/executor.service';
 import { FetcherService } from '../fetcher/fetcher.service';
+import { CapitalStateService } from '../capital/capital-state.service';
 import { HALCON_SYMBOLS } from './halcon.config';
 import type {
   HalconState,
@@ -54,7 +55,7 @@ type Candle = {
 // ─── Service ──────────────────────────────────────────────────────────────────
 
 @Injectable()
-export class HalconService implements OnModuleInit {
+export class HalconService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(HalconService.name);
   private state: HalconState = {};
   private activeSymbols = new Set<string>();
@@ -63,7 +64,12 @@ export class HalconService implements OnModuleInit {
   constructor(
     private readonly executor: ExecutorService,
     private readonly fetcher: FetcherService,
+    private readonly capitalState: CapitalStateService,
   ) {}
+
+  onModuleDestroy(): void {
+    if (this.tickInterval) clearInterval(this.tickInterval);
+  }
 
   onModuleInit(): void {
     this.loadState();
@@ -182,17 +188,24 @@ export class HalconService implements OnModuleInit {
       return;
     }
 
-    const balance = await this.executor.getUsdtBalance();
-    const capital = Math.min(params.capital, balance * 0.995);
-    if (capital < 10) {
-      this.logger.warn(
-        `[${symbol}] Balance insuficiente: ${balance.toFixed(2)} — skip`,
+    // Validación centralizada de capital antes de entrar
+    const capital = params.capital;
+    const check = this.capitalState.preTradeCheck('halcon', {
+      symbol,
+      margin_usdt: capital,
+      leverage: params.leverage,
+      sl_pct: params.sl_pct,
+    });
+    if (!check.ok) {
+      this.logger.warn(`[${symbol}] Capital check falló: ${check.reason}`);
+      this.appendSignalLog(
+        `ALERT:HALCON:CAPITAL_BLOCK sym=${symbol} reason=${check.reason}`,
       );
       return;
     }
 
     this.logger.log(
-      `[${symbol}] ENTERING ${direction} | score=${score} | capital=${capital} | ${reason}`,
+      `[${symbol}] ENTERING ${direction} | score=${score} | capital=$${capital} | available=$${check.available_usdt} | ${reason}`,
     );
 
     const result = await this.executor.execute(symbol, {
@@ -231,6 +244,19 @@ export class HalconService implements OnModuleInit {
     };
 
     this.setSymState(symbol, { mode: 'monitoring', position });
+
+    // Registrar en capital central
+    this.capitalState.onOpen('halcon', {
+      symbol,
+      model: 'HALCON',
+      direction,
+      entry_price: entryPrice,
+      qty: result.fill.qty,
+      leverage: params.leverage,
+      sl_algo_id: result.slAlgoId,
+      tp_algo_id: result.tpAlgoId,
+    });
+
     this.appendSignalLog(
       `ALERT:HALCON:ENTRY_APPROVED sym=${symbol} dir=${direction} entry=${entryPrice} sl=${result.slPrice} tp=${result.tpPrice} score=${score} ${conviction}`,
     );
@@ -396,6 +422,9 @@ export class HalconService implements OnModuleInit {
       // El ALERT:TRADE_ERROR notificará al usuario vía Claude Code Monitor
     }
 
+    // Actualizar capital central (siempre, incluso si el cierre falló — el reconciler lo corrige)
+    this.capitalState.onClose('halcon', symbol, pnlUsd, reason);
+
     this.appendSignalLog(
       `ALERT:HALCON:CLOSE sym=${symbol} reason=${reason} pnl=${pnlUsd >= 0 ? '+' : ''}${pnlUsd.toFixed(2)}${lastErr ? ' [CLOSE_FAILED]' : ''}`,
     );
@@ -420,8 +449,6 @@ export class HalconService implements OnModuleInit {
 
       const closes = raw15m.map((k) => k.c);
       const opens = raw15m.map((k) => k.o);
-      const highs = raw15m.map((k) => k.h);
-      const lows = raw15m.map((k) => k.l);
       const vols = raw15m.map((k) => k.vol);
       const lastCandle = raw15m[raw15m.length - 1];
       const ts = lastCandle?.ts ?? 0;
