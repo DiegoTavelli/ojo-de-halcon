@@ -174,7 +174,13 @@ export class ColibriService {
       this.logger.warn(`[${symbol}] Capital ajustado: $${params.capital} → $${effectiveCapital.toFixed(2)} (balance $${balance.toFixed(2)})`);
     }
 
-    // 6. Ejecutar entrada
+    // 6. Ejecutar entrada — lock optimista ANTES de llamar a Binance
+    // Si execute() lanza (ej. entryPrice=0 → SL/TP fallan), el estado queda `open: true`
+    // para evitar que una segunda señal entre antes de que el reconciler confirme.
+    // El reconciler actualizará capital-state.json; acá dejamos el lock hasta confirmar.
+    this.state[symbol] = { open: true, direction };
+    this.persistState();
+
     const entryLine = `ALERT:COLIBRI:ENTRY_APPROVED sym=${symbol} dir=${direction} score=${filter.score} conviction=${filter.conviction} capital=${effectiveCapital.toFixed(2)} leverage=${params.leverage}x`;
     process.stdout.write(`${entryLine}\n`);
     this.appendSignalLog(entryLine);
@@ -196,12 +202,14 @@ export class ColibriService {
       });
 
       // 6. Actualizar estado
+      const entryPrice =
+        parseFloat((result.fill as any).avgPrice) ||
+        parseFloat(result.fill.price as unknown as string) ||
+        result.tpPrice / (1 + params.tp_pct / 100);
       const pos: ColibriPosition = {
         open: true,
         direction,
-        entry: result.fill.price
-          ? parseFloat(result.fill.price as unknown as string)
-          : result.tpPrice / (1 + params.tp_pct / 100),
+        entry: entryPrice,
         tp: result.tpPrice,
         sl: result.slPrice,
         qty: result.fill.qty,
@@ -240,6 +248,64 @@ export class ColibriService {
         `ALERT:COLIBRI:TRADE_ERROR sym=${symbol} error=${msg}\n`,
       );
       this.logger.error(`Error ejecutando entrada ${symbol}: ${msg}`);
+
+      // Verificar si la posición realmente existe en Binance antes de liberar el lock.
+      // Si existe → mantener lock (el reconciler completará el estado en el próximo ciclo).
+      // Si no existe → liberar lock para que futuras señales puedan entrar.
+      try {
+        const positions = await this.executor.getOpenPositions();
+        const hasPos = positions.some(
+          (p) => p.symbol === symbol && Math.abs(p.positionAmt) > 0,
+        );
+        if (!hasPos) {
+          this.state[symbol] = { open: false };
+          this.persistState();
+          this.logger.warn(`[${symbol}] Error en execute + sin posición en Binance — lock liberado`);
+        } else {
+          // Posición huérfana: entró pero SL/TP no se colocaron. Recuperar e intentar protegerla.
+          const livePos = positions.find(p => p.symbol === symbol && Math.abs(p.positionAmt) > 0)!;
+          const entryPrice = livePos.entryPrice;
+          const qty = Math.abs(livePos.positionAmt);
+          const side: 'SHORT' | 'LONG' = livePos.positionAmt < 0 ? 'SHORT' : 'LONG';
+          const slPct = params.sl_pct / 100;
+          const tpPct = params.tp_pct / 100;
+          const slPrice = side === 'SHORT'
+            ? parseFloat((entryPrice * (1 + slPct)).toFixed(4))
+            : parseFloat((entryPrice * (1 - slPct)).toFixed(4));
+          const tpPrice = side === 'SHORT'
+            ? parseFloat((entryPrice * (1 - tpPct)).toFixed(4))
+            : parseFloat((entryPrice * (1 + tpPct)).toFixed(4));
+
+          this.logger.warn(`[${symbol}] Posición huérfana detectada — intentando colocar SL=${slPrice} TP=${tpPrice}`);
+          try {
+            const slAlgoId = await this.executor.placeAlgoSL(symbol, side, qty, slPrice);
+            const tpAlgoId = await this.executor.placeAlgoTP(symbol, side, qty, tpPrice);
+            const pos: ColibriPosition = {
+              open: true, direction: side, entry: entryPrice,
+              tp: tpPrice, sl: slPrice, qty,
+              slAlgoId, tpAlgoId,
+              openTs: new Date().toISOString(),
+              score: filter.score, conviction: filter.conviction, reason: filter.reason,
+            };
+            this.state[symbol] = pos;
+            this.persistState();
+            this.tpWatcher.start({
+              symbol, side, entry: entryPrice, tp: tpPrice, qty,
+              slAlgoId, tpAlgoId,
+              fixedCallback: params.ts_callback,
+              onClose: (exitPrice, outcome) => this.onClose(symbol, exitPrice, outcome),
+            });
+            process.stdout.write(`ALERT:COLIBRI:ORPHAN_RECOVERED sym=${symbol} dir=${side} entry=${entryPrice} sl=${slPrice} tp=${tpPrice}\n`);
+          } catch (slTpErr: unknown) {
+            this.logger.error(`[${symbol}] No se pudo colocar SL/TP en posición huérfana: ${(slTpErr as Error).message}`);
+            process.stdout.write(`ALERT:COLIBRI:ORPHAN_UNPROTECTED sym=${symbol} entry=${entryPrice} — SL/TP fallaron, intervención manual urgente\n`);
+          }
+        }
+      } catch {
+        // Si getOpenPositions también falla (Binance caído), mantener lock por seguridad
+        this.logger.warn(`[${symbol}] No se pudo verificar posición post-error — lock mantenido por seguridad`);
+      }
+
       return { accepted: false, reason: `Error de ejecución: ${msg}` };
     }
   }

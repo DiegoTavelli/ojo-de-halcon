@@ -237,27 +237,25 @@ async function tick() {
     process.stdout.write(`[TICK] ${ts} BTC_ERROR: ${e.message}\n`);
   }
 
-  // Snapshots en paralelo
-  const results = await Promise.allSettled(
-    SYMBOLS.map(sym => buildSnap(sym, btcBias))
-  );
-
+  // Snapshots secuenciales — un símbolo a la vez con 600ms de pausa entre cada uno
+  // Evita burst de requests simultáneos que activa el rate limit / WAF de Binance
+  const STAGGER_MS = 600;
   const tickParts = [];
 
-  for (let i = 0; i < SYMBOLS.length; i++) {
-    const sym = SYMBOLS[i];
-    const res = results[i];
-
-    if (res.status === 'rejected') {
-      tickParts.push(`${sym}:ERR(${(res.reason?.message ?? '?').slice(0, 20)})`);
+  for (const sym of SYMBOLS) {
+    let snap;
+    try {
+      snap = await buildSnap(sym, btcBias);
+    } catch (e) {
+      tickParts.push(`${sym}:ERR(${(e?.message ?? '?').slice(0, 20)})`);
+      await new Promise(r => setTimeout(r, STAGGER_MS));
       continue;
     }
-
-    const snap = res.value;
 
     if (!snap.direction) {
       const rsi = snap.rsi15m.toFixed(1);
       tickParts.push(`${sym}:${rsi}rsi|${snap.btcBias.slice(0,4)}`);
+      await new Promise(r => setTimeout(r, STAGGER_MS));
       continue;
     }
 
@@ -300,6 +298,8 @@ async function tick() {
         `[ERR]  ${ts} ${sym} motor_unreachable: ${err.message}\n`
       );
     }
+
+    await new Promise(r => setTimeout(r, STAGGER_MS));
   }
 
   process.stdout.write(`[TICK] ${ts} btc=${btcBias.slice(0,4)} | ${tickParts.join(' | ')}\n`);

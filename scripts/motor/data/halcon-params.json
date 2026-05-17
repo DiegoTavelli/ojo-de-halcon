@@ -1,0 +1,10 @@
+{
+  "SOLUSDT": {
+    "enabled": false,
+    "capital": 100,
+    "leverage": 7,
+    "tp_pct": 4,
+    "sl_pct": 2,
+    "maxHoldMin": 2160
+  }
+}

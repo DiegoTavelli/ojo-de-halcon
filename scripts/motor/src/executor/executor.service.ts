@@ -93,6 +93,32 @@ export class ExecutorService implements OnModuleInit {
     );
   }
 
+  private sleep(ms: number): Promise<void> {
+    return new Promise(r => setTimeout(r, ms));
+  }
+
+  private async postWithRetry<T>(
+    endpoint: string,
+    params: Record<string, string | number>,
+    retries = 2,
+    delayMs = 2000,
+  ): Promise<T> {
+    let lastErr: Error = new Error('unknown');
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        return await this.post<T>(endpoint, params);
+      } catch (e: unknown) {
+        lastErr = e as Error;
+        const isHtml = lastErr.message.startsWith('JSON parse error:');
+        if (!isHtml || attempt === retries) break;
+        this.logger.warn(`[retry ${attempt + 1}/${retries}] ${endpoint} falló con HTML — esperando ${delayMs}ms`);
+        await this.sleep(delayMs);
+        delayMs *= 2; // backoff exponencial
+      }
+    }
+    throw lastErr;
+  }
+
   private post<T>(
     endpoint: string,
     params: Record<string, string | number>,
@@ -273,12 +299,23 @@ export class ExecutorService implements OnModuleInit {
       throw e;
     }
 
-    const entryPrice = (fill as any).avgPrice
-      ? parseFloat((fill as any).avgPrice)
-      : parseFloat(fill.price as unknown as string) || priceRaw;
+    const entryPrice =
+      parseFloat((fill as any).avgPrice) ||
+      parseFloat(fill.price as unknown as string) ||
+      priceRaw;
     this.logger.log(
       `MARKET fill: ${symbol} ${side} qty=${qty} price=${entryPrice}`,
     );
+
+    if (entryPrice <= 0) {
+      this.logTradeError(
+        `MARKET_ENTRY ${symbol} ${side}`,
+        `entryPrice inválido (${entryPrice}) — avgPrice=${(fill as any).avgPrice} price=${fill.price} priceRaw=${priceRaw}`,
+      );
+      throw new Error(
+        `entryPrice inválido (${entryPrice}) — posición abierta en Binance, SL/TP NO colocados`,
+      );
+    }
 
     // 4. Calcular SL y TP
     const slPrice =
@@ -323,7 +360,7 @@ export class ExecutorService implements OnModuleInit {
       };
       let slOrder: { algoId: number };
       try {
-        slOrder = await this.post<{ algoId: number }>(
+        slOrder = await this.postWithRetry<{ algoId: number }>(
           '/fapi/v1/algo/futures/newOrderStopLoss',
           slBase,
         );
@@ -333,7 +370,7 @@ export class ExecutorService implements OnModuleInit {
       }
       let tpOrder: { algoId: number };
       try {
-        tpOrder = await this.post<{ algoId: number }>(
+        tpOrder = await this.postWithRetry<{ algoId: number }>(
           '/fapi/v1/algo/futures/newOrderTakeProfit',
           tpBase,
         );
@@ -507,7 +544,7 @@ export class ExecutorService implements OnModuleInit {
     const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
     let slOrder: { algoId: number };
     try {
-      slOrder = await this.post<{ algoId: number }>(
+      slOrder = await this.postWithRetry<{ algoId: number }>(
         '/fapi/v1/algo/futures/newOrderStopLoss',
         {
           symbol,
@@ -547,7 +584,7 @@ export class ExecutorService implements OnModuleInit {
     const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
     let tpOrder: { algoId: number };
     try {
-      tpOrder = await this.post<{ algoId: number }>(
+      tpOrder = await this.postWithRetry<{ algoId: number }>(
         '/fapi/v1/algo/futures/newOrderTakeProfit',
         {
           symbol,
