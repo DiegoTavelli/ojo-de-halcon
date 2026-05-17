@@ -1,6 +1,6 @@
 {
   "SOLUSDT": {
-    "enabled": false,
+    "enabled": true,
     "capital": 50,
     "leverage": 12,
     "tp_pct": 4,

@@ -208,61 +208,176 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       `[${symbol}] ENTERING ${direction} | score=${score} | capital=$${capital} | available=$${check.available_usdt} | ${reason}`,
     );
 
-    const result = await this.executor.execute(symbol, {
-      type: 'MARKET',
-      side: direction,
-      capital,
-      leverage: params.leverage,
-      sl_pct: params.sl_pct,
-      tp_pct: params.tp_pct,
-      monitor_params: {
-        ob_high: signal.obHigh,
-        ob_low: signal.obLow,
-        choch_level: signal.choch,
-        rsi_entry: signal.rsi15m,
-      },
-    });
+    // Lock optimista antes de llamar a Binance — evita segunda señal mientras ejecuta
+    this.setSymState(symbol, { mode: 'monitoring', position: null });
 
-    const entryPrice =
-      parseFloat((result.fill as any).avgPrice) ||
-      result.fill.price ||
-      result.slPrice;
+    try {
+      const result = await this.executor.execute(symbol, {
+        type: 'MARKET',
+        side: direction,
+        capital,
+        leverage: params.leverage,
+        sl_pct: params.sl_pct,
+        tp_pct: params.tp_pct,
+        monitor_params: {
+          ob_high: signal.obHigh,
+          ob_low: signal.obLow,
+          choch_level: signal.choch,
+          rsi_entry: signal.rsi15m,
+        },
+      });
 
-    const position: HalconPosition = {
-      side: direction,
-      entry: entryPrice,
-      sl: result.slPrice,
-      tp: result.tpPrice,
-      qty: result.fill.qty,
-      slAlgoId: result.slAlgoId,
-      tpAlgoId: result.tpAlgoId,
-      obHigh: signal.obHigh,
-      obLow: signal.obLow,
-      choch: signal.choch,
-      rsiEntry: signal.rsi15m,
-      openedAt: new Date().toISOString(),
-    };
+      const entryPrice =
+        parseFloat((result.fill as any).avgPrice) ||
+        result.fill.price ||
+        result.slPrice;
 
-    this.setSymState(symbol, { mode: 'monitoring', position });
+      const position: HalconPosition = {
+        side: direction,
+        entry: entryPrice,
+        sl: result.slPrice,
+        tp: result.tpPrice,
+        qty: result.fill.qty,
+        slAlgoId: result.slAlgoId,
+        tpAlgoId: result.tpAlgoId,
+        obHigh: signal.obHigh,
+        obLow: signal.obLow,
+        choch: signal.choch,
+        rsiEntry: signal.rsi15m,
+        openedAt: new Date().toISOString(),
+      };
 
-    // Registrar en capital central
-    this.capitalState.onOpen('halcon', {
-      symbol,
-      model: 'HALCON',
-      direction,
-      entry_price: entryPrice,
-      qty: result.fill.qty,
-      leverage: params.leverage,
-      sl_algo_id: result.slAlgoId,
-      tp_algo_id: result.tpAlgoId,
-    });
+      this.setSymState(symbol, { mode: 'monitoring', position });
 
-    this.appendSignalLog(
-      `ALERT:HALCON:ENTRY_APPROVED sym=${symbol} dir=${direction} entry=${entryPrice} sl=${result.slPrice} tp=${result.tpPrice} score=${score} ${conviction}`,
-    );
-    this.logger.log(
-      `[${symbol}] Posición abierta. entry=${entryPrice} sl=${result.slPrice} tp=${result.tpPrice}`,
-    );
+      this.capitalState.onOpen('halcon', {
+        symbol,
+        model: 'HALCON',
+        direction,
+        entry_price: entryPrice,
+        qty: result.fill.qty,
+        leverage: params.leverage,
+        sl_algo_id: result.slAlgoId,
+        tp_algo_id: result.tpAlgoId,
+      });
+
+      this.appendSignalLog(
+        `ALERT:HALCON:ENTRY sym=${symbol} dir=${direction} entry=${entryPrice} sl=${result.slPrice} tp=${result.tpPrice} score=${score} ${conviction}`,
+      );
+      this.logger.log(
+        `[${symbol}] Posición abierta. entry=${entryPrice} sl=${result.slPrice} tp=${result.tpPrice}`,
+      );
+    } catch (err: unknown) {
+      const msg = (err as Error).message;
+      const isHtml = msg.startsWith('JSON parse error:');
+      this.logger.error(
+        `[${symbol}] execute() falló${isHtml ? ' (HTML WAF)' : ''}: ${msg}`,
+      );
+      this.appendSignalLog(
+        `ALERT:HALCON:TRADE_ERROR sym=${symbol} dir=${direction} error=${msg}`,
+      );
+
+      // Esperar antes de verificar — MARKET pudo haber entrado aunque devolvió error
+      await this.sleep(2000);
+
+      try {
+        const positions = await this.executor.getOpenPositions();
+        const live = positions.find(
+          (p) => p.symbol === symbol && Math.abs(p.positionAmt) > 0,
+        );
+
+        if (!live) {
+          // No entró — liberar lock
+          this.setSymState(symbol, { mode: 'detecting', position: null });
+          this.logger.warn(`[${symbol}] Error en execute + sin posición en Binance — lock liberado`);
+          return;
+        }
+
+        // Posición huérfana: MARKET entró pero SL/TP no se colocaron
+        const entryPrice = live.entryPrice;
+        const qty = Math.abs(live.positionAmt);
+        const side: 'SHORT' | 'LONG' = live.positionAmt < 0 ? 'SHORT' : 'LONG';
+        const slPct = params.sl_pct / 100;
+        const tpPct = params.tp_pct / 100;
+        const slPrice = side === 'SHORT'
+          ? parseFloat((entryPrice * (1 + slPct)).toFixed(4))
+          : parseFloat((entryPrice * (1 - slPct)).toFixed(4));
+        const tpPrice = side === 'SHORT'
+          ? parseFloat((entryPrice * (1 - tpPct)).toFixed(4))
+          : parseFloat((entryPrice * (1 + tpPct)).toFixed(4));
+
+        this.logger.warn(
+          `[${symbol}] Posición huérfana detectada — colocando SL=${slPrice} TP=${tpPrice}`,
+        );
+
+        // Retry SL/TP con backoff (mismo patrón que closeAndReset)
+        let slAlgoId = 0;
+        let tpAlgoId = 0;
+        const delays = [0, 2500, 6000];
+        for (let attempt = 0; attempt < delays.length; attempt++) {
+          if (delays[attempt] > 0) await this.sleep(delays[attempt]);
+          try {
+            slAlgoId = await this.executor.placeAlgoSL(symbol, side, qty, slPrice);
+            tpAlgoId = await this.executor.placeAlgoTP(symbol, side, qty, tpPrice);
+            break;
+          } catch (slTpErr: unknown) {
+            const slTpMsg = (slTpErr as Error).message;
+            this.logger.warn(
+              `[${symbol}] SL/TP intento ${attempt + 1}/${delays.length}: ${slTpMsg}`,
+            );
+            if (attempt === delays.length - 1) {
+              this.executor.logTradeError(`HALCON_SLTP ${symbol}`, slTpMsg);
+              this.appendSignalLog(
+                `ALERT:HALCON:ORPHAN_UNPROTECTED sym=${symbol} entry=${entryPrice} — SL/TP fallaron, intervención manual urgente`,
+              );
+              process.stdout.write(
+                `ALERT:HALCON:ORPHAN_UNPROTECTED sym=${symbol} entry=${entryPrice} — SL/TP fallaron, intervención manual urgente\n`,
+              );
+            }
+          }
+        }
+
+        const position: HalconPosition = {
+          side,
+          entry: entryPrice,
+          sl: slPrice,
+          tp: tpPrice,
+          qty,
+          slAlgoId,
+          tpAlgoId,
+          obHigh: signal.obHigh,
+          obLow: signal.obLow,
+          choch: signal.choch,
+          rsiEntry: signal.rsi15m,
+          openedAt: new Date().toISOString(),
+        };
+
+        this.setSymState(symbol, { mode: 'monitoring', position });
+
+        this.capitalState.onOpen('halcon', {
+          symbol,
+          model: 'HALCON',
+          direction: side,
+          entry_price: entryPrice,
+          qty,
+          leverage: params.leverage,
+          sl_algo_id: slAlgoId,
+          tp_algo_id: tpAlgoId,
+        });
+
+        process.stdout.write(
+          `ALERT:HALCON:ORPHAN_RECOVERED sym=${symbol} dir=${side} entry=${entryPrice} sl=${slPrice} tp=${tpPrice}\n`,
+        );
+        this.appendSignalLog(
+          `ALERT:HALCON:ORPHAN_RECOVERED sym=${symbol} dir=${side} entry=${entryPrice} sl=${slPrice} tp=${tpPrice}`,
+        );
+      } catch {
+        // getOpenPositions también falló — mantener lock monitoring (sin posición)
+        // El reconciler detectará y limpiará en el próximo ciclo
+        this.logger.warn(
+          `[${symbol}] No se pudo verificar posición post-error — lock mantenido, reconciler resolverá`,
+        );
+      }
+    }
   }
 
   // ─── FASE MONITOR — verifica invalidación de estructura ─────────────────────
