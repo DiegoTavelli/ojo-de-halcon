@@ -9,7 +9,12 @@
  *   Sin cambios en halcon.service.ts.
  */
 
-export type { HalconSignal, HalconFilterResult, HalconSymbolConfig, HalconSymbolParams } from './halcon.types';
+export type {
+  HalconSignal,
+  HalconFilterResult,
+  HalconSymbolConfig,
+  HalconSymbolParams,
+} from './halcon.types';
 
 import { filterSOLHalcon } from './filters/sol-halcon.filter';
 import type { HalconSymbolConfig } from './halcon.types';

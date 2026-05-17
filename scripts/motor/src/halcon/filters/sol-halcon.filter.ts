@@ -8,7 +8,8 @@
  *   - TRAMPA ALCISTA en LONG: WR 23%, -$40 → veto duro
  *   - Horas malas: 0h, 4h, 10h, 13h, 23h → WR 0-25%
  *   - Vol 1.5-2.5x (SHORT): WR 76% → mejor zona
- *   - OB presente: WR 59% vs sin OB
+ *   - OB presente: WR 59% vs sin OB (+3 pts)
+ *   - CHoCH alineado: confirmación de estructura (+2 pts, proxy OB cuando OB no disponible)
  */
 import { buildHalconResult, halconVeto } from '../halcon.helpers';
 import type { HalconSignal, HalconFilterResult } from '../halcon.types';
@@ -25,6 +26,7 @@ export function filterSOLHalcon(s: HalconSignal): HalconFilterResult {
     btcBias,
     smcBias1h,
     obPresent,
+    choch,
     funding,
   } = s;
 
@@ -59,6 +61,14 @@ export function filterSOLHalcon(s: HalconSignal): HalconFilterResult {
     score += 3;
   } else {
     checks.push({ label: `Sin zona OB`, ok: false });
+  }
+
+  // CHoCH alineado — confirmación de cambio de estructura en dirección del trade
+  if (choch !== null) {
+    checks.push({ label: `CHoCH alineado — estructura ${direction} confirmada`, ok: true });
+    score += 1;
+  } else {
+    checks.push({ label: `Sin CHoCH`, ok: false });
   }
 
   // Vol ratio (SHORT) — 1.5-2.5x es el sweet spot: WR 76%

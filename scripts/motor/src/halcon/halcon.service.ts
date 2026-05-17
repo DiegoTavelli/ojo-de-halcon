@@ -16,22 +16,40 @@ import type {
 
 // ─── Paths ────────────────────────────────────────────────────────────────────
 
-const STATE_PATH  = path.resolve(__dirname, '../../../../scripts/motor/data/halcon-state.json');
-const PARAMS_PATH = path.resolve(__dirname, '../../../../scripts/motor/data/halcon-params.json');
-const LIVE_OPS_DIR = path.resolve(__dirname, '../../../../scripts/motor/data/live-operations');
+const STATE_PATH = path.resolve(
+  __dirname,
+  '../../../../scripts/motor/data/halcon-state.json',
+);
+const PARAMS_PATH = path.resolve(
+  __dirname,
+  '../../../../scripts/motor/data/halcon-params.json',
+);
+const LIVE_OPS_DIR = path.resolve(
+  __dirname,
+  '../../../../scripts/motor/data/live-operations',
+);
 
 // ─── Parámetros de indicadores (espejo del backtest smcbb) ────────────────────
 
-const BB_FAST_PER  = 4;  const BB_FAST_STD  = 4;   // open, fast
-const BB_SLOW_PER  = 20; const BB_SLOW_STD  = 2;   // close, slow
+const BB_FAST_PER = 4;
+const BB_FAST_STD = 4; // open, fast
+const BB_SLOW_PER = 20;
+const BB_SLOW_STD = 2; // close, slow
 const WICK_MIN_PCT = 0.2;
-const SMC_PIVOT    = 5;
+const SMC_PIVOT = 5;
 const OB_TOLERANCE = 0.01; // 1% para OB activo
-const CANDLES_15M  = 120;
-const CANDLES_1H   = 150;
-const BTC_1H       = 60;
+const CANDLES_15M = 120;
+const CANDLES_1H = 150;
+const BTC_1H = 60;
 
-type Candle = { ts: number; o: number; h: number; l: number; c: number; vol: number };
+type Candle = {
+  ts: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  vol: number;
+};
 
 // ─── Service ──────────────────────────────────────────────────────────────────
 
@@ -44,17 +62,27 @@ export class HalconService implements OnModuleInit {
 
   constructor(
     private readonly executor: ExecutorService,
-    private readonly fetcher:  FetcherService,
+    private readonly fetcher: FetcherService,
   ) {}
 
   onModuleInit(): void {
     this.loadState();
     for (const [sym, s] of Object.entries(this.state)) {
-      if (s.mode === 'monitoring') this.activeSymbols.add(sym);
+      // Restaurar tanto detecting como monitoring — activeSymbols se pierde al reiniciar
+      if (s.mode === 'monitoring' || s.mode === 'detecting') {
+        this.activeSymbols.add(sym);
+      }
     }
     // Cron cada 5 min sin @nestjs/schedule
-    this.tickInterval = setInterval(() => { void this.tick(); }, 5 * 60 * 1000);
-    this.logger.log(`Halcón iniciado. Símbolos en state: ${Object.keys(this.state).join(', ') || 'ninguno'}`);
+    this.tickInterval = setInterval(
+      () => {
+        void this.tick();
+      },
+      5 * 60 * 1000,
+    );
+    this.logger.log(
+      `Halcón iniciado. Símbolos en state: ${Object.keys(this.state).join(', ') || 'ninguno'}`,
+    );
   }
 
   // ─── Tick principal — cada 5 minutos ────────────────────────────────────────
@@ -86,40 +114,54 @@ export class HalconService implements OnModuleInit {
     if (!snap) return;
 
     for (const direction of ['SHORT', 'LONG'] as const) {
-      const bbOk = direction === 'SHORT' ? snap.bbShortSignal : snap.bbLongSignal;
+      const bbOk =
+        direction === 'SHORT' ? snap.bbShortSignal : snap.bbLongSignal;
       if (!bbOk) continue;
 
       const ob = direction === 'SHORT' ? snap.obShort : snap.obLong;
       const signal: HalconSignal = {
         symbol,
         direction,
-        price:     snap.price,
-        rsi15m:    snap.rsi15m,
-        pump24h:   snap.pump24h,
-        volRatio:  snap.volRatio,
-        mechaPct:  direction === 'SHORT' ? snap.wickTopPct : snap.wickBotPct,
-        btcBias:   snap.btcBias,
+        price: snap.price,
+        rsi15m: snap.rsi15m,
+        pump24h: snap.pump24h,
+        volRatio: snap.volRatio,
+        mechaPct: direction === 'SHORT' ? snap.wickTopPct : snap.wickBotPct,
+        btcBias: snap.btcBias,
         smcBias1h: snap.smcBias1h,
-        funding:   snap.funding,
+        funding: snap.funding,
         obPresent: !!ob,
-        obHigh:    ob?.high ?? null,
-        obLow:     ob?.low  ?? null,
-        choch:     direction === 'SHORT' ? snap.chochShort : snap.chochLong,
-        hourUTC:   new Date(snap.ts * 1000).getUTCHours(),
+        obHigh: ob?.high ?? null,
+        obLow: ob?.low ?? null,
+        choch: direction === 'SHORT' ? snap.chochShort : snap.chochLong,
+        hourUTC: new Date(snap.ts * 1000).getUTCHours(),
       };
 
       const result = filter(signal);
-      this.logger.log(`[${symbol}] DETECT ${direction} → ${result.decision} ${result.conviction} (score ${result.score})`);
-      this.appendSignalLog(`ALERT:HALCON:DETECT sym=${symbol} dir=${direction} ${result.decision} ${result.conviction} | ${result.reason}`);
+      this.logger.log(
+        `[${symbol}] DETECT ${direction} → ${result.decision} ${result.conviction} (score ${result.score})`,
+      );
+      this.appendSignalLog(
+        `ALERT:HALCON:DETECT sym=${symbol} dir=${direction} ${result.decision} ${result.conviction} | ${result.reason}`,
+      );
 
       if (!result.approved) continue;
 
       if (this.getSymState(symbol).mode === 'monitoring') {
-        this.logger.warn(`[${symbol}] Señal ${direction} ignorada — ya hay posición abierta`);
+        this.logger.warn(
+          `[${symbol}] Señal ${direction} ignorada — ya hay posición abierta`,
+        );
         break;
       }
 
-      await this.enterPosition(symbol, direction, signal, result.score, result.conviction, result.reason);
+      await this.enterPosition(
+        symbol,
+        direction,
+        signal,
+        result.score,
+        result.conviction,
+        result.reason,
+      );
       break;
     }
   }
@@ -127,12 +169,12 @@ export class HalconService implements OnModuleInit {
   // ─── Entrada ─────────────────────────────────────────────────────────────────
 
   private async enterPosition(
-    symbol:     string,
-    direction:  'SHORT' | 'LONG',
-    signal:     HalconSignal,
-    score:      number,
+    symbol: string,
+    direction: 'SHORT' | 'LONG',
+    signal: HalconSignal,
+    score: number,
     conviction: string,
-    reason:     string,
+    reason: string,
   ): Promise<void> {
     const params = this.loadParams(symbol);
     if (!params?.enabled) {
@@ -143,40 +185,47 @@ export class HalconService implements OnModuleInit {
     const balance = await this.executor.getUsdtBalance();
     const capital = Math.min(params.capital, balance * 0.995);
     if (capital < 10) {
-      this.logger.warn(`[${symbol}] Balance insuficiente: ${balance.toFixed(2)} — skip`);
+      this.logger.warn(
+        `[${symbol}] Balance insuficiente: ${balance.toFixed(2)} — skip`,
+      );
       return;
     }
 
-    this.logger.log(`[${symbol}] ENTERING ${direction} | score=${score} | capital=${capital} | ${reason}`);
+    this.logger.log(
+      `[${symbol}] ENTERING ${direction} | score=${score} | capital=${capital} | ${reason}`,
+    );
 
     const result = await this.executor.execute(symbol, {
-      type:     'MARKET',
-      side:     direction,
+      type: 'MARKET',
+      side: direction,
       capital,
       leverage: params.leverage,
-      sl_pct:   params.sl_pct,
-      tp_pct:   params.tp_pct,
+      sl_pct: params.sl_pct,
+      tp_pct: params.tp_pct,
       monitor_params: {
-        ob_high:    signal.obHigh,
-        ob_low:     signal.obLow,
+        ob_high: signal.obHigh,
+        ob_low: signal.obLow,
         choch_level: signal.choch,
-        rsi_entry:  signal.rsi15m,
+        rsi_entry: signal.rsi15m,
       },
     });
 
-    const entryPrice = parseFloat((result.fill as any).avgPrice) || result.fill.price || result.slPrice;
+    const entryPrice =
+      parseFloat((result.fill as any).avgPrice) ||
+      result.fill.price ||
+      result.slPrice;
 
     const position: HalconPosition = {
-      side:     direction,
-      entry:    entryPrice,
-      sl:       result.slPrice,
-      tp:       result.tpPrice,
-      qty:      result.fill.qty,
+      side: direction,
+      entry: entryPrice,
+      sl: result.slPrice,
+      tp: result.tpPrice,
+      qty: result.fill.qty,
       slAlgoId: result.slAlgoId,
       tpAlgoId: result.tpAlgoId,
-      obHigh:   signal.obHigh,
-      obLow:    signal.obLow,
-      choch:    signal.choch,
+      obHigh: signal.obHigh,
+      obLow: signal.obLow,
+      choch: signal.choch,
       rsiEntry: signal.rsi15m,
       openedAt: new Date().toISOString(),
     };
@@ -185,48 +234,59 @@ export class HalconService implements OnModuleInit {
     this.appendSignalLog(
       `ALERT:HALCON:ENTRY_APPROVED sym=${symbol} dir=${direction} entry=${entryPrice} sl=${result.slPrice} tp=${result.tpPrice} score=${score} ${conviction}`,
     );
-    this.logger.log(`[${symbol}] Posición abierta. entry=${entryPrice} sl=${result.slPrice} tp=${result.tpPrice}`);
+    this.logger.log(
+      `[${symbol}] Posición abierta. entry=${entryPrice} sl=${result.slPrice} tp=${result.tpPrice}`,
+    );
   }
 
   // ─── FASE MONITOR — verifica invalidación de estructura ─────────────────────
 
-  private async monitorPosition(symbol: string, pos: HalconPosition): Promise<void> {
+  private async monitorPosition(
+    symbol: string,
+    pos: HalconPosition,
+  ): Promise<void> {
     const positions = await this.executor.getOpenPositions();
-    const live = positions.find(p => p.symbol === symbol);
-    const qty  = live ? Math.abs(live.positionAmt) : 0;
+    const live = positions.find((p) => p.symbol === symbol);
+    const qty = live ? Math.abs(live.positionAmt) : 0;
 
     if (qty < 0.001) {
       const pnl = live ? live.unrealizedProfit : 0;
-      this.logger.log(`[${symbol}] Posición cerrada por Binance (TP/SL). PnL≈${pnl.toFixed(2)}`);
-      this.appendSignalLog(`ALERT:HALCON:POSITION_CLOSED sym=${symbol} via=Binance pnl=${pnl.toFixed(2)}`);
+      this.logger.log(
+        `[${symbol}] Posición cerrada por Binance (TP/SL). PnL≈${pnl.toFixed(2)}`,
+      );
+      this.appendSignalLog(
+        `ALERT:HALCON:POSITION_CLOSED sym=${symbol} via=Binance pnl=${pnl.toFixed(2)}`,
+      );
       this.appendLiveOp(symbol, pos, pnl, 'BINANCE_CLOSE');
       this.setSymState(symbol, { mode: 'detecting', position: null });
       return;
     }
 
     const raw15m = await this.fetcher.symKlines(symbol, '15m', 50);
-    const raw1h  = await this.fetcher.symKlines(symbol, '1h',  30);
+    const raw1h = await this.fetcher.symKlines(symbol, '1h', 30);
     if (!raw15m?.length || !raw1h?.length) return;
 
-    const closes   = raw15m.map(k => k.c);
+    const closes = raw15m.map((k) => k.c);
     const curPrice = closes[closes.length - 1] ?? 0;
-    const rsiNow   = this.calcRSI(closes);
-    const priceDelta = pos.side === 'SHORT'
-      ? (pos.entry - curPrice) / pos.entry * 100
-      : (curPrice - pos.entry) / pos.entry * 100;
+    const rsiNow = this.calcRSI(closes);
+    const priceDelta =
+      pos.side === 'SHORT'
+        ? ((pos.entry - curPrice) / pos.entry) * 100
+        : ((curPrice - pos.entry) / pos.entry) * 100;
 
     const params = this.loadParams(symbol);
     const notional = (params?.capital ?? 100) * (params?.leverage ?? 7);
-    const pnlUsd = priceDelta / 100 * notional;
+    const pnlUsd = (priceDelta / 100) * notional;
 
     // [A] OB consumido
     if (pos.obHigh && pos.obLow) {
       const prevClose = raw15m[raw15m.length - 2]?.c ?? 0;
-      const obBroken = pos.side === 'SHORT'
-        ? prevClose > pos.obHigh
-        : prevClose < pos.obLow;
+      const obBroken =
+        pos.side === 'SHORT' ? prevClose > pos.obHigh : prevClose < pos.obLow;
       if (obBroken) {
-        this.logger.warn(`[${symbol}] OB consumido — tesis invalidada. Cerrando.`);
+        this.logger.warn(
+          `[${symbol}] OB consumido — tesis invalidada. Cerrando.`,
+        );
         await this.closeAndReset(symbol, pos, pnlUsd, 'OB_BROKEN');
         return;
       }
@@ -234,11 +294,12 @@ export class HalconService implements OnModuleInit {
 
     // [B] RSI bounce
     if (rsiNow !== null && pos.rsiEntry) {
-      const rsiDelta = pos.side === 'SHORT'
-        ? rsiNow - pos.rsiEntry
-        : pos.rsiEntry - rsiNow;
+      const rsiDelta =
+        pos.side === 'SHORT' ? rsiNow - pos.rsiEntry : pos.rsiEntry - rsiNow;
       if (rsiDelta > 4 && priceDelta < -1.0) {
-        this.logger.warn(`[${symbol}] RSI bounce (${rsiNow.toFixed(1)}) — salida anticipada`);
+        this.logger.warn(
+          `[${symbol}] RSI bounce (${rsiNow.toFixed(1)}) — salida anticipada`,
+        );
         await this.closeAndReset(symbol, pos, pnlUsd, 'RSI_BOUNCE');
         return;
       }
@@ -246,14 +307,17 @@ export class HalconService implements OnModuleInit {
 
     // [C] CHoCH flip
     if (pos.choch && raw1h.length >= 10) {
-      const h1candles = raw1h.map(k => ({ h: k.h, l: k.l, c: k.c }));
-      const entryTs  = new Date(pos.openedAt).getTime() / 1000;
-      const chochFlip = pos.side === 'SHORT'
-        ? this.lastPivotHigh(raw1h, entryTs) > pos.choch
-        : this.lastPivotLow(raw1h, entryTs) < pos.choch;
+      const h1candles = raw1h.map((k) => ({ h: k.h, l: k.l, c: k.c }));
+      const entryTs = new Date(pos.openedAt).getTime() / 1000;
+      const chochFlip =
+        pos.side === 'SHORT'
+          ? this.lastPivotHigh(raw1h, entryTs) > pos.choch
+          : this.lastPivotLow(raw1h, entryTs) < pos.choch;
       void h1candles; // used via raw1h directly
       if (chochFlip) {
-        this.logger.warn(`[${symbol}] CHoCH flip — estructura invertida. Cerrando.`);
+        this.logger.warn(
+          `[${symbol}] CHoCH flip — estructura invertida. Cerrando.`,
+        );
         await this.closeAndReset(symbol, pos, pnlUsd, 'CHOCH_FLIP');
         return;
       }
@@ -263,7 +327,9 @@ export class HalconService implements OnModuleInit {
     if (params?.maxHoldMin) {
       const holdMin = (Date.now() - new Date(pos.openedAt).getTime()) / 60000;
       if (holdMin > params.maxHoldMin) {
-        this.logger.warn(`[${symbol}] MAX_HOLD_TIME (${holdMin.toFixed(0)}min > ${params.maxHoldMin}min). Cerrando.`);
+        this.logger.warn(
+          `[${symbol}] MAX_HOLD_TIME (${holdMin.toFixed(0)}min > ${params.maxHoldMin}min). Cerrando.`,
+        );
         await this.closeAndReset(symbol, pos, pnlUsd, 'MAX_TIME');
         return;
       }
@@ -276,15 +342,69 @@ export class HalconService implements OnModuleInit {
 
   // ─── Cierre de posición + reset a detecting ──────────────────────────────────
 
-  private async closeAndReset(symbol: string, pos: HalconPosition, pnlUsd: number, reason: string): Promise<void> {
-    try {
-      await this.executor.closeMarket(symbol, pos.side, pos.qty);
-    } catch (e: unknown) {
-      this.logger.error(`[${symbol}] closeMarket error: ${(e as Error).message}`);
+  private async closeAndReset(
+    symbol: string,
+    pos: HalconPosition,
+    pnlUsd: number,
+    reason: string,
+  ): Promise<void> {
+    // 1. Cancelar SL/TP algo orders antes de cerrar
+    //    Soft fail: si ya no existen (p.ej. Binance los canceló al cerrar) no importa
+    if (pos.slAlgoId) {
+      await this.executor.cancelAlgoOrder(symbol, pos.slAlgoId).catch((e: Error) => {
+        this.logger.warn(`[${symbol}] cancelAlgoOrder SL ${pos.slAlgoId}: ${e.message}`);
+      });
     }
-    this.appendSignalLog(`ALERT:HALCON:CLOSE sym=${symbol} reason=${reason} pnl=${pnlUsd >= 0 ? '+' : ''}${pnlUsd.toFixed(2)}`);
+    if (pos.tpAlgoId) {
+      await this.executor.cancelAlgoOrder(symbol, pos.tpAlgoId).catch((e: Error) => {
+        this.logger.warn(`[${symbol}] cancelAlgoOrder TP ${pos.tpAlgoId}: ${e.message}`);
+      });
+    }
+
+    // 2. Cerrar posición a mercado — 3 intentos con backoff exponencial
+    //    Misma lógica que executor.postAlgoWithRetry: detecta HTML del WAF
+    let lastErr: Error | null = null;
+    const delays = [0, 2500, 6000];
+    for (let attempt = 0; attempt < delays.length; attempt++) {
+      if (delays[attempt] > 0) await this.sleep(delays[attempt]);
+      try {
+        await this.executor.closeMarket(symbol, pos.side, pos.qty);
+        lastErr = null;
+        break;
+      } catch (e: unknown) {
+        lastErr = e as Error;
+        const isHtml = lastErr.message.startsWith('JSON parse error:');
+        this.logger.warn(
+          `[${symbol}] closeMarket intento ${attempt + 1}/${delays.length}${isHtml ? ' (HTML WAF)' : ''}: ${lastErr.message}`,
+        );
+      }
+    }
+
+    if (lastErr !== null) {
+      // Todos los intentos fallaron — emitir alerta crítica para intervención manual
+      this.executor.logTradeError(
+        `HALCON_CLOSE ${symbol} ${pos.side}`,
+        lastErr.message,
+      );
+      this.appendSignalLog(
+        `ALERT:HALCON:CLOSE_FAILED sym=${symbol} reason=${reason} error=${lastErr.message}`,
+      );
+      this.logger.error(
+        `[${symbol}] closeMarket falló ${delays.length} veces — posición aún abierta, intervención manual requerida`,
+      );
+      // Reset state de todas formas — evita loop infinito de intentos
+      // El ALERT:TRADE_ERROR notificará al usuario vía Claude Code Monitor
+    }
+
+    this.appendSignalLog(
+      `ALERT:HALCON:CLOSE sym=${symbol} reason=${reason} pnl=${pnlUsd >= 0 ? '+' : ''}${pnlUsd.toFixed(2)}${lastErr ? ' [CLOSE_FAILED]' : ''}`,
+    );
     this.appendLiveOp(symbol, pos, pnlUsd, reason);
     this.setSymState(symbol, { mode: 'detecting', position: null });
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise((r) => setTimeout(r, ms));
   }
 
   // ─── Snapshot de mercado ────────────────────────────────────────────────────
@@ -294,75 +414,97 @@ export class HalconService implements OnModuleInit {
       const [raw15m, rawBtc1h, rawSym1h, funding] = await Promise.all([
         this.fetcher.symKlines(symbol, '15m', CANDLES_15M),
         this.fetcher.btcKlines('1h', BTC_1H),
-        this.fetcher.symKlines(symbol, '1h',  CANDLES_1H),
+        this.fetcher.symKlines(symbol, '1h', CANDLES_1H),
         this.fetcher.symFunding(symbol),
       ]);
 
-      const closes = raw15m.map(k => k.c);
-      const opens  = raw15m.map(k => k.o);
-      const highs  = raw15m.map(k => k.h);
-      const lows   = raw15m.map(k => k.l);
-      const vols   = raw15m.map(k => k.vol);
+      const closes = raw15m.map((k) => k.c);
+      const opens = raw15m.map((k) => k.o);
+      const highs = raw15m.map((k) => k.h);
+      const lows = raw15m.map((k) => k.l);
+      const vols = raw15m.map((k) => k.vol);
       const lastCandle = raw15m[raw15m.length - 1];
-      const ts     = lastCandle?.ts ?? 0;
+      const ts = lastCandle?.ts ?? 0;
 
       const curClose = lastCandle?.c ?? 0;
-      const curOpen  = lastCandle?.o ?? 0;
-      const curHigh  = lastCandle?.h ?? 0;
-      const curLow   = lastCandle?.l ?? 0;
-      const curVol   = lastCandle?.vol ?? 0;
+      const curOpen = lastCandle?.o ?? 0;
+      const curHigh = lastCandle?.h ?? 0;
+      const curLow = lastCandle?.l ?? 0;
+      const curVol = lastCandle?.vol ?? 0;
 
-      const rsi15m  = this.calcRSI(closes) ?? 50;
-      const p24     = closes[closes.length - 97] ?? closes[0] ?? curClose;
-      const pump24h = p24 > 0 ? (curClose - p24) / p24 * 100 : 0;
+      const rsi15m = this.calcRSI(closes) ?? 50;
+      const p24 = closes[closes.length - 97] ?? closes[0] ?? curClose;
+      const pump24h = p24 > 0 ? ((curClose - p24) / p24) * 100 : 0;
 
       const bbFast = this.calcBB(opens.slice(0, -1), BB_FAST_PER, BB_FAST_STD);
       const bbSlow = this.calcBB(closes.slice(0, -1), BB_SLOW_PER, BB_SLOW_STD);
 
-      const range    = curHigh - curLow;
-      const wickTop  = curHigh - Math.max(curClose, curOpen);
-      const wickBot  = Math.min(curClose, curOpen) - curLow;
-      const isBear   = curClose < curOpen;
-      const isBull   = curClose > curOpen;
+      const range = curHigh - curLow;
+      const wickTop = curHigh - Math.max(curClose, curOpen);
+      const wickBot = Math.min(curClose, curOpen) - curLow;
+      const isBear = curClose < curOpen;
+      const isBull = curClose > curOpen;
 
-      const bbShortSignal = !!(bbFast && bbSlow
-        && curHigh >= bbFast.upper && curHigh >= bbSlow.upper
-        && isBear && range > 0 && (wickTop / range) >= WICK_MIN_PCT / 100);
+      const bbShortSignal = !!(
+        bbFast &&
+        bbSlow &&
+        curHigh >= bbFast.upper &&
+        curHigh >= bbSlow.upper &&
+        isBear &&
+        range > 0 &&
+        wickTop / range >= WICK_MIN_PCT / 100
+      );
 
-      const bbLongSignal = !!(bbFast && bbSlow
-        && curLow <= bbFast.lower && curLow <= bbSlow.lower
-        && isBull && range > 0 && (wickBot / range) >= WICK_MIN_PCT / 100);
+      const bbLongSignal = !!(
+        bbFast &&
+        bbSlow &&
+        curLow <= bbFast.lower &&
+        curLow <= bbSlow.lower &&
+        isBull &&
+        range > 0 &&
+        wickBot / range >= WICK_MIN_PCT / 100
+      );
 
-      const avVol    = this.avgVol(vols.slice(0, -1), 20);
+      const avVol = this.avgVol(vols.slice(0, -1), 20);
       const volRatio = avVol > 0 ? curVol / avVol : 0;
 
       // SMC BTC 1h — btcKlines returns object[]
-      const btcH1     = (rawBtc1h as Candle[]);
+      const btcH1 = rawBtc1h as Candle[];
       const btcPivots = this.smcPivots(btcH1, SMC_PIVOT);
-      const btcBias   = this.smcBias(btcPivots);
+      const btcBias = this.smcBias(btcPivots);
 
       // SMC símbolo 1h
-      const symH1     = rawSym1h;
+      const symH1 = rawSym1h;
       const symPivots = this.smcPivots(symH1, SMC_PIVOT);
       const smcBias1h = this.smcBias(symPivots);
-      const obShort   = this.smcActiveOB(symH1, symPivots, curClose, 'SHORT');
-      const obLong    = this.smcActiveOB(symH1, symPivots, curClose, 'LONG');
+      const obShort = this.smcActiveOB(symH1, symPivots, curClose, 'SHORT');
+      const obLong = this.smcActiveOB(symH1, symPivots, curClose, 'LONG');
       const chochShort = this.smcLastCHoCH(symPivots, 'SHORT');
-      const chochLong  = this.smcLastCHoCH(symPivots, 'LONG');
+      const chochLong = this.smcLastCHoCH(symPivots, 'LONG');
 
       return {
-        symbol, price: curClose, rsi15m, pump24h, volRatio,
-        bbShortSignal, bbLongSignal,
-        wickTopPct: range > 0 ? wickTop / range * 100 : 0,
-        wickBotPct: range > 0 ? wickBot / range * 100 : 0,
-        btcBias:   btcBias  ?? 'NEUTRAL',
+        symbol,
+        price: curClose,
+        rsi15m,
+        pump24h,
+        volRatio,
+        bbShortSignal,
+        bbLongSignal,
+        wickTopPct: range > 0 ? (wickTop / range) * 100 : 0,
+        wickBotPct: range > 0 ? (wickBot / range) * 100 : 0,
+        btcBias: btcBias ?? 'NEUTRAL',
         smcBias1h: smcBias1h ?? 'NEUTRAL',
-        obShort, obLong, chochShort, chochLong,
+        obShort,
+        obLong,
+        chochShort,
+        chochLong,
         funding: funding ?? 0,
         ts,
       };
     } catch (e: unknown) {
-      this.logger.error(`[${symbol}] buildSnapshot error: ${(e as Error).message}`);
+      this.logger.error(
+        `[${symbol}] buildSnapshot error: ${(e as Error).message}`,
+      );
       return null;
     }
   }
@@ -372,19 +514,24 @@ export class HalconService implements OnModuleInit {
   private calcBB(values: number[], period: number, stdMult: number) {
     if (values.length < period) return null;
     const slice = values.slice(-period);
-    const mean  = slice.reduce((a, b) => a + b, 0) / period;
-    const std   = Math.sqrt(slice.reduce((a, b) => a + (b - mean) ** 2, 0) / period);
+    const mean = slice.reduce((a, b) => a + b, 0) / period;
+    const std = Math.sqrt(
+      slice.reduce((a, b) => a + (b - mean) ** 2, 0) / period,
+    );
     return { upper: mean + stdMult * std, lower: mean - stdMult * std, mean };
   }
 
   private calcRSI(closes: number[], period = 14): number | null {
     if (closes.length < period + 1) return null;
-    let ag = 0, al = 0;
+    let ag = 0,
+      al = 0;
     for (let i = 1; i <= period; i++) {
       const d = closes[i] - closes[i - 1];
-      if (d > 0) ag += d; else al -= d;
+      if (d > 0) ag += d;
+      else al -= d;
     }
-    ag /= period; al /= period;
+    ag /= period;
+    al /= period;
     for (let i = period + 1; i < closes.length; i++) {
       const d = closes[i] - closes[i - 1];
       ag = (ag * (period - 1) + Math.max(d, 0)) / period;
@@ -402,43 +549,60 @@ export class HalconService implements OnModuleInit {
 
   private smcLeg(candles: Candle[], i: number, size: number): number {
     if (i < size) return -1;
-    const hs = candles.slice(i - size, i + 1).map(c => c.h);
-    const ls = candles.slice(i - size, i + 1).map(c => c.l);
+    const hs = candles.slice(i - size, i + 1).map((c) => c.h);
+    const ls = candles.slice(i - size, i + 1).map((c) => c.l);
     if (candles[i].h > Math.max(...hs.slice(0, -1))) return 0;
     if (candles[i].l < Math.min(...ls.slice(0, -1))) return 1;
     return -1;
   }
 
   private smcPivots(candles: Candle[], size: number) {
-    const pivots: { level: number; type: string; label?: string; idx: number; ts: number }[] = [];
+    const pivots: {
+      level: number;
+      type: string;
+      label?: string;
+      idx: number;
+      ts: number;
+    }[] = [];
     let prevLeg = -1;
     for (let i = size; i < candles.length - size; i++) {
       const leg = this.smcLeg(candles, i, size);
       if (leg === -1 || leg === prevLeg) continue;
-      const type  = leg === 0 ? 'high' : 'low';
+      const type = leg === 0 ? 'high' : 'low';
       const level = type === 'high' ? candles[i].h : candles[i].l;
-      const last  = [...pivots].reverse().find(p => p.type === type);
+      const last = [...pivots].reverse().find((p) => p.type === type);
       let label: string | undefined;
-      if (last) label = type === 'high' ? (level > last.level ? 'HH' : 'LH') : (level < last.level ? 'LL' : 'HL');
+      if (last)
+        label =
+          type === 'high'
+            ? level > last.level
+              ? 'HH'
+              : 'LH'
+            : level < last.level
+              ? 'LL'
+              : 'HL';
       pivots.push({ level, type, label, idx: i, ts: candles[i].ts });
       prevLeg = leg;
     }
     return pivots;
   }
 
-  private smcBias(pivots: { label?: string }[]): 'BULLISH' | 'BEARISH' | 'NEUTRAL' | null {
+  private smcBias(
+    pivots: { label?: string }[],
+  ): 'BULLISH' | 'BEARISH' | 'NEUTRAL' | null {
     if (pivots.length < 4) return null;
     const recent = pivots.slice(-6);
-    let b = 0, r = 0;
+    let b = 0,
+      r = 0;
     for (const p of recent) {
       if (p.label === 'HH' || p.label === 'HL') b++;
       if (p.label === 'LL' || p.label === 'LH') r++;
     }
     if (b > r) return 'BULLISH';
     if (r > b) return 'BEARISH';
-    const last = [...pivots].reverse().find(p => p.label);
+    const last = [...pivots].reverse().find((p) => p.label);
     if (!last) return null;
-    return (last.label === 'HH' || last.label === 'HL') ? 'BULLISH' : 'BEARISH';
+    return last.label === 'HH' || last.label === 'HL' ? 'BULLISH' : 'BEARISH';
   }
 
   private smcActiveOB(
@@ -448,25 +612,42 @@ export class HalconService implements OnModuleInit {
     side: 'SHORT' | 'LONG',
   ): { high: number; low: number } | null {
     for (let i = pivots.length - 1; i >= 1; i--) {
-      const prev = pivots[i - 1], curr = pivots[i];
-      if (side === 'SHORT' && prev.type === 'high' && curr.type === 'low' && curr.label === 'LL') {
+      const prev = pivots[i - 1],
+        curr = pivots[i];
+      if (
+        side === 'SHORT' &&
+        prev.type === 'high' &&
+        curr.type === 'low' &&
+        curr.label === 'LL'
+      ) {
         for (let j = curr.idx - 1; j >= Math.max(0, curr.idx - 10); j--) {
           const c = candles[j];
           if (c && c.c > c.o) {
             const ob = { high: c.h, low: c.l };
             const mid = (ob.high + ob.low) / 2;
-            if (Math.abs(price - mid) / price <= OB_TOLERANCE || (price >= ob.low && price <= ob.high))
+            if (
+              Math.abs(price - mid) / price <= OB_TOLERANCE ||
+              (price >= ob.low && price <= ob.high)
+            )
               return ob;
           }
         }
       }
-      if (side === 'LONG' && prev.type === 'low' && curr.type === 'high' && curr.label === 'HH') {
+      if (
+        side === 'LONG' &&
+        prev.type === 'low' &&
+        curr.type === 'high' &&
+        curr.label === 'HH'
+      ) {
         for (let j = curr.idx - 1; j >= Math.max(0, curr.idx - 10); j--) {
           const c = candles[j];
           if (c && c.c < c.o) {
             const ob = { high: c.h, low: c.l };
             const mid = (ob.high + ob.low) / 2;
-            if (Math.abs(price - mid) / price <= OB_TOLERANCE || (price >= ob.low && price <= ob.high))
+            if (
+              Math.abs(price - mid) / price <= OB_TOLERANCE ||
+              (price >= ob.low && price <= ob.high)
+            )
               return ob;
           }
         }
@@ -475,12 +656,17 @@ export class HalconService implements OnModuleInit {
     return null;
   }
 
-  private smcLastCHoCH(pivots: { level: number; type: string; label?: string }[], side: 'SHORT' | 'LONG'): number | null {
+  private smcLastCHoCH(
+    pivots: { level: number; type: string; label?: string }[],
+    side: 'SHORT' | 'LONG',
+  ): number | null {
     for (let i = pivots.length - 1; i >= 2; i--) {
       const curr = pivots[i];
       if (!curr.label) continue;
-      if (side === 'SHORT' && curr.type === 'low' && curr.label === 'LL') return curr.level;
-      if (side === 'LONG'  && curr.type === 'high' && curr.label === 'HH') return curr.level;
+      if (side === 'SHORT' && curr.type === 'low' && curr.label === 'LL')
+        return curr.level;
+      if (side === 'LONG' && curr.type === 'high' && curr.label === 'HH')
+        return curr.level;
     }
     return null;
   }
@@ -489,7 +675,8 @@ export class HalconService implements OnModuleInit {
     let lastH = 0;
     for (let i = SMC_PIVOT; i < candles.length - SMC_PIVOT; i++) {
       if ((candles[i].ts ?? 0) < sinceTs) continue;
-      if (this.smcLeg(candles, i, SMC_PIVOT) === 0 && candles[i].h > lastH) lastH = candles[i].h;
+      if (this.smcLeg(candles, i, SMC_PIVOT) === 0 && candles[i].h > lastH)
+        lastH = candles[i].h;
     }
     return lastH;
   }
@@ -498,7 +685,8 @@ export class HalconService implements OnModuleInit {
     let lastL = Infinity;
     for (let i = SMC_PIVOT; i < candles.length - SMC_PIVOT; i++) {
       if ((candles[i].ts ?? 0) < sinceTs) continue;
-      if (this.smcLeg(candles, i, SMC_PIVOT) === 1 && candles[i].l < lastL) lastL = candles[i].l;
+      if (this.smcLeg(candles, i, SMC_PIVOT) === 1 && candles[i].l < lastL)
+        lastL = candles[i].l;
     }
     return lastL === Infinity ? 0 : lastL;
   }
@@ -507,12 +695,19 @@ export class HalconService implements OnModuleInit {
 
   private loadState(): void {
     try {
-      if (fs.existsSync(STATE_PATH)) this.state = JSON.parse(fs.readFileSync(STATE_PATH, 'utf-8')) as HalconState;
-    } catch { this.state = {}; }
+      if (fs.existsSync(STATE_PATH))
+        this.state = JSON.parse(
+          fs.readFileSync(STATE_PATH, 'utf-8'),
+        ) as HalconState;
+    } catch {
+      this.state = {};
+    }
   }
 
   private saveState(): void {
-    try { fs.writeFileSync(STATE_PATH, JSON.stringify(this.state, null, 2)); } catch {}
+    try {
+      fs.writeFileSync(STATE_PATH, JSON.stringify(this.state, null, 2));
+    } catch {}
   }
 
   private getSymState(symbol: string): HalconSymbolState {
@@ -528,17 +723,24 @@ export class HalconService implements OnModuleInit {
 
   private loadParams(symbol: string): HalconSymbolParams | null {
     try {
-      const all = JSON.parse(fs.readFileSync(PARAMS_PATH, 'utf-8')) as Record<string, HalconSymbolParams>;
+      const all = JSON.parse(fs.readFileSync(PARAMS_PATH, 'utf-8')) as Record<
+        string,
+        HalconSymbolParams
+      >;
       return all[symbol] ?? null;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }
 
   // ─── HTTP API (llamados desde controller) ────────────────────────────────────
 
   enableSymbol(symbol: string): { ok: boolean; message: string } {
-    if (!HALCON_SYMBOLS[symbol]) return { ok: false, message: `Símbolo no registrado: ${symbol}` };
+    if (!HALCON_SYMBOLS[symbol])
+      return { ok: false, message: `Símbolo no registrado: ${symbol}` };
     this.activeSymbols.add(symbol);
-    if (!this.state[symbol]) this.setSymState(symbol, { mode: 'detecting', position: null });
+    if (!this.state[symbol])
+      this.setSymState(symbol, { mode: 'detecting', position: null });
     this.logger.log(`[${symbol}] Halcón ACTIVADO`);
     return { ok: true, message: `${symbol}: detector activo` };
   }
@@ -549,9 +751,12 @@ export class HalconService implements OnModuleInit {
     return { ok: true, message: `${symbol}: detector detenido` };
   }
 
-  async closeEmergency(symbol: string): Promise<{ ok: boolean; message: string }> {
+  async closeEmergency(
+    symbol: string,
+  ): Promise<{ ok: boolean; message: string }> {
     const s = this.getSymState(symbol);
-    if (!s.position) return { ok: false, message: `${symbol}: sin posición abierta` };
+    if (!s.position)
+      return { ok: false, message: `${symbol}: sin posición abierta` };
     await this.closeAndReset(symbol, s.position, 0, 'EMERGENCY');
     return { ok: true, message: `${symbol}: posición cerrada a mercado` };
   }
@@ -568,7 +773,8 @@ export class HalconService implements OnModuleInit {
 
   private appendSignalLog(line: string): void {
     try {
-      if (!fs.existsSync(LIVE_OPS_DIR)) fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
+      if (!fs.existsSync(LIVE_OPS_DIR))
+        fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
       const filePath = path.join(LIVE_OPS_DIR, 'signals.log');
       fs.appendFileSync(filePath, `${new Date().toISOString()} | ${line}\n`);
     } catch (e: unknown) {
@@ -576,18 +782,29 @@ export class HalconService implements OnModuleInit {
     }
   }
 
-  private appendLiveOp(symbol: string, pos: HalconPosition, pnl: number, reason: string): void {
+  private appendLiveOp(
+    symbol: string,
+    pos: HalconPosition,
+    pnl: number,
+    reason: string,
+  ): void {
     try {
-      if (!fs.existsSync(LIVE_OPS_DIR)) fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
+      if (!fs.existsSync(LIVE_OPS_DIR))
+        fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
       const date = new Date().toISOString().slice(0, 10);
       const filePath = path.join(LIVE_OPS_DIR, `halcon-${date}.json`);
       const existing = fs.existsSync(filePath)
-        ? JSON.parse(fs.readFileSync(filePath, 'utf-8')) as unknown[]
+        ? (JSON.parse(fs.readFileSync(filePath, 'utf-8')) as unknown[])
         : [];
       (existing as unknown[]).push({
-        symbol, side: pos.side,
-        entry: pos.entry, sl: pos.sl, tp: pos.tp,
-        pnl, reason, openedAt: pos.openedAt,
+        symbol,
+        side: pos.side,
+        entry: pos.entry,
+        sl: pos.sl,
+        tp: pos.tp,
+        pnl,
+        reason,
+        openedAt: pos.openedAt,
         closedAt: new Date().toISOString(),
       });
       fs.writeFileSync(filePath, JSON.stringify(existing, null, 2));
