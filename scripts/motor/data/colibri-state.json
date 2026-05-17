@@ -10,5 +10,8 @@
   },
   "DOTUSDT": {
     "open": false
+  },
+  "LINKUSDT": {
+    "open": false
   }
 }
