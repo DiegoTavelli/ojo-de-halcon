@@ -1,1 +1,6 @@
-{}
+{
+  "SOLUSDT": {
+    "mode": "detecting",
+    "position": null
+  }
+}
