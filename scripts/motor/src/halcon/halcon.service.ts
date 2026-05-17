@@ -424,7 +424,9 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     pos: HalconPosition,
   ): Promise<void> {
     const positions = await this.executor.getOpenPositions();
-    const live = positions.find((p) => p.symbol === symbol);
+    const live = positions.find(
+      (p) => p.symbol === symbol && p.positionSide === pos.side,
+    );
     const qty = live ? Math.abs(live.positionAmt) : 0;
 
     if (qty < 0.001) {
@@ -435,6 +437,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       this.appendSignalLog(
         `ALERT:HALCON:POSITION_CLOSED sym=${symbol} via=Binance pnl=${pnl.toFixed(2)}`,
       );
+      this.capitalState.onClose('halcon', symbol, pnl, 'BINANCE_CLOSE');
       this.appendLiveOp(symbol, pos, pnl, 'BINANCE_CLOSE');
       this.setSymState(symbol, { mode: 'detecting', position: null });
       return;
