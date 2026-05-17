@@ -242,6 +242,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // 5. Chequeo de capital centralizado
     const check = this.capitalState.preTradeCheck('colibri', {
       symbol,
+      direction,
       margin_usdt: params.capital,
       leverage: params.leverage,
       sl_pct: params.sl_pct,

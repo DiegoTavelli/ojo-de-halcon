@@ -306,3 +306,4 @@ POST /halcon/close/:symbol    → forzar cierre
 | 2026-05-17 | Reconciler usa clave compuesta `symbol:positionSide` (fix Hedge Mode — Gap 2) |
 | 2026-05-17 | `hadReconcilerClose` flag — evita confundir PnL real con retiro (fix Gap 1) |
 | 2026-05-17 | Reconciler reordenado: primero reconcilia posiciones, luego llama `updateWalletBalance` |
+| 2026-05-17 | `preTradeCheck` chequeo cross-estrategia por `symbol:direction` — bloquea fusión de posiciones en Hedge Mode |

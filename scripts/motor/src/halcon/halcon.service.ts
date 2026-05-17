@@ -222,6 +222,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     const capital = params.capital;
     const check = this.capitalState.preTradeCheck('halcon', {
       symbol,
+      direction,
       margin_usdt: capital,
       leverage: params.leverage,
       sl_pct: params.sl_pct,

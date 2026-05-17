@@ -132,6 +132,7 @@ export class CapitalStateService {
     strategy: string,
     params: {
       symbol: string;
+      direction: 'LONG' | 'SHORT';
       margin_usdt: number;
       leverage: number;
       sl_pct: number;
@@ -184,6 +185,25 @@ export class CapitalStateService {
         max_loss_usdt: max_loss,
         available_usdt: s.available_usdt,
       };
+    }
+
+    // ④ Chequeo cross-estrategia: bloquear si otra estrategia ya tiene el mismo símbolo+dirección.
+    // En Hedge Mode, Binance fusiona posiciones del mismo lado — dos estrategias en el mismo
+    // symbol:direction compartirían posición y sus cierres (TP/SL) se pisarían mutuamente.
+    for (const [name, other] of Object.entries(state.strategies)) {
+      if (name === strategy) continue;
+      const conflict = other.operations.find(
+        (op) =>
+          op.symbol === params.symbol && op.direction === params.direction,
+      );
+      if (conflict) {
+        return {
+          ok: false,
+          reason: `${params.symbol} ${params.direction} ya abierto en estrategia '${name}' — Binance fusionaría posiciones`,
+          max_loss_usdt: max_loss,
+          available_usdt: s.available_usdt,
+        };
+      }
     }
 
     return { ok: true, max_loss_usdt: max_loss, available_usdt: s.available_usdt };
