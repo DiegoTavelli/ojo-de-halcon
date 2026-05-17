@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ExecutorService } from '../executor/executor.service';
@@ -55,9 +55,10 @@ const LIVE_OPS_DIR = path.resolve(
 // ─── Service ──────────────────────────────────────────────────────────────────
 
 @Injectable()
-export class ColibriService implements OnModuleInit {
+export class ColibriService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ColibriService.name);
   private state: ColibriState = {};
+  private syncTimer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly executor: ExecutorService,
@@ -69,8 +70,16 @@ export class ColibriService implements OnModuleInit {
 
   onModuleInit(): void {
     this.recoverActiveTpWatchers();
-    // Async: valida estado vs Binance para limpiar entradas huérfanas sin TpWatcher
     void this.validateStateVsBinance();
+    // Sincronización periódica cada 2 min — limpia open:true sin posición real en Binance
+    this.syncTimer = setInterval(
+      () => void this.validateStateVsBinance(),
+      2 * 60 * 1000,
+    );
+  }
+
+  onModuleDestroy(): void {
+    if (this.syncTimer) clearInterval(this.syncTimer);
   }
 
   // ─── Startup: limpia open:true que no existen en Binance ─────────────────────
