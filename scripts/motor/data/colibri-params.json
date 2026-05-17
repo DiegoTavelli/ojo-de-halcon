@@ -6,7 +6,7 @@
   "symbols": {
     "SOLUSDT": {
       "enabled": true,
-      "capital": 20,
+      "capital": 50,
       "leverage": 12,
       "tp_pct": 1.0,
       "sl_pct": 1.0,
@@ -15,7 +15,7 @@
     },
     "NEARUSDT": {
       "enabled": true,
-      "capital": 20,
+      "capital": 50,
       "leverage": 12,
       "tp_pct": 1.0,
       "sl_pct": 1.0,
@@ -24,7 +24,7 @@
     },
     "AVAXUSDT": {
       "enabled": true,
-      "capital": 20,
+      "capital": 50,
       "leverage": 12,
       "tp_pct": 1.0,
       "sl_pct": 1.0,
@@ -33,7 +33,7 @@
     },
     "DOTUSDT": {
       "enabled": true,
-      "capital": 20,
+      "capital": 50,
       "leverage": 12,
       "tp_pct": 1.0,
       "sl_pct": 1.0,

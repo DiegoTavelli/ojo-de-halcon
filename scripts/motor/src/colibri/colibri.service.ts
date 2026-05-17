@@ -394,6 +394,18 @@ export class ColibriService implements OnModuleInit {
             this.logger.error(
               `[${symbol}] No se pudo colocar SL/TP en posición huérfana: ${(slTpErr as Error).message}`,
             );
+            // Registrar en capital-state aunque no haya SL/TP — la posición existe en Binance
+            // y el reconciler necesita saber que está en uso para no alertar discrepancia.
+            this.capitalState.onOpen('colibri', {
+              symbol,
+              model: 'COLIBRI',
+              direction: side,
+              entry_price: entryPrice,
+              qty,
+              leverage: params.leverage,
+              sl_algo_id: 0,
+              tp_algo_id: 0,
+            });
             process.stdout.write(
               `ALERT:COLIBRI:ORPHAN_UNPROTECTED sym=${symbol} entry=${entryPrice} — SL/TP fallaron, intervención manual urgente\n`,
             );

@@ -156,30 +156,16 @@
     {
       "date": "2026-05-17",
       "symbol": "AVAXUSDT",
-      "model": "auto",
-      "direction": "LONG",
-      "entry": 9.259,
+      "model": "colibri",
+      "direction": "SHORT",
+      "entry": 9.387,
       "exit_price": 0,
       "qty": 25,
-      "margin": 19.29,
+      "margin": 19.56,
       "leverage": 12,
-      "outcome": "RECONCILER",
+      "outcome": "MANUAL_CLOSE",
       "pnl": 0,
-      "note": "Cerrada detectada por reconciler. PnL real desconocido — verificar en Binance historial."
-    },
-    {
-      "date": "2026-05-17",
-      "symbol": "AVAXUSDT",
-      "model": "auto",
-      "direction": "LONG",
-      "entry": 9.21,
-      "exit_price": 0,
-      "qty": 26,
-      "margin": 19.96,
-      "leverage": 12,
-      "outcome": "RECONCILER",
-      "pnl": 0,
-      "note": "Cerrada detectada por reconciler. PnL real desconocido — verificar en Binance historial."
+      "note": "SHORT entrada real @ 9.387. Cerrada manualmente — SL/TP no colocados por WAF algo endpoint (17/05). PnL real positivo (estaba a favor), desconocido exacto."
     }
   ]
 }
