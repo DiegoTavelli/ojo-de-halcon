@@ -1,14 +1,17 @@
 {
   "SOLUSDT": {
-    "open": false
+    "open": true,
+    "direction": "SHORT"
   },
   "NEARUSDT": {
     "open": false
   },
   "AVAXUSDT": {
-    "open": false
+    "open": true,
+    "direction": "SHORT"
   },
   "DOTUSDT": {
-    "open": false
+    "open": true,
+    "direction": "SHORT"
   }
 }
