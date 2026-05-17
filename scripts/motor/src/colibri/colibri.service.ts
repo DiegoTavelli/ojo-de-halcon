@@ -69,6 +69,36 @@ export class ColibriService implements OnModuleInit {
 
   onModuleInit(): void {
     this.recoverActiveTpWatchers();
+    // Async: valida estado vs Binance para limpiar entradas huérfanas sin TpWatcher
+    void this.validateStateVsBinance();
+  }
+
+  // ─── Startup: limpia open:true que no existen en Binance ─────────────────────
+
+  private async validateStateVsBinance(): Promise<void> {
+    try {
+      const positions = await this.executor.getOpenPositions();
+      const binanceSymbols = new Set(
+        positions
+          .filter((p) => Math.abs(p.positionAmt) > 0)
+          .map((p) => p.symbol),
+      );
+      let changed = false;
+      for (const [symbol, pos] of Object.entries(this.state)) {
+        if (pos.open && !binanceSymbols.has(symbol)) {
+          this.logger.warn(
+            `[startup] ${symbol} marcado open:true pero no existe en Binance — reseteando`,
+          );
+          this.state[symbol] = { open: false };
+          changed = true;
+        }
+      }
+      if (changed) this.persistState();
+    } catch (e: unknown) {
+      this.logger.warn(
+        `[startup] validateStateVsBinance error: ${(e as Error).message}`,
+      );
+    }
   }
 
   // ─── Recovery al arrancar — re-activa TpWatcher para posiciones abiertas ─────
