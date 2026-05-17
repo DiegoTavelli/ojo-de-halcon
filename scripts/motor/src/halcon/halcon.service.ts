@@ -186,7 +186,12 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       break;
     }
 
-    this.printTick(symbol, tickResults);
+    this.printTick(symbol, tickResults, {
+      price: snap.price,
+      rsi: snap.rsi15m,
+      btcBias: snap.btcBias,
+      funding: snap.funding,
+    });
   }
 
   // ─── Entrada ─────────────────────────────────────────────────────────────────
@@ -948,12 +953,16 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
   private printTick(
     symbol: string,
     results: { dir: string; decision: string; score: number }[],
+    ctx?: { price: number; rsi: number; btcBias: string; funding: number },
   ): void {
     const ts = new Date().toISOString().slice(11, 16);
     const parts = results
       .map((r) => `${r.dir}: ${r.decision}(${r.score})`)
       .join(' | ');
-    process.stdout.write(`[HALCON] ${ts} ${symbol} — ${parts}\n`);
+    const info = ctx
+      ? ` $${ctx.price.toFixed(2)} rsi=${ctx.rsi.toFixed(1)} btc=${ctx.btcBias} fund=${ctx.funding >= 0 ? '+' : ''}${(ctx.funding * 100).toFixed(3)}%`
+      : '';
+    process.stdout.write(`[HALCON] ${ts} ${symbol}${info} — ${parts}\n`);
   }
 
   private printAlert(
