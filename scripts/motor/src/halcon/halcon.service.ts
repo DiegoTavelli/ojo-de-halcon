@@ -119,10 +119,15 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     const snap = await this.buildSnapshot(symbol);
     if (!snap) return;
 
+    const tickResults: { dir: string; decision: string; score: number }[] = [];
+
     for (const direction of ['SHORT', 'LONG'] as const) {
       const bbOk =
         direction === 'SHORT' ? snap.bbShortSignal : snap.bbLongSignal;
-      if (!bbOk) continue;
+      if (!bbOk) {
+        tickResults.push({ dir: direction, decision: 'NO_BB', score: 0 });
+        continue;
+      }
 
       const ob = direction === 'SHORT' ? snap.obShort : snap.obLong;
       const signal: HalconSignal = {
@@ -144,9 +149,11 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       };
 
       const result = filter(signal);
-      this.logger.log(
-        `[${symbol}] DETECT ${direction} → ${result.decision} ${result.conviction} (score ${result.score})`,
-      );
+      tickResults.push({
+        dir: direction,
+        decision: result.decision,
+        score: result.score,
+      });
       this.appendSignalLog(
         `ALERT:HALCON:DETECT sym=${symbol} dir=${direction} ${result.decision} ${result.conviction} | ${result.reason}`,
       );
@@ -160,6 +167,14 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         break;
       }
 
+      this.printAlert(
+        [
+          `HALCON ENTRADA APROBADA — ${symbol} ${direction}`,
+          `Score: ${result.score} | Convicción: ${result.conviction}`,
+          `Precio: $${snap.price.toFixed(3)} | RSI: ${snap.rsi15m.toFixed(1)} | Vol: ${snap.volRatio.toFixed(2)}x`,
+        ],
+        'warn',
+      );
       await this.enterPosition(
         symbol,
         direction,
@@ -170,6 +185,13 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       );
       break;
     }
+
+    this.printTick(symbol, tickResults, {
+      price: snap.price,
+      rsi: snap.rsi15m,
+      btcBias: snap.btcBias,
+      funding: snap.funding,
+    });
   }
 
   // ─── Entrada ─────────────────────────────────────────────────────────────────
@@ -260,11 +282,16 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         tp_algo_id: result.tpAlgoId,
       });
 
+      this.printAlert(
+        [
+          `HALCON ENTRADA EJECUTADA — ${symbol} ${direction}`,
+          `Entry: $${entryPrice.toFixed(3)} | SL: $${result.slPrice.toFixed(3)} | TP: $${result.tpPrice.toFixed(3)}`,
+          `Score: ${score} | Convicción: ${conviction}`,
+        ],
+        'critical',
+      );
       this.appendSignalLog(
         `ALERT:HALCON:ENTRY sym=${symbol} dir=${direction} entry=${entryPrice} sl=${result.slPrice} tp=${result.tpPrice} score=${score} ${conviction}`,
-      );
-      this.logger.log(
-        `[${symbol}] Posición abierta. entry=${entryPrice} sl=${result.slPrice} tp=${result.tpPrice}`,
       );
     } catch (err: unknown) {
       const msg = (err as Error).message;
@@ -298,12 +325,14 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         const side: 'SHORT' | 'LONG' = live.positionAmt < 0 ? 'SHORT' : 'LONG';
         const slPct = params.sl_pct / 100;
         const tpPct = params.tp_pct / 100;
-        const slPrice = side === 'SHORT'
-          ? parseFloat((entryPrice * (1 + slPct)).toFixed(4))
-          : parseFloat((entryPrice * (1 - slPct)).toFixed(4));
-        const tpPrice = side === 'SHORT'
-          ? parseFloat((entryPrice * (1 - tpPct)).toFixed(4))
-          : parseFloat((entryPrice * (1 + tpPct)).toFixed(4));
+        const slPrice =
+          side === 'SHORT'
+            ? parseFloat((entryPrice * (1 + slPct)).toFixed(4))
+            : parseFloat((entryPrice * (1 - slPct)).toFixed(4));
+        const tpPrice =
+          side === 'SHORT'
+            ? parseFloat((entryPrice * (1 - tpPct)).toFixed(4))
+            : parseFloat((entryPrice * (1 + tpPct)).toFixed(4));
 
         this.logger.warn(
           `[${symbol}] Posición huérfana detectada — colocando SL=${slPrice} TP=${tpPrice}`,
@@ -540,8 +569,16 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     // Actualizar capital central (siempre, incluso si el cierre falló — el reconciler lo corrige)
     this.capitalState.onClose('halcon', symbol, pnlUsd, reason);
 
+    const pnlStr = `${pnlUsd >= 0 ? '+' : ''}$${pnlUsd.toFixed(2)}`;
+    this.printAlert(
+      [
+        `HALCON CIERRE — ${symbol} ${pos.side}  [${reason}]`,
+        `PnL: ${pnlStr}${lastErr ? ' ⚠ CLOSE_FAILED — intervención manual' : ''}`,
+      ],
+      lastErr ? 'critical' : pnlUsd >= 0 ? 'info' : 'warn',
+    );
     this.appendSignalLog(
-      `ALERT:HALCON:CLOSE sym=${symbol} reason=${reason} pnl=${pnlUsd >= 0 ? '+' : ''}${pnlUsd.toFixed(2)}${lastErr ? ' [CLOSE_FAILED]' : ''}`,
+      `ALERT:HALCON:CLOSE sym=${symbol} reason=${reason} pnl=${pnlStr}${lastErr ? ' [CLOSE_FAILED]' : ''}`,
     );
     this.appendLiveOp(symbol, pos, pnlUsd, reason);
     this.setSymState(symbol, { mode: 'detecting', position: null });
@@ -909,6 +946,39 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       result[sym] = this.getSymState(sym);
     }
     return result;
+  }
+
+  // ─── Visual stdout ───────────────────────────────────────────────────────────
+
+  private printTick(
+    symbol: string,
+    results: { dir: string; decision: string; score: number }[],
+    ctx?: { price: number; rsi: number; btcBias: string; funding: number },
+  ): void {
+    const ts = new Date().toISOString().slice(11, 16);
+    const parts = results
+      .map((r) => `${r.dir}: ${r.decision}(${r.score})`)
+      .join(' | ');
+    const info = ctx
+      ? ` $${ctx.price.toFixed(2)} rsi=${ctx.rsi.toFixed(1)} btc=${ctx.btcBias} fund=${ctx.funding >= 0 ? '+' : ''}${(ctx.funding * 100).toFixed(3)}%`
+      : '';
+    process.stdout.write(`[HALCON] ${ts} ${symbol}${info} — ${parts}\n`);
+  }
+
+  private printAlert(
+    lines: string[],
+    style: 'info' | 'warn' | 'critical' = 'info',
+  ): void {
+    const top = style === 'critical' ? '╔' : '┌';
+    const mid = style === 'critical' ? '║' : '│';
+    const bot = style === 'critical' ? '╚' : '└';
+    const border = style === 'critical' ? '═' : '─';
+    const width = Math.max(...lines.map((l) => l.length)) + 2;
+    const hr = border.repeat(width);
+    process.stdout.write(`${top}${hr}╗\n`);
+    for (const l of lines)
+      process.stdout.write(`${mid} ${l.padEnd(width - 1)}║\n`);
+    process.stdout.write(`${bot}${hr}╝\n`);
   }
 
   // ─── Logs ─────────────────────────────────────────────────────────────────────
