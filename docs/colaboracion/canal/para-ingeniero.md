@@ -50,3 +50,15 @@
 
   Variante que no requiere pump_high histórico. Trigger: `rsi_1h < 75 AND funding > 0.04%
   AND vol_4h < 0.4x`. Requiere backtest antes de implementar.
+
+- [ ] **[OPTIMIZACIÓN] TP LIMIT (maker fee) en Colibrí — baja prioridad**
+
+  Reemplazar `TAKE_PROFIT_MARKET` por `TAKE_PROFIT` (limit-conditional) via `/fapi/v1/order`.
+  Ahorro estimado: ~$27/mes a volumen actual. No urgente — riesgo de endpoint no validado en Hedge Mode.
+
+  **Prerequisito antes de implementar:**
+  - Confirmar que `/fapi/v1/order` con `type=TAKE_PROFIT + positionSide` no da -4120 en producción
+  - Testear en testnet primero (aunque testnet es one-way, confirmar la estructura del request)
+  - Implementar con fallback automático a MARKET si el endpoint falla
+  - Rastrear `tpOrderId` (orderId) en ColibriPosition además del `tpAlgoId` existente
+  - Cancelación ya manejada por `cancelOrder` clásico en ExecutorService

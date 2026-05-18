@@ -568,6 +568,18 @@ async function main() {
       if (sol4hBias === 'BEARISH' && direction === 'LONG')  { rejFilter++; continue; }
     }
 
+    // ── Filtro bb_pct: posición del precio dentro de la BB lenta ─────────────
+    // bb_pct = 0 → precio en lower band, 1 → en upper band, 0.5 → medio
+    // SHORT solo si precio está en el tercio superior (bb_pct >= threshold)
+    // LONG  solo si precio está en el tercio inferior (bb_pct <= 1 - threshold)
+    const bbRange = bbSlow.upper - bbSlow.lower;
+    const bbPct   = bbRange > 0 ? (cur.c - bbSlow.lower) / bbRange : 0.5;
+    if (args['bb-pct']) {
+      const bbPctThreshold = parseFloat(args['bb-pct']);
+      if (direction === 'SHORT' && bbPct < bbPctThreshold)  { rejFilter++; continue; }
+      if (direction === 'LONG'  && bbPct > 1 - bbPctThreshold) { rejFilter++; continue; }
+    }
+
     const regime = sol4hBias ?? 'NEUTRAL';
     const er = er4h;
 
@@ -705,6 +717,7 @@ async function main() {
       monthUTC,
       volRatio:   parseFloat(volRatio.toFixed(2)),
       mechaPct:   parseFloat(mechaPct.toFixed(1)),
+      bbPct:      parseFloat(bbPct.toFixed(3)),
       rsi15m:     parseFloat((calcRSI(closes15) ?? 0).toFixed(1)),
       rsi1h:      parseFloat((rsi1h ?? 0).toFixed(1)),
       regime,
