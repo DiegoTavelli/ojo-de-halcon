@@ -365,6 +365,22 @@ export class ExecutorService implements OnModuleInit {
    * Balance USDT disponible en la cuenta de futuros.
    * Usado por el CapitalReconcilerService.
    */
+  /**
+   * Calcula el PnL realizado de una posición cerrada consultando el historial de trades.
+   * Suma realizedPnl de todos los trades del símbolo desde startTime.
+   * Usado por el reconciler para registrar pérdidas/ganancias reales en capital-state.
+   */
+  async getRealizedPnl(symbol: string, startTime: number): Promise<number> {
+    const trades = await this.getAuth<
+      { realizedPnl: string; time: number }[]
+    >('/fapi/v1/userTrades', { symbol, startTime, limit: 100 });
+    return parseFloat(
+      trades
+        .reduce((sum, t) => sum + parseFloat(t.realizedPnl), 0)
+        .toFixed(4),
+    );
+  }
+
   async getUsdtBalance(): Promise<number> {
     const data = await this.getAuth<
       { asset: string; balance: string; availableBalance: string }[]

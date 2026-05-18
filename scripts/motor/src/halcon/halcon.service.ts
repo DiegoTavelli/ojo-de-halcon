@@ -922,10 +922,23 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       for (const [symbol, s] of Object.entries(this.state)) {
         if (s.mode !== 'monitoring') continue;
         if (!binanceSymbols.has(symbol)) {
+          // Obtener PnL real desde Binance antes de registrar el cierre.
+          const startTime = s.position?.openedAt
+            ? new Date(s.position.openedAt).getTime()
+            : Date.now() - 24 * 60 * 60 * 1000;
+          let realPnl = 0;
+          try {
+            realPnl = await this.executor.getRealizedPnl(symbol, startTime);
+          } catch (pnlErr) {
+            this.logger.warn(
+              `[reconciler] No se pudo obtener PnL real para ${symbol}: ${(pnlErr as Error).message}`,
+            );
+          }
+
           this.logger.warn(
-            `[reconciler] ${symbol} en monitoring pero sin posición en Binance — reseteando a detecting`,
+            `[reconciler] ${symbol} cerrado externamente — pnl_real=$${realPnl.toFixed(4)}`,
           );
-          this.capitalState.onClose('halcon', symbol, 0, 'RECONCILER_CLOSE');
+          this.capitalState.onClose('halcon', symbol, realPnl, 'RECONCILER_CLOSE');
           this.setSymState(symbol, { mode: 'detecting', position: null });
         }
       }
