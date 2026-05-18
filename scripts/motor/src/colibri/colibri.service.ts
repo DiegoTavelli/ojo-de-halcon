@@ -137,7 +137,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
             `[reconciler] ${symbol} cerrado externamente — pnl_real=$${realPnl.toFixed(4)} closePrice=${closePrice}`,
           );
           this.capitalState.onClose('colibri', symbol, realPnl, 'RECONCILER_CLOSE');
-          this.appendLiveOp(symbol, pos, closePrice, realPnl, 'RECONCILER');
+          this.appendLiveOp(symbol, pos, closePrice, realPnl, 0, 'binance', 'RECONCILER');
           this.state[symbol] = { open: false };
           changed = true;
         }
@@ -531,27 +531,73 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
   // ─── Cierre de posición (callback de TpWatcher) ──────────────────────────────
 
-  private onClose(
+  private async onClose(
     symbol: string,
     exitPrice: number,
     outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
-  ): void {
+  ): Promise<void> {
     const pos = this.state[symbol];
     if (!pos?.open) return;
 
-    const pnl =
+    // Limpiar estado inmediatamente para evitar re-entradas mientras el fetch corre
+    this.state[symbol] = { open: false };
+    this.persistState();
+
+    // PnL estimado como fallback (sin fees, usa precio recibido del tp-watcher)
+    let realExitPrice = exitPrice;
+    let pnl =
       pos.direction === 'SHORT'
         ? (pos.entry! - exitPrice) * pos.qty!
         : (exitPrice - pos.entry!) * pos.qty!;
+    let fees = 0;
 
-    const closeLine = `ALERT:COLIBRI:${outcome} sym=${symbol} dir=${pos.direction} entry=${pos.entry?.toFixed(4)} exit=${exitPrice.toFixed(4)} pnl=${pnl.toFixed(2)}`;
+    // Enriquecer con datos reales de Binance (precio de fill real + fees incluidas).
+    // Reintenta hasta 3 veces con 1.5s de espera — Binance puede tardar en procesar el fill.
+    let pnlSource: 'binance' | 'estimated' = 'estimated';
+    if (pos.openTs) {
+      const startTime = new Date(pos.openTs).getTime();
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          await new Promise((r) => setTimeout(r, 1500));
+          const result = await this.executor.getTradeResult(symbol, startTime);
+          if (result) {
+            realExitPrice = result.exitPrice;
+            pnl = result.netPnl;
+            fees = result.fees;
+            pnlSource = 'binance';
+            break;
+          }
+          this.logger.warn(
+            `onClose [${symbol}] intento ${attempt}/3: getTradeResult sin trades — reintentando`,
+          );
+        } catch (e: unknown) {
+          this.logger.warn(
+            `onClose [${symbol}] intento ${attempt}/3 error: ${(e as Error).message}`,
+          );
+        }
+      }
+      if (pnlSource === 'estimated') {
+        process.stdout.write(
+          `ALERT:COLIBRI:PNL_ESTIMATED sym=${symbol} — Binance no devolvió fills tras 3 intentos. pnl estimado=${pnl.toFixed(2)}\n`,
+        );
+      }
+    }
+
+    const closeLine = `ALERT:COLIBRI:${outcome} sym=${symbol} dir=${pos.direction} entry=${pos.entry?.toFixed(4)} exit=${realExitPrice.toFixed(4)} pnl=${pnl.toFixed(2)} fees=${fees.toFixed(4)} src=${pnlSource}`;
     process.stdout.write(`${closeLine}\n`);
     this.appendSignalLog(closeLine);
 
-    this.capitalState.onClose('colibri', symbol, pnl, outcome);
-    this.appendLiveOp(symbol, pos, exitPrice, pnl, outcome);
-    this.state[symbol] = { open: false };
-    this.persistState();
+    try {
+      this.capitalState.onClose('colibri', symbol, pnl, outcome);
+    } catch (e: unknown) {
+      this.logger.error(
+        `onClose: capitalState.onClose falló para ${symbol}: ${(e as Error).message}`,
+      );
+      process.stdout.write(
+        `ALERT:TRADE_ERROR: capitalState.onClose ${symbol} ${outcome} — capital no actualizado\n`,
+      );
+    }
+    this.appendLiveOp(symbol, pos, realExitPrice, pnl, fees, pnlSource, outcome);
   }
 
   private appendLiveOp(
@@ -559,6 +605,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     pos: ColibriPosition,
     exitPrice: number,
     pnl: number,
+    fees: number,
+    pnlSource: 'binance' | 'estimated',
     outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL' | 'RECONCILER',
   ): void {
     try {
@@ -580,6 +628,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         sl: pos.sl,
         qty: pos.qty,
         pnl_usd: parseFloat(pnl.toFixed(2)),
+        fees_usd: fees > 0 ? parseFloat(fees.toFixed(4)) : undefined,
+        pnl_source: pnlSource,
         outcome,
         // Scoring y filtro
         score: pos.score,

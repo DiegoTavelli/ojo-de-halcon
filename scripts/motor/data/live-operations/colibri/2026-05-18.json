@@ -38,5 +38,28 @@
     "hour_utc": 17,
     "funding_entry": -0.0073,
     "bb_pct_entry": 1.229
+  },
+  {
+    "ts_open": "2026-05-18T19:26:05.712Z",
+    "ts_close": "2026-05-18T20:15:07.397Z",
+    "symbol": "SOLUSDT",
+    "direction": "SHORT",
+    "entry": 84.39,
+    "exit": 84.895026,
+    "tp": 83.55,
+    "sl": 85.23,
+    "qty": 7.1,
+    "pnl_usd": -3.59,
+    "outcome": "SL_HIT",
+    "score": 5,
+    "conviction": "MEDIA",
+    "rsi_entry": 51.56136186299796,
+    "rsi_1h_entry": 44.2743885061033,
+    "vol_entry": 0.46,
+    "mecha_entry": 19.4,
+    "btc_bias": "BEARISH",
+    "hour_utc": 19,
+    "funding_entry": 0.0005,
+    "bb_pct_entry": 0.504
   }
 ]

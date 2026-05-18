@@ -380,6 +380,45 @@ export class ExecutorService implements OnModuleInit {
     );
   }
 
+  /**
+   * Resultado real de cierre: exitPrice (promedio ponderado), pnl bruto, fees y pnl neto.
+   * Una sola llamada a /fapi/v1/userTrades. Devuelve null si no hay trades de cierre.
+   * netPnl = grossPnl - fees (fees incluye entry + exit commission en USDT/USDC).
+   */
+  async getTradeResult(
+    symbol: string,
+    startTime: number,
+  ): Promise<{
+    exitPrice: number;
+    grossPnl: number;
+    fees: number;
+    netPnl: number;
+  } | null> {
+    const trades = await this.getAuth<
+      { price: string; qty: string; realizedPnl: string; commission: string }[]
+    >('/fapi/v1/userTrades', { symbol, startTime, limit: 100 });
+
+    const closing = trades.filter((t) => parseFloat(t.realizedPnl) !== 0);
+    if (!closing.length) return null;
+
+    const totalQty = closing.reduce((s, t) => s + parseFloat(t.qty), 0);
+    const totalVal = closing.reduce(
+      (s, t) => s + parseFloat(t.price) * parseFloat(t.qty),
+      0,
+    );
+    const exitPrice = parseFloat((totalVal / totalQty).toFixed(8));
+    const grossPnl = parseFloat(
+      closing.reduce((s, t) => s + parseFloat(t.realizedPnl), 0).toFixed(4),
+    );
+    // Fees de todos los trades del período (entry + exit)
+    const fees = parseFloat(
+      trades.reduce((s, t) => s + parseFloat(t.commission), 0).toFixed(4),
+    );
+    const netPnl = parseFloat((grossPnl - fees).toFixed(4));
+
+    return { exitPrice, grossPnl, fees, netPnl };
+  }
+
   /** Precio promedio ponderado de los trades de cierre desde startTime. */
   async getLastClosePrice(symbol: string, startTime: number): Promise<number> {
     const trades = await this.getAuth<
