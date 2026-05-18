@@ -627,10 +627,14 @@ export class ExecutorService implements OnModuleInit {
       this.getBookTicker(symbol),
     ]);
 
-    // 3 ticks mejor: SHORT encima del ask (se llena si baja), LONG debajo del bid (se llena si sube)
-    const priceRef = side === 'SHORT' ? book.askPrice : book.bidPrice;
+    // Dentro del spread → llena rápido como maker:
+    // SHORT: ask - 1 tick (justo debajo del ask — alguien compra y nos llena)
+    // LONG:  bid + 1 tick (justo encima del bid — alguien vende y nos llena)
     const rawLimit =
-      side === 'SHORT' ? priceRef + 3 * tickSize : priceRef - 3 * tickSize;
+      side === 'SHORT'
+        ? book.askPrice - 1 * tickSize
+        : book.bidPrice + 1 * tickSize;
+    const priceRef = side === 'SHORT' ? book.askPrice : book.bidPrice;
     // Redondear al tick size correcto
     const decimals = tickSize < 0.01 ? 4 : tickSize < 0.1 ? 3 : 2;
     const limitPrice = parseFloat(rawLimit.toFixed(decimals));
@@ -723,15 +727,18 @@ export class ExecutorService implements OnModuleInit {
     // Pausa para propagación en Binance antes de colocar algo orders
     await this.sleep(1500);
 
-    const slPrice =
-      side === 'SHORT'
-        ? parseFloat((entryPrice * (1 + sl_pct / 100)).toFixed(4))
-        : parseFloat((entryPrice * (1 - sl_pct / 100)).toFixed(4));
-
-    const tpPrice =
-      side === 'SHORT'
-        ? parseFloat((entryPrice * (1 - tp_pct / 100)).toFixed(4))
-        : parseFloat((entryPrice * (1 + tp_pct / 100)).toFixed(4));
+    const slPrice = parseFloat(
+      (side === 'SHORT'
+        ? entryPrice * (1 + sl_pct / 100)
+        : entryPrice * (1 - sl_pct / 100)
+      ).toFixed(decimals),
+    );
+    const tpPrice = parseFloat(
+      (side === 'SHORT'
+        ? entryPrice * (1 - tp_pct / 100)
+        : entryPrice * (1 + tp_pct / 100)
+      ).toFixed(decimals),
+    );
 
     let slAlgoId = 0;
     let tpAlgoId = 0;

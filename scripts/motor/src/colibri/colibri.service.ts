@@ -20,6 +20,7 @@ import {
 
 export interface ColibriPosition {
   open: boolean;
+  pendingLimit?: boolean;  // true mientras la LIMIT está en vuelo (pre-fill)
   direction?: 'SHORT' | 'LONG';
   entry?: number;
   tp?: number;
@@ -100,6 +101,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       let changed = false;
       for (const [symbol, pos] of Object.entries(this.state)) {
         if (pos.open && !binanceSymbols.has(symbol)) {
+          // Skipear si hay una LIMIT pendiente — la orden todavía no generó posición
+          if ((pos as any).pendingLimit) continue;
           this.logger.warn(
             `[startup] ${symbol} marcado open:true pero no existe en Binance — reseteando`,
           );
@@ -235,6 +238,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     }
 
     // 4. Filtro determinístico per-símbolo
+    // Nota: scanner siempre envía score=0 (placeholder), BB touch se confirma por
+    // el hecho de que el scanner haya POSTeado la señal (solo lo hace con direction set)
     const filter: FilterResult = cfg.filter(signal);
     process.stdout.write(
       this.formatSignalBox(symbol, direction, signal.score, filter) + '\n',
@@ -267,7 +272,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // Si execute() lanza (ej. entryPrice=0 → SL/TP fallan), el estado queda `open: true`
     // para evitar que una segunda señal entre antes de que el reconciler confirme.
     // El reconciler actualizará capital-state.json; acá dejamos el lock hasta confirmar.
-    this.state[symbol] = { open: true, direction };
+    this.state[symbol] = { open: true, direction, pendingLimit: true };
     this.persistState();
 
     const entryLine = `ALERT:COLIBRI:ENTRY_APPROVED sym=${symbol} dir=${direction} score=${filter.score} conviction=${filter.conviction} capital=${effectiveCapital.toFixed(2)} leverage=${params.leverage}x`;

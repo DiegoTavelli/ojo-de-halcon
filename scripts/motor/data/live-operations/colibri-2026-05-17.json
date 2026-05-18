@@ -13,5 +13,20 @@
     "outcome": "SL_HIT",
     "score": 6,
     "conviction": "ALTA"
+  },
+  {
+    "ts_open": "2026-05-17T23:50:32.348Z",
+    "ts_close": "2026-05-17T23:55:33.306Z",
+    "symbol": "AVAXUSDT",
+    "direction": "LONG",
+    "entry": 9.105,
+    "exit": 9.18147037,
+    "tp": 9.1961,
+    "sl": 9.0139,
+    "qty": 65,
+    "pnl_usdt": 4.97,
+    "outcome": "SL_HIT",
+    "score": 5,
+    "conviction": "MEDIA"
   }
 ]
