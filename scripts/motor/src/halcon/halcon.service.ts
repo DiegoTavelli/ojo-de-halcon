@@ -1,9 +1,15 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleInit,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ExecutorService } from '../executor/executor.service';
 import { FetcherService } from '../fetcher/fetcher.service';
 import { CapitalStateService } from '../capital/capital-state.service';
+import { PriceService } from '../price/price.service';
 import { HALCON_SYMBOLS } from './halcon.config';
 import type {
   HalconState,
@@ -65,6 +71,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     private readonly executor: ExecutorService,
     private readonly fetcher: FetcherService,
     private readonly capitalState: CapitalStateService,
+    private readonly price: PriceService,
   ) {}
 
   onModuleDestroy(): void {
@@ -86,6 +93,14 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       },
       5 * 60 * 1000,
     );
+    // Reconciler cada 2 min — limpia monitoring sin posición real en Binance
+    setInterval(
+      () => {
+        void this.validateStateVsBinance();
+      },
+      2 * 60 * 1000,
+    );
+    void this.validateStateVsBinance();
     this.logger.log(
       `Halcón iniciado. Símbolos en state: ${Object.keys(this.state).join(', ') || 'ninguno'}`,
     );
@@ -324,7 +339,9 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         if (!live) {
           // No entró — liberar lock
           this.setSymState(symbol, { mode: 'detecting', position: null });
-          this.logger.warn(`[${symbol}] Error en execute + sin posición en Binance — lock liberado`);
+          this.logger.warn(
+            `[${symbol}] Error en execute + sin posición en Binance — lock liberado`,
+          );
           return;
         }
 
@@ -332,16 +349,10 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         const entryPrice = live.entryPrice;
         const qty = Math.abs(live.positionAmt);
         const side: 'SHORT' | 'LONG' = live.positionAmt < 0 ? 'SHORT' : 'LONG';
-        const slPct = params.sl_pct / 100;
-        const tpPct = params.tp_pct / 100;
-        const slPrice =
-          side === 'SHORT'
-            ? parseFloat((entryPrice * (1 + slPct)).toFixed(4))
-            : parseFloat((entryPrice * (1 - slPct)).toFixed(4));
-        const tpPrice =
-          side === 'SHORT'
-            ? parseFloat((entryPrice * (1 - tpPct)).toFixed(4))
-            : parseFloat((entryPrice * (1 + tpPct)).toFixed(4));
+        const [slPrice, tpPrice] = await Promise.all([
+          this.price.calcSL(symbol, entryPrice, params.sl_pct, side),
+          this.price.calcTP(symbol, entryPrice, params.tp_pct, side),
+        ]);
 
         this.logger.warn(
           `[${symbol}] Posición huérfana detectada — colocando SL=${slPrice} TP=${tpPrice}`,
@@ -354,8 +365,18 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         for (let attempt = 0; attempt < delays.length; attempt++) {
           if (delays[attempt] > 0) await this.sleep(delays[attempt]);
           try {
-            slAlgoId = await this.executor.placeAlgoSL(symbol, side, qty, slPrice);
-            tpAlgoId = await this.executor.placeAlgoTP(symbol, side, qty, tpPrice);
+            slAlgoId = await this.executor.placeAlgoSL(
+              symbol,
+              side,
+              qty,
+              slPrice,
+            );
+            tpAlgoId = await this.executor.placeAlgoTP(
+              symbol,
+              side,
+              qty,
+              tpPrice,
+            );
             break;
           } catch (slTpErr: unknown) {
             const slTpMsg = (slTpErr as Error).message;
@@ -428,9 +449,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     const live = positions.find(
       (p) => p.symbol === symbol && p.positionSide === pos.side,
     );
-    const qty = live ? Math.abs(live.positionAmt) : 0;
-
-    if (qty < 0.001) {
+    if (!live || Math.abs(live.positionAmt) === 0) {
       const pnl = live ? live.unrealizedProfit : 0;
       this.logger.log(
         `[${symbol}] Posición cerrada por Binance (TP/SL). PnL≈${pnl.toFixed(2)}`,
@@ -533,14 +552,22 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     // 1. Cancelar SL/TP algo orders antes de cerrar
     //    Soft fail: si ya no existen (p.ej. Binance los canceló al cerrar) no importa
     if (pos.slAlgoId) {
-      await this.executor.cancelAlgoOrder(symbol, pos.slAlgoId).catch((e: Error) => {
-        this.logger.warn(`[${symbol}] cancelAlgoOrder SL ${pos.slAlgoId}: ${e.message}`);
-      });
+      await this.executor
+        .cancelAlgoOrder(symbol, pos.slAlgoId)
+        .catch((e: Error) => {
+          this.logger.warn(
+            `[${symbol}] cancelAlgoOrder SL ${pos.slAlgoId}: ${e.message}`,
+          );
+        });
     }
     if (pos.tpAlgoId) {
-      await this.executor.cancelAlgoOrder(symbol, pos.tpAlgoId).catch((e: Error) => {
-        this.logger.warn(`[${symbol}] cancelAlgoOrder TP ${pos.tpAlgoId}: ${e.message}`);
-      });
+      await this.executor
+        .cancelAlgoOrder(symbol, pos.tpAlgoId)
+        .catch((e: Error) => {
+          this.logger.warn(
+            `[${symbol}] cancelAlgoOrder TP ${pos.tpAlgoId}: ${e.message}`,
+          );
+        });
     }
 
     // 2. Cerrar posición a mercado — 3 intentos con backoff exponencial
@@ -883,6 +910,29 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
   }
 
   // ─── State ────────────────────────────────────────────────────────────────────
+
+  private async validateStateVsBinance(): Promise<void> {
+    try {
+      const positions = await this.executor.getOpenPositions();
+      const binanceSymbols = new Set(
+        positions
+          .filter((p) => Math.abs(p.positionAmt) > 0)
+          .map((p) => p.symbol),
+      );
+      for (const [symbol, s] of Object.entries(this.state)) {
+        if (s.mode !== 'monitoring') continue;
+        if (!binanceSymbols.has(symbol)) {
+          this.logger.warn(
+            `[reconciler] ${symbol} en monitoring pero sin posición en Binance — reseteando a detecting`,
+          );
+          this.capitalState.onClose('halcon', symbol, 0, 'RECONCILER_CLOSE');
+          this.setSymState(symbol, { mode: 'detecting', position: null });
+        }
+      }
+    } catch (e: unknown) {
+      this.logger.warn(`[reconciler] error: ${(e as Error).message}`);
+    }
+  }
 
   private loadState(): void {
     try {
