@@ -16,7 +16,7 @@ export function filterAVAX(s: ColibriSignal): FilterResult {
   if (direction === 'LONG' && hourUTC >= 9 && hourUTC < 12)
     return veto(`AVAX LONG 9h-12h — WR 43.8%, -$4/365d`);
   if (mechaPct >= 60) return veto(`AVAX mecha≥60% — WR 48.7%, -$23.27/365d`);
-  if (volRatio < 0.5) return veto(`AVAX vol<0.5x — WR 22.2%, -$10/365d`);
+  // AVAX vol<0.5x — REMOVIDO: N=5, no es estadística confiable.
   // Julio AVAX — DESACTIVADO (1 sola muestra, no estadísticamente confiable)
 
   const checks: { label: string; ok: boolean }[] = [];
@@ -100,10 +100,7 @@ export function filterAVAX(s: ColibriSignal): FilterResult {
     score += 1;
   }
 
-  if (monthUTC === 11 || monthUTC === 10 || monthUTC === 2) {
-    checks.push({ label: `Mes top AVAX (Nov/Oct/Feb)`, ok: true });
-    score += 1;
-  }
+  // Meses Nov/Oct/Feb — REMOVIDO: N insuficiente por mes, mismo patrón que SOL/NEAR v3.
 
   return buildResult(
     direction,

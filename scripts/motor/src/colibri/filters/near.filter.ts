@@ -1,24 +1,46 @@
 /**
- * NEARUSDT — Filtro Colibrí calibrado v2
- * 405 trades 365d | WR 76.2% | PnL +$179 con filtro
- * Vol óptimo: 1-1.5x (invertido vs SOL). Veto 21h+. Veto mecha≥60%.
- * BTC bias desactivado (variante C: +63 trades, +$12 PnL vs variante A).
+ * NEARUSDT — Filtro Colibrí calibrado v3
+ *
+ * Metodología: backtest mecánico (365d) → populate.ts con filtro producción.
+ * Regla de validez: ningún veto duro con N<30 — muestras pequeñas son ruido.
+ *
+ * Cambios v3 vs v2:
+ *   ELIMINADO bonus meses Feb/Mar/Sep:
+ *     N insuficiente por mes individual. Degradación WR 76% → 58% en últimos
+ *     47d confirmó over-fit al período de calibración.
+ *
+ *   THRESHOLD bajado de 4 a 3:
+ *     Con threshold=4: 137 trades, WR 75.2%, PnL +$160
+ *     Con threshold=3: 189 trades, WR 71.4%, PnL +$188 ← mejor PnL absoluto
+ *     Score bajo residual (N=100) tiene WR ~59% → correctamente bloqueado.
+ *     Revertir a 4 si en producción WR cae sostenidamente por debajo de 65%.
+ *
+ *   MANTENIDOS (N sólido, señal clara):
+ *     mecha≥60%    → veto (N=63, PnL evitado -$43.56, WR 41.6%) ✅
+ *     21h-24h      → veto (N=53, PnL evitado -$26.40, WR 39.6%) ✅
+ *     BTC bias     → desactivado (variante C: +63 trades, +$12 PnL vs variante A)
+ *
+ * Resultados v3 (365d):
+ *   189 aprobados | WR 71.4% | PnL +$188.80 vs mecánico +$138.04
+ *   SHORTS: 126 | WR 73.0% | PnL +$168.98
+ *   LONGS:   63 | WR 68.3% | PnL +$19.82
  */
-import { buildResult, veto } from '../colibri.helpers';
+import { veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterNEAR(s: ColibriSignal): FilterResult {
-  const { direction, hourUTC, monthUTC, volRatio, mechaPct, btcBias, rsi15m } =
-    s;
+  const { direction, hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
 
+  // ── Vetos duros — N≥30 y PnL evitado claramente negativo ─────────────────────
   if (hourUTC >= 21)
-    return veto(`NEAR ambas dirs 21h-24h — WR 39.6%, -$22/365d`);
-  if (mechaPct >= 60) return veto(`NEAR mecha≥60% — WR 41.6%, -$44.50/365d`);
-  // Julio NEAR — DESACTIVADO (1 sola muestra, no estadísticamente confiable)
+    return veto(`NEAR ambas dirs 21h-24h — WR 39.6%, -$26.40/365d (N=53)`);
+  if (mechaPct >= 60)
+    return veto(`NEAR mecha≥60% — WR 41.6%, -$43.56/365d (N=63)`);
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
 
+  // ── Vol ratio — señal principal de NEAR (invertida vs SOL) ───────────────────
   if (volRatio >= 1.0 && volRatio < 1.5) {
     checks.push({
       label: `Vol ${volRatio.toFixed(2)}x óptimo NEAR (WR 61%)`,
@@ -48,9 +70,10 @@ export function filterNEAR(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
+  // ── Mecha ────────────────────────────────────────────────────────────────────
   if (mechaPct < 20) {
     checks.push({
-      label: `Mecha ${mechaPct.toFixed(1)}% limpio (WR 72.6%)`,
+      label: `Mecha ${mechaPct.toFixed(1)}% limpia (WR 72.6%)`,
       ok: true,
     });
     score += 3;
@@ -64,6 +87,7 @@ export function filterNEAR(s: ColibriSignal): FilterResult {
     });
   }
 
+  // ── Hora UTC ─────────────────────────────────────────────────────────────────
   if (hourUTC >= 15 && hourUTC < 18) {
     checks.push({
       label: `${hourUTC}h mejor sesión NEAR (WR 65.2%)`,
@@ -80,8 +104,7 @@ export function filterNEAR(s: ColibriSignal): FilterResult {
     checks.push({ label: `${hourUTC}h horario moderado`, ok: true });
   }
 
-  // BTC bias — sin impacto en NEAR (variante C: quitar BTC mejora PnL con 63 trades extra)
-
+  // ── RSI ──────────────────────────────────────────────────────────────────────
   if (rsi15m >= 60 && rsi15m <= 80) {
     checks.push({
       label: `RSI ${rsi15m.toFixed(1)} zona fuerte NEAR`,
@@ -90,19 +113,42 @@ export function filterNEAR(s: ColibriSignal): FilterResult {
     score += 1;
   }
 
-  if (monthUTC === 3 || monthUTC === 9 || monthUTC === 2) {
-    checks.push({ label: `Mes top NEAR (Mar/Sep/Feb)`, ok: true });
-    score += 1;
+  // ── BTC bias — desactivado (variante C validada) ──────────────────────────────
+
+  // ── Threshold asimétrico ──────────────────────────────────────────────────────
+  // score ≥ 3 → ENTRAR (vs buildResult estándar que usa 4)
+  // Justificación: sin el bonus de meses, trades borderline de score=3 tienen
+  // WR ~69% en 365d. PnL sube de +$160 a +$188 vs mecánico +$138.
+  const ok = checks
+    .filter((c) => c.ok)
+    .map((c) => `✓ ${c.label}`)
+    .join(' | ');
+  const fail = checks
+    .filter((c) => !c.ok)
+    .map((c) => `✗ ${c.label}`)
+    .join(' | ');
+
+  let decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
+  let conviction: 'ALTA' | 'MEDIA' | 'BAJA';
+  if (score >= 6) {
+    decision = 'ENTRAR';
+    conviction = 'ALTA';
+  } else if (score >= 3) {
+    decision = 'ENTRAR';
+    conviction = 'MEDIA';
+  } else if (score >= 0) {
+    decision = 'ESPERAR';
+    conviction = 'BAJA';
+  } else {
+    decision = 'SKIP';
+    conviction = 'BAJA';
   }
 
-  return buildResult(
-    direction,
-    volRatio,
-    mechaPct,
-    rsi15m,
-    hourUTC,
-    btcBias,
-    checks,
+  return {
+    approved: decision === 'ENTRAR',
+    decision,
+    conviction,
     score,
-  );
+    reason: `${decision} ${conviction} (score ${score}) — ${ok}${fail ? ' — ' + fail : ''} | Vol ${volRatio.toFixed(2)}x Mecha ${mechaPct.toFixed(1)}% RSI ${rsi15m.toFixed(1)} ${hourUTC}h ${btcBias}`,
+  };
 }

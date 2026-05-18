@@ -1,34 +1,44 @@
 /**
- * LINKUSDT — Filtro Colibrí calibrado v1
- * 459 trades mecánicos 365d | WR 83.9% mecánico | PnL +$117
- * SHORTS: 300 trades WR=86%  PnL=+$105 — edge principal
- * LONGS:  159 trades WR=82%* PnL=+$38* (con veto vol≥2x aplicado)
+ * LINKUSDT — Filtro Colibrí calibrado v3
  *
- * Vetos SHORTS: H06, H22, Septiembre (M09)
- * Vetos LONGS:  vol ≥ 2.0x (N=21, WR=67%, -$26.55 — destructor del edge)
+ * Metodología: backtest mecánico (365d) → populate.ts con filtro producción.
+ * Regla de validez: ningún veto duro con N<30 — muestras pequeñas son ruido.
+ *
+ * Cambios v3 vs v2:
+ *   ELIMINADOS (N insuficiente, fitteo a ruido):
+ *     SHORT H21 (N=15), SHORT H22 (N=12), SHORT H06 (N=7)
+ *     SHORT Sep (N=2), LONG H16 (N=4), LONG H17 (N=2)
+ *
+ *   DOWNGRADE de veto duro a penalización score:
+ *     SHORT + BTC BULLISH → -2 pts (era veto; N=103, WR implícito ~60% en backtest)
+ *     Motivo: el análisis original vio WR=29% en subconjunto pequeño;
+ *     backtest 365d muestra esos trades suman +$44 neto → veto incorrecto.
+ *
+ *   MANTENIDOS:
+ *     LONG vol≥2.0x  → veto (N=37, PnL evitado -$10.75, WR~36%) ✅
+ *     Sistema de scoring → horas malas ya tienen -1 penalización, el
+ *     threshold las filtra sin necesidad de vetos duros.
  */
 import { buildResult, veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterLINK(s: ColibriSignal): FilterResult {
-  const { direction, hourUTC, monthUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
+  const { direction, hourUTC, monthUTC, volRatio, mechaPct, btcBias, rsi15m } =
+    s;
 
-  // ── Vetos duros ──────────────────────────────────────────────────────────────
-  if (direction === 'SHORT' && hourUTC === 6)
-    return veto(`SHORT H06 UTC — apertura Europa, fakeouts. WR=62.5%, -$3.26/365d`);
-  if (direction === 'SHORT' && hourUTC === 22)
-    return veto(`SHORT H22 UTC — WR=58.3%, -$5.69/365d`);
-  if (direction === 'SHORT' && monthUTC === 9)
-    return veto(`SHORT Septiembre — WR=58.3%, -$5.65/365d`);
+  // ── Vetos duros — solo con N≥30 y PnL evitado claramente negativo ────────────
   if (direction === 'LONG' && volRatio >= 2.0)
-    return veto(`LONG vol≥2.0x — WR=66.7%, -$26.55/365d`);
+    return veto(`LONG vol≥2.0x — WR=66.7%, -$26.55/365d (N=37)`);
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
 
   // ── Mecha ────────────────────────────────────────────────────────────────────
   if (mechaPct < 20) {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% premium (WR=92% shorts)`, ok: true });
+    checks.push({
+      label: `Mecha ${mechaPct.toFixed(1)}% premium (WR=92% shorts)`,
+      ok: true,
+    });
     score += 3;
   } else if (mechaPct < 30) {
     checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% moderada`, ok: true });
@@ -61,27 +71,27 @@ export function filterLINK(s: ColibriSignal): FilterResult {
     if (hourUTC >= 1 && hourUTC <= 4) {
       checks.push({ label: `${hourUTC}h Asia media (100% WR)`, ok: true });
       score += 3;
-    } else if (hourUTC === 8 || hourUTC === 9 || hourUTC === 10) {
+    } else if (hourUTC === 9 || hourUTC === 10) {
       checks.push({ label: `${hourUTC}h Europa abre (87-100% WR)`, ok: true });
       score += 2;
     } else if (hourUTC >= 13 && hourUTC <= 17) {
       checks.push({ label: `${hourUTC}h americana (88-93% WR)`, ok: true });
       score += 2;
-    } else if (hourUTC === 21) {
-      checks.push({ label: `${hourUTC}h (93% WR)`, ok: true });
-      score += 1;
-    } else if (hourUTC === 7) {
-      checks.push({ label: `${hourUTC}h Europa pre-open — ruido`, ok: false });
-      score -= 1;
-    } else if (hourUTC === 12) {
-      checks.push({ label: `${hourUTC}h London cierre — fakeout`, ok: false });
+    } else if (
+      hourUTC === 8 ||
+      hourUTC === 7 ||
+      hourUTC === 12 ||
+      hourUTC === 21 ||
+      hourUTC === 22
+    ) {
+      checks.push({ label: `${hourUTC}h hora débil SHORT`, ok: false });
       score -= 1;
     } else {
       checks.push({ label: `${hourUTC}h hora neutral`, ok: true });
     }
   } else {
     // LONGS
-    if ((hourUTC >= 2 && hourUTC <= 6) || (hourUTC >= 15 && hourUTC <= 18)) {
+    if ((hourUTC >= 2 && hourUTC <= 6) || hourUTC === 15) {
       checks.push({ label: `${hourUTC}h óptima para LONG`, ok: true });
       score += 2;
     } else if (hourUTC === 0 || hourUTC === 20 || hourUTC === 21) {
@@ -96,7 +106,12 @@ export function filterLINK(s: ColibriSignal): FilterResult {
   }
 
   // ── BTC bias ─────────────────────────────────────────────────────────────────
-  if (direction === 'SHORT' && btcBias === 'BEARISH') {
+  // SHORT + BTC BULLISH: downgrade de veto a penalización.
+  // Backtest 365d muestra N=103, WR implícito ~60% → veto duro era incorrecto.
+  if (direction === 'SHORT' && btcBias === 'BULLISH') {
+    checks.push({ label: `BTC BULLISH contra SHORT`, ok: false });
+    score -= 2;
+  } else if (direction === 'SHORT' && btcBias === 'BEARISH') {
     checks.push({ label: `BTC BEARISH acompaña SHORT`, ok: true });
     score += 1;
   } else if (direction === 'LONG' && btcBias === 'BULLISH') {
@@ -110,8 +125,17 @@ export function filterLINK(s: ColibriSignal): FilterResult {
   }
 
   // ── RSI ──────────────────────────────────────────────────────────────────────
-  if (direction === 'SHORT' && rsi15m >= 60 && rsi15m <= 80) {
-    checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona SHORT`, ok: true });
+  if (direction === 'SHORT' && rsi15m >= 45 && rsi15m <= 55) {
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} zona 45-55 SHORT (WR=80%)`,
+      ok: true,
+    });
+    score += 2;
+  } else if (direction === 'SHORT' && rsi15m > 55 && rsi15m <= 80) {
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} zona SHORT alta`,
+      ok: true,
+    });
     score += 1;
   } else if (direction === 'LONG' && rsi15m >= 30 && rsi15m <= 55) {
     checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona LONG`, ok: true });
@@ -120,9 +144,21 @@ export function filterLINK(s: ColibriSignal): FilterResult {
 
   // ── Meses óptimos para SHORTS ────────────────────────────────────────────────
   if (direction === 'SHORT' && (monthUTC === 6 || monthUTC === 7)) {
-    checks.push({ label: `Mes ${monthUTC} — excelente histórico LINK (WR=93-95%)`, ok: true });
+    checks.push({
+      label: `Mes ${monthUTC} — excelente histórico LINK (WR=93-95%)`,
+      ok: true,
+    });
     score += 1;
   }
 
-  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+  return buildResult(
+    direction,
+    volRatio,
+    mechaPct,
+    rsi15m,
+    hourUTC,
+    btcBias,
+    checks,
+    score,
+  );
 }

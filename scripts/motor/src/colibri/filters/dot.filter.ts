@@ -83,12 +83,16 @@ export function filterDOT(s: ColibriSignal): FilterResult {
     score += 1;
   }
 
+  // SHORTs: threshold 2 (amplio histórico positivo, WR 62%)
+  // LONGs: threshold 3 (WR 56.9% con threshold 2 es casi breakeven — exigir más)
+  const threshold = direction === 'SHORT' ? 2 : 3;
+
   let decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
   let conviction: 'ALTA' | 'MEDIA' | 'BAJA';
   if (score >= 4) {
     decision = 'ENTRAR';
     conviction = 'ALTA';
-  } else if (score >= 2) {
+  } else if (score >= threshold) {
     decision = 'ENTRAR';
     conviction = 'MEDIA';
   } else if (score >= 0) {
