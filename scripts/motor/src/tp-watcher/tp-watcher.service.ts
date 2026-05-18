@@ -276,22 +276,35 @@ export class TpWatcherService implements OnModuleInit {
     const openPositions = await this.executor.getOpenPositions();
     const binancePos = openPositions.find((p) => p.symbol === symbol);
     if (!binancePos || Math.abs(binancePos.positionAmt) === 0) {
+      // Obtener precio real de cierre desde userTrades — evita usar el precio actual
+      // que puede haber rebotado y clasificar mal como SL_HIT una salida ganadora.
+      const startTime = Date.now() - 24 * 60 * 60 * 1000;
+      let closePrice = price; // fallback al precio actual si falla el fetch
+      try {
+        const real = await this.executor.getLastClosePrice(symbol, startTime);
+        if (real > 0) closePrice = real;
+      } catch {
+        this.logger.warn(
+          `${symbol}: no se pudo obtener closePrice real — usando markPrice`,
+        );
+      }
+
       const outcome: 'TP_HIT' | 'SL_HIT' =
         cfg.side === 'SHORT'
-          ? price <= cfg.tp
+          ? closePrice <= cfg.tp
             ? 'TP_HIT'
             : 'SL_HIT'
-          : price >= cfg.tp
+          : closePrice >= cfg.tp
             ? 'TP_HIT'
             : 'SL_HIT';
 
       process.stdout.write(
-        `ALERT:TP_WATCHER:POSITION_CLOSED symbol=${symbol} price=${price} outcome_est=${outcome}\n`,
+        `ALERT:TP_WATCHER:POSITION_CLOSED symbol=${symbol} closePrice=${closePrice.toFixed(4)} outcome=${outcome}\n`,
       );
       this.logger.log(
-        `${symbol}: posición cerrada — estimado ${outcome} @ ${price}`,
+        `${symbol}: posición cerrada — ${outcome} @ ${closePrice.toFixed(4)}`,
       );
-      cfg.onClose?.(price, outcome);
+      cfg.onClose?.(closePrice, outcome);
       this.stop(symbol);
       return;
     }
@@ -367,7 +380,8 @@ export class TpWatcherService implements OnModuleInit {
         const closes1h = klines1h.slice(0, -1).map((k) => k.c);
         const rsi1h = this.calcRSI(closes1h, 14);
         // fixedCallback override: Colibrí usa 0.3 (TP pequeño). Mantis/Halcón usan RSI dinámico.
-        const suggestedCallback = cfg.fixedCallback ?? this.suggestCallback(rsi1h);
+        const suggestedCallback =
+          cfg.fixedCallback ?? this.suggestCallback(rsi1h);
 
         process.stdout.write(
           [

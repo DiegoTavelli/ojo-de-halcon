@@ -197,7 +197,11 @@ export class CapitalStateService {
       }
     }
 
-    return { ok: true, max_loss_usdt: max_loss, available_usdt: s.available_usdt };
+    return {
+      ok: true,
+      max_loss_usdt: max_loss,
+      available_usdt: s.available_usdt,
+    };
   }
 
   /**
@@ -274,7 +278,9 @@ export class CapitalStateService {
       if (found) {
         this.onClose(found, symbol, pnl, outcome);
       } else {
-        this.logger.warn(`onClose: ${symbol} no encontrado en ninguna estrategia`);
+        this.logger.warn(
+          `onClose: ${symbol} no encontrado en ninguna estrategia`,
+        );
       }
       return;
     }
@@ -322,8 +328,12 @@ export class CapitalStateService {
         // Antes: se auto-registraba como retiro. Nuevo diseño: ALERT y el trader llama
         // registerWithdrawal(amount, strategy) para descontar del pnl_net de la estrategia correcta.
         const now = Date.now();
-        const cooldownExpired = now - this.lastDiscrepancyAlert > this.DISCREPANCY_COOLDOWN_MS;
-        if (cooldownExpired || absDiff > this.lastDiscrepancyDiff + this.DISCREPANCY_GROWTH_THRESHOLD) {
+        const cooldownExpired =
+          now - this.lastDiscrepancyAlert > this.DISCREPANCY_COOLDOWN_MS;
+        if (
+          cooldownExpired ||
+          absDiff > this.lastDiscrepancyDiff + this.DISCREPANCY_GROWTH_THRESHOLD
+        ) {
           process.stdout.write(
             `ALERT:CAPITAL:BALANCE_DROP balance_binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=-$${absDiff.toFixed(2)} — ¿retiro manual o pérdida no registrada? Llamar registerWithdrawal si fue retiro.\n`,
           );
@@ -333,27 +343,14 @@ export class CapitalStateService {
           this.lastDiscrepancyAlert = now;
           this.lastDiscrepancyDiff = absDiff;
         }
-        if (false) {
-          // pnl_net cambió pero diff persiste → pérdida registrada no alcanza a explicar el gap
-          const now = Date.now();
-          const diffGrew = absDiff > this.lastDiscrepancyDiff + this.DISCREPANCY_GROWTH_THRESHOLD;
-          const cooldownExpired = now - this.lastDiscrepancyAlert > this.DISCREPANCY_COOLDOWN_MS;
-          if (cooldownExpired || diffGrew) {
-            process.stdout.write(
-              `ALERT:CAPITAL:DISCREPANCY balance_binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=-$${absDiff.toFixed(2)} — pérdida registrada no explica el gap completo\n`,
-            );
-            this.logger.warn(
-              `Discrepancia capital: Binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=-$${absDiff.toFixed(2)} — pérdida registrada no explica el gap completo`,
-            );
-            this.lastDiscrepancyAlert = now;
-            this.lastDiscrepancyDiff = absDiff;
-          }
-        }
       } else {
         // Surplus inesperado (Binance > expected) — podría ser depósito no registrado
         const now = Date.now();
-        const diffGrew = absDiff > this.lastDiscrepancyDiff + this.DISCREPANCY_GROWTH_THRESHOLD;
-        const cooldownExpired = now - this.lastDiscrepancyAlert > this.DISCREPANCY_COOLDOWN_MS;
+        const diffGrew =
+          absDiff >
+          this.lastDiscrepancyDiff + this.DISCREPANCY_GROWTH_THRESHOLD;
+        const cooldownExpired =
+          now - this.lastDiscrepancyAlert > this.DISCREPANCY_COOLDOWN_MS;
         if (cooldownExpired || diffGrew) {
           process.stdout.write(
             `ALERT:CAPITAL:DISCREPANCY balance_binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=+$${absDiff.toFixed(2)} — surplus inesperado (¿depósito no registrado?)\n`,
@@ -367,7 +364,9 @@ export class CapitalStateService {
       }
     } else if (this.lastDiscrepancyDiff > 0) {
       // Diff resuelto — resetear throttle
-      this.logger.log(`Discrepancia capital resuelta — diff=$${absDiff.toFixed(2)} (dentro del umbral)`);
+      this.logger.log(
+        `Discrepancia capital resuelta — diff=$${absDiff.toFixed(2)} (dentro del umbral)`,
+      );
       this.lastDiscrepancyDiff = 0;
       this.lastDiscrepancyAlert = 0;
     }
@@ -376,19 +375,28 @@ export class CapitalStateService {
   }
 
   /**
-   * Registra un retiro manual de ganancias desde Binance (e.g. envío a spot).
-   * Incrementa withdrawn_usdt para que el sanity check lo descuente del expected.
+   * Registra un retiro manual de ganancias enviadas a spot.
+   * Descuenta del pnl_net de la estrategia indicada, reduciendo su capital disponible.
+   * Llamar cuando updateWalletBalance emite ALERT:CAPITAL:BALANCE_DROP por retiro confirmado.
    */
-  registerWithdrawal(amount: number, note?: string): void {
+  registerWithdrawal(amount: number, strategy: string, note?: string): void {
     if (amount <= 0) {
       this.logger.warn(`registerWithdrawal: monto inválido $${amount}`);
       return;
     }
     const state = this.read();
-    state.withdrawn_usdt = parseFloat(((state.withdrawn_usdt ?? 0) + amount).toFixed(2));
+    const s = state.strategies[strategy];
+    if (!s) {
+      this.logger.error(
+        `registerWithdrawal: estrategia '${strategy}' no encontrada`,
+      );
+      return;
+    }
+    s.pnl_net_usdt = parseFloat((s.pnl_net_usdt - amount).toFixed(2));
+    this.recalcStrategy(s);
     this.write(state);
     this.logger.log(
-      `Retiro registrado: $${amount.toFixed(2)}${note ? ` (${note})` : ''} — withdrawn_total=$${state.withdrawn_usdt}`,
+      `Retiro registrado: $${amount.toFixed(2)} en '${strategy}'${note ? ` (${note})` : ''} — pnl_net=$${s.pnl_net_usdt} | available=$${s.available_usdt}`,
     );
   }
 

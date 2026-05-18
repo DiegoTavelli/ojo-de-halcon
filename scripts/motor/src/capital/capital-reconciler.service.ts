@@ -44,21 +44,30 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
 
       // Clave compuesta symbol:positionSide para Hedge Mode.
       // Evita falsos negativos cuando el mismo símbolo tiene LONG en una estrategia y SHORT en otra.
-      const jsonKeys = new Set(allOps.map((e) => `${e.op.symbol}:${e.op.direction}`));
-      const binanceKeys = new Set(positions.map((p) => `${p.symbol}:${p.positionSide}`));
-
-      let hadReconcilerClose = false;
+      const jsonKeys = new Set(
+        allOps.map((e) => `${e.op.symbol}:${e.op.direction}`),
+      );
+      const binanceKeys = new Set(
+        positions.map((p) => `${p.symbol}:${p.positionSide}`),
+      );
 
       // 1. Posiciones en Binance pero NO en el JSON → orphaned
       for (const pos of positions) {
         const key = `${pos.symbol}:${pos.positionSide}`;
         if (!jsonKeys.has(key)) {
           const direction: 'LONG' | 'SHORT' =
-            pos.positionSide === 'SHORT' ? 'SHORT'
-            : pos.positionSide === 'LONG' ? 'LONG'
-            : pos.positionAmt > 0 ? 'LONG' : 'SHORT';
+            pos.positionSide === 'SHORT'
+              ? 'SHORT'
+              : pos.positionSide === 'LONG'
+                ? 'LONG'
+                : pos.positionAmt > 0
+                  ? 'LONG'
+                  : 'SHORT';
           const margin = parseFloat(
-            ((Math.abs(pos.positionAmt) * pos.entryPrice) / pos.leverage).toFixed(2),
+            (
+              (Math.abs(pos.positionAmt) * pos.entryPrice) /
+              pos.leverage
+            ).toFixed(2),
           );
           const op: CapitalOperation = {
             symbol: pos.symbol,
@@ -86,14 +95,13 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
         if (!binanceKeys.has(key)) {
           if (strategy === 'orphaned') {
             this.capital.removeOrphaned(op.symbol);
-            this.logger.log(`Reconciler: ${op.symbol} huérfana cerrada en Binance — removida`);
+            this.logger.log(
+              `Reconciler: ${op.symbol} huérfana cerrada en Binance — removida`,
+            );
             continue;
           }
 
-          // Posición de estrategia cerrada externamente — pnl=0 porque no podemos obtenerlo aquí.
-          // hadReconcilerClose=true avisa a updateWalletBalance para no confundir con retiro.
           this.capital.onClose(strategy, op.symbol, 0, 'RECONCILER_CLOSE');
-          hadReconcilerClose = true;
           this.tradeLog.append({
             date: new Date().toISOString().slice(0, 10),
             symbol: op.symbol,
@@ -119,8 +127,7 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
 
       // 3. Actualizar balance DESPUÉS de reconciliar posiciones para que hadReconcilerClose
       //    llegue correcto a updateWalletBalance y no confunda pérdidas con retiros.
-      this.capital.updateWalletBalance(balance, hadReconcilerClose);
-
+      this.capital.updateWalletBalance(balance);
     } catch (e) {
       this.logger.error(`Reconciler sync error: ${(e as Error).message}`);
     }

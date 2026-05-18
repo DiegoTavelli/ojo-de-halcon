@@ -30,3 +30,32 @@
 2026-05-17T23:55:33.305Z | ALERT:COLIBRI:SL_HIT sym=AVAXUSDT dir=LONG entry=9.1050 exit=9.1815 pnl=4.97
 2026-05-17T23:56:17.523Z | ALERT:COLIBRI:ENTRY_APPROVED sym=AVAXUSDT dir=LONG score=6 conviction=ALTA capital=50.00 leverage=12x
 2026-05-17T23:56:27.048Z | ALERT:COLIBRI:ENTRY_APPROVED sym=DOTUSDT dir=LONG score=5 conviction=ALTA capital=50.00 leverage=12x
+2026-05-18T10:17:55.679Z | ALERT:HALCON:DETECT sym=SOLUSDT dir=LONG SKIP VETO | 🚫 SKIP — Hora 10h UTC — WR<25% en backtest 365d
+2026-05-18T10:22:55.387Z | ALERT:HALCON:DETECT sym=SOLUSDT dir=LONG SKIP VETO | 🚫 SKIP — Hora 10h UTC — WR<25% en backtest 365d
+2026-05-18T10:23:19.942Z | ALERT:COLIBRI:ENTRY_APPROVED sym=SOLUSDT dir=LONG score=4 conviction=MEDIA capital=50.00 leverage=12x
+2026-05-18T10:27:58.442Z | ALERT:HALCON:DETECT sym=SOLUSDT dir=LONG SKIP VETO | 🚫 SKIP — Hora 10h UTC — WR<25% en backtest 365d
+2026-05-18T11:41:29.735Z | ALERT:COLIBRI:TP_HIT sym=SOLUSDT dir=LONG entry=84.2800 exit=85.2462 pnl=6.87
+2026-05-18T11:45:20.371Z | ALERT:COLIBRI:ENTRY_APPROVED sym=SOLUSDT dir=SHORT score=4 conviction=MEDIA capital=50.00 leverage=12x
+2026-05-18T11:45:30.889Z | ALERT:COLIBRI:ENTRY_APPROVED sym=LINKUSDT dir=SHORT score=4 conviction=MEDIA capital=50.00 leverage=12x
+2026-05-18T11:46:22.243Z | ALERT:COLIBRI:ENTRY_APPROVED sym=AVAXUSDT dir=SHORT score=6 conviction=ALTA capital=50.00 leverage=12x
+2026-05-18T11:47:55.543Z | ALERT:HALCON:DETECT sym=SOLUSDT dir=SHORT ENTRAR ALTA | ENTRAR ALTA (score 6) — ✓ CHoCH alineado — estructura SHORT confirmada | ✓ Vol 0.76x bajo | ✓ RSI 56.9 sobrecomprado | ✓ BTC BEARISH acompaña SHORT | ✓ SMC 1h BEARISH alineado SHORT | ✓ 11h hora neutral — ✗ Sin zona OB | Vol 0.76x RSI 56.9 11h
+2026-05-18T11:47:55.545Z | ALERT:HALCON:CAPITAL_BLOCK sym=SOLUSDT reason=SOLUSDT SHORT ya abierto en estrategia 'colibri' — Binance fusionaría posiciones
+2026-05-18T11:48:23.212Z | ALERT:COLIBRI:ENTRY_APPROVED sym=DOTUSDT dir=SHORT score=2 conviction=MEDIA capital=50.00 leverage=12x
+2026-05-18T11:52:55.453Z | ALERT:HALCON:DETECT sym=SOLUSDT dir=SHORT ENTRAR ALTA | ENTRAR ALTA (score 6) — ✓ CHoCH alineado — estructura SHORT confirmada | ✓ Vol 1.34x moderado | ✓ BTC BEARISH acompaña SHORT | ✓ SMC 1h BEARISH alineado SHORT | ✓ 11h hora neutral — ✗ Sin zona OB | ✗ RSI 54.4 bajo para SHORT | Vol 1.34x RSI 54.4 11h
+2026-05-18T11:52:55.454Z | ALERT:HALCON:CAPITAL_BLOCK sym=SOLUSDT reason=SOLUSDT SHORT ya abierto en estrategia 'colibri' — Binance fusionaría posiciones
+2026-05-18T11:54:21.671Z | ALERT:COLIBRI:ENTRY_APPROVED sym=NEARUSDT dir=SHORT score=5 conviction=MEDIA capital=50.00 leverage=12x
+2026-05-18T11:58:00.571Z | ALERT:HALCON:DETECT sym=SOLUSDT dir=SHORT ENTRAR ALTA | ENTRAR ALTA (score 8) — ✓ CHoCH alineado — estructura SHORT confirmada | ✓ Vol 1.73x óptimo SHORT (WR 76%) | ✓ RSI 55.0 sobrecomprado | ✓ BTC BEARISH acompaña SHORT | ✓ SMC 1h BEARISH alineado SHORT | ✓ 11h hora neutral — ✗ Sin zona OB | Vol 1.73x RSI 55.0 11h
+2026-05-18T11:58:00.572Z | ALERT:HALCON:CAPITAL_BLOCK sym=SOLUSDT reason=SOLUSDT SHORT ya abierto en estrategia 'colibri' — Binance fusionaría posiciones
+2026-05-18T12:35:30.057Z | ALERT:COLIBRI:SL_HIT sym=NEARUSDT dir=SHORT entry=1.5150 exit=1.5312 pnl=-6.40
+2026-05-18T12:47:55.506Z | ALERT:HALCON:DETECT sym=SOLUSDT dir=SHORT ENTRAR ALTA | ENTRAR ALTA (score 9) — ✓ OB activo — estructura confirmada (WR 59%) | ✓ CHoCH alineado — estructura SHORT confirmada | ✓ RSI 62.9 sobrecomprado | ✓ BTC BEARISH acompaña SHORT | ✓ SMC 1h BEARISH alineado SHORT | ✓ 12h hora óptima (WR ≥57%) — ✗ Vol 0.42x muy bajo | Vol 0.42x RSI 62.9 12h
+2026-05-18T12:47:55.508Z | ALERT:HALCON:CAPITAL_BLOCK sym=SOLUSDT reason=SOLUSDT SHORT ya abierto en estrategia 'colibri' — Binance fusionaría posiciones
+2026-05-18T12:48:23.615Z | ALERT:COLIBRI:ENTRY_APPROVED sym=DOTUSDT dir=SHORT score=2 conviction=MEDIA capital=50.00 leverage=12x
+2026-05-18T12:52:55.519Z | ALERT:HALCON:DETECT sym=SOLUSDT dir=SHORT ENTRAR ALTA | ENTRAR ALTA (score 10) — ✓ OB activo — estructura confirmada (WR 59%) | ✓ CHoCH alineado — estructura SHORT confirmada | ✓ Vol 0.74x bajo | ✓ RSI 61.4 sobrecomprado | ✓ BTC BEARISH acompaña SHORT | ✓ SMC 1h BEARISH alineado SHORT | ✓ 12h hora óptima (WR ≥57%) | Vol 0.74x RSI 61.4 12h
+2026-05-18T12:52:55.523Z | ALERT:HALCON:CAPITAL_BLOCK sym=SOLUSDT reason=SOLUSDT SHORT ya abierto en estrategia 'colibri' — Binance fusionaría posiciones
+2026-05-18T12:57:55.586Z | ALERT:HALCON:DETECT sym=SOLUSDT dir=SHORT ENTRAR ALTA | ENTRAR ALTA (score 11) — ✓ OB activo — estructura confirmada (WR 59%) | ✓ CHoCH alineado — estructura SHORT confirmada | ✓ Vol 1.01x moderado | ✓ RSI 61.6 sobrecomprado | ✓ BTC BEARISH acompaña SHORT | ✓ SMC 1h BEARISH alineado SHORT | ✓ 12h hora óptima (WR ≥57%) | Vol 1.01x RSI 61.6 12h
+2026-05-18T12:57:55.587Z | ALERT:HALCON:CAPITAL_BLOCK sym=SOLUSDT reason=SOLUSDT SHORT ya abierto en estrategia 'colibri' — Binance fusionaría posiciones
+2026-05-18T13:32:31.741Z | ALERT:COLIBRI:SL_HIT sym=DOTUSDT dir=SHORT entry=1.2470 exit=1.2364 pnl=5.08
+2026-05-18T13:37:29.571Z | ALERT:COLIBRI:SL_HIT sym=SOLUSDT dir=SHORT entry=85.1400 exit=84.4800 pnl=4.65
+2026-05-18T13:37:31.015Z | ALERT:COLIBRI:SL_HIT sym=AVAXUSDT dir=SHORT entry=9.1760 exit=9.0970 pnl=5.14
+2026-05-18T13:37:39.484Z | ALERT:COLIBRI:SL_HIT sym=LINKUSDT dir=SHORT entry=9.5360 exit=9.4660 pnl=4.40
+2026-05-18T14:52:55.655Z | ALERT:HALCON:DETECT sym=SOLUSDT dir=LONG SKIP VETO | 🚫 SKIP — TRAMPA ALCISTA — mecha top 85.4% en LONG (WR 23%, -$40/365d)

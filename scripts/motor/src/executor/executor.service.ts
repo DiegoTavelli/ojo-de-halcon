@@ -371,14 +371,35 @@ export class ExecutorService implements OnModuleInit {
    * Usado por el reconciler para registrar pérdidas/ganancias reales en capital-state.
    */
   async getRealizedPnl(symbol: string, startTime: number): Promise<number> {
-    const trades = await this.getAuth<
-      { realizedPnl: string; time: number }[]
-    >('/fapi/v1/userTrades', { symbol, startTime, limit: 100 });
-    return parseFloat(
-      trades
-        .reduce((sum, t) => sum + parseFloat(t.realizedPnl), 0)
-        .toFixed(4),
+    const trades = await this.getAuth<{ realizedPnl: string; time: number }[]>(
+      '/fapi/v1/userTrades',
+      { symbol, startTime, limit: 100 },
     );
+    return parseFloat(
+      trades.reduce((sum, t) => sum + parseFloat(t.realizedPnl), 0).toFixed(4),
+    );
+  }
+
+  /** Precio promedio ponderado de los trades de cierre desde startTime. */
+  async getLastClosePrice(symbol: string, startTime: number): Promise<number> {
+    const trades = await this.getAuth<
+      {
+        price: string;
+        qty: string;
+        side: string;
+        positionSide: string;
+        realizedPnl: string;
+      }[]
+    >('/fapi/v1/userTrades', { symbol, startTime, limit: 100 });
+    // Solo trades de cierre (realizedPnl != 0)
+    const closing = trades.filter((t) => parseFloat(t.realizedPnl) !== 0);
+    if (!closing.length) return 0;
+    const totalQty = closing.reduce((s, t) => s + parseFloat(t.qty), 0);
+    const totalVal = closing.reduce(
+      (s, t) => s + parseFloat(t.price) * parseFloat(t.qty),
+      0,
+    );
+    return parseFloat((totalVal / totalQty).toFixed(8));
   }
 
   async getUsdtBalance(): Promise<number> {
