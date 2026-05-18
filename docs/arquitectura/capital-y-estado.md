@@ -50,6 +50,8 @@ StrategyState {
 
 ## 3. Flujo de capital por operación
 
+### 3a. Colibrí — LIMIT entry (activo desde 2026-05-17)
+
 ```
                         APERTURA
                             │
@@ -61,6 +63,37 @@ StrategyState {
           └─────────────────┬─────────────────┘
                             │ ok
           ┌─────────────────▼─────────────────┐
+          │  state[symbol] = { open: true }   │ ← lock preventivo ANTES de enviar
+          │  persiste colibri-state.json      │
+          └─────────────────┬─────────────────┘
+                            │
+          ┌─────────────────▼─────────────────┐
+          │  POST /fapi/v1/order              │
+          │  type: LIMIT, GTC                 │
+          │  precio: mercado ± 3 ticks        │ ← SHORT: +3t (encima del ask)
+          └─────────────────┬─────────────────┘   LONG: -3t (debajo del bid)
+                            │
+          response.status === "FILLED"? ──────────────────────────┐
+                            │ no                                   │ sí
+                            ▼                                      │
+          esperar 15s (polling cada 3s)                           │
+                            │                                      │
+          ¿se llenó?        │                                      │
+          ├─ sí ────────────┘                                      │
+          └─ no → DELETE order (cancelar LIMIT)                    │
+                  state[symbol] = { open: false }                  │
+                  persiste; retorna (señal ya pasó) ← FIN          │
+                                                                   │
+                            ┌──────────────────────────────────────┘
+                            ▼
+          ┌─────────────────────────────────────┐
+          │  POST /fapi/v1/algoOrder (SL)       │
+          │  POST /fapi/v1/algoOrder (TP)       │
+          │  algoType: CONDITIONAL              │
+          │  triggerPrice (no stopPrice)        │
+          └─────────────────┬───────────────────┘
+                            │
+          ┌─────────────────▼─────────────────┐
           │  onOpen(strategy, params)         │
           │  · push a operations[]            │
           │  · recalcStrategy()               │
@@ -69,7 +102,9 @@ StrategyState {
           │  · persiste JSON                  │
           └─────────────────┬─────────────────┘
                             │
-              [posición abierta en Binance]
+          state[symbol] = { open: true, ...posición completa }
+                            │
+              [posición abierta en Binance con SL+TP]
                             │
                         CIERRE
                             │
@@ -83,13 +118,50 @@ StrategyState {
           └───────────────────────────────────┘
 ```
 
+**Notas del flujo LIMIT:**
+- Tick size SOLUSDT = $0.01, AVAXUSDT = $0.01, NEARUSDT = $0.001, DOTUSDT = $0.001, LINKUSDT = $0.01
+- 3 ticks en SHORT = precio ask + 3×tick → si el mercado sube, se llena sin extra slippage
+- 3 ticks en LONG = precio bid - 3×tick → si el mercado baja, se llena como maker
+- Si el LIMIT no llena en 15s → cancelar y soltar lock → sin SL/TP (no hay posición)
+- Si LIMIT llena pero SL/TP fallan → path de orphan recovery (igual que antes)
+- Fee maker (0.02%) vs taker (0.04%) = ahorro $0.12 por trade en $600 notional
+
+### 3b. Halcón — MARKET entry
+
+```
+                        APERTURA
+                            │
+          ┌─────────────────▼─────────────────┐
+          │  preTradeCheck()                  │
+          └─────────────────┬─────────────────┘
+                            │ ok
+          ┌─────────────────▼─────────────────┐
+          │  POST /fapi/v1/order (MARKET)     │
+          │  POST /fapi/v1/algoOrder (SL)     │
+          │  POST /fapi/v1/algoOrder (TP)     │
+          └─────────────────┬─────────────────┘
+                            │
+          ┌─────────────────▼─────────────────┐
+          │  onOpen(strategy, params)         │
+          │  · persiste JSON                  │
+          └─────────────────┬─────────────────┘
+                            │
+              [posición abierta en Binance]
+                            │
+                        CIERRE
+                            │
+          ┌─────────────────▼─────────────────┐
+          │  onClose(strategy, symbol, pnl)   │
+          └───────────────────────────────────┘
+```
+
 ---
 
 ## 4. Quién llama a onOpen / onClose por estrategia
 
 | Estrategia | onOpen llamado por | onClose llamado por |
 |---|---|---|
-| **Colibrí** | `ColibriService.executeEntry()` tras confirmar MARKET+SL+TP | `ColibriService` en exit handler (TP/SL/MAX_TIME) + Reconciler si detecta cierre |
+| **Colibrí** | `ColibriService.executeEntry()` tras confirmar LIMIT fill + SL + TP | `ColibriService` en exit handler (TP/SL/MAX_TIME) + Reconciler si detecta cierre |
 | **Halcón** | `HalconService.executeEntry()` | `HalconService.monitorPosition()` en paths BINANCE_CLOSE / MAX_TIME / forced |
 | **Mantis** | Manual / futuro | Manual / futuro |
 
@@ -307,3 +379,5 @@ POST /halcon/close/:symbol    → forzar cierre
 | 2026-05-17 | `hadReconcilerClose` flag — evita confundir PnL real con retiro (fix Gap 1) |
 | 2026-05-17 | Reconciler reordenado: primero reconcilia posiciones, luego llama `updateWalletBalance` |
 | 2026-05-17 | `preTradeCheck` chequeo cross-estrategia por `symbol:direction` — bloquea fusión de posiciones en Hedge Mode |
+| 2026-05-17 | `executor.service.ts` — SL/TP migrados a `/fapi/v1/algoOrder` (algoType: CONDITIONAL, triggerPrice). El endpoint clásico devuelve -4120 en Hedge Mode producción. Afectaba a `execute()`, `placeAlgoSL()` y `placeAlgoTP()`. |
+| 2026-05-17 | Colibrí migra de MARKET a LIMIT entry: GTC 3 ticks mejor precio, espera máx 15s, cancela si no llena. Fee maker 0.02% vs taker 0.04%. Lock preventivo antes de enviar orden. |

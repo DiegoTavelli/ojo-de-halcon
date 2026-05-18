@@ -166,6 +166,48 @@
       "outcome": "MANUAL_CLOSE",
       "pnl": 0,
       "note": "SHORT entrada real @ 9.387. Cerrada manualmente — SL/TP no colocados por WAF algo endpoint (17/05). PnL real positivo (estaba a favor), desconocido exacto."
+    },
+    {
+      "date": "2026-05-17",
+      "symbol": "SOLUSDT",
+      "model": "COLIBRI",
+      "direction": "LONG",
+      "entry": 86.2,
+      "exit_price": 0,
+      "qty": 6.96,
+      "margin": 50,
+      "leverage": 12,
+      "outcome": "RECONCILER",
+      "pnl": 0,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real: verificar en Binance."
+    },
+    {
+      "date": "2026-05-18",
+      "symbol": "AVAXUSDT",
+      "model": "COLIBRI",
+      "direction": "LONG",
+      "entry": 9.19,
+      "exit_price": 0,
+      "qty": 65,
+      "margin": 49.78,
+      "leverage": 12,
+      "outcome": "RECONCILER",
+      "pnl": 0,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real: verificar en Binance."
+    },
+    {
+      "date": "2026-05-18",
+      "symbol": "DOTUSDT",
+      "model": "COLIBRI",
+      "direction": "LONG",
+      "entry": 1.249,
+      "exit_price": 0,
+      "qty": 480.7,
+      "margin": 50.03,
+      "leverage": 12,
+      "outcome": "RECONCILER",
+      "pnl": 0,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real: verificar en Binance."
     }
   ]
 }

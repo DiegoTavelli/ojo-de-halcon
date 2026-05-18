@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleInit,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ExecutorService } from '../executor/executor.service';
@@ -15,6 +20,7 @@ import {
 
 export interface ColibriPosition {
   open: boolean;
+  pendingLimit?: boolean;  // true mientras la LIMIT está en vuelo (pre-fill)
   direction?: 'SHORT' | 'LONG';
   entry?: number;
   tp?: number;
@@ -95,6 +101,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       let changed = false;
       for (const [symbol, pos] of Object.entries(this.state)) {
         if (pos.open && !binanceSymbols.has(symbol)) {
+          // Skipear si hay una LIMIT pendiente — la orden todavía no generó posición
+          if ((pos as any).pendingLimit) continue;
           this.logger.warn(
             `[startup] ${symbol} marcado open:true pero no existe en Binance — reseteando`,
           );
@@ -230,8 +238,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     }
 
     // 4. Filtro determinístico per-símbolo
+    // Nota: scanner siempre envía score=0 (placeholder), BB touch se confirma por
+    // el hecho de que el scanner haya POSTeado la señal (solo lo hace con direction set)
     const filter: FilterResult = cfg.filter(signal);
-    process.stdout.write(this.formatSignalBox(symbol, direction, signal.score, filter) + '\n');
+    process.stdout.write(
+      this.formatSignalBox(symbol, direction, signal.score, filter) + '\n',
+    );
 
     if (!filter.approved) {
       this.logger.debug(`${symbol} filtrado: ${filter.reason}`);
@@ -260,7 +272,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // Si execute() lanza (ej. entryPrice=0 → SL/TP fallan), el estado queda `open: true`
     // para evitar que una segunda señal entre antes de que el reconciler confirme.
     // El reconciler actualizará capital-state.json; acá dejamos el lock hasta confirmar.
-    this.state[symbol] = { open: true, direction };
+    this.state[symbol] = { open: true, direction, pendingLimit: true };
     this.persistState();
 
     const entryLine = `ALERT:COLIBRI:ENTRY_APPROVED sym=${symbol} dir=${direction} score=${filter.score} conviction=${filter.conviction} capital=${effectiveCapital.toFixed(2)} leverage=${params.leverage}x`;
@@ -268,8 +280,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     this.appendSignalLog(entryLine);
 
     try {
-      const result = await this.executor.execute(symbol, {
-        type: 'MARKET',
+      const result = await this.executor.executeLimitEntry(symbol, {
+        type: 'LIMIT',
         side: direction,
         capital: effectiveCapital,
         leverage: params.leverage,
@@ -542,55 +554,67 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     scannerScore: number,
     filter: FilterResult,
   ): string {
-    const R     = '\x1b[0m';
-    const B     = '\x1b[1m';
-    const DIM   = '\x1b[2m';
-    const GREEN  = '\x1b[32m';
+    const R = '\x1b[0m';
+    const B = '\x1b[1m';
+    const DIM = '\x1b[2m';
+    const GREEN = '\x1b[32m';
     const YELLOW = '\x1b[33m';
-    const RED    = '\x1b[31m';
-    const CYAN   = '\x1b[36m';
+    const RED = '\x1b[31m';
+    const CYAN = '\x1b[36m';
 
     const fs = filter.score; // score del filtro (no del scanner BB)
 
     // Colores según decisión
-    const decColor = filter.decision === 'ENTRAR' ? GREEN
-      : filter.decision === 'ESPERAR' ? YELLOW : RED;
-    const decIcon  = filter.decision === 'ENTRAR' ? '✅'
-      : filter.decision === 'ESPERAR' ? '||' : 'XX';
-    const dirIcon  = direction === 'LONG' ? '▲' : '▼';
+    const decColor =
+      filter.decision === 'ENTRAR'
+        ? GREEN
+        : filter.decision === 'ESPERAR'
+          ? YELLOW
+          : RED;
+    const decIcon =
+      filter.decision === 'ENTRAR'
+        ? '✅'
+        : filter.decision === 'ESPERAR'
+          ? '||'
+          : 'XX';
+    const dirIcon = direction === 'LONG' ? '▲' : '▼';
 
     // Barra de progreso hacia threshold ENTRAR (6 pts)
     // Usamos chars ASCII para evitar problemas de ancho en cualquier terminal
     const THRESHOLD = 6;
     const BAR_W = 8;
-    const filled  = Math.min(Math.max(fs, 0), BAR_W);
-    const empty   = BAR_W - filled;
+    const filled = Math.min(Math.max(fs, 0), BAR_W);
+    const empty = BAR_W - filled;
     const barBody = '█'.repeat(filled) + '░'.repeat(empty);
     const barColor = fs >= THRESHOLD ? GREEN : fs >= 4 ? YELLOW : RED;
     const bar = `${barColor}[${barBody}]${R}`;
-    const ptsLabel = fs >= THRESHOLD
-      ? `${GREEN}${B}${fs}/8 ok${R}`
-      : `${DIM}${fs}/8 (min 6)${R}`;
+    const ptsLabel =
+      fs >= THRESHOLD
+        ? `${GREEN}${B}${fs}/8 ok${R}`
+        : `${DIM}${fs}/8 (min 6)${R}`;
 
     // Separar checks positivos y negativos del reason
     const parts = filter.reason.split(/\s*[|—]\s*/);
-    const pos = parts.filter(p => p.startsWith('✓')).join('  ');
-    const neg = parts.filter(p => p.startsWith('✗')).join('  ');
+    const pos = parts.filter((p) => p.startsWith('✓')).join('  ');
+    const neg = parts.filter((p) => p.startsWith('✗')).join('  ');
 
-    const W   = 62;
+    const W = 62;
     const sep = '─'.repeat(W);
 
     const lines: string[] = [];
     lines.push(`${CYAN}┌─ 🐦 COLIBRI ${'─'.repeat(W - 12)}┐${R}`);
     lines.push(
       `${CYAN}|${R}  ${decColor}${B}${decIcon} ${filter.decision}${R}` +
-      `  ${B}${symbol}${R}  ${decColor}${dirIcon} ${direction}${R}` +
-      `  ${bar}  ${ptsLabel}  ${decColor}${filter.conviction}${R}`,
+        `  ${B}${symbol}${R}  ${decColor}${dirIcon} ${direction}${R}` +
+        `  ${bar}  ${ptsLabel}  ${decColor}${filter.conviction}${R}`,
     );
     if (pos) lines.push(`${CYAN}|${R}  ${GREEN}${pos}${R}`);
     if (neg) {
       const faltanPts = Math.max(0, THRESHOLD - fs);
-      const faltanStr = faltanPts > 0 ? `  ${DIM}— faltan ${faltanPts} pt${faltanPts > 1 ? 's' : ''}${R}` : '';
+      const faltanStr =
+        faltanPts > 0
+          ? `  ${DIM}— faltan ${faltanPts} pt${faltanPts > 1 ? 's' : ''}${R}`
+          : '';
       lines.push(`${CYAN}|${R}  ${RED}${neg}${R}${faltanStr}`);
     }
     lines.push(`${CYAN}└${sep}┘${R}`);
@@ -598,7 +622,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // Línea máquina (sin ANSI) — compatible con grep y monitor
     lines.push(
       `${DIM}  ALERT:COLIBRI:SIGNAL sym=${symbol} dir=${direction}` +
-      ` bbScore=${scannerScore} filterScore=${fs} filter=${filter.decision} conviction=${filter.conviction}${R}`,
+        ` bbScore=${scannerScore} filterScore=${fs} filter=${filter.decision} conviction=${filter.conviction}${R}`,
     );
 
     return lines.join('\n');
