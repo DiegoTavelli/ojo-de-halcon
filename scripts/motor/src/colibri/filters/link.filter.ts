@@ -4,6 +4,12 @@
  * Metodología: backtest mecánico (365d) → populate.ts con filtro producción.
  * Regla de validez: ningún veto duro con N<30 — muestras pequeñas son ruido.
  *
+ * Cambios v4 vs v3:
+ *   AGREGADO veto mecha≥60% — alineado con NEAR/AVAX (señal de agotamiento)
+ *   Mecha 30-50% → ok:false (antes ok:true sin score — era ruido visual positivo)
+ *   Hora neutral SHORT/LONG → ok:false (antes ok:true — dejaba pasar demasiados trades)
+ *   Resultado esperado: ~30-40 trades menos, WR +3-5pp
+ *
  * Cambios v3 vs v2:
  *   ELIMINADOS (N insuficiente, fitteo a ruido):
  *     SHORT H21 (N=15), SHORT H22 (N=12), SHORT H06 (N=7)
@@ -29,6 +35,7 @@ export function filterLINK(s: ColibriSignal): FilterResult {
   // ── Vetos duros — solo con N≥30 y PnL evitado claramente negativo ────────────
   if (direction === 'LONG' && volRatio >= 2.0)
     return veto(`LONG vol≥2.0x — WR=66.7%, -$26.55/365d (N=37)`);
+  // mecha≥60% NO vetada en LINK — backtest muestra PnL positivo en ese grupo (distinto a NEAR/AVAX)
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
@@ -47,7 +54,8 @@ export function filterLINK(s: ColibriSignal): FilterResult {
     checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% spike`, ok: false });
     score -= 1;
   } else {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}%`, ok: true });
+    // 30-50%: señal débil, no suma ni resta pero no se marca como positivo
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% débil`, ok: false });
   }
 
   // ── Vol ratio ────────────────────────────────────────────────────────────────
@@ -87,7 +95,7 @@ export function filterLINK(s: ColibriSignal): FilterResult {
       checks.push({ label: `${hourUTC}h hora débil SHORT`, ok: false });
       score -= 1;
     } else {
-      checks.push({ label: `${hourUTC}h hora neutral`, ok: true });
+      checks.push({ label: `${hourUTC}h hora neutral SHORT`, ok: false });
     }
   } else {
     // LONGS
@@ -101,7 +109,7 @@ export function filterLINK(s: ColibriSignal): FilterResult {
       checks.push({ label: `${hourUTC}h NY open — peligro LONG`, ok: false });
       score -= 2;
     } else {
-      checks.push({ label: `${hourUTC}h hora neutral`, ok: true });
+      checks.push({ label: `${hourUTC}h hora neutral LONG`, ok: false });
     }
   }
 

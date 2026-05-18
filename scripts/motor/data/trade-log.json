@@ -222,6 +222,20 @@
       "outcome": "RECONCILER",
       "pnl": 0,
       "note": "Cerrada detectada por reconciler [colibri]. PnL real: verificar en Binance."
+    },
+    {
+      "date": "2026-05-18",
+      "symbol": "DOTUSDT",
+      "model": "COLIBRI",
+      "direction": "LONG",
+      "entry": 1.222,
+      "exit_price": 0,
+      "qty": 491.4,
+      "margin": 50.04,
+      "leverage": 12,
+      "outcome": "RECONCILER",
+      "pnl": 0,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real: verificar en Binance."
     }
   ]
 }

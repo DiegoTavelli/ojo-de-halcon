@@ -50,6 +50,9 @@ export interface HalconPosition {
   obLow: number | null;
   choch: number | null;
   rsiEntry: number;
+  volEntry?: number;
+  score?: number;
+  conviction?: string;
   openedAt: string; // ISO timestamp
 }
 

@@ -21,6 +21,8 @@ export function filterDOT(s: ColibriSignal): FilterResult {
   if (direction === 'SHORT' && (hourUTC === 18 || hourUTC === 19))
     return veto(`SHORT DOT cierre americano (${hourUTC}h) — WR 25%, -$14/365d`);
   if (mechaPct >= 70) return veto(`DOT mecha≥70% — WR 46%, -$7.20/365d`);
+  if (volRatio < 0.5)
+    return veto(`DOT vol<0.5x — señal sin convicción, no entrar`);
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
@@ -84,8 +86,8 @@ export function filterDOT(s: ColibriSignal): FilterResult {
   }
 
   // SHORTs: threshold 2 (amplio histórico positivo, WR 62%)
-  // LONGs: threshold 3 (WR 56.9% con threshold 2 es casi breakeven — exigir más)
-  const threshold = direction === 'SHORT' ? 2 : 3;
+  // LONGs: threshold 4 — subido de 3 (entrada a score 3 con BTC sin filtro = señal débil en contexto bajista)
+  const threshold = direction === 'SHORT' ? 2 : 4;
 
   let decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
   let conviction: 'ALTA' | 'MEDIA' | 'BAJA';
@@ -118,6 +120,7 @@ export function filterDOT(s: ColibriSignal): FilterResult {
     decision,
     conviction,
     score,
+    threshold,
     reason,
   };
 }

@@ -32,6 +32,15 @@ export interface ColibriPosition {
   score?: number;
   conviction?: string;
   reason?: string;
+  // Snapshot de momentum al momento de entrada
+  rsi_entry?: number;
+  rsi_1h_entry?: number;
+  vol_entry?: number;
+  mecha_entry?: number;
+  btc_bias?: string;
+  hour_utc?: number;
+  funding_entry?: number;
+  bb_pct_entry?: number;
 }
 
 export type ColibriState = Record<string, ColibriPosition>;
@@ -57,6 +66,7 @@ const LIVE_OPS_DIR = path.resolve(
   __dirname,
   '../../../../scripts/motor/data/live-operations',
 );
+const COLIBRI_OPS_DIR = path.resolve(LIVE_OPS_DIR, 'colibri');
 
 // ─── Service ──────────────────────────────────────────────────────────────────
 
@@ -118,10 +128,16 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
             );
           }
 
+          let closePrice = 0;
+          try {
+            closePrice = await this.executor.getLastClosePrice(symbol, startTime);
+          } catch { /* ignorar — no bloquea el cierre */ }
+
           this.logger.warn(
-            `[reconciler] ${symbol} cerrado externamente — pnl_real=$${realPnl.toFixed(4)}`,
+            `[reconciler] ${symbol} cerrado externamente — pnl_real=$${realPnl.toFixed(4)} closePrice=${closePrice}`,
           );
           this.capitalState.onClose('colibri', symbol, realPnl, 'RECONCILER_CLOSE');
+          this.appendLiveOp(symbol, pos, closePrice, realPnl, 'RECONCILER');
           this.state[symbol] = { open: false };
           changed = true;
         }
@@ -329,6 +345,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         score: filter.score,
         conviction: filter.conviction,
         reason: filter.reason,
+        rsi_entry: signal.rsi15m,
+        rsi_1h_entry: signal.rsi1h,
+        vol_entry: signal.volRatio,
+        mecha_entry: signal.mechaPct,
+        btc_bias: signal.btcBias,
+        hour_utc: signal.hourUTC,
+        funding_entry: signal.funding,
+        bb_pct_entry: signal.bb_pct,
       };
       this.state[symbol] = pos;
       this.persistState();
@@ -360,9 +384,17 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           this.onClose(symbol, exitPrice, outcome),
       });
 
-      process.stdout.write(
-        `ALERT:COLIBRI:ENTRY sym=${symbol} dir=${direction} entry=${pos.entry?.toFixed(4)} tp=${pos.tp?.toFixed(4)} sl=${pos.sl?.toFixed(4)} score=${filter.score} conviction=${filter.conviction}\n`,
-      );
+      const R = '\x1b[0m', B = '\x1b[1m', GREEN = '\x1b[32m', DIM = '\x1b[2m';
+      const W = 62, sep = '─'.repeat(W);
+      const dirIcon = direction === 'LONG' ? '▲' : '▼';
+      const entryBox = [
+        `${GREEN}┌─ ✅ ENTRADA EJECUTADA ${'─'.repeat(W - 20)}┐${R}`,
+        `${GREEN}|${R}  ${B}${symbol}${R}  ${GREEN}${dirIcon} ${direction}${R}  entry=${B}${pos.entry?.toFixed(4)}${R}  tp=${GREEN}${pos.tp?.toFixed(4)}${R}  sl=\x1b[31m${pos.sl?.toFixed(4)}${R}`,
+        `${GREEN}|${R}  ${DIM}score=${filter.score} conviction=${filter.conviction}${R}`,
+        `${GREEN}└${sep}┘${R}`,
+        `${DIM}  ALERT:COLIBRI:ENTRY sym=${symbol} dir=${direction} entry=${pos.entry?.toFixed(4)} tp=${pos.tp?.toFixed(4)} sl=${pos.sl?.toFixed(4)} score=${filter.score} conviction=${filter.conviction}${R}`,
+      ].join('\n');
+      process.stdout.write(entryBox + '\n');
 
       return { accepted: true, reason: filter.reason };
     } catch (err: unknown) {
@@ -439,6 +471,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               score: filter.score,
               conviction: filter.conviction,
               reason: filter.reason,
+              rsi_entry: signal.rsi15m,
+              rsi_1h_entry: signal.rsi1h,
+              vol_entry: signal.volRatio,
+              mecha_entry: signal.mechaPct,
+              btc_bias: signal.btcBias,
+              hour_utc: signal.hourUTC,
+              funding_entry: signal.funding,
+              bb_pct_entry: signal.bb_pct,
             };
             this.state[symbol] = pos;
             this.persistState();
@@ -519,13 +559,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     pos: ColibriPosition,
     exitPrice: number,
     pnl: number,
-    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
+    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL' | 'RECONCILER',
   ): void {
     try {
-      if (!fs.existsSync(LIVE_OPS_DIR))
-        fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
+      if (!fs.existsSync(COLIBRI_OPS_DIR))
+        fs.mkdirSync(COLIBRI_OPS_DIR, { recursive: true });
       const date = new Date().toISOString().slice(0, 10);
-      const filePath = path.join(LIVE_OPS_DIR, `colibri-${date}.json`);
+      const filePath = path.join(COLIBRI_OPS_DIR, `${date}.json`);
       const trades = fs.existsSync(filePath)
         ? (JSON.parse(fs.readFileSync(filePath, 'utf-8')) as object[])
         : [];
@@ -535,14 +575,24 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         symbol,
         direction: pos.direction,
         entry: pos.entry,
-        exit: exitPrice,
+        exit: parseFloat(exitPrice.toFixed(6)),
         tp: pos.tp,
         sl: pos.sl,
         qty: pos.qty,
         pnl_usdt: parseFloat(pnl.toFixed(2)),
         outcome,
+        // Scoring y filtro
         score: pos.score,
         conviction: pos.conviction,
+        // Momentum al momento de entrada
+        rsi_entry: pos.rsi_entry,
+        rsi_1h_entry: pos.rsi_1h_entry ?? null,
+        vol_entry: pos.vol_entry ? parseFloat(pos.vol_entry.toFixed(2)) : null,
+        mecha_entry: pos.mecha_entry ? parseFloat(pos.mecha_entry.toFixed(1)) : null,
+        btc_bias: pos.btc_bias,
+        hour_utc: pos.hour_utc,
+        funding_entry: pos.funding_entry != null ? parseFloat(pos.funding_entry.toFixed(4)) : null,
+        bb_pct_entry: pos.bb_pct_entry != null ? parseFloat(pos.bb_pct_entry.toFixed(3)) : null,
       });
       fs.writeFileSync(filePath, JSON.stringify(trades, null, 2));
     } catch (e: unknown) {
@@ -595,19 +645,18 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           : 'XX';
     const dirIcon = direction === 'LONG' ? '▲' : '▼';
 
-    // Barra de progreso hacia threshold ENTRAR (6 pts)
-    // Usamos chars ASCII para evitar problemas de ancho en cualquier terminal
-    const THRESHOLD = 6;
+    // Barra de progreso hacia threshold real del filtro (DOT/NEAR tienen threshold propio)
+    const THRESHOLD = filter.threshold ?? 4;
     const BAR_W = 8;
     const filled = Math.min(Math.max(fs, 0), BAR_W);
     const empty = BAR_W - filled;
     const barBody = '█'.repeat(filled) + '░'.repeat(empty);
-    const barColor = fs >= THRESHOLD ? GREEN : fs >= 4 ? YELLOW : RED;
+    const barColor = filter.approved ? GREEN : fs >= THRESHOLD ? YELLOW : RED;
     const bar = `${barColor}[${barBody}]${R}`;
     const ptsLabel =
-      fs >= THRESHOLD
+      filter.approved
         ? `${GREEN}${B}${fs}/8 ok${R}`
-        : `${DIM}${fs}/8 (min 6)${R}`;
+        : `${DIM}${fs}/8 (min ${THRESHOLD})${R}`;
 
     // Separar checks positivos y negativos del reason
     const parts = filter.reason.split(/\s*[|—]\s*/);

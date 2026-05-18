@@ -35,6 +35,7 @@ const LIVE_OPS_DIR = path.resolve(
   __dirname,
   '../../../../scripts/motor/data/live-operations',
 );
+const HALCON_OPS_DIR = path.resolve(LIVE_OPS_DIR, 'halcon');
 
 // ─── Parámetros de indicadores (espejo del backtest smcbb) ────────────────────
 
@@ -290,6 +291,9 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         obLow: signal.obLow,
         choch: signal.choch,
         rsiEntry: signal.rsi15m,
+        volEntry: signal.volRatio,
+        score,
+        conviction,
         openedAt: new Date().toISOString(),
       };
 
@@ -407,6 +411,9 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
           obLow: signal.obLow,
           choch: signal.choch,
           rsiEntry: signal.rsi15m,
+          volEntry: signal.volRatio,
+          score,
+          conviction,
           openedAt: new Date().toISOString(),
         };
 
@@ -1088,25 +1095,36 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     pos: HalconPosition,
     pnl: number,
     reason: string,
+    exitPrice = 0,
   ): void {
     try {
-      if (!fs.existsSync(LIVE_OPS_DIR))
-        fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
+      if (!fs.existsSync(HALCON_OPS_DIR))
+        fs.mkdirSync(HALCON_OPS_DIR, { recursive: true });
       const date = new Date().toISOString().slice(0, 10);
-      const filePath = path.join(LIVE_OPS_DIR, `halcon-${date}.json`);
+      const filePath = path.join(HALCON_OPS_DIR, `${date}.json`);
       const existing = fs.existsSync(filePath)
         ? (JSON.parse(fs.readFileSync(filePath, 'utf-8')) as unknown[])
         : [];
-      (existing as unknown[]).push({
+      existing.push({
+        ts_open: pos.openedAt,
+        ts_close: new Date().toISOString(),
         symbol,
-        side: pos.side,
+        direction: pos.side,
         entry: pos.entry,
-        sl: pos.sl,
+        exit: exitPrice || null,
         tp: pos.tp,
-        pnl,
-        reason,
-        openedAt: pos.openedAt,
-        closedAt: new Date().toISOString(),
+        sl: pos.sl,
+        qty: pos.qty,
+        pnl_usdt: parseFloat(pnl.toFixed(2)),
+        outcome: reason,
+        // Scoring y momentum entrada
+        score: pos.score ?? null,
+        conviction: pos.conviction ?? null,
+        rsi_entry: pos.rsiEntry,
+        vol_entry: pos.volEntry ?? null,
+        ob_high: pos.obHigh,
+        ob_low: pos.obLow,
+        choch: pos.choch,
       });
       fs.writeFileSync(filePath, JSON.stringify(existing, null, 2));
     } catch (e: unknown) {

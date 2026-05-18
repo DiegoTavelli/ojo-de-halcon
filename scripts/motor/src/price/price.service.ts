@@ -137,12 +137,10 @@ export class PriceService {
   // ─── Internos ─────────────────────────────────────────────────────────────────
 
   private decimalsFrom(tickOrStep: number): number {
-    if (tickOrStep >= 1) return 0;
-    if (tickOrStep >= 0.1) return 1;
-    if (tickOrStep >= 0.01) return 2;
-    if (tickOrStep >= 0.001) return 3;
-    if (tickOrStep >= 0.0001) return 4;
-    return 5;
+    // Usar string para evitar errores de representación binaria (0.001 → 0.0009999...)
+    const s = tickOrStep.toFixed(10).replace(/0+$/, '');
+    const dot = s.indexOf('.');
+    return dot === -1 ? 0 : s.length - dot - 1;
   }
 
   private async fetchExchangeInfo(): Promise<ExchangeSymbol[]> {

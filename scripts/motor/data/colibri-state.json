@@ -3,7 +3,26 @@
     "open": false
   },
   "NEARUSDT": {
-    "open": false
+    "open": true,
+    "direction": "SHORT",
+    "entry": 1.549,
+    "tp": 1.534,
+    "sl": 1.564,
+    "qty": 387,
+    "slAlgoId": 3000001579177677,
+    "tpAlgoId": 3000001579177714,
+    "openTs": "2026-05-18T17:43:05.944Z",
+    "score": 7,
+    "conviction": "ALTA",
+    "reason": "ENTRAR ALTA (score 7) — ✓ Vol 1.03x óptimo NEAR (WR 61%) | ✓ Mecha 33.3% moderada | ✓ 17h mejor sesión NEAR (WR 65.2%) | ✓ RSI 70.0 zona fuerte NEAR | Vol 1.03x Mecha 33.3% RSI 70.0 17h BEARISH",
+    "rsi_entry": 69.95889978562796,
+    "rsi_1h_entry": 63.18295032539404,
+    "vol_entry": 1.0272841467681524,
+    "mecha_entry": 33.33333333333333,
+    "btc_bias": "BEARISH",
+    "hour_utc": 17,
+    "funding_entry": -0.007326999999999999,
+    "bb_pct_entry": 1.229
   },
   "AVAXUSDT": {
     "open": false

@@ -24,6 +24,8 @@ export interface ColibriSignal {
   rsi1h: number;
   hourUTC: number;
   monthUTC: number;
+  funding: number;   // % funding rate del par al momento del trigger
+  bb_pct: number;    // profundidad del toque BB: (price - bbMid) / (bbUpper - bbMid), negativo para LONG
 }
 
 export interface FilterResult {
@@ -31,6 +33,8 @@ export interface FilterResult {
   decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
   conviction: 'ALTA' | 'MEDIA' | 'BAJA' | 'VETO';
   score: number;
+  /** Threshold mínimo para ENTRAR en este símbolo/dirección. Usado en el display de la barra. */
+  threshold: number;
   reason: string;
 }
 
