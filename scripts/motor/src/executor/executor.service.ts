@@ -412,6 +412,14 @@ export class ExecutorService implements OnModuleInit {
     return usdt ? parseFloat(usdt.balance) : 0;
   }
 
+  async getUsdcBalance(): Promise<number> {
+    const data = await this.getAuth<
+      { asset: string; balance: string; availableBalance: string }[]
+    >('/fapi/v2/balance', {});
+    const usdc = data.find((b) => b.asset === 'USDC');
+    return usdc ? parseFloat(usdc.balance) : 0;
+  }
+
   async execute(
     symbol: string,
     params: ExecuteParams,

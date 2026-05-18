@@ -16,7 +16,7 @@ export interface CapitalOperation {
   opened: string;
   entry_price: number;
   qty: number;
-  margin_usdt: number;
+  margin_usd: number;
   leverage: number;
   sl_algo_id: number;
   tp_algo_id: number;
@@ -24,26 +24,29 @@ export interface CapitalOperation {
 }
 
 export interface StrategyState {
+  /** Moneda real usada por esta estrategia (USDT, USDC). Informativo — no afecta lógica. */
+  currency?: string;
   /** Capital asignado manualmente a esta estrategia. No cambia automáticamente. */
-  capital_usdt: number;
+  capital_usd: number;
   /** Tamaño por operación configurado en la estrategia. */
-  op_size_usdt: number;
+  op_size_usd: number;
   /** Piso dinámico: si available cae por debajo, no entrar aunque op_size lo permita. */
-  min_available_usdt: number;
-  /** capital_usdt + pnl_net_usdt - margin_in_use_usdt — se recalcula en cada cambio. */
-  available_usdt: number;
-  margin_in_use_usdt: number;
+  min_available_usd: number;
+  /** capital_usd + pnl_net_usd - margin_in_use_usd — se recalcula en cada cambio. */
+  available_usd: number;
+  margin_in_use_usd: number;
   /** P&L neto acumulado desde el último reset manual. */
-  pnl_net_usdt: number;
+  pnl_net_usd: number;
   /** P&L del día en curso. Se resetea al cambiar de fecha. */
-  pnl_today_usdt: number;
+  pnl_today_usd: number;
   pnl_date: string;
   operations: CapitalOperation[];
 }
 
 export interface CapitalState {
   _comment: string;
-  wallet_balance_usdt: number;
+  /** Balance total USDT + USDC combinados — actualizado por el reconciler cada 2 min. */
+  wallet_balance_usd: number;
   last_sync: string;
   strategies: Record<string, StrategyState>;
   /** Posiciones detectadas por el reconciler que no coinciden con ninguna estrategia. */
@@ -53,8 +56,8 @@ export interface CapitalState {
 export interface PreTradeCheckResult {
   ok: boolean;
   reason?: string;
-  max_loss_usdt: number;
-  available_usdt: number;
+  max_loss_usd: number;
+  available_usd: number;
 }
 
 // ─── Service ──────────────────────────────────────────────────────────────────
@@ -75,7 +78,7 @@ export class CapitalStateService {
     } catch {
       return {
         _comment: 'Estado del capital Pilar 2.',
-        wallet_balance_usdt: 0,
+        wallet_balance_usd: 0,
         last_sync: new Date().toISOString(),
         strategies: {},
         orphaned_operations: [],
@@ -88,18 +91,18 @@ export class CapitalStateService {
   }
 
   private recalcStrategy(s: StrategyState): void {
-    s.margin_in_use_usdt = parseFloat(
-      s.operations.reduce((sum, op) => sum + op.margin_usdt, 0).toFixed(2),
+    s.margin_in_use_usd = parseFloat(
+      s.operations.reduce((sum, op) => sum + op.margin_usd, 0).toFixed(2),
     );
-    s.available_usdt = parseFloat(
-      (s.capital_usdt + s.pnl_net_usdt - s.margin_in_use_usdt).toFixed(2),
+    s.available_usd = parseFloat(
+      (s.capital_usd + s.pnl_net_usd - s.margin_in_use_usd).toFixed(2),
     );
   }
 
   private resetTodayIfNeeded(s: StrategyState): void {
     const today = new Date().toISOString().slice(0, 10);
     if (s.pnl_date !== today) {
-      s.pnl_today_usdt = 0;
+      s.pnl_today_usd = 0;
       s.pnl_date = today;
     }
   }
@@ -124,7 +127,7 @@ export class CapitalStateService {
     params: {
       symbol: string;
       direction: 'LONG' | 'SHORT';
-      margin_usdt: number;
+      margin_usd: number;
       leverage: number;
       sl_pct: number;
     },
@@ -135,8 +138,8 @@ export class CapitalStateService {
       return {
         ok: false,
         reason: `Estrategia '${strategy}' no registrada en capital-state.json`,
-        max_loss_usdt: 0,
-        available_usdt: 0,
+        max_loss_usd: 0,
+        available_usd: 0,
       };
     }
 
@@ -144,26 +147,26 @@ export class CapitalStateService {
     this.recalcStrategy(s);
 
     const max_loss = parseFloat(
-      (params.margin_usdt * params.leverage * (params.sl_pct / 100)).toFixed(2),
+      (params.margin_usd * params.leverage * (params.sl_pct / 100)).toFixed(2),
     );
 
     // ① Piso dinámico — nunca entrar si available < min_available
-    if (s.available_usdt < s.min_available_usdt) {
+    if (s.available_usd < s.min_available_usd) {
       return {
         ok: false,
-        reason: `Capital disponible $${s.available_usdt.toFixed(2)} < piso mínimo $${s.min_available_usdt} para ${strategy}`,
-        max_loss_usdt: max_loss,
-        available_usdt: s.available_usdt,
+        reason: `Capital disponible $${s.available_usd.toFixed(2)} < piso mínimo $${s.min_available_usd} para ${strategy}`,
+        max_loss_usd: max_loss,
+        available_usd: s.available_usd,
       };
     }
 
     // ② Capital suficiente para el margen requerido
-    if (params.margin_usdt > s.available_usdt) {
+    if (params.margin_usd > s.available_usd) {
       return {
         ok: false,
-        reason: `Margen $${params.margin_usdt} > disponible $${s.available_usdt.toFixed(2)} en ${strategy}`,
-        max_loss_usdt: max_loss,
-        available_usdt: s.available_usdt,
+        reason: `Margen $${params.margin_usd} > disponible $${s.available_usd.toFixed(2)} en ${strategy}`,
+        max_loss_usd: max_loss,
+        available_usd: s.available_usd,
       };
     }
 
@@ -173,8 +176,8 @@ export class CapitalStateService {
       return {
         ok: false,
         reason: `Ya existe posición ${existing.direction} en ${params.symbol} dentro de ${strategy}`,
-        max_loss_usdt: max_loss,
-        available_usdt: s.available_usdt,
+        max_loss_usd: max_loss,
+        available_usd: s.available_usd,
       };
     }
 
@@ -191,16 +194,16 @@ export class CapitalStateService {
         return {
           ok: false,
           reason: `${params.symbol} ${params.direction} ya abierto en estrategia '${name}' — Binance fusionaría posiciones`,
-          max_loss_usdt: max_loss,
-          available_usdt: s.available_usdt,
+          max_loss_usd: max_loss,
+          available_usd: s.available_usd,
         };
       }
     }
 
     return {
       ok: true,
-      max_loss_usdt: max_loss,
-      available_usdt: s.available_usdt,
+      max_loss_usd: max_loss,
+      available_usd: s.available_usd,
     };
   }
 
@@ -233,7 +236,7 @@ export class CapitalStateService {
     // Idempotente: eliminar si ya existe (caso retry)
     s.operations = s.operations.filter((op) => op.symbol !== params.symbol);
 
-    const margin_usdt = parseFloat(
+    const margin_usd = parseFloat(
       ((params.qty * params.entry_price) / params.leverage).toFixed(2),
     );
 
@@ -244,7 +247,7 @@ export class CapitalStateService {
       opened: new Date().toISOString().slice(0, 10),
       entry_price: params.entry_price,
       qty: params.qty,
-      margin_usdt,
+      margin_usd,
       leverage: params.leverage,
       sl_algo_id: params.sl_algo_id,
       tp_algo_id: params.tp_algo_id,
@@ -255,7 +258,7 @@ export class CapitalStateService {
     this.write(state);
 
     this.logger.log(
-      `[${strategy}] onOpen: ${params.symbol} ${params.direction} margin=$${margin_usdt} | available=$${s.available_usdt}`,
+      `[${strategy}] onOpen: ${params.symbol} ${params.direction} margin=$${margin_usd} | available=$${s.available_usd}`,
     );
   }
 
@@ -291,12 +294,12 @@ export class CapitalStateService {
     s.operations = s.operations.filter((op) => op.symbol !== symbol);
 
     if (s.operations.length < before) {
-      s.pnl_net_usdt = parseFloat((s.pnl_net_usdt + pnl).toFixed(2));
-      s.pnl_today_usdt = parseFloat((s.pnl_today_usdt + pnl).toFixed(2));
+      s.pnl_net_usd = parseFloat((s.pnl_net_usd + pnl).toFixed(2));
+      s.pnl_today_usd = parseFloat((s.pnl_today_usd + pnl).toFixed(2));
       this.recalcStrategy(s);
       this.write(state);
       this.logger.log(
-        `[${strategy}] onClose: ${symbol} ${outcome} pnl=${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} | available=$${s.available_usdt} | pnl_net=$${s.pnl_net_usdt}`,
+        `[${strategy}] onClose: ${symbol} ${outcome} pnl=${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)} | available=$${s.available_usd} | pnl_net=$${s.pnl_net_usd}`,
       );
     } else {
       this.logger.warn(
@@ -312,11 +315,11 @@ export class CapitalStateService {
    */
   updateWalletBalance(balance: number): void {
     const state = this.read();
-    state.wallet_balance_usdt = parseFloat(balance.toFixed(2));
+    state.wallet_balance_usd = parseFloat(balance.toFixed(2));
     state.last_sync = new Date().toISOString();
 
     const expectedNet = Object.values(state.strategies).reduce(
-      (sum, s) => sum + s.capital_usdt + s.pnl_net_usdt,
+      (sum, s) => sum + s.capital_usd + s.pnl_net_usd,
       0,
     );
     const diff = parseFloat((balance - expectedNet).toFixed(2));
@@ -392,11 +395,11 @@ export class CapitalStateService {
       );
       return;
     }
-    s.pnl_net_usdt = parseFloat((s.pnl_net_usdt - amount).toFixed(2));
+    s.pnl_net_usd = parseFloat((s.pnl_net_usd - amount).toFixed(2));
     this.recalcStrategy(s);
     this.write(state);
     this.logger.log(
-      `Retiro registrado: $${amount.toFixed(2)} en '${strategy}'${note ? ` (${note})` : ''} — pnl_net=$${s.pnl_net_usdt} | available=$${s.available_usdt}`,
+      `Retiro registrado: $${amount.toFixed(2)} en '${strategy}'${note ? ` (${note})` : ''} — pnl_net=$${s.pnl_net_usd} | available=$${s.available_usd}`,
     );
   }
 
@@ -413,7 +416,7 @@ export class CapitalStateService {
       state.orphaned_operations.push(op);
       this.write(state);
       process.stdout.write(
-        `ALERT:CAPITAL:ORPHAN symbol=${op.symbol} margin=$${op.margin_usdt} — no coincide con ninguna estrategia\n`,
+        `ALERT:CAPITAL:ORPHAN symbol=${op.symbol} margin=$${op.margin_usd} — no coincide con ninguna estrategia\n`,
       );
     }
   }

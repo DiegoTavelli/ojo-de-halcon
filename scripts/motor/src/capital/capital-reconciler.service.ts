@@ -35,10 +35,13 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
 
   async sync(): Promise<void> {
     try {
-      const [positions, balance] = await Promise.all([
+      const [positions, usdtBalance, usdcBalance] = await Promise.all([
         this.executor.getOpenPositions(),
         this.executor.getUsdtBalance(),
+        this.executor.getUsdcBalance(),
       ]);
+      // Sumar USDT + USDC — estrategias pueden operar en cualquiera de las dos stablecoins
+      const balance = parseFloat((usdtBalance + usdcBalance).toFixed(2));
 
       const allOps = this.capital.getAllOperations();
 
@@ -76,7 +79,7 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
             opened: new Date().toISOString().slice(0, 10),
             entry_price: pos.entryPrice,
             qty: Math.abs(pos.positionAmt),
-            margin_usdt: margin,
+            margin_usd: margin,
             leverage: pos.leverage,
             sl_algo_id: 0,
             tp_algo_id: 0,
@@ -110,7 +113,7 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
             entry: op.entry_price,
             exit_price: 0,
             qty: op.qty ?? 0,
-            margin: op.margin_usdt,
+            margin: op.margin_usd,
             leverage: op.leverage,
             outcome: 'RECONCILER',
             pnl: 0,

@@ -15,5 +15,28 @@
     "conviction": "MEDIA",
     "vol_entry": null,
     "mecha_entry": null
+  },
+  {
+    "ts_open": "2026-05-18T17:43:05.944Z",
+    "ts_close": "2026-05-18T18:06:51.459Z",
+    "symbol": "NEARUSDT",
+    "direction": "SHORT",
+    "entry": 1.549,
+    "exit": 1.532474,
+    "tp": 1.534,
+    "sl": 1.564,
+    "qty": 387,
+    "pnl_usdt": 6.4,
+    "outcome": "TP_HIT",
+    "score": 7,
+    "conviction": "ALTA",
+    "rsi_entry": 69.95889978562796,
+    "rsi_1h_entry": 63.18295032539404,
+    "vol_entry": 1.03,
+    "mecha_entry": 33.3,
+    "btc_bias": "BEARISH",
+    "hour_utc": 17,
+    "funding_entry": -0.0073,
+    "bb_pct_entry": 1.229
   }
 ]

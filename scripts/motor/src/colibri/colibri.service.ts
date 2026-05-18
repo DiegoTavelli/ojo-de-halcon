@@ -286,7 +286,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     const check = this.capitalState.preTradeCheck('colibri', {
       symbol,
       direction,
-      margin_usdt: params.capital,
+      margin_usd: params.capital,
       leverage: params.leverage,
       sl_pct: params.sl_pct,
     });
@@ -579,7 +579,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         tp: pos.tp,
         sl: pos.sl,
         qty: pos.qty,
-        pnl_usdt: parseFloat(pnl.toFixed(2)),
+        pnl_usd: parseFloat(pnl.toFixed(2)),
         outcome,
         // Scoring y filtro
         score: pos.score,

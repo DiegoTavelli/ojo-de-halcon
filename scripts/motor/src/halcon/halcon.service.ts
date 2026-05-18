@@ -239,7 +239,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     const check = this.capitalState.preTradeCheck('halcon', {
       symbol,
       direction,
-      margin_usdt: capital,
+      margin_usd: capital,
       leverage: params.leverage,
       sl_pct: params.sl_pct,
     });
@@ -252,7 +252,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     }
 
     this.logger.log(
-      `[${symbol}] ENTERING ${direction} | score=${score} | capital=$${capital} | available=$${check.available_usdt} | ${reason}`,
+      `[${symbol}] ENTERING ${direction} | score=${score} | capital=$${capital} | available=$${check.available_usd} | ${reason}`,
     );
 
     // Lock optimista antes de llamar a Binance — evita segunda señal mientras ejecuta
@@ -1115,7 +1115,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         tp: pos.tp,
         sl: pos.sl,
         qty: pos.qty,
-        pnl_usdt: parseFloat(pnl.toFixed(2)),
+        pnl_usd: parseFloat(pnl.toFixed(2)),
         outcome: reason,
         // Scoring y momentum entrada
         score: pos.score ?? null,

@@ -2,7 +2,7 @@
   "global": {
     "enabled": true
   },
-  "SOLUSDT": {
+  "SOLUSDC": {
     "enabled": true,
     "capital": 25,
     "leverage": 12,
