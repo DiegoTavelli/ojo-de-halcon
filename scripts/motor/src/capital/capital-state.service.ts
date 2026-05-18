@@ -45,12 +45,6 @@ export interface CapitalState {
   _comment: string;
   wallet_balance_usdt: number;
   last_sync: string;
-  /**
-   * Suma acumulada de retiros manuales desde Binance (ganancias enviadas a spot, etc.).
-   * Se suma al expected para que no dispare falsa discrepancia.
-   * Actualizar via POST /capital/withdraw cuando se retire manualmente.
-   */
-  withdrawn_usdt: number;
   strategies: Record<string, StrategyState>;
   /** Posiciones detectadas por el reconciler que no coinciden con ninguna estrategia. */
   orphaned_operations: CapitalOperation[];
@@ -74,8 +68,6 @@ export class CapitalStateService {
   private lastDiscrepancyDiff = 0;
   private readonly DISCREPANCY_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6h
   private readonly DISCREPANCY_GROWTH_THRESHOLD = 10; // re-alertar si diff crece >$10
-  // Tracking de pnl_net entre ciclos — si no cambió y el balance bajó → retiro
-  private lastCyclePnlNet: number | null = null;
 
   private read(): CapitalState {
     try {
@@ -85,7 +77,6 @@ export class CapitalStateService {
         _comment: 'Estado del capital Pilar 2.',
         wallet_balance_usdt: 0,
         last_sync: new Date().toISOString(),
-        withdrawn_usdt: 0,
         strategies: {},
         orphaned_operations: [],
       };
@@ -310,63 +301,39 @@ export class CapitalStateService {
 
   /**
    * Actualiza el balance real de Binance (llamado por el reconciler cada 2 min).
-   * Detecta discrepancias reales descontando retiros manuales registrados.
-   * hadReconcilerClose: si el reconciler ya cerró posiciones con pnl=0 en este ciclo,
-   * el diff negativo podría ser PnL real — no auto-registrar como retiro, alertar.
-   * Throttle: no repite alerta por 6h salvo que el diff crezca >$10.
+   * Detecta discrepancias reales. Throttle: no repite alerta por 6h salvo que el diff crezca >$10.
+   * Si el diff es negativo: emite ALERT para que el trader llame registerWithdrawal si fue retiro.
    */
-  updateWalletBalance(balance: number, hadReconcilerClose = false): void {
+  updateWalletBalance(balance: number): void {
     const state = this.read();
     state.wallet_balance_usdt = parseFloat(balance.toFixed(2));
     state.last_sync = new Date().toISOString();
 
-    const withdrawn = state.withdrawn_usdt ?? 0;
-    const expectedTotal = Object.values(state.strategies).reduce(
+    const expectedNet = Object.values(state.strategies).reduce(
       (sum, s) => sum + s.capital_usdt + s.pnl_net_usdt,
       0,
     );
-    const currentPnlNet = Object.values(state.strategies).reduce(
-      (sum, s) => sum + s.pnl_net_usdt,
-      0,
-    );
-
-    // Balance esperado = capital asignado + ganancias acumuladas - retiros registrados
-    const expectedNet = expectedTotal - withdrawn;
     const diff = parseFloat((balance - expectedNet).toFixed(2));
     const absDiff = Math.abs(diff);
 
-    if (expectedTotal > 0 && absDiff > 5) {
+    if (expectedNet > 0 && absDiff > 5) {
       if (diff < 0) {
-        // Balance cayó. Determinar si fue retiro o pérdida no registrada.
-        // Si pnl_net no cambió desde el ciclo anterior → ninguna operación cerró → retiro.
-        // Si pnl_net cambió → hubo cierre; el expected ya se ajustó solo; si diff persiste es anómalo.
-        const pnlUnchanged =
-          this.lastCyclePnlNet === null ||
-          Math.abs(currentPnlNet - this.lastCyclePnlNet) < 0.01;
-
-        if (hadReconcilerClose) {
-          // El reconciler cerró posición con pnl=0 este ciclo — el diff es PnL real desconocido.
-          // No auto-registrar como retiro: alertar para verificación manual en Binance.
-          const now = Date.now();
-          const cooldownExpired = now - this.lastDiscrepancyAlert > this.DISCREPANCY_COOLDOWN_MS;
-          if (cooldownExpired || absDiff > this.lastDiscrepancyDiff + this.DISCREPANCY_GROWTH_THRESHOLD) {
-            process.stdout.write(
-              `ALERT:CAPITAL:RECONCILER_CLOSE_PNL diff=-$${absDiff.toFixed(2)} — posición cerrada externamente. Verificar PnL real en Binance y ajustar pnl_net manualmente.\n`,
-            );
-            this.logger.warn(
-              `Discrepancia post-RECONCILER_CLOSE: diff=-$${absDiff.toFixed(2)} — el PnL real no fue capturado. Verificar en Binance.`,
-            );
-            this.lastDiscrepancyAlert = now;
-            this.lastDiscrepancyDiff = absDiff;
-          }
-        } else if (pnlUnchanged) {
-          state.withdrawn_usdt = parseFloat((withdrawn + absDiff).toFixed(2));
-          this.logger.log(
-            `Retiro auto-detectado: $${absDiff.toFixed(2)} — pnl_net sin cambios entre ciclos. withdrawn_total=$${state.withdrawn_usdt}`,
+        // Balance cayó — siempre alertar para que el trader decida si fue retiro o pérdida.
+        // Antes: se auto-registraba como retiro. Nuevo diseño: ALERT y el trader llama
+        // registerWithdrawal(amount, strategy) para descontar del pnl_net de la estrategia correcta.
+        const now = Date.now();
+        const cooldownExpired = now - this.lastDiscrepancyAlert > this.DISCREPANCY_COOLDOWN_MS;
+        if (cooldownExpired || absDiff > this.lastDiscrepancyDiff + this.DISCREPANCY_GROWTH_THRESHOLD) {
+          process.stdout.write(
+            `ALERT:CAPITAL:BALANCE_DROP balance_binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=-$${absDiff.toFixed(2)} — ¿retiro manual o pérdida no registrada? Llamar registerWithdrawal si fue retiro.\n`,
           );
-          this.lastDiscrepancyDiff = 0;
-          this.lastDiscrepancyAlert = 0;
-        } else {
+          this.logger.warn(
+            `Balance drop: Binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=-$${absDiff.toFixed(2)}`,
+          );
+          this.lastDiscrepancyAlert = now;
+          this.lastDiscrepancyDiff = absDiff;
+        }
+        if (false) {
           // pnl_net cambió pero diff persiste → pérdida registrada no alcanza a explicar el gap
           const now = Date.now();
           const diffGrew = absDiff > this.lastDiscrepancyDiff + this.DISCREPANCY_GROWTH_THRESHOLD;
@@ -404,8 +371,6 @@ export class CapitalStateService {
       this.lastDiscrepancyDiff = 0;
       this.lastDiscrepancyAlert = 0;
     }
-
-    this.lastCyclePnlNet = currentPnlNet;
 
     this.write(state);
   }
