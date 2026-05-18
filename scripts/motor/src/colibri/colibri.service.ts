@@ -101,11 +101,27 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       let changed = false;
       for (const [symbol, pos] of Object.entries(this.state)) {
         if (pos.open && !binanceSymbols.has(symbol)) {
-          // Skipear si hay una LIMIT pendiente — la orden todavía no generó posición
           if ((pos as any).pendingLimit) continue;
+
+          // Obtener PnL real desde Binance antes de registrar el cierre.
+          // Sin esto el capital-state registra pnl=0 y la pérdida se clasifica
+          // erróneamente como "retiro" en updateWalletBalance.
+          const startTime = pos.openTs
+            ? new Date(pos.openTs).getTime()
+            : Date.now() - 24 * 60 * 60 * 1000;
+          let realPnl = 0;
+          try {
+            realPnl = await this.executor.getRealizedPnl(symbol, startTime);
+          } catch (pnlErr) {
+            this.logger.warn(
+              `[reconciler] No se pudo obtener PnL real para ${symbol}: ${(pnlErr as Error).message}`,
+            );
+          }
+
           this.logger.warn(
-            `[startup] ${symbol} marcado open:true pero no existe en Binance — reseteando`,
+            `[reconciler] ${symbol} cerrado externamente — pnl_real=$${realPnl.toFixed(4)}`,
           );
+          this.capitalState.onClose('colibri', symbol, realPnl, 'RECONCILER_CLOSE');
           this.state[symbol] = { open: false };
           changed = true;
         }

@@ -5,6 +5,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { spawn } from 'child_process';
 import type { ExecuteParams } from '../types';
+import { PriceService } from '../price/price.service';
 
 // Carga primero .env base, luego el específico del entorno si existe
 for (const file of [
@@ -46,6 +47,8 @@ export interface ExecutionResult {
 @Injectable()
 export class ExecutorService implements OnModuleInit {
   private readonly logger = new Logger(ExecutorService.name);
+
+  constructor(private readonly price: PriceService) {}
 
   private readonly errorLogPath = path.resolve(
     __dirname,
@@ -362,6 +365,22 @@ export class ExecutorService implements OnModuleInit {
    * Balance USDT disponible en la cuenta de futuros.
    * Usado por el CapitalReconcilerService.
    */
+  /**
+   * Calcula el PnL realizado de una posición cerrada consultando el historial de trades.
+   * Suma realizedPnl de todos los trades del símbolo desde startTime.
+   * Usado por el reconciler para registrar pérdidas/ganancias reales en capital-state.
+   */
+  async getRealizedPnl(symbol: string, startTime: number): Promise<number> {
+    const trades = await this.getAuth<
+      { realizedPnl: string; time: number }[]
+    >('/fapi/v1/userTrades', { symbol, startTime, limit: 100 });
+    return parseFloat(
+      trades
+        .reduce((sum, t) => sum + parseFloat(t.realizedPnl), 0)
+        .toFixed(4),
+    );
+  }
+
   async getUsdtBalance(): Promise<number> {
     const data = await this.getAuth<
       { asset: string; balance: string; availableBalance: string }[]
@@ -389,17 +408,9 @@ export class ExecutorService implements OnModuleInit {
       // Ignora error si ya está en ISOLATED
     });
 
-    // 2. Calcular cantidad con precisión del símbolo
-    const [priceRaw, stepSize] = await Promise.all([
-      this.getPrice(symbol),
-      this.getStepSize(symbol),
-    ]);
-    const rawQty = (capital * leverage) / priceRaw;
-    const qty = parseFloat(
-      (Math.floor(rawQty / stepSize) * stepSize)
-        .toFixed(8)
-        .replace(/\.?0+$/, ''),
-    );
+    // 2. Calcular cantidad con precisión del símbolo (vía PriceService)
+    const priceRaw = await this.getPrice(symbol);
+    const qty = await this.price.calcQty(symbol, capital, leverage, priceRaw);
 
     // 3. Orden MARKET — Hedge Mode en producción, One-way en testnet
     const isTestnet = process.env.BINANCE_ENV === 'testnet';
@@ -447,16 +458,11 @@ export class ExecutorService implements OnModuleInit {
       );
     }
 
-    // 4. Calcular SL y TP
-    const slPrice =
-      side === 'SHORT'
-        ? parseFloat((entryPrice * (1 + sl_pct / 100)).toFixed(4))
-        : parseFloat((entryPrice * (1 - sl_pct / 100)).toFixed(4));
-
-    const tpPrice =
-      side === 'SHORT'
-        ? parseFloat((entryPrice * (1 - tp_pct / 100)).toFixed(4))
-        : parseFloat((entryPrice * (1 + tp_pct / 100)).toFixed(4));
+    // 4. Calcular SL y TP con precisión correcta del símbolo
+    const [slPrice, tpPrice] = await Promise.all([
+      this.price.calcSL(symbol, entryPrice, sl_pct, side),
+      this.price.calcTP(symbol, entryPrice, tp_pct, side),
+    ]);
 
     // 5 & 6. SL + TP — Algo Order API (/fapi/v1/algoOrder, algoType: CONDITIONAL).
     // El endpoint clásico /fapi/v1/order devuelve -4120 en Hedge Mode producción.
@@ -519,7 +525,7 @@ export class ExecutorService implements OnModuleInit {
     return { fill, slAlgoId, tpAlgoId, slPrice, tpPrice };
   }
 
-  private async getTickSize(symbol: string): Promise<number> {
+  async getTickSize(symbol: string): Promise<number> {
     const data = await new Promise<{
       symbols: {
         symbol: string;
@@ -621,30 +627,14 @@ export class ExecutorService implements OnModuleInit {
       marginType: 'ISOLATED',
     }).catch(() => {});
 
-    const [stepSize, tickSize, book] = await Promise.all([
-      this.getStepSize(symbol),
-      this.getTickSize(symbol),
-      this.getBookTicker(symbol),
-    ]);
-
-    // Dentro del spread → llena rápido como maker:
-    // SHORT: ask - 1 tick (justo debajo del ask — alguien compra y nos llena)
-    // LONG:  bid + 1 tick (justo encima del bid — alguien vende y nos llena)
-    const rawLimit =
-      side === 'SHORT'
-        ? book.askPrice - 1 * tickSize
-        : book.bidPrice + 1 * tickSize;
+    const book = await this.getBookTicker(symbol);
     const priceRef = side === 'SHORT' ? book.askPrice : book.bidPrice;
-    // Redondear al tick size correcto
-    const decimals = tickSize < 0.01 ? 4 : tickSize < 0.1 ? 3 : 2;
-    const limitPrice = parseFloat(rawLimit.toFixed(decimals));
 
-    const rawQty = (capital * leverage) / priceRef;
-    const qty = parseFloat(
-      (Math.floor(rawQty / stepSize) * stepSize)
-        .toFixed(8)
-        .replace(/\.?0+$/, ''),
-    );
+    // LIMIT dentro del spread → maker fee (0.02% vs 0.04% taker)
+    const [limitPrice, qty] = await Promise.all([
+      this.price.calcLimitEntry(symbol, book.bidPrice, book.askPrice, side),
+      this.price.calcQty(symbol, capital, leverage, priceRef),
+    ]);
 
     const isTestnet = process.env.BINANCE_ENV === 'testnet';
     const orderSide = side === 'SHORT' ? 'SELL' : 'BUY';
@@ -727,18 +717,10 @@ export class ExecutorService implements OnModuleInit {
     // Pausa para propagación en Binance antes de colocar algo orders
     await this.sleep(1500);
 
-    const slPrice = parseFloat(
-      (side === 'SHORT'
-        ? entryPrice * (1 + sl_pct / 100)
-        : entryPrice * (1 - sl_pct / 100)
-      ).toFixed(decimals),
-    );
-    const tpPrice = parseFloat(
-      (side === 'SHORT'
-        ? entryPrice * (1 - tp_pct / 100)
-        : entryPrice * (1 + tp_pct / 100)
-      ).toFixed(decimals),
-    );
+    const [slPrice, tpPrice] = await Promise.all([
+      this.price.calcSL(symbol, entryPrice, sl_pct, side),
+      this.price.calcTP(symbol, entryPrice, tp_pct, side),
+    ]);
 
     let slAlgoId = 0;
     let tpAlgoId = 0;

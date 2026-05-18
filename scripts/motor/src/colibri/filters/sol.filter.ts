@@ -12,8 +12,7 @@ export function filterSOL(s: ColibriSignal): FilterResult {
 
   if (direction === 'SHORT' && hourUTC >= 21)
     return veto(`SHORT 21h-24h UTC — WR 39.1%, -$4.66/365d`);
-  if (direction === 'SHORT' && btcBias === 'BULLISH' && hourUTC >= 18)
-    return veto(`SHORT+BTC_BULLISH 18h+ — WR 36%, -$8.66/365d`);
+  // SHORT+BTC_BULLISH 18h+ — REMOVIDO: N=12, PnL evitado $0.00 — sin beneficio estadístico.
   if (direction === 'SHORT' && btcBias === 'BEARISH' && hourUTC < 6)
     return veto(`SHORT+BTC_BEARISH 0-6h — WR 40%, -$12/365d`);
   // Septiembre SOL — DESACTIVADO (1 sola muestra, no estadísticamente confiable)
@@ -83,10 +82,7 @@ export function filterSOL(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  if (monthUTC === 3 || monthUTC === 6 || monthUTC === 1) {
-    checks.push({ label: `Mes bueno histórico`, ok: true });
-    score += 1;
-  }
+  // Meses Mar/Jun/Ene — REMOVIDO: N insuficiente por mes, mismo patrón que NEAR v3.
 
   return buildResult(
     direction,

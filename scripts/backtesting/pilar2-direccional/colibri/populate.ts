@@ -135,7 +135,7 @@ if (approvedLongs.length)  console.log(`   LONGS:  ${approvedLongs.length} | WR 
 // Desglose de vetos
 const vetosByReason: Record<string, TradeResult[]> = {};
 skipped.forEach(t => {
-  const m = t.claudeResponse?.match?.(/🚫 SKIP — ([^\n|]+)/);
+  const m = t.claudeResponse?.match?.(/VETO — ([^\n|]+)/);
   const key = m ? m[1].split('(')[0].trim() : 'score bajo';
   vetosByReason[key] = vetosByReason[key] ?? [];
   vetosByReason[key].push(t);
