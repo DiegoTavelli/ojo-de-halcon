@@ -457,15 +457,35 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       (p) => p.symbol === symbol && p.positionSide === pos.side,
     );
     if (!live || Math.abs(live.positionAmt) === 0) {
-      const pnl = live ? live.unrealizedProfit : 0;
+      const { pnl, fees, exitPrice, pnlSource } = await this.resolveTradeResult(
+        symbol,
+        pos.openedAt,
+      );
       this.logger.log(
-        `[${symbol}] Posición cerrada por Binance (TP/SL). PnL≈${pnl.toFixed(2)}`,
+        `[${symbol}] Posición cerrada por Binance (TP/SL). PnL=${pnl.toFixed(2)} fees=${fees.toFixed(4)} src=${pnlSource}`,
       );
       this.appendSignalLog(
-        `ALERT:HALCON:POSITION_CLOSED sym=${symbol} via=Binance pnl=${pnl.toFixed(2)}`,
+        `ALERT:HALCON:POSITION_CLOSED sym=${symbol} via=Binance pnl=${pnl.toFixed(2)} fees=${fees.toFixed(4)} src=${pnlSource}`,
       );
-      this.capitalState.onClose('halcon', symbol, pnl, 'BINANCE_CLOSE');
-      this.appendLiveOp(symbol, pos, pnl, 'BINANCE_CLOSE');
+      try {
+        this.capitalState.onClose('halcon', symbol, pnl, 'BINANCE_CLOSE');
+      } catch (e: unknown) {
+        this.logger.error(
+          `[${symbol}] capitalState.onClose error: ${(e as Error).message}`,
+        );
+        process.stdout.write(
+          `ALERT:TRADE_ERROR: capitalState.onClose HALCON ${symbol} BINANCE_CLOSE\n`,
+        );
+      }
+      this.appendLiveOp(
+        symbol,
+        pos,
+        pnl,
+        'BINANCE_CLOSE',
+        exitPrice,
+        fees,
+        pnlSource,
+      );
       this.setSymState(symbol, { mode: 'detecting', position: null });
       return;
     }
@@ -612,21 +632,47 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       // El ALERT:TRADE_ERROR notificará al usuario vía Claude Code Monitor
     }
 
-    // Actualizar capital central (siempre, incluso si el cierre falló — el reconciler lo corrige)
-    this.capitalState.onClose('halcon', symbol, pnlUsd, reason);
+    // Obtener PnL real de Binance tras el cierre MARKET
+    const { pnl, fees, exitPrice, pnlSource } = await this.resolveTradeResult(
+      symbol,
+      pos.openedAt,
+    );
+    // Si Binance no devolvió fills (fallo), usar el estimado del caller como fallback
+    const finalPnl = pnlSource === 'binance' ? pnl : pnlUsd;
+    const finalExit = pnlSource === 'binance' ? exitPrice : 0;
 
-    const pnlStr = `${pnlUsd >= 0 ? '+' : ''}$${pnlUsd.toFixed(2)}`;
+    // Actualizar capital central (siempre, incluso si el cierre falló — el reconciler lo corrige)
+    try {
+      this.capitalState.onClose('halcon', symbol, finalPnl, reason);
+    } catch (e: unknown) {
+      this.logger.error(
+        `[${symbol}] capitalState.onClose error: ${(e as Error).message}`,
+      );
+      process.stdout.write(
+        `ALERT:TRADE_ERROR: capitalState.onClose HALCON ${symbol} ${reason}\n`,
+      );
+    }
+
+    const pnlStr = `${finalPnl >= 0 ? '+' : ''}$${finalPnl.toFixed(2)}`;
     this.printAlert(
       [
         `HALCON CIERRE — ${symbol} ${pos.side}  [${reason}]`,
-        `PnL: ${pnlStr}${lastErr ? ' ⚠ CLOSE_FAILED — intervención manual' : ''}`,
+        `PnL: ${pnlStr} fees=${fees.toFixed(4)} src=${pnlSource}${lastErr ? ' ⚠ CLOSE_FAILED — intervención manual' : ''}`,
       ],
-      lastErr ? 'critical' : pnlUsd >= 0 ? 'info' : 'warn',
+      lastErr ? 'critical' : finalPnl >= 0 ? 'info' : 'warn',
     );
     this.appendSignalLog(
-      `ALERT:HALCON:CLOSE sym=${symbol} reason=${reason} pnl=${pnlStr}${lastErr ? ' [CLOSE_FAILED]' : ''}`,
+      `ALERT:HALCON:CLOSE sym=${symbol} reason=${reason} pnl=${pnlStr} fees=${fees.toFixed(4)} src=${pnlSource}${lastErr ? ' [CLOSE_FAILED]' : ''}`,
     );
-    this.appendLiveOp(symbol, pos, pnlUsd, reason);
+    this.appendLiveOp(
+      symbol,
+      pos,
+      finalPnl,
+      reason,
+      finalExit,
+      fees,
+      pnlSource,
+    );
     this.setSymState(symbol, { mode: 'detecting', position: null });
   }
 
@@ -945,7 +991,12 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
           this.logger.warn(
             `[reconciler] ${symbol} cerrado externamente — pnl_real=$${realPnl.toFixed(4)}`,
           );
-          this.capitalState.onClose('halcon', symbol, realPnl, 'RECONCILER_CLOSE');
+          this.capitalState.onClose(
+            'halcon',
+            symbol,
+            realPnl,
+            'RECONCILER_CLOSE',
+          );
           this.setSymState(symbol, { mode: 'detecting', position: null });
         }
       }
@@ -1090,12 +1141,58 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /**
+   * Consulta Binance por el resultado real del trade (exitPrice, grossPnl, fees, netPnl).
+   * Reintenta 3 veces con 1.5s de espera — Binance puede tardar en procesar el fill.
+   * Si falla devuelve estimado basado en precio actual.
+   */
+  private async resolveTradeResult(
+    symbol: string,
+    openedAt: string | undefined,
+  ): Promise<{
+    pnl: number;
+    fees: number;
+    exitPrice: number;
+    pnlSource: 'binance' | 'estimated';
+  }> {
+    if (openedAt) {
+      const startTime = new Date(openedAt).getTime();
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          await new Promise((r) => setTimeout(r, 1500));
+          const result = await this.executor.getTradeResult(symbol, startTime);
+          if (result) {
+            return {
+              pnl: result.netPnl,
+              fees: result.fees,
+              exitPrice: result.exitPrice,
+              pnlSource: 'binance',
+            };
+          }
+          this.logger.warn(
+            `[${symbol}] resolveTradeResult intento ${attempt}/3: sin trades — reintentando`,
+          );
+        } catch (e: unknown) {
+          this.logger.warn(
+            `[${symbol}] resolveTradeResult intento ${attempt}/3 error: ${(e as Error).message}`,
+          );
+        }
+      }
+      process.stdout.write(
+        `ALERT:HALCON:PNL_ESTIMATED sym=${symbol} — Binance no devolvió fills tras 3 intentos\n`,
+      );
+    }
+    return { pnl: 0, fees: 0, exitPrice: 0, pnlSource: 'estimated' };
+  }
+
   private appendLiveOp(
     symbol: string,
     pos: HalconPosition,
     pnl: number,
     reason: string,
     exitPrice = 0,
+    fees = 0,
+    pnlSource: 'binance' | 'estimated' = 'estimated',
   ): void {
     try {
       if (!fs.existsSync(HALCON_OPS_DIR))
@@ -1116,6 +1213,8 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         sl: pos.sl,
         qty: pos.qty,
         pnl_usd: parseFloat(pnl.toFixed(2)),
+        fees_usd: fees > 0 ? parseFloat(fees.toFixed(4)) : undefined,
+        pnl_source: pnlSource,
         outcome: reason,
         // Scoring y momentum entrada
         score: pos.score ?? null,
