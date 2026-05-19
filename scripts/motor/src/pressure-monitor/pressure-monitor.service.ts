@@ -61,7 +61,7 @@ interface PressureState {
 // ─── Umbral de salida activa ──────────────────────────────────────────────────
 // Muy alto para que en modo LOG nunca dispare.
 // Bajar a ~15 cuando los datos de producción lo validen.
-const EXIT_SCORE_THRESHOLD = 999;
+const EXIT_SCORE_THRESHOLD = 5;
 
 @Injectable()
 export class PressureMonitorService implements OnModuleDestroy {
@@ -236,7 +236,12 @@ export class PressureMonitorService implements OnModuleDestroy {
       against.reduce((s, c) => s + Math.abs(c.net) * c.vsBase, 0).toFixed(2),
     );
 
-    const wouldExit = exitScore >= EXIT_SCORE_THRESHOLD;
+    // Solo activa si el precio ya está ≥0.5% en contra — mitad del camino al SL
+    const inLossZone =
+      cfg.direction === 'LONG'
+        ? raw.close < cfg.entryPrice * 0.995
+        : raw.close > cfg.entryPrice * 1.005;
+    const wouldExit = exitScore >= EXIT_SCORE_THRESHOLD && inLossZone;
 
     return {
       t: Math.round((raw.openTime - startTime) / 60_000),
