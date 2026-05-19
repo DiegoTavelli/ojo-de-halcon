@@ -4,9 +4,10 @@ import { ColibriController } from './colibri.controller';
 import { ExecutorModule } from '../executor/executor.module';
 import { TpWatcherModule } from '../tp-watcher/tp-watcher.module';
 import { CapitalModule } from '../capital/capital-state.module';
+import { EntryFilterModule } from './entry-filters/entry-filter.module';
 
 @Module({
-  imports: [ExecutorModule, TpWatcherModule, CapitalModule],
+  imports: [ExecutorModule, TpWatcherModule, CapitalModule, EntryFilterModule],
   controllers: [ColibriController],
   providers: [ColibriService],
   exports: [ColibriService],
