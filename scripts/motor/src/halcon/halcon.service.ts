@@ -10,6 +10,7 @@ import { ExecutorService } from '../executor/executor.service';
 import { FetcherService } from '../fetcher/fetcher.service';
 import { CapitalStateService } from '../capital/capital-state.service';
 import { PriceService } from '../price/price.service';
+import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
 import { HALCON_SYMBOLS } from './halcon.config';
 import type {
   HalconState,
@@ -73,6 +74,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     private readonly fetcher: FetcherService,
     private readonly capitalState: CapitalStateService,
     private readonly price: PriceService,
+    private readonly tpWatcher: TpWatcherService,
   ) {}
 
   onModuleDestroy(): void {
@@ -102,6 +104,8 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       2 * 60 * 1000,
     );
     void this.validateStateVsBinance();
+    // Tick inmediato al arrancar — no esperar 5 min para detectar/monitorear
+    setTimeout(() => void this.tick(), 3000);
     this.logger.log(
       `Halcón iniciado. Símbolos en state: ${Object.keys(this.state).join(', ') || 'ninguno'}`,
     );
@@ -276,7 +280,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
 
       const entryPrice =
         parseFloat((result.fill as any).avgPrice) ||
-        result.fill.price ||
+        parseFloat(String(result.fill.price)) ||
         result.slPrice;
 
       const position: HalconPosition = {
@@ -430,6 +434,17 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
           tp_algo_id: tpAlgoId,
         });
 
+        this.tpWatcher.start({
+          symbol,
+          side,
+          entry: entryPrice,
+          tp: tpPrice,
+          qty,
+          slAlgoId,
+          tpAlgoId,
+          leverage: params.leverage,
+        });
+
         process.stdout.write(
           `ALERT:HALCON:ORPHAN_RECOVERED sym=${symbol} dir=${side} entry=${entryPrice} sl=${slPrice} tp=${tpPrice}\n`,
         );
@@ -490,6 +505,93 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
+    // Posición activa sin SL/TP en state — buscar en Binance antes de colocar nuevos
+    if (pos.slAlgoId === 0) {
+      const params = this.loadParams(symbol);
+      if (params) {
+        const entryPrice = live.entryPrice;
+        const qty = Math.abs(live.positionAmt);
+        let slAlgoId = 0;
+        let tpAlgoId = 0;
+        let slPrice = pos.sl;
+        let tpPrice = pos.tp;
+
+        // Intentar adoptar órdenes existentes en Binance antes de colocar nuevas
+        try {
+          const existing = await this.executor.getAlgoOrders(symbol);
+          const existingSL = existing.find((o) => o.type === 'STOP_MARKET');
+          const existingTP = existing.find(
+            (o) => o.type === 'TAKE_PROFIT_MARKET',
+          );
+          if (existingSL) {
+            slAlgoId = existingSL.algoId;
+            slPrice =
+              (existingSL as any).triggerPrice ??
+              (existingSL as any).stopPrice ??
+              pos.sl;
+            this.logger.log(
+              `[${symbol}] SL existente adoptado algoId=${slAlgoId} trigger=${slPrice}`,
+            );
+          }
+          if (existingTP) {
+            tpAlgoId = existingTP.algoId;
+            tpPrice =
+              (existingTP as any).triggerPrice ??
+              (existingTP as any).stopPrice ??
+              pos.tp;
+            this.logger.log(
+              `[${symbol}] TP existente adoptado algoId=${tpAlgoId} trigger=${tpPrice}`,
+            );
+          }
+        } catch {
+          // Si falla la consulta, caemos a colocar nuevas
+        }
+
+        // Si no había órdenes en Binance, colocar nuevas
+        if (slAlgoId === 0) {
+          [slPrice, tpPrice] = await Promise.all([
+            this.price.calcSL(symbol, entryPrice, params.sl_pct, pos.side),
+            this.price.calcTP(symbol, entryPrice, params.tp_pct, pos.side),
+          ]);
+          this.logger.warn(
+            `[${symbol}] Sin SL/TP en Binance — colocando SL=${slPrice} TP=${tpPrice}`,
+          );
+          try {
+            [slAlgoId, tpAlgoId] = await Promise.all([
+              this.executor.placeAlgoSL(symbol, pos.side, slPrice, qty),
+              this.executor.placeAlgoTP(symbol, pos.side, tpPrice, qty),
+            ]);
+          } catch (e: unknown) {
+            this.logger.error(
+              `[${symbol}] Error colocando SL/TP en monitor orphan: ${(e as Error).message}`,
+            );
+          }
+        }
+
+        const updatedPos: HalconPosition = {
+          ...pos,
+          sl: slPrice,
+          tp: tpPrice,
+          slAlgoId,
+          tpAlgoId,
+        };
+        this.setSymState(symbol, { mode: 'monitoring', position: updatedPos });
+        this.tpWatcher.start({
+          symbol,
+          side: pos.side,
+          entry: entryPrice,
+          tp: tpPrice,
+          qty,
+          slAlgoId,
+          tpAlgoId,
+          leverage: params.leverage,
+        });
+        process.stdout.write(
+          `ALERT:HALCON:ORPHAN_RECOVERED sym=${symbol} dir=${pos.side} entry=${entryPrice} sl=${slPrice} tp=${tpPrice}\n`,
+        );
+      }
+    }
+
     const raw15m = await this.fetcher.symKlines(symbol, '15m', 50);
     const raw1h = await this.fetcher.symKlines(symbol, '1h', 30);
     if (!raw15m?.length || !raw1h?.length) return;
@@ -503,8 +605,10 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         : ((curPrice - pos.entry) / pos.entry) * 100;
 
     const params = this.loadParams(symbol);
-    const notional = (params?.capital ?? 100) * (params?.leverage ?? 7);
+    const lev = params?.leverage ?? 7;
+    const notional = (params?.capital ?? 100) * lev;
     const pnlUsd = (priceDelta / 100) * notional;
+    const roiPct = priceDelta * lev;
 
     // [A] OB consumido
     if (pos.obHigh && pos.obLow) {
@@ -533,21 +637,33 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // [C] CHoCH flip
+    // [C] CHoCH flip — solo cierra si: en pérdida O cascade no activo (TS gestionando)
     if (pos.choch && raw1h.length >= 10) {
-      const h1candles = raw1h.map((k) => ({ h: k.h, l: k.l, c: k.c }));
       const entryTs = new Date(pos.openedAt).getTime() / 1000;
       const chochFlip =
         pos.side === 'SHORT'
           ? this.lastPivotHigh(raw1h, entryTs) > pos.choch
           : this.lastPivotLow(raw1h, entryTs) < pos.choch;
-      void h1candles; // used via raw1h directly
       if (chochFlip) {
-        this.logger.warn(
-          `[${symbol}] CHoCH flip — estructura invertida. Cerrando.`,
-        );
-        await this.closeAndReset(symbol, pos, pnlUsd, 'CHOCH_FLIP');
-        return;
+        const cascadeActive = this.tpWatcher.isCascadeActive(symbol);
+        const beActive = this.tpWatcher.isBeSent(symbol);
+        if (cascadeActive) {
+          this.logger.warn(
+            `[${symbol}] CHoCH flip detectado pero cascade activo — TS gestiona la salida`,
+          );
+        } else if (beActive) {
+          // SL en entry — posición protegida, dejar respirar
+          this.logger.warn(
+            `[${symbol}] CHoCH flip detectado pero BE activo — SL en entry, dejando correr`,
+          );
+        } else {
+          // Sin BE ni cascade — estructura invalidada sin protección
+          this.logger.warn(
+            `[${symbol}] CHoCH flip — estructura invalidada sin BE. Cerrando.`,
+          );
+          await this.closeAndReset(symbol, pos, pnlUsd, 'CHOCH_FLIP');
+          return;
+        }
       }
     }
 
@@ -564,7 +680,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     }
 
     this.logger.log(
-      `[${symbol}] MONITOR ${pos.side} price=${curPrice} pnl=${pnlUsd >= 0 ? '+' : ''}${pnlUsd.toFixed(2)} (${priceDelta >= 0 ? '+' : ''}${priceDelta.toFixed(2)}%) rsi=${rsiNow?.toFixed(1)}`,
+      `[${symbol}] MONITOR ${pos.side} price=${curPrice} pnl=${pnlUsd >= 0 ? '+' : ''}${pnlUsd.toFixed(2)} (${roiPct >= 0 ? '+' : ''}${roiPct.toFixed(2)}% ROI | ${priceDelta >= 0 ? '+' : ''}${priceDelta.toFixed(2)}% price) rsi=${rsiNow?.toFixed(1)}`,
     );
   }
 

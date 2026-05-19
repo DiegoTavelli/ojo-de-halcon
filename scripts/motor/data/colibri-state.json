@@ -6,50 +6,12 @@
     "open": false
   },
   "AVAXUSDT": {
-    "open": true,
-    "direction": "SHORT",
-    "entry": 9.274,
-    "tp": 9.181,
-    "sl": 9.367,
-    "qty": 64,
-    "slAlgoId": 3000001582099303,
-    "tpAlgoId": 3000001582099349,
-    "openTs": "2026-05-19T00:35:10.488Z",
-    "score": 4,
-    "conviction": "MEDIA",
-    "reason": "ENTRAR MEDIA (score 4) — ✓ 0h SHORT AVAX ok en todas horas | ✓ BTC BEARISH acompaña SHORT AVAX | ✓ RSI 64.0 zona fuerte AVAX — ✗ Vol 0.26x bajo (WR 51%) | ✗ Mecha 50.0% spike 40-60% | Vol 0.26x Mecha 50.0% RSI 64.0 0h BEARISH",
-    "rsi_entry": 63.976880337636686,
-    "rsi_1h_entry": 58.43895801302238,
-    "vol_entry": 0.2561438288272892,
-    "mecha_entry": 50,
-    "btc_bias": "BEARISH",
-    "hour_utc": 0,
-    "funding_entry": 0.009745,
-    "bb_pct_entry": 0.743
+    "open": false
   },
   "DOTUSDT": {
     "open": false
   },
   "LINKUSDT": {
-    "open": true,
-    "direction": "SHORT",
-    "entry": 9.639,
-    "tp": 9.543,
-    "sl": 9.735,
-    "qty": 62.24,
-    "slAlgoId": 3000001582139250,
-    "tpAlgoId": 3000001582139311,
-    "openTs": "2026-05-19T00:41:10.356Z",
-    "score": 4,
-    "conviction": "MEDIA",
-    "reason": "ENTRAR MEDIA (score 4) — ✓ Mecha 25.0% moderada | ✓ Vol 0.61x bajo | ✓ BTC BEARISH acompaña SHORT | ✓ RSI 66.0 zona SHORT alta — ✗ 0h hora neutral SHORT | Vol 0.61x Mecha 25.0% RSI 66.0 0h BEARISH",
-    "rsi_entry": 65.99593971174345,
-    "rsi_1h_entry": 57.92313591510591,
-    "vol_entry": 0.6111161662290315,
-    "mecha_entry": 24.999999999997225,
-    "btc_bias": "BEARISH",
-    "hour_utc": 0,
-    "funding_entry": 0.001891,
-    "bb_pct_entry": 0.815
+    "open": false
   }
 }

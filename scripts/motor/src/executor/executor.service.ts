@@ -114,6 +114,7 @@ export class ExecutorService implements OnModuleInit {
       type: 'STOP_MARKET' | 'TAKE_PROFIT_MARKET';
       triggerPrice: number;
       closePosition?: 'true';
+      quantity?: number;
     },
     label: string,
   ): Promise<{ algoId: number }> {
@@ -126,6 +127,7 @@ export class ExecutorService implements OnModuleInit {
       triggerPrice: params.triggerPrice,
     };
     if (params.closePosition) p.closePosition = params.closePosition;
+    if (params.quantity != null) p.quantity = params.quantity;
 
     const delays = [5000, 15000, 30000];
     let lastErr: Error = new Error('unknown');
@@ -920,9 +922,12 @@ export class ExecutorService implements OnModuleInit {
       side: closeSide,
       type: 'MARKET',
       quantity: qty,
-      reduceOnly: 'true',
     };
-    if (!isTestnet) params.positionSide = side === 'SHORT' ? 'SHORT' : 'LONG';
+    if (isTestnet) {
+      params.reduceOnly = 'true'; // One-way mode en testnet
+    } else {
+      params.positionSide = side === 'SHORT' ? 'SHORT' : 'LONG'; // Hedge mode en producción — reduceOnly es inválido
+    }
     let fill: FillResult;
     try {
       fill = await this.post<FillResult>('/fapi/v1/order', params);
@@ -1007,6 +1012,7 @@ export class ExecutorService implements OnModuleInit {
     side: 'SHORT' | 'LONG',
     qty: number,
     slAbsPrice: number,
+    useQty = false, // true cuando ya hay closePosition=true ocupado (p.ej. TP activo en Hedge Mode)
   ): Promise<number> {
     const isTestnet = process.env.BINANCE_ENV === 'testnet';
     if (isTestnet) {
@@ -1019,14 +1025,23 @@ export class ExecutorService implements OnModuleInit {
     let slOrder: { algoId: number };
     try {
       slOrder = await this.postConditionalAlgoOrder(
-        {
-          symbol,
-          side: closeSide,
-          positionSide: side,
-          type: 'STOP_MARKET',
-          triggerPrice: slAbsPrice,
-          closePosition: 'true',
-        },
+        useQty
+          ? {
+              symbol,
+              side: closeSide,
+              positionSide: side,
+              type: 'STOP_MARKET',
+              triggerPrice: slAbsPrice,
+              quantity: qty,
+            }
+          : {
+              symbol,
+              side: closeSide,
+              positionSide: side,
+              type: 'STOP_MARKET',
+              triggerPrice: slAbsPrice,
+              closePosition: 'true',
+            },
         `SL-ABS ${symbol}`,
       );
     } catch (e: unknown) {
@@ -1089,6 +1104,7 @@ export class ExecutorService implements OnModuleInit {
     qty: number,
     callbackRate: number,
     activationPrice?: number,
+    useQty = false,
   ): Promise<number> {
     const isTestnet = process.env.BINANCE_ENV === 'testnet';
     if (isTestnet) {
@@ -1105,7 +1121,8 @@ export class ExecutorService implements OnModuleInit {
       quantity: qty,
       callbackRate,
       triggerType: 'MARK_PRICE',
-      closePosition: 'true',
+      // useQty=true cuando hay TP activo con closePosition=true — Hedge Mode solo admite uno por dirección
+      ...(useQty ? {} : { closePosition: 'true' }),
     };
     if (activationPrice) {
       params.activationPrice = activationPrice;
