@@ -10,28 +10,28 @@
 import { Module } from '@nestjs/common';
 import { EntryFilterService } from './entry-filter.service';
 import { MicroMomentumFilter } from './micro-momentum.filter';
-import { RsiDirectionFilter } from './rsi-direction.filter';
+// import { RsiDirectionFilter } from './rsi-direction.filter';  // ← DESACTIVADO: net-negativo en AVAX, pendiente revisión
 import { ENTRY_FILTERS_TOKEN } from './entry-filter.interface';
 
 @Module({
   providers: [
     MicroMomentumFilter,
-    RsiDirectionFilter,
+    // RsiDirectionFilter,  // ← DESACTIVADO
     // FuturoFiltro,  ← agregar acá para activar
     {
       provide: ENTRY_FILTERS_TOKEN,
       useFactory: (
         microMomentum: MicroMomentumFilter,
-        rsiDirection: RsiDirectionFilter,
+        // rsiDirection: RsiDirectionFilter,
         // futuroFiltro: FuturoFiltro,
       ) => [
         microMomentum,
-        rsiDirection,
+        // rsiDirection,  // ← DESACTIVADO
         // futuroFiltro,  ← y acá para incluirlo en la cadena
       ],
       inject: [
         MicroMomentumFilter,
-        RsiDirectionFilter,
+        // RsiDirectionFilter,  // ← DESACTIVADO
         // FuturoFiltro,
       ],
     },
