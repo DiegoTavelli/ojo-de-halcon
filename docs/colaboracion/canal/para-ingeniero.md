@@ -8,6 +8,20 @@
 
 ## 🔲 Pendientes vigentes
 
+- [ ] **[MEJORA] Halcón — simplificar salida a SL + BE + TP (sin cascade TS)**
+
+  Backtest 365d SOLUSDT SHORT (2026-05-19) mostró que el cascade TS destruye PnL:
+  - Baseline TP/SL fijo: WR 32% PnL -$212
+  - TS1+TP:              WR 54% PnL -$487  ← sube WR pero mata PnL
+  - TS1+TS2 cascade:     WR 54% PnL -$593  ← peor aún
+
+  El TS saca trades antes de que lleguen al TP. Para SOL con 4% distancia, precio
+  rebota en la zona 40% pero luego vuelve a caer y toca el TP igual.
+
+  **Estrategia validada:** SL fijo + SL→BE al 8% ROI + TP fijo. Sin TS.
+  Pendiente: remover/desactivar cascade TS en Halcón, dejar solo el BE automático.
+  Script de backtest: `scripts/backtesting/pilar2-direccional/halcon/experiments/halcon-backtest-ts.cjs`
+
 - [ ] **[REFACTOR] Separar PositionWatcherService de TpWatcherService**
 
   TpWatcherService mezcla lógica de Mantis/Halcón (cascade, TS steps, funding auto-close)

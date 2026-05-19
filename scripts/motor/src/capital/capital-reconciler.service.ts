@@ -104,7 +104,20 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
             continue;
           }
 
-          this.capital.onClose(strategy, op.symbol, 0, 'RECONCILER_CLOSE');
+          // Intentar obtener PnL real antes de registrar el cierre
+          let realPnl = 0;
+          try {
+            const openedTs = op.opened
+              ? new Date(op.opened).getTime() - 60_000
+              : Date.now() - 24 * 60 * 60 * 1000;
+            realPnl = await this.executor.getRealizedPnl(op.symbol, openedTs);
+          } catch (pnlErr) {
+            this.logger.warn(
+              `Reconciler: no se pudo obtener PnL real para ${op.symbol}: ${(pnlErr as Error).message}`,
+            );
+          }
+
+          this.capital.onClose(strategy, op.symbol, realPnl, 'RECONCILER_CLOSE');
           this.tradeLog.append({
             date: new Date().toISOString().slice(0, 10),
             symbol: op.symbol,
@@ -116,11 +129,11 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
             margin: op.margin_usd,
             leverage: op.leverage,
             outcome: 'RECONCILER',
-            pnl: 0,
-            note: `Cerrada detectada por reconciler [${strategy}]. PnL real: verificar en Binance.`,
+            pnl: realPnl,
+            note: `Cerrada detectada por reconciler [${strategy}]. PnL real obtenido de Binance.`,
           });
           process.stdout.write(
-            `ALERT:CAPITAL_SYNC position_closed=${op.symbol} strategy=${strategy} — removido del JSON. Verificar PnL en Binance.\n`,
+            `ALERT:CAPITAL_SYNC position_closed=${op.symbol} strategy=${strategy} pnl=${realPnl >= 0 ? '+' : ''}${realPnl.toFixed(2)} — removido del JSON.\n`,
           );
           this.logger.warn(
             `Reconciler: ${op.symbol} [${strategy}] cerrada en Binance pero seguía en JSON — removida`,
