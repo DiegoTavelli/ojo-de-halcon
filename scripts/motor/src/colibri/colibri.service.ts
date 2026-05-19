@@ -208,9 +208,6 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const params = paramsFile.symbols[symbol];
       if (!params) continue;
 
-      this.logger.warn(
-        `[recovery] Re-activando TpWatcher para ${symbol} (slAlgoId=${pos.slAlgoId} tpAlgoId=${pos.tpAlgoId})`,
-      );
       this.tpWatcher.start({
         symbol,
         side: pos.direction!,
@@ -225,8 +222,17 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           this.onClose(symbol, exitPrice, outcome),
       });
 
+      const DIM = '\x1b[2m',
+        Y = '\x1b[33m',
+        R = '\x1b[0m',
+        B = '\x1b[1m';
+      const dirIcon = pos.direction === 'SHORT' ? '▼' : '▲';
       process.stdout.write(
-        `ALERT:COLIBRI:RECOVERY sym=${symbol} dir=${pos.direction} entry=${pos.entry} sl=${pos.sl} tp=${pos.tp} slAlgoId=${pos.slAlgoId} tpAlgoId=${pos.tpAlgoId}\n`,
+        `${Y}┌─ ♻ RECOVERY ─────────────────────────────────┐${R}\n` +
+          `${Y}|${R}  ${B}${symbol}${R}  ${dirIcon} ${pos.direction}  entry=${B}${pos.entry}${R}  tp=${pos.tp}  sl=${pos.sl}\n` +
+          `${Y}|${R}  ${DIM}slAlgoId=${pos.slAlgoId} tpAlgoId=${pos.tpAlgoId}${R}\n` +
+          `${Y}└──────────────────────────────────────────────┘${R}\n` +
+          `${DIM}  ALERT:COLIBRI:RECOVERY sym=${symbol} dir=${pos.direction} entry=${pos.entry} sl=${pos.sl} tp=${pos.tp}${R}\n`,
       );
     }
   }
@@ -645,7 +651,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         /* si falla el fetch de precio, saltear drift check este ciclo */
       }
       if (currentPrice !== null) {
-        const drift = Math.abs(currentPrice - pending.signalPrice) / pending.signalPrice;
+        const drift =
+          Math.abs(currentPrice - pending.signalPrice) / pending.signalPrice;
         if (drift > PENDING_DRIFT_PCT) {
           this.pendingSignals.delete(symbol);
           this.logger.log(
