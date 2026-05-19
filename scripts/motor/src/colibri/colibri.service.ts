@@ -1000,8 +1000,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       .closeMarket(symbol, pos.direction!, pos.qty!)
       .then((exitPrice) => void this.onClose(symbol, exitPrice, 'PRESSURE_EXIT'))
       .catch((err: unknown) => {
+        // closeMarket puede fallar si Binance ya cerró la posición (race con SL/TP)
+        // En ese caso el reconciler (cada 2 min) detectará y registrará el cierre real.
+        // No emitir TRADE_ERROR para no disparar alertas falsas en este escenario esperado.
+        this.logger.warn(
+          `[${symbol}] pressure_exit closeMarket falló (posible race con SL/TP): ${(err as Error).message}`,
+        );
         process.stdout.write(
-          `ALERT:COLIBRI:TRADE_ERROR sym=${symbol} pressure_exit_failed=${(err as Error).message}\n`,
+          `ALERT:COLIBRI:PRESSURE_EXIT_RACE sym=${symbol} — reconciler lo resolverá\n`,
         );
       });
   }

@@ -57,6 +57,7 @@ interface PressureState {
   lastCandleTime: number; // evita procesar la misma vela dos veces
   window: PressureCandle[]; // últimas 5 velas para cálculo de exitScore
   favorableVols: number[]; // últimas 5 velas favorables — para vol divergencia
+  exitFired: boolean;      // guard: evita disparar onExit más de una vez por trade
 }
 
 // ─── Umbral de salida activa ──────────────────────────────────────────────────
@@ -112,6 +113,7 @@ export class PressureMonitorService implements OnModuleDestroy {
       lastCandleTime: 0,
       window: [],
       favorableVols: [],
+      exitFired: false,
     };
 
     // Escribir cabecera del archivo
@@ -206,8 +208,9 @@ export class PressureMonitorService implements OnModuleDestroy {
         (candle.wouldExit ? ' ← WOULD_EXIT' : ''),
     );
 
-    // Salida activa — solo si onExit está provisto y la posición sigue abierta
-    if (candle.wouldExit && state.cfg.onExit) {
+    // Salida activa — solo si onExit está provisto y no disparó ya en este trade
+    if (candle.wouldExit && state.cfg.onExit && !state.exitFired) {
+      state.exitFired = true; // guard: un solo disparo por trade
       const reason = `exitScore=${candle.exitScore.toFixed(1)} net=${candle.net.toFixed(2)} vsBase=${candle.vsBase.toFixed(1)}x`;
       this.logger.warn(`[${symbol}] EXIT ACTIVO — ${reason}`);
       state.cfg.onExit(reason);
