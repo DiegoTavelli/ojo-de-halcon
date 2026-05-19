@@ -11,6 +11,7 @@ import { ExecutorService } from '../executor/executor.service';
 import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
 import { CapitalStateService } from '../capital/capital-state.service';
 import { EntryFilterService } from './entry-filters/entry-filter.service';
+import { PressureMonitorService } from '../pressure-monitor/pressure-monitor.service';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -103,6 +104,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly tpWatcher: TpWatcherService,
     private readonly capitalState: CapitalStateService,
     private readonly entryFilters: EntryFilterService,
+    private readonly pressureMonitor: PressureMonitorService,
   ) {
     this.loadState();
   }
@@ -221,6 +223,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         suppressTpZone: true,
         onClose: (exitPrice, outcome) =>
           this.onClose(symbol, exitPrice, outcome),
+      });
+      void this.pressureMonitor.start({
+        symbol,
+        direction: pos.direction!,
+        entryPrice: pos.entry!,
       });
 
       const DIM = '\x1b[2m',
@@ -458,7 +465,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         tp_algo_id: result.tpAlgoId,
       });
 
-      // 7. Activar TpWatcher
+      // 7. Activar TpWatcher + PressureMonitor
       this.tpWatcher.start({
         symbol,
         side: direction,
@@ -472,6 +479,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         suppressTpZone: true,
         onClose: (exitPrice, outcome) =>
           this.onClose(symbol, exitPrice, outcome),
+      });
+      void this.pressureMonitor.start({
+        symbol,
+        direction,
+        entryPrice: pos.entry!,
       });
 
       const R = '\x1b[0m',
@@ -751,6 +763,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // Limpiar estado inmediatamente para evitar re-entradas mientras el fetch corre
     this.state[symbol] = { open: false };
     this.persistState();
+    this.pressureMonitor.stop(symbol, outcome);
 
     // PnL estimado como fallback (sin fees, usa precio recibido del tp-watcher)
     let realExitPrice = exitPrice;
