@@ -208,12 +208,18 @@ export class PressureMonitorService implements OnModuleDestroy {
         (candle.wouldExit ? ' ← WOULD_EXIT' : ''),
     );
 
-    // Salida activa — solo si onExit está provisto y no disparó ya en este trade
-    if (candle.wouldExit && state.cfg.onExit && !state.exitFired) {
-      state.exitFired = true; // guard: un solo disparo por trade
-      const reason = `exitScore=${candle.exitScore.toFixed(1)} net=${candle.net.toFixed(2)} vsBase=${candle.vsBase.toFixed(1)}x`;
-      this.logger.warn(`[${symbol}] EXIT ACTIVO — ${reason}`);
-      state.cfg.onExit(reason);
+    if (candle.wouldExit) {
+      const reason = `exitScore=${candle.exitScore.toFixed(1)} net=${candle.net.toFixed(2)} vsBase=${candle.vsBase.toFixed(1)}x price=${candle.price}`;
+      if (state.cfg.onExit && !state.exitFired) {
+        // Modo ACTIVE — disparar salida
+        state.exitFired = true;
+        this.logger.warn(`[${symbol}] EXIT ACTIVO — ${reason}`);
+        process.stdout.write(`ALERT:PRESSURE:EXIT_ACTIVE sym=${symbol} t=${candle.t} ${reason}\n`);
+        state.cfg.onExit(reason);
+      } else if (!state.cfg.onExit) {
+        // Modo LOG — registrar que habría salido (trazabilidad)
+        process.stdout.write(`ALERT:PRESSURE:WOULD_EXIT sym=${symbol} t=${candle.t} ${reason}\n`);
+      }
     }
   }
 

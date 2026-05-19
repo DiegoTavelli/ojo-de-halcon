@@ -54,6 +54,7 @@ export interface HalconPosition {
   score?: number;
   conviction?: string;
   openedAt: string; // ISO timestamp
+  beSent?: boolean; // true una vez que el SL fue movido a entry (BE)
 }
 
 // ─── Estado por símbolo ───────────────────────────────────────────────────────
