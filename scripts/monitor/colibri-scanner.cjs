@@ -211,10 +211,22 @@ async function buildSnap(symbol, btcBias) {
   const closes1h = rawSym1h.map(k => parseFloat(k[4]));
   const rsi1h   = calcRSI(closes1h);
 
+  // bb_pct: profundidad del toque BB usando bbSlow (20,2)
+  // SHORT: (price - bbMid) / (bbUpper - bbMid)  → positivo, mayor = más sobreextendido
+  // LONG:  (price - bbMid) / (bbMid - bbLower)  → negativo (precio bajo la banda)
+  let bb_pct = 0;
+  if (bbSlow && (bbSlow.upper - bbSlow.mean > 0)) {
+    if (direction === 'SHORT') {
+      bb_pct = parseFloat(((cur.c - bbSlow.mean) / (bbSlow.upper - bbSlow.mean)).toFixed(3));
+    } else if (direction === 'LONG') {
+      bb_pct = parseFloat(((cur.c - bbSlow.mean) / (bbSlow.mean - bbSlow.lower)).toFixed(3));
+    }
+  }
+
   return {
     symbol, direction, price: cur.c,
     volRatio, mechaPct, funding,
-    rsi15m, rsi1h, btcBias,
+    rsi15m, rsi1h, btcBias, bb_pct,
   };
 }
 
@@ -285,6 +297,8 @@ async function tick() {
       rsi1h: snap.rsi1h,
       hourUTC,
       monthUTC,
+      funding: snap.funding,
+      bb_pct: snap.bb_pct,
     };
 
     try {

@@ -41,6 +41,7 @@ export function buildResult(
     decision,
     conviction,
     score,
+    threshold: 4, // threshold estándar buildResult
     reason,
   };
 }
@@ -51,6 +52,7 @@ export function veto(reason: string): FilterResult {
     decision: 'SKIP',
     conviction: 'VETO',
     score: -99,
+    threshold: 4,
     reason: `VETO — ${reason}`,
   };
 }

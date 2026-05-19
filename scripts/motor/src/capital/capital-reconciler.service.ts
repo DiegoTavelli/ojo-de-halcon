@@ -35,30 +35,42 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
 
   async sync(): Promise<void> {
     try {
-      const [positions, balance] = await Promise.all([
+      const [positions, usdtBalance, usdcBalance] = await Promise.all([
         this.executor.getOpenPositions(),
         this.executor.getUsdtBalance(),
+        this.executor.getUsdcBalance(),
       ]);
+      // Sumar USDT + USDC — estrategias pueden operar en cualquiera de las dos stablecoins
+      const balance = parseFloat((usdtBalance + usdcBalance).toFixed(2));
 
       const allOps = this.capital.getAllOperations();
 
       // Clave compuesta symbol:positionSide para Hedge Mode.
       // Evita falsos negativos cuando el mismo símbolo tiene LONG en una estrategia y SHORT en otra.
-      const jsonKeys = new Set(allOps.map((e) => `${e.op.symbol}:${e.op.direction}`));
-      const binanceKeys = new Set(positions.map((p) => `${p.symbol}:${p.positionSide}`));
-
-      let hadReconcilerClose = false;
+      const jsonKeys = new Set(
+        allOps.map((e) => `${e.op.symbol}:${e.op.direction}`),
+      );
+      const binanceKeys = new Set(
+        positions.map((p) => `${p.symbol}:${p.positionSide}`),
+      );
 
       // 1. Posiciones en Binance pero NO en el JSON → orphaned
       for (const pos of positions) {
         const key = `${pos.symbol}:${pos.positionSide}`;
         if (!jsonKeys.has(key)) {
           const direction: 'LONG' | 'SHORT' =
-            pos.positionSide === 'SHORT' ? 'SHORT'
-            : pos.positionSide === 'LONG' ? 'LONG'
-            : pos.positionAmt > 0 ? 'LONG' : 'SHORT';
+            pos.positionSide === 'SHORT'
+              ? 'SHORT'
+              : pos.positionSide === 'LONG'
+                ? 'LONG'
+                : pos.positionAmt > 0
+                  ? 'LONG'
+                  : 'SHORT';
           const margin = parseFloat(
-            ((Math.abs(pos.positionAmt) * pos.entryPrice) / pos.leverage).toFixed(2),
+            (
+              (Math.abs(pos.positionAmt) * pos.entryPrice) /
+              pos.leverage
+            ).toFixed(2),
           );
           const op: CapitalOperation = {
             symbol: pos.symbol,
@@ -67,7 +79,7 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
             opened: new Date().toISOString().slice(0, 10),
             entry_price: pos.entryPrice,
             qty: Math.abs(pos.positionAmt),
-            margin_usdt: margin,
+            margin_usd: margin,
             leverage: pos.leverage,
             sl_algo_id: 0,
             tp_algo_id: 0,
@@ -86,14 +98,13 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
         if (!binanceKeys.has(key)) {
           if (strategy === 'orphaned') {
             this.capital.removeOrphaned(op.symbol);
-            this.logger.log(`Reconciler: ${op.symbol} huérfana cerrada en Binance — removida`);
+            this.logger.log(
+              `Reconciler: ${op.symbol} huérfana cerrada en Binance — removida`,
+            );
             continue;
           }
 
-          // Posición de estrategia cerrada externamente — pnl=0 porque no podemos obtenerlo aquí.
-          // hadReconcilerClose=true avisa a updateWalletBalance para no confundir con retiro.
           this.capital.onClose(strategy, op.symbol, 0, 'RECONCILER_CLOSE');
-          hadReconcilerClose = true;
           this.tradeLog.append({
             date: new Date().toISOString().slice(0, 10),
             symbol: op.symbol,
@@ -102,7 +113,7 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
             entry: op.entry_price,
             exit_price: 0,
             qty: op.qty ?? 0,
-            margin: op.margin_usdt,
+            margin: op.margin_usd,
             leverage: op.leverage,
             outcome: 'RECONCILER',
             pnl: 0,
@@ -119,8 +130,7 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
 
       // 3. Actualizar balance DESPUÉS de reconciliar posiciones para que hadReconcilerClose
       //    llegue correcto a updateWalletBalance y no confunda pérdidas con retiros.
-      this.capital.updateWalletBalance(balance, hadReconcilerClose);
-
+      this.capital.updateWalletBalance(balance);
     } catch (e) {
       this.logger.error(`Reconciler sync error: ${(e as Error).message}`);
     }

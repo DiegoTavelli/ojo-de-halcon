@@ -20,5 +20,5 @@ import { filterSOLHalcon } from './filters/sol-halcon.filter';
 import type { HalconSymbolConfig } from './halcon.types';
 
 export const HALCON_SYMBOLS: Record<string, HalconSymbolConfig> = {
-  SOLUSDT: { filter: filterSOLHalcon },
+  SOLUSDC: { filter: filterSOLHalcon },
 };

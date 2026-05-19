@@ -149,6 +149,7 @@ export function filterNEAR(s: ColibriSignal): FilterResult {
     decision,
     conviction,
     score,
+    threshold: 3,
     reason: `${decision} ${conviction} (score ${score}) — ${ok}${fail ? ' — ' + fail : ''} | Vol ${volRatio.toFixed(2)}x Mecha ${mechaPct.toFixed(1)}% RSI ${rsi15m.toFixed(1)} ${hourUTC}h ${btcBias}`,
   };
 }

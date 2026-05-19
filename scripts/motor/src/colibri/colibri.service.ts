@@ -5,10 +5,12 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import * as fs from 'fs';
+import * as https from 'https';
 import * as path from 'path';
 import { ExecutorService } from '../executor/executor.service';
 import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
 import { CapitalStateService } from '../capital/capital-state.service';
+import { EntryFilterService } from './entry-filters/entry-filter.service';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -20,7 +22,7 @@ import {
 
 export interface ColibriPosition {
   open: boolean;
-  pendingLimit?: boolean;  // true mientras la LIMIT está en vuelo (pre-fill)
+  pendingLimit?: boolean; // true mientras la LIMIT está en vuelo (pre-fill)
   direction?: 'SHORT' | 'LONG';
   entry?: number;
   tp?: number;
@@ -32,6 +34,15 @@ export interface ColibriPosition {
   score?: number;
   conviction?: string;
   reason?: string;
+  // Snapshot de momentum al momento de entrada
+  rsi_entry?: number;
+  rsi_1h_entry?: number;
+  vol_entry?: number;
+  mecha_entry?: number;
+  btc_bias?: string;
+  hour_utc?: number;
+  funding_entry?: number;
+  bb_pct_entry?: number;
 }
 
 export type ColibriState = Record<string, ColibriPosition>;
@@ -39,6 +50,21 @@ export type ColibriState = Record<string, ColibriPosition>;
 interface ColibriParamsFile {
   global: { enabled: boolean };
   symbols: Record<string, ColibriSymbolParams>;
+}
+
+// ─── Pending queue ───────────────────────────────────────────────────────────
+
+const PENDING_RETRY_MS = 60_000; // re-evaluar cada 60s
+const PENDING_MAX_MS = 5 * 60_000; // expirar señal después de 5 min
+const PENDING_DRIFT_PCT = 0.004; // abortar si precio deriva >0.4%
+
+interface PendingSignal {
+  signal: ColibriSignal;
+  signalPrice: number; // precio del momento de la señal (para drift check)
+  direction: 'SHORT' | 'LONG';
+  expiresAt: number; // Date.now() + PENDING_MAX_MS
+  filterScore: number; // score del filtro per-símbolo (para RSI direction en retry)
+  filterThreshold: number; // threshold del filtro per-símbolo
 }
 
 // ─── Paths ────────────────────────────────────────────────────────────────────
@@ -57,6 +83,7 @@ const LIVE_OPS_DIR = path.resolve(
   __dirname,
   '../../../../scripts/motor/data/live-operations',
 );
+const COLIBRI_OPS_DIR = path.resolve(LIVE_OPS_DIR, 'colibri');
 
 // ─── Service ──────────────────────────────────────────────────────────────────
 
@@ -65,11 +92,17 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ColibriService.name);
   private state: ColibriState = {};
   private syncTimer: NodeJS.Timeout | null = null;
+  private pendingTimer: NodeJS.Timeout | null = null;
+
+  // Cola de señales esperando que el micro-momentum 1m alinee
+  // Un solo pending por símbolo — si llega otra señal mientras hay una pendiente, se reemplaza
+  private pendingSignals = new Map<string, PendingSignal>();
 
   constructor(
     private readonly executor: ExecutorService,
     private readonly tpWatcher: TpWatcherService,
     private readonly capitalState: CapitalStateService,
+    private readonly entryFilters: EntryFilterService,
   ) {
     this.loadState();
   }
@@ -77,15 +110,20 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     this.recoverActiveTpWatchers();
     void this.validateStateVsBinance();
-    // Sincronización periódica cada 2 min — limpia open:true sin posición real en Binance
     this.syncTimer = setInterval(
       () => void this.validateStateVsBinance(),
       2 * 60 * 1000,
+    );
+    // Worker de pending queue: re-evalúa señales en espera cada 60s
+    this.pendingTimer = setInterval(
+      () => void this.processPendingQueue(),
+      PENDING_RETRY_MS,
     );
   }
 
   onModuleDestroy(): void {
     if (this.syncTimer) clearInterval(this.syncTimer);
+    if (this.pendingTimer) clearInterval(this.pendingTimer);
   }
 
   // ─── Startup: limpia open:true que no existen en Binance ─────────────────────
@@ -118,10 +156,34 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
             );
           }
 
+          let closePrice = 0;
+          try {
+            closePrice = await this.executor.getLastClosePrice(
+              symbol,
+              startTime,
+            );
+          } catch {
+            /* ignorar — no bloquea el cierre */
+          }
+
           this.logger.warn(
-            `[reconciler] ${symbol} cerrado externamente — pnl_real=$${realPnl.toFixed(4)}`,
+            `[reconciler] ${symbol} cerrado externamente — pnl_real=$${realPnl.toFixed(4)} closePrice=${closePrice}`,
           );
-          this.capitalState.onClose('colibri', symbol, realPnl, 'RECONCILER_CLOSE');
+          this.capitalState.onClose(
+            'colibri',
+            symbol,
+            realPnl,
+            'RECONCILER_CLOSE',
+          );
+          this.appendLiveOp(
+            symbol,
+            pos,
+            closePrice,
+            realPnl,
+            0,
+            'binance',
+            'RECONCILER',
+          );
           this.state[symbol] = { open: false };
           changed = true;
         }
@@ -146,9 +208,6 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const params = paramsFile.symbols[symbol];
       if (!params) continue;
 
-      this.logger.warn(
-        `[recovery] Re-activando TpWatcher para ${symbol} (slAlgoId=${pos.slAlgoId} tpAlgoId=${pos.tpAlgoId})`,
-      );
       this.tpWatcher.start({
         symbol,
         side: pos.direction!,
@@ -163,8 +222,17 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           this.onClose(symbol, exitPrice, outcome),
       });
 
+      const DIM = '\x1b[2m',
+        Y = '\x1b[33m',
+        R = '\x1b[0m',
+        B = '\x1b[1m';
+      const dirIcon = pos.direction === 'SHORT' ? '▼' : '▲';
       process.stdout.write(
-        `ALERT:COLIBRI:RECOVERY sym=${symbol} dir=${pos.direction} entry=${pos.entry} sl=${pos.sl} tp=${pos.tp} slAlgoId=${pos.slAlgoId} tpAlgoId=${pos.tpAlgoId}\n`,
+        `${Y}┌─ ♻ RECOVERY ─────────────────────────────────┐${R}\n` +
+          `${Y}|${R}  ${B}${symbol}${R}  ${dirIcon} ${pos.direction}  entry=${B}${pos.entry}${R}  tp=${pos.tp}  sl=${pos.sl}\n` +
+          `${Y}|${R}  ${DIM}slAlgoId=${pos.slAlgoId} tpAlgoId=${pos.tpAlgoId}${R}\n` +
+          `${Y}└──────────────────────────────────────────────┘${R}\n` +
+          `${DIM}  ALERT:COLIBRI:RECOVERY sym=${symbol} dir=${pos.direction} entry=${pos.entry} sl=${pos.sl} tp=${pos.tp}${R}\n`,
       );
     }
   }
@@ -270,7 +338,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     const check = this.capitalState.preTradeCheck('colibri', {
       symbol,
       direction,
-      margin_usdt: params.capital,
+      margin_usd: params.capital,
       leverage: params.leverage,
       sl_pct: params.sl_pct,
     });
@@ -283,6 +351,42 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       return { accepted: false, reason: msg };
     }
     const effectiveCapital = params.capital;
+
+    // 5.5. Filtros pre-entrada (micro-momentum 1m, RSI direction y cualquier filtro activo)
+    const entryEval = await this.entryFilters.evaluate(symbol, direction, {
+      score: Number(filter.score),
+      threshold: Number(filter.threshold),
+    });
+    if (!entryEval.pass) {
+      // MicroMomentum ABORT → encolar para retry hasta 5 min (si no es ya un retry del worker)
+      if (
+        entryEval.filterName === 'MicroMomentum1m' &&
+        !this.pendingSignals.has(symbol)
+      ) {
+        const pending: PendingSignal = {
+          signal,
+          signalPrice: signal.entry,
+          direction,
+          expiresAt: Date.now() + PENDING_MAX_MS,
+          filterScore: Number(filter.score),
+          filterThreshold: Number(filter.threshold),
+        };
+        this.pendingSignals.set(symbol, pending);
+        const msg = `MicroMomentum ABORT → señal encolada (pending queue, max 5min)`;
+        this.logger.log(`[${symbol}] ${msg}`);
+        process.stdout.write(
+          `ALERT:COLIBRI:PENDING_ENQUEUE sym=${symbol} dir=${direction} reason=${entryEval.reason ?? ''}\n`,
+        );
+        return { accepted: false, reason: msg };
+      }
+
+      const msg = `EntryFilter ABORT [${entryEval.filterName}]: ${entryEval.reason ?? ''}`;
+      this.logger.log(`[${symbol}] ${msg}`);
+      process.stdout.write(
+        `ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=${symbol} dir=${direction} filter=${entryEval.filterName} reason=${entryEval.reason}\n`,
+      );
+      return { accepted: false, reason: msg };
+    }
 
     // 6. Ejecutar entrada — lock optimista ANTES de llamar a Binance
     // Si execute() lanza (ej. entryPrice=0 → SL/TP fallan), el estado queda `open: true`
@@ -329,6 +433,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         score: filter.score,
         conviction: filter.conviction,
         reason: filter.reason,
+        rsi_entry: signal.rsi15m,
+        rsi_1h_entry: signal.rsi1h,
+        vol_entry: signal.volRatio,
+        mecha_entry: signal.mechaPct,
+        btc_bias: signal.btcBias,
+        hour_utc: signal.hourUTC,
+        funding_entry: signal.funding,
+        bb_pct_entry: signal.bb_pct,
       };
       this.state[symbol] = pos;
       this.persistState();
@@ -360,9 +472,21 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           this.onClose(symbol, exitPrice, outcome),
       });
 
-      process.stdout.write(
-        `ALERT:COLIBRI:ENTRY sym=${symbol} dir=${direction} entry=${pos.entry?.toFixed(4)} tp=${pos.tp?.toFixed(4)} sl=${pos.sl?.toFixed(4)} score=${filter.score} conviction=${filter.conviction}\n`,
-      );
+      const R = '\x1b[0m',
+        B = '\x1b[1m',
+        GREEN = '\x1b[32m',
+        DIM = '\x1b[2m';
+      const W = 62,
+        sep = '─'.repeat(W);
+      const dirIcon = direction === 'LONG' ? '▲' : '▼';
+      const entryBox = [
+        `${GREEN}┌─ ✅ ENTRADA EJECUTADA ${'─'.repeat(W - 20)}┐${R}`,
+        `${GREEN}|${R}  ${B}${symbol}${R}  ${GREEN}${dirIcon} ${direction}${R}  entry=${B}${pos.entry?.toFixed(4)}${R}  tp=${GREEN}${pos.tp?.toFixed(4)}${R}  sl=\x1b[31m${pos.sl?.toFixed(4)}${R}`,
+        `${GREEN}|${R}  ${DIM}score=${filter.score} conviction=${filter.conviction}${R}`,
+        `${GREEN}└${sep}┘${R}`,
+        `${DIM}  ALERT:COLIBRI:ENTRY sym=${symbol} dir=${direction} entry=${pos.entry?.toFixed(4)} tp=${pos.tp?.toFixed(4)} sl=${pos.sl?.toFixed(4)} score=${filter.score} conviction=${filter.conviction}${R}`,
+      ].join('\n');
+      process.stdout.write(entryBox + '\n');
 
       return { accepted: true, reason: filter.reason };
     } catch (err: unknown) {
@@ -439,6 +563,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               score: filter.score,
               conviction: filter.conviction,
               reason: filter.reason,
+              rsi_entry: signal.rsi15m,
+              rsi_1h_entry: signal.rsi1h,
+              vol_entry: signal.volRatio,
+              mecha_entry: signal.mechaPct,
+              btc_bias: signal.btcBias,
+              hour_utc: signal.hourUTC,
+              funding_entry: signal.funding,
+              bb_pct_entry: signal.bb_pct,
             };
             this.state[symbol] = pos;
             this.persistState();
@@ -489,29 +621,189 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  // ─── Pending queue worker ─────────────────────────────────────────────────────
+
+  private async processPendingQueue(): Promise<void> {
+    if (this.pendingSignals.size === 0) return;
+
+    for (const [symbol, pending] of this.pendingSignals.entries()) {
+      // 1. Expiró el tiempo de espera
+      if (Date.now() > pending.expiresAt) {
+        this.pendingSignals.delete(symbol);
+        this.logger.log(`[${symbol}] Pending expirado — señal descartada`);
+        process.stdout.write(
+          `ALERT:COLIBRI:PENDING_EXPIRED sym=${symbol} dir=${pending.direction}\n`,
+        );
+        continue;
+      }
+
+      // 2. Ya hay posición abierta — descartar
+      if (this.state[symbol]?.open) {
+        this.pendingSignals.delete(symbol);
+        continue;
+      }
+
+      // 3. Drift check: si el precio derivó >0.4% desde la señal, la oportunidad pasó
+      let currentPrice: number | null = null;
+      try {
+        currentPrice = await this.fetchMarkPrice(symbol);
+      } catch {
+        /* si falla el fetch de precio, saltear drift check este ciclo */
+      }
+      if (currentPrice !== null) {
+        const drift =
+          Math.abs(currentPrice - pending.signalPrice) / pending.signalPrice;
+        if (drift > PENDING_DRIFT_PCT) {
+          this.pendingSignals.delete(symbol);
+          this.logger.log(
+            `[${symbol}] Pending: drift ${(drift * 100).toFixed(2)}% > 0.4% — señal descartada`,
+          );
+          process.stdout.write(
+            `ALERT:COLIBRI:PENDING_DRIFT sym=${symbol} dir=${pending.direction} drift=${(drift * 100).toFixed(2)}%\n`,
+          );
+          continue;
+        }
+      }
+
+      const currentEval = await this.entryFilters.evaluate(
+        symbol,
+        pending.direction,
+        { score: pending.filterScore, threshold: pending.filterThreshold },
+      );
+
+      if (!currentEval.pass && currentEval.filterName === 'MicroMomentum1m') {
+        // Sigue sin alinear — mantener en cola
+        this.logger.debug(
+          `[${symbol}] Pending: 1m aún no alinea — reintentando`,
+        );
+        continue;
+      }
+
+      if (!currentEval.pass) {
+        // Otro filtro (RsiDirection) bloqueó — descartar
+        this.pendingSignals.delete(symbol);
+        this.logger.log(
+          `[${symbol}] Pending descartado por ${currentEval.filterName}: ${currentEval.reason ?? ''}`,
+        );
+        process.stdout.write(
+          `ALERT:COLIBRI:PENDING_ABORTED sym=${symbol} dir=${pending.direction} filter=${currentEval.filterName}\n`,
+        );
+        continue;
+      }
+
+      // 4. Micro-momentum alineó — ejecutar señal completa
+      this.pendingSignals.delete(symbol);
+      this.logger.log(`[${symbol}] Pending: 1m alineó — ejecutando señal`);
+      process.stdout.write(
+        `ALERT:COLIBRI:PENDING_EXECUTE sym=${symbol} dir=${pending.direction}\n`,
+      );
+      void this.onSignal(pending.signal);
+    }
+  }
+
+  // ─── Precio mark actual vía Binance REST (para drift check del pending queue) ──
+
+  private fetchMarkPrice(symbol: string): Promise<number> {
+    const BASE =
+      process.env.BINANCE_ENV === 'testnet'
+        ? 'https://testnet.binancefuture.com'
+        : 'https://fapi.binance.com';
+    return new Promise((resolve, reject) => {
+      const url = `${BASE}/fapi/v1/ticker/price?symbol=${symbol}`;
+      https
+        .get(url, (res) => {
+          let raw = '';
+          res.on('data', (d: Buffer) => (raw += d.toString()));
+          res.on('end', () => {
+            try {
+              const body = JSON.parse(raw) as { price: string };
+              resolve(parseFloat(body.price));
+            } catch (e) {
+              reject(e instanceof Error ? e : new Error(String(e)));
+            }
+          });
+        })
+        .on('error', reject);
+    });
+  }
+
   // ─── Cierre de posición (callback de TpWatcher) ──────────────────────────────
 
-  private onClose(
+  private async onClose(
     symbol: string,
     exitPrice: number,
     outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
-  ): void {
+  ): Promise<void> {
     const pos = this.state[symbol];
     if (!pos?.open) return;
 
-    const pnl =
+    // Limpiar estado inmediatamente para evitar re-entradas mientras el fetch corre
+    this.state[symbol] = { open: false };
+    this.persistState();
+
+    // PnL estimado como fallback (sin fees, usa precio recibido del tp-watcher)
+    let realExitPrice = exitPrice;
+    let pnl =
       pos.direction === 'SHORT'
         ? (pos.entry! - exitPrice) * pos.qty!
         : (exitPrice - pos.entry!) * pos.qty!;
+    let fees = 0;
 
-    const closeLine = `ALERT:COLIBRI:${outcome} sym=${symbol} dir=${pos.direction} entry=${pos.entry?.toFixed(4)} exit=${exitPrice.toFixed(4)} pnl=${pnl.toFixed(2)}`;
+    // Enriquecer con datos reales de Binance (precio de fill real + fees incluidas).
+    // Reintenta hasta 3 veces con 1.5s de espera — Binance puede tardar en procesar el fill.
+    let pnlSource: 'binance' | 'estimated' = 'estimated';
+    if (pos.openTs) {
+      const startTime = new Date(pos.openTs).getTime();
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          await new Promise((r) => setTimeout(r, 1500));
+          const result = await this.executor.getTradeResult(symbol, startTime);
+          if (result) {
+            realExitPrice = result.exitPrice;
+            pnl = result.netPnl;
+            fees = result.fees;
+            pnlSource = 'binance';
+            break;
+          }
+          this.logger.warn(
+            `onClose [${symbol}] intento ${attempt}/3: getTradeResult sin trades — reintentando`,
+          );
+        } catch (e: unknown) {
+          this.logger.warn(
+            `onClose [${symbol}] intento ${attempt}/3 error: ${(e as Error).message}`,
+          );
+        }
+      }
+      if (pnlSource === 'estimated') {
+        process.stdout.write(
+          `ALERT:COLIBRI:PNL_ESTIMATED sym=${symbol} — Binance no devolvió fills tras 3 intentos. pnl estimado=${pnl.toFixed(2)}\n`,
+        );
+      }
+    }
+
+    const closeLine = `ALERT:COLIBRI:${outcome} sym=${symbol} dir=${pos.direction} entry=${pos.entry?.toFixed(4)} exit=${realExitPrice.toFixed(4)} pnl=${pnl.toFixed(2)} fees=${fees.toFixed(4)} src=${pnlSource}`;
     process.stdout.write(`${closeLine}\n`);
     this.appendSignalLog(closeLine);
 
-    this.capitalState.onClose('colibri', symbol, pnl, outcome);
-    this.appendLiveOp(symbol, pos, exitPrice, pnl, outcome);
-    this.state[symbol] = { open: false };
-    this.persistState();
+    try {
+      this.capitalState.onClose('colibri', symbol, pnl, outcome);
+    } catch (e: unknown) {
+      this.logger.error(
+        `onClose: capitalState.onClose falló para ${symbol}: ${(e as Error).message}`,
+      );
+      process.stdout.write(
+        `ALERT:TRADE_ERROR: capitalState.onClose ${symbol} ${outcome} — capital no actualizado\n`,
+      );
+    }
+    this.appendLiveOp(
+      symbol,
+      pos,
+      realExitPrice,
+      pnl,
+      fees,
+      pnlSource,
+      outcome,
+    );
   }
 
   private appendLiveOp(
@@ -519,13 +811,15 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     pos: ColibriPosition,
     exitPrice: number,
     pnl: number,
-    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
+    fees: number,
+    pnlSource: 'binance' | 'estimated',
+    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL' | 'RECONCILER',
   ): void {
     try {
-      if (!fs.existsSync(LIVE_OPS_DIR))
-        fs.mkdirSync(LIVE_OPS_DIR, { recursive: true });
+      if (!fs.existsSync(COLIBRI_OPS_DIR))
+        fs.mkdirSync(COLIBRI_OPS_DIR, { recursive: true });
       const date = new Date().toISOString().slice(0, 10);
-      const filePath = path.join(LIVE_OPS_DIR, `colibri-${date}.json`);
+      const filePath = path.join(COLIBRI_OPS_DIR, `${date}.json`);
       const trades = fs.existsSync(filePath)
         ? (JSON.parse(fs.readFileSync(filePath, 'utf-8')) as object[])
         : [];
@@ -535,14 +829,34 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         symbol,
         direction: pos.direction,
         entry: pos.entry,
-        exit: exitPrice,
+        exit: parseFloat(exitPrice.toFixed(6)),
         tp: pos.tp,
         sl: pos.sl,
         qty: pos.qty,
-        pnl_usdt: parseFloat(pnl.toFixed(2)),
+        pnl_usd: parseFloat(pnl.toFixed(2)),
+        fees_usd: fees > 0 ? parseFloat(fees.toFixed(4)) : undefined,
+        pnl_source: pnlSource,
         outcome,
+        // Scoring y filtro
         score: pos.score,
         conviction: pos.conviction,
+        // Momentum al momento de entrada
+        rsi_entry: pos.rsi_entry,
+        rsi_1h_entry: pos.rsi_1h_entry ?? null,
+        vol_entry: pos.vol_entry ? parseFloat(pos.vol_entry.toFixed(2)) : null,
+        mecha_entry: pos.mecha_entry
+          ? parseFloat(pos.mecha_entry.toFixed(1))
+          : null,
+        btc_bias: pos.btc_bias,
+        hour_utc: pos.hour_utc,
+        funding_entry:
+          pos.funding_entry != null
+            ? parseFloat(pos.funding_entry.toFixed(4))
+            : null,
+        bb_pct_entry:
+          pos.bb_pct_entry != null
+            ? parseFloat(pos.bb_pct_entry.toFixed(3))
+            : null,
       });
       fs.writeFileSync(filePath, JSON.stringify(trades, null, 2));
     } catch (e: unknown) {
@@ -595,19 +909,17 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           : 'XX';
     const dirIcon = direction === 'LONG' ? '▲' : '▼';
 
-    // Barra de progreso hacia threshold ENTRAR (6 pts)
-    // Usamos chars ASCII para evitar problemas de ancho en cualquier terminal
-    const THRESHOLD = 6;
+    // Barra de progreso hacia threshold real del filtro (DOT/NEAR tienen threshold propio)
+    const THRESHOLD = filter.threshold ?? 4;
     const BAR_W = 8;
     const filled = Math.min(Math.max(fs, 0), BAR_W);
     const empty = BAR_W - filled;
     const barBody = '█'.repeat(filled) + '░'.repeat(empty);
-    const barColor = fs >= THRESHOLD ? GREEN : fs >= 4 ? YELLOW : RED;
+    const barColor = filter.approved ? GREEN : fs >= THRESHOLD ? YELLOW : RED;
     const bar = `${barColor}[${barBody}]${R}`;
-    const ptsLabel =
-      fs >= THRESHOLD
-        ? `${GREEN}${B}${fs}/8 ok${R}`
-        : `${DIM}${fs}/8 (min 6)${R}`;
+    const ptsLabel = filter.approved
+      ? `${GREEN}${B}${fs}/8 ok${R}`
+      : `${DIM}${fs}/8 (min ${THRESHOLD})${R}`;
 
     // Separar checks positivos y negativos del reason
     const parts = filter.reason.split(/\s*[|—]\s*/);

@@ -63,6 +63,23 @@ const MAX_CANDLES  = parseInt(args['max-candles'] || 96); // 24h en 15m como fal
 const THRESHOLD         = parseInt(args.threshold || 6);
 const THRESHOLD_PARTIAL = THRESHOLD - 2;
 
+// BB width percentile filter
+// --bb-width-max=0.70  → solo entrar si ancho < percentil 70 de últimos 50 períodos
+// --bb-width-min=0.15  → excluir squeeze (ancho < percentil 15) — opcional
+const BB_WIDTH_MAX = args['bb-width-max'] ? parseFloat(args['bb-width-max']) : null;
+const BB_WIDTH_MIN = args['bb-width-min'] ? parseFloat(args['bb-width-min']) : null;
+const BB_WIDTH_WIN = parseInt(args['bb-width-win'] || 50); // ventana rolling
+
+// RSI 1h dirección — filtro de momentum
+// --rsi-dir            → VETO: aborta si RSI va en contra
+// --rsi-dir-score      → SCORE: suma/resta puntos al score según RSI dirección
+// --rsi-dir-lb=N       → lookback en velas 1h (default 3)
+// --rsi-dir-pts=N      → puntos a sumar/restar en modo score (default 2)
+const RSI_DIR_ENABLED = 'rsi-dir' in args;
+const RSI_DIR_SCORE   = 'rsi-dir-score' in args;
+const RSI_DIR_LB      = parseInt(args['rsi-dir-lb']  || 3);
+const RSI_DIR_PTS     = parseInt(args['rsi-dir-pts'] || 2);
+
 // SMC
 const SMC_PIVOT_SIZE = 5;
 const OB_TOLERANCE   = 0.01;
@@ -376,6 +393,74 @@ function simulateTrade(raw15m, entryIdx, side, raw1m, m1StartIdx, tpPct = TP_PCT
   return { result: 'MAX_TIME', pnl, candles: candles15 || MAX_CANDLES, entry, exit: exitClose, tpPrice, slPrice };
 }
 
+// ─── Micro-momentum 1m ────────────────────────────────────────────────────────
+
+const MM_DRIFT_MAX = parseFloat(args['mm-drift'] || 0.004); // 0.4% drift máx desde señal
+const MM_MAX_WAIT  = parseInt(args['mm-wait']  || 5);        // max velas 1m a esperar
+const MM_ENABLED   = 'micro-momentum' in args;
+
+function applyMicroRules(candles, direction) {
+  if (candles.length < 3) return { pass: true, reason: 'buffer_insuficiente' };
+  const last3 = candles.slice(-3);
+  const last8 = candles;
+
+  // Regla 1: ≥2 velas en la dirección del trade en las últimas 3
+  const correct = last3.filter(c =>
+    direction === 'SHORT' ? c.close < c.open : c.close > c.open
+  ).length;
+  if (correct < 2) return { pass: false, reason: `r1:${correct}/3` };
+
+  // Regla 2: sin vela explosiva en contra en las últimas 2
+  const avgBody = last8.reduce((s, c) => s + Math.abs(c.close - c.open), 0) / last8.length;
+  const last2 = candles.slice(-2);
+  for (const c of last2) {
+    const body = Math.abs(c.close - c.open);
+    const against = direction === 'SHORT' ? c.close > c.open : c.close < c.open;
+    if (against && body > 2 * avgBody)
+      return { pass: false, reason: `r2:explosive(${body.toFixed(4)}>2x${avgBody.toFixed(4)})` };
+  }
+
+  // Regla 3: volumen creciente en 2 velas contrarias consecutivas = momentum en contra
+  const [prev, last] = candles.slice(-2);
+  const prevAgainst = direction === 'SHORT' ? prev.close > prev.open : prev.close < prev.open;
+  const lastAgainst = direction === 'SHORT' ? last.close > last.open : last.close < last.open;
+  if (prevAgainst && lastAgainst && last.volume > prev.volume)
+    return { pass: false, reason: `r3:vol_rising_against(${prev.volume.toFixed(0)}->${last.volume.toFixed(0)})` };
+
+  return { pass: true, reason: `r1:${correct}/3 OK` };
+}
+
+function microMomentumSimulate(raw1m, signalIdx, direction, signalPrice) {
+  // Extraer hasta 8 velas antes de la señal
+  const preSlice = raw1m.slice(Math.max(0, signalIdx - 8), signalIdx).map(r => ({
+    open: parseFloat(r[1]), high: parseFloat(r[2]),
+    low:  parseFloat(r[3]), close: parseFloat(r[4]), volume: parseFloat(r[5]),
+  }));
+
+  const initial = applyMicroRules(preSlice, direction);
+  if (initial.pass) return { pass: true, delay: 0, reason: 'immediate', newIdx: signalIdx, newPrice: signalPrice };
+
+  // Pending: revisar hasta MM_MAX_WAIT velas 1m adelante
+  for (let step = 1; step <= MM_MAX_WAIT; step++) {
+    const checkIdx = signalIdx + step;
+    if (checkIdx >= raw1m.length) break;
+
+    const currentPrice = parseFloat(raw1m[checkIdx][4]);
+    const drift = Math.abs(currentPrice - signalPrice) / signalPrice;
+    if (drift > MM_DRIFT_MAX)
+      return { pass: false, delay: step, reason: `drift:${(drift*100).toFixed(2)}%` };
+
+    const slice = raw1m.slice(Math.max(0, checkIdx - 7), checkIdx + 1).map(r => ({
+      open: parseFloat(r[1]), high: parseFloat(r[2]),
+      low:  parseFloat(r[3]), close: parseFloat(r[4]), volume: parseFloat(r[5]),
+    }));
+    const result = applyMicroRules(slice, direction);
+    if (result.pass)
+      return { pass: true, delay: step, reason: `pending_${step}m`, newIdx: checkIdx, newPrice: currentPrice };
+  }
+  return { pass: false, delay: MM_MAX_WAIT, reason: 'timeout' };
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 async function main() {
   console.log(`\n${'═'.repeat(65)}`);
@@ -421,6 +506,11 @@ async function main() {
   const WARMUP = 120;
   const trades = [];
   let rejBB = 0, rejScore = 0, rejPartial = 0, rejFilter = 0;
+  // Micro-momentum stats
+  let mmImmediate = 0, mmDelayed = 0, mmAbortTimeout = 0, mmAbortDrift = 0;
+  let mmTotalDelay = 0;
+  // BB width percentile — buffer rolling de anchos normalizados
+  const bbWidthBuffer = []; // últimos BB_WIDTH_WIN anchos
   // Filtro 2 — último SL por dirección (precio y timestamp)
   const lastSL = { LONG: null, SHORT: null }; // { price, idx }
 
@@ -471,6 +561,24 @@ async function main() {
 
     const direction = wantShort ? 'SHORT' : 'LONG';
 
+    // ── BB width percentile — acumular siempre, filtrar si flag activo ──────
+    // bb_width normalizado = (upper - lower) / mean → comparable entre períodos
+    const bbWidth = bbSlow ? (bbSlow.upper - bbSlow.lower) / bbSlow.mean : null;
+    if (bbWidth !== null) {
+      bbWidthBuffer.push(bbWidth);
+      if (bbWidthBuffer.length > BB_WIDTH_WIN) bbWidthBuffer.shift();
+    }
+
+    if ((BB_WIDTH_MAX !== null || BB_WIDTH_MIN !== null) && bbWidth !== null && bbWidthBuffer.length >= 10) {
+      // Percentil del ancho actual dentro del buffer rolling
+      const sorted = [...bbWidthBuffer].sort((a, b) => a - b);
+      const below  = sorted.filter(v => v <= bbWidth).length;
+      const pct    = below / sorted.length;
+
+      if (BB_WIDTH_MAX !== null && pct > BB_WIDTH_MAX) { rejFilter++; continue; } // banda muy ancha
+      if (BB_WIDTH_MIN !== null && pct < BB_WIDTH_MIN) { rejFilter++; continue; } // squeeze extremo
+    }
+
     // SMC 1h bias
     const symPivots = smcDetectPivots(win1h);
     const symBias   = smcBias(symPivots);
@@ -499,8 +607,41 @@ async function main() {
       continue;
     }
 
+    // ── RSI 1h dirección ─────────────────────────────────────────────────────
+    // RSI actual vs RSI hace RSI_DIR_LB velas 1h — ¿ya giró el momentum?
+    // Modo VETO (--rsi-dir): aborta si RSI va en contra
+    // Modo SCORE (--rsi-dir-score): ajusta score +/- RSI_DIR_PTS
+    let rsiDirAdj = 0; // ajuste de score por RSI dirección (modo score)
+    if ((RSI_DIR_ENABLED || RSI_DIR_SCORE) && rsi1h !== null && h1Idx >= RSI_DIR_LB + 14) {
+      const prevWindow = closes1h.slice(Math.max(0, h1Idx - RSI_DIR_LB - 29), h1Idx - RSI_DIR_LB + 1);
+      const rsi1hPrev  = calcRSI(prevWindow);
+      if (rsi1hPrev !== null) {
+        const rsiConfirms =
+          (direction === 'SHORT' && rsi1h < rsi1hPrev) ||  // RSI bajando = confirma SHORT
+          (direction === 'LONG'  && rsi1h > rsi1hPrev);    // RSI subiendo = confirma LONG
+        const rsiContra = !rsiConfirms;
+
+        if (RSI_DIR_ENABLED) {
+          // Modo veto — aborta directamente si RSI va en contra
+          if (rsiContra) { rejFilter++; continue; }
+        } else if (RSI_DIR_SCORE) {
+          // Modo score — suma puntos si confirma, resta si contradice
+          rsiDirAdj = rsiConfirms ? +RSI_DIR_PTS : -RSI_DIR_PTS;
+        }
+      }
+    }
+
+    // Score efectivo (base + ajuste RSI dirección si modo score activo)
+    const effectiveScore = score + rsiDirAdj;
+
     if (score < THRESHOLD_PARTIAL) {
       rejBB++; // BB tocó pero score muy bajo
+      continue;
+    }
+
+    // En modo --rsi-dir-score: aplicar ajuste al score antes de chequear threshold
+    if (RSI_DIR_SCORE && effectiveScore < THRESHOLD) {
+      rejFilter++;
       continue;
     }
 
@@ -566,6 +707,18 @@ async function main() {
       // Bloquear cuando el bias 4h contradice directamente la señal
       if (sol4hBias === 'BULLISH' && direction === 'SHORT') { rejFilter++; continue; }
       if (sol4hBias === 'BEARISH' && direction === 'LONG')  { rejFilter++; continue; }
+    }
+
+    // ── Filtro bb_pct: posición del precio dentro de la BB lenta ─────────────
+    // bb_pct = 0 → precio en lower band, 1 → en upper band, 0.5 → medio
+    // SHORT solo si precio está en el tercio superior (bb_pct >= threshold)
+    // LONG  solo si precio está en el tercio inferior (bb_pct <= 1 - threshold)
+    const bbRange = bbSlow.upper - bbSlow.lower;
+    const bbPct   = bbRange > 0 ? (cur.c - bbSlow.lower) / bbRange : 0.5;
+    if (args['bb-pct']) {
+      const bbPctThreshold = parseFloat(args['bb-pct']);
+      if (direction === 'SHORT' && bbPct < bbPctThreshold)  { rejFilter++; continue; }
+      if (direction === 'LONG'  && bbPct > 1 - bbPctThreshold) { rejFilter++; continue; }
     }
 
     const regime = sol4hBias ?? 'NEUTRAL';
@@ -636,11 +789,34 @@ async function main() {
     // Si la vela virtual nunca disparó (caso extremo: la vela 15m real sí cumplía
     // pero la virtual construida minuto a minuto no, por diferencias de build-up),
     // fallback al cierre del último 1m del período como antes.
-    const m1SimStart = virtualFiredAt !== null ? virtualFiredAt + 1 : (() => {
+    let m1SimStart = virtualFiredAt !== null ? virtualFiredAt + 1 : (() => {
       const fallbackTs = entry15mTs + 14 * 60 * 1000;
       return m1TsToIdx.get(fallbackTs) ?? m1PeriodStart + 14;
     })();
-    const entryPriceOverride = virtualFiredAt !== null ? virtualEntryPrice : null;
+    let entryPriceOverride = virtualFiredAt !== null ? virtualEntryPrice : null;
+
+    // ── Micro-momentum 1m (--micro-momentum) ─────────────────────────────────
+    if (MM_ENABLED) {
+      const refIdx   = virtualFiredAt ?? m1SimStart;
+      const refPrice = entryPriceOverride ?? parseFloat(raw15m[i][4]);
+      const mm = microMomentumSimulate(raw1m, refIdx, direction, refPrice);
+
+      if (!mm.pass) {
+        if (mm.reason.startsWith('drift')) mmAbortDrift++;
+        else mmAbortTimeout++;
+        rejFilter++;
+        continue;
+      }
+      if (mm.delay === 0) {
+        mmImmediate++;
+      } else {
+        mmDelayed++;
+        mmTotalDelay += mm.delay;
+        // Recalcular punto de entrada con precio y índice actualizados
+        entryPriceOverride = mm.newPrice;
+        m1SimStart = mm.newIdx + 1;
+      }
+    }
 
     const trade = simulateTrade(raw15m, i, direction, raw1m, m1SimStart, tradeTpPct, entryPriceOverride);
 
@@ -705,6 +881,7 @@ async function main() {
       monthUTC,
       volRatio:   parseFloat(volRatio.toFixed(2)),
       mechaPct:   parseFloat(mechaPct.toFixed(1)),
+      bbPct:      parseFloat(bbPct.toFixed(3)),
       rsi15m:     parseFloat((calcRSI(closes15) ?? 0).toFixed(1)),
       rsi1h:      parseFloat((rsi1h ?? 0).toFixed(1)),
       regime,
@@ -775,7 +952,14 @@ ${'═'.repeat(65)}
 
    Salidas:    ${trades.filter(t=>t.result==='TP').length} TP | ${trades.filter(t=>t.result==='TS').length} TS | ${trades.filter(t=>t.result==='SL').length} SL | ${trades.filter(t=>t.result==='MAX_TIME').length} MAX_TIME
 
- VELA VIRTUAL 1m (detección anticipada):
+${MM_ENABLED ? ` MICRO-MOMENTUM 1m (--micro-momentum):
+   Parámetros:   drift_max=${(MM_DRIFT_MAX*100).toFixed(1)}% | max_wait=${MM_MAX_WAIT}m
+   Inmediato PASS:  ${mmImmediate} trades
+   Pending → PASS:  ${mmDelayed} trades  ${mmDelayed ? `(espera prom: ${(mmTotalDelay/mmDelayed).toFixed(1)}m)` : ''}
+   Abort timeout:   ${mmAbortTimeout} trades descartados
+   Abort drift:     ${mmAbortDrift} trades descartados
+   Total filtrados: ${mmAbortTimeout + mmAbortDrift} / ${mmImmediate + mmDelayed + mmAbortTimeout + mmAbortDrift}
+` : ''} VELA VIRTUAL 1m (detección anticipada):
    Minuto promedio de entrada: ${(trades.reduce((a,t)=>a+t.virtualMinute,0)/total).toFixed(1)} / 14
    Fallbacks (sin disparo virtual): ${trades.filter(t=>t.virtualMinute===14).length} / ${total}
    Distribución: ${[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14].map(m=>`min${m}:${trades.filter(t=>t.virtualMinute===m).length}`).filter(s=>!s.endsWith(':0')).join(' | ')}
