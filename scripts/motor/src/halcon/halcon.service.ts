@@ -314,6 +314,17 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         tp_algo_id: result.tpAlgoId,
       });
 
+      this.tpWatcher.start({
+        symbol,
+        side: direction,
+        entry: entryPrice,
+        tp: result.tpPrice,
+        qty: result.fill.qty,
+        slAlgoId: result.slAlgoId,
+        tpAlgoId: result.tpAlgoId,
+        leverage: params.leverage,
+      });
+
       this.printAlert(
         [
           `HALCON ENTRADA EJECUTADA — ${symbol} ${direction}`,
