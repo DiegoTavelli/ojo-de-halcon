@@ -1,0 +1,17 @@
+{"type":"OPEN","symbol":"LINKUSDT","direction":"SHORT","entryPrice":15.757,"baseline":19074,"mode":"BACKTEST","claudeDecision":"ENTRAR","claudeScore":7,"volRatio":1.61,"mechaPct":17.9,"rsi15m":66.4}
+{"t":0,"dir":"bear","net":-0.382,"vol":64899,"vsBase":3.4,"body":0.154,"price":15.757,"exitScore":0,"wouldExit":false}
+{"t":1,"dir":"bear","net":-0.111,"vol":21287,"vsBase":1.12,"body":0.72,"price":15.738,"exitScore":0,"wouldExit":false}
+{"t":2,"dir":"bear","net":-0.647,"vol":53763,"vsBase":2.82,"body":0.677,"price":15.718,"exitScore":0,"wouldExit":false}
+{"t":3,"dir":"bull","net":0.069,"vol":16503,"vsBase":0.87,"body":0.038,"price":15.717,"exitScore":0.06,"wouldExit":false}
+{"t":4,"dir":"bear","net":-0.18,"vol":12196,"vsBase":0.64,"body":0.853,"price":15.687,"exitScore":0.06,"wouldExit":false}
+{"t":5,"dir":"bear","net":-0.614,"vol":24328,"vsBase":1.28,"body":0.667,"price":15.664,"exitScore":0.06,"wouldExit":false}
+{"t":6,"dir":"bear","net":-0.244,"vol":11486,"vsBase":0.6,"body":0.909,"price":15.643,"exitScore":0,"wouldExit":false}
+{"t":7,"dir":"doji","net":0.363,"vol":11207,"vsBase":0.59,"body":0,"price":15.643,"exitScore":0.21,"wouldExit":false}
+{"t":8,"dir":"bear","net":-0.108,"vol":11103,"vsBase":0.58,"body":0.652,"price":15.629,"exitScore":0.21,"wouldExit":false}
+{"t":9,"dir":"bull","net":0.045,"vol":7924,"vsBase":0.42,"body":0.727,"price":15.638,"exitScore":0.23,"wouldExit":false}
+{"t":10,"dir":"bull","net":0.082,"vol":7261,"vsBase":0.38,"body":0.286,"price":15.643,"exitScore":0.05,"wouldExit":false}
+{"t":11,"dir":"doji","net":0.125,"vol":8390,"vsBase":0.44,"body":0,"price":15.643,"exitScore":0.11,"wouldExit":false}
+{"t":12,"dir":"bear","net":0.237,"vol":3563,"vsBase":0.19,"body":0.125,"price":15.642,"exitScore":0.13,"wouldExit":false}
+{"t":13,"dir":"bear","net":-0.231,"vol":5644,"vsBase":0.3,"body":0.417,"price":15.637,"exitScore":0.1,"wouldExit":false}
+{"t":14,"dir":"bull","net":-0.14,"vol":3023,"vsBase":0.16,"body":0.5,"price":15.646,"exitScore":0.07,"wouldExit":false}
+{"type":"CLOSE","outcome":"TP_HIT","pnl":2,"win":true,"candles":15,"durationMin":15,"maxExitScore":0.23}
