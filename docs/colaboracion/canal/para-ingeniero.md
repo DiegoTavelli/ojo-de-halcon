@@ -43,6 +43,30 @@
   Enviar como `takerRatio` en la señal. Filtro per-símbolo decide cómo usarlo.
   **Prerequisito:** esperar 50-100 trades en live-ops para validar correlación con outcomes.
 
+- [ ] **[FEATURE] Monitor 1m de presión post-entrada — salida anticipada antes del SL**
+
+  Idea disparada por NEAR SHORT 2026-05-19: el SL se hubiera evitado si el sistema detectaba
+  la vela de 1M+ de compradores masivos post-entrada.
+
+  **Concepto:** loop 1m por posición abierta (paralelo a TpWatcher, carga mínima).
+  En cada vela 1m cerrada calcular presión real usando `takerBuyBaseVolume`:
+  ```
+  buyVol      = takerBuyBaseVolume
+  sellVol     = volume - takerBuyBaseVolume
+  netPressure = (buyVol - sellVol) / volume  → -1 a +1
+  bodyRatio   = |close - open| / (high - low)
+  ```
+  Si `netPressure` flipa fuertemente contra la posición (ej. > +0.7 en SHORT)
+  Y volumen > N× baseline (baseline = avg últimas 8 velas 1m al momento de entrada)
+  → cerrar market anticipado en lugar de esperar el SL.
+
+  **Diferencia con micromomentum actual:** micromomentum es pre-entrada y mide body size.
+  Este monitor es post-entrada y mide presión real (taker ratio). Son complementarios.
+  El mismo dato (`takerBuyBaseVolume`) sirve también para el scanner pre-entrada.
+
+  **Prerequisito:** esperar 50-100 trades para tener baseline de netPressure por símbolo
+  antes de calibrar el threshold N y el umbral de presión. No urgente — SL ya acota el riesgo.
+
 - [ ] **[MEJORA] range_pct y bb_width_pct al scanner Colibrí**
 
   Para que el filtro de cada símbolo pueda discriminar toques en bandas comprimidas
