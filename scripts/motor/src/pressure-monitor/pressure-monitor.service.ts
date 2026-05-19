@@ -56,6 +56,7 @@ interface PressureState {
   filePath: string;
   lastCandleTime: number; // evita procesar la misma vela dos veces
   window: PressureCandle[]; // últimas 5 velas para cálculo de exitScore
+  favorableVols: number[];  // últimas 5 velas favorables — para vol divergencia
 }
 
 // ─── Umbral de salida activa ──────────────────────────────────────────────────
@@ -110,6 +111,7 @@ export class PressureMonitorService implements OnModuleDestroy {
       filePath,
       lastCandleTime: 0,
       window: [],
+      favorableVols: [],
     };
 
     // Escribir cabecera del archivo
@@ -186,6 +188,16 @@ export class PressureMonitorService implements OnModuleDestroy {
     state.window.push(candle);
     if (state.window.length > 5) state.window.shift();
 
+    // Actualizar ventana de volúmenes favorables (últimas 5 velas a favor)
+    const isFavorable =
+      state.cfg.direction === 'LONG'
+        ? candle.dir === 'bull' || candle.net > 0.1
+        : candle.dir === 'bear' || candle.net < -0.1;
+    if (isFavorable) {
+      state.favorableVols.push(raw.volume);
+      if (state.favorableVols.length > 5) state.favorableVols.shift();
+    }
+
     this.appendLine(state.filePath, candle);
 
     this.logger.debug(
@@ -241,7 +253,21 @@ export class PressureMonitorService implements OnModuleDestroy {
       cfg.direction === 'LONG'
         ? raw.close < cfg.entryPrice * 0.995
         : raw.close > cfg.entryPrice * 1.005;
-    const wouldExit = exitScore >= EXIT_SCORE_THRESHOLD && inLossZone;
+
+    // Vol divergencia: vela adversa con volumen ≥3× promedio de últimas 5 velas favorables
+    const isAdverse =
+      cfg.direction === 'LONG'
+        ? dir === 'bear' || net < -0.1
+        : dir === 'bull' || net > 0.1;
+    const { favorableVols } = state;
+    let volDivergence = false;
+    if (inLossZone && isAdverse && favorableVols.length >= 2) {
+      const avgFav =
+        favorableVols.reduce((s, v) => s + v, 0) / favorableVols.length;
+      volDivergence = raw.volume >= avgFav * 3;
+    }
+
+    const wouldExit = inLossZone && (exitScore >= EXIT_SCORE_THRESHOLD || volDivergence);
 
     return {
       t: Math.round((raw.openTime - startTime) / 60_000),
