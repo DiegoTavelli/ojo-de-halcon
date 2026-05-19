@@ -24,8 +24,17 @@ export interface TpWatcherConfig {
    * Callback fijo (%) para el TS sugerido en ALERT:TP_ZONE.
    * Si se omite → se usa el cálculo dinámico basado en RSI (6-12%, para Mantis/Halcón).
    * Colibrí usa 0.3 — TP pequeño requiere callback pequeño.
+   * @deprecated Preferir ts1Callback/ts2Callback/ts3Callback calculados por CallbackStrategyService.
    */
   fixedCallback?: number;
+  /**
+   * Callbacks explícitos calculados por CallbackStrategyService (proporcionales a distPct).
+   * Si presentes, tienen prioridad sobre fixedCallback y suggestCallback (RSI-based).
+   * ts1 → TP_ZONE | ts2 → STEP2 (65%) | ts3 → STEP3 (85%)
+   */
+  ts1Callback?: number;
+  ts2Callback?: number;
+  ts3Callback?: number;
   /** Si true, suprime ALERT:TP_ZONE. Útil en scalps con TP pequeño (Colibrí). */
   suppressTpZone?: boolean;
   /** Callback cuando la posición se cierra (TP, SL o cierre manual). */
@@ -49,8 +58,11 @@ interface PersistedState {
   minFunding: number;
   leverage: number;
   fixedCallback?: number;
+  ts1Callback?: number;
+  ts2Callback?: number;
+  ts3Callback?: number;
   cascadeMode: boolean;
-  ts1Callback: number;
+  ts1CallbackUsed: number;
   tpZoneAlertSent: boolean;
   step2Sent: boolean;
   step3Sent: boolean;
@@ -62,6 +74,7 @@ interface PersistedState {
 interface WatcherState {
   cfg: TpWatcherConfig;
   cascadeMode: boolean;
+  /** Callback real usado en TS1 (guardado para derivar ts2 si no hay override). */
   ts1Callback: number;
   tpZoneAlertSent: boolean;
   step2Sent: boolean;
@@ -126,8 +139,11 @@ export class TpWatcherService implements OnModuleInit {
           minFunding: s.minFunding,
           leverage: s.leverage ?? 1,
           fixedCallback: s.fixedCallback,
+          ts1Callback: s.ts1Callback,
+          ts2Callback: s.ts2Callback,
+          ts3Callback: s.ts3Callback,
         };
-        this.startInternal(cfg, s.cascadeMode, s.ts1Callback, s);
+        this.startInternal(cfg, s.cascadeMode, s.ts1CallbackUsed ?? 0, s);
       }
 
       this.logger.log(
@@ -421,13 +437,12 @@ export class TpWatcherService implements OnModuleInit {
         const klines1h = await this.fetcher.symKlines(symbol, '1h', 22);
         const closes1h = klines1h.slice(0, -1).map((k) => k.c);
         const rsi1h = this.calcRSI(closes1h, 14);
-        // fixedCallback override: Colibrí usa 0.3 (TP pequeño). Mantis/Halcón usan RSI dinámico.
+        // Prioridad: ts1Callback (CallbackStrategy) > fixedCallback > RSI dinámico
         const callbackRate =
-          cfg.fixedCallback ?? this.suggestCallback(rsi1h);
-
-        state.tpZoneAlertSent = true;
+          cfg.ts1Callback ?? cfg.fixedCallback ?? this.suggestCallback(rsi1h);
 
         // place TS primero → si OK, placeCascadeTs cancela el TP fijo (place-first cancel-after)
+        // tpZoneAlertSent se marca DESPUÉS de éxito — si falla, el próximo tick reintenta
         await this.placeCascadeTs(
           symbol,
           cfg,
@@ -436,6 +451,7 @@ export class TpWatcherService implements OnModuleInit {
           'TP_ZONE',
           cfg.tpAlgoId,
         );
+        state.tpZoneAlertSent = true;
         state.cascadeMode = true;
         state.ts1Callback = callbackRate;
         this.persistState();
@@ -457,23 +473,25 @@ export class TpWatcherService implements OnModuleInit {
       }
     } else {
       // ── Modo 2: cascade autónomo ──────────────────────────────────────────
-      const ts2Callback = Math.max(3, Math.floor(state.ts1Callback * 0.67));
+      // Prioridad: ts2Callback/ts3Callback explícitos (CallbackStrategy) > derivado de ts1
+      const ts2Callback =
+        cfg.ts2Callback ?? Math.max(1, Math.floor(state.ts1Callback * 0.67));
 
       const inStep3 =
         cfg.side === 'SHORT' ? price <= state.m85 : price >= state.m85;
       const inStep2 =
         cfg.side === 'SHORT' ? price <= state.m65 : price >= state.m65;
 
+      const ts3Callback = cfg.ts3Callback ?? 2;
       if (!state.step3Sent && inStep3) {
-        // Fix: marcar step2 también para evitar activación tardía si algo se resetea
+        await this.placeCascadeTs(symbol, cfg, ts3Callback, price, 'STEP3');
         state.step2Sent = true;
         state.step3Sent = true;
         this.persistState();
-        await this.placeCascadeTs(symbol, cfg, 2, price, 'STEP3');
       } else if (!state.step2Sent && inStep2) {
+        await this.placeCascadeTs(symbol, cfg, ts2Callback, price, `STEP2`);
         state.step2Sent = true;
         this.persistState();
-        await this.placeCascadeTs(symbol, cfg, ts2Callback, price, `STEP2`);
       }
     }
 
@@ -600,8 +618,11 @@ export class TpWatcherService implements OnModuleInit {
           minFunding: s.cfg.minFunding ?? 0,
           leverage: s.cfg.leverage ?? 1,
           fixedCallback: s.cfg.fixedCallback,
+          ts1Callback: s.cfg.ts1Callback,
+          ts2Callback: s.cfg.ts2Callback,
+          ts3Callback: s.cfg.ts3Callback,
           cascadeMode: s.cascadeMode,
-          ts1Callback: s.ts1Callback,
+          ts1CallbackUsed: s.ts1Callback,
           tpZoneAlertSent: s.tpZoneAlertSent,
           step2Sent: s.step2Sent,
           step3Sent: s.step3Sent,

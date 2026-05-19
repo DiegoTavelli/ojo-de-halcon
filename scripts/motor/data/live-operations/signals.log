@@ -80,3 +80,6 @@
 2026-05-19T09:32:40.929Z | ALERT:COLIBRI:SL_HIT sym=SOLUSDT dir=SHORT entry=85.2800 exit=84.4400 pnl=5.61 fees=0.2968 src=binance
 2026-05-19T12:09:37.804Z | ALERT:HALCON:CLOSE_FAILED sym=SOLUSDC reason=CHOCH_FLIP error=Binance error -1106: Parameter 'reduceonly' sent when not required.
 2026-05-19T12:09:43.323Z | ALERT:HALCON:CLOSE sym=SOLUSDC reason=CHOCH_FLIP pnl=+$2.75 fees=0.0000 src=estimated [CLOSE_FAILED]
+2026-05-19T15:49:03.154Z | ALERT:COLIBRI:ENTRY_APPROVED sym=DOTUSDT dir=LONG score=4 conviction=ALTA capital=100.00 leverage=12x
+2026-05-19T16:48:34.765Z | ALERT:COLIBRI:ENTRY_APPROVED sym=NEARUSDT dir=SHORT score=3 conviction=MEDIA capital=100.00 leverage=12x
+2026-05-19T16:56:44.668Z | ALERT:COLIBRI:TP_HIT sym=NEARUSDT dir=SHORT entry=1.6400 exit=1.6560 pnl=-12.30 fees=0.6053 src=binance

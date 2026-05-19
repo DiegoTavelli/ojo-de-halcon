@@ -9,6 +9,11 @@
  *     N insuficiente por mes individual. Degradación WR 76% → 58% en últimos
  *     47d confirmó over-fit al período de calibración.
  *
+ *   VETO vol < 0.2x (v4):
+ *     Penalidad -3 descartada (costaba $28 PnL en backtest). Veto duro solo en el
+ *     extremo más bajo: señal fantasma sin participación real. Costo $0 en 365d.
+ *     Caso disparador: NEAR 2026-05-19 vol=0.18, score=3, SL hit en 8 min.
+ *
  *   THRESHOLD bajado de 4 a 3:
  *     Con threshold=4: 137 trades, WR 75.2%, PnL +$160
  *     Con threshold=3: 189 trades, WR 71.4%, PnL +$188 ← mejor PnL absoluto
@@ -36,6 +41,8 @@ export function filterNEAR(s: ColibriSignal): FilterResult {
     return veto(`NEAR ambas dirs 21h-24h — WR 39.6%, -$26.40/365d (N=53)`);
   if (mechaPct >= 60)
     return veto(`NEAR mecha≥60% — WR 41.6%, -$43.56/365d (N=63)`);
+  if (volRatio < 0.2)
+    return veto(`NEAR vol<0.2x — señal fantasma sin participación real`);
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;

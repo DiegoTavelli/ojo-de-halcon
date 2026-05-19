@@ -1,0 +1,17 @@
+{"type":"OPEN","symbol":"AVAXUSDT","direction":"LONG","entryPrice":9.621,"baseline":3442,"mode":"BACKTEST","claudeDecision":"ENTRAR","claudeScore":6,"volRatio":5.11,"mechaPct":4.6,"rsi15m":50.6}
+{"t":0,"dir":"bull","net":0.496,"vol":12524,"vsBase":3.64,"body":0.091,"price":9.616,"exitScore":0,"wouldExit":false}
+{"t":1,"dir":"bear","net":0.149,"vol":6917,"vsBase":2.01,"body":0.143,"price":9.615,"exitScore":0.3,"wouldExit":false}
+{"t":2,"dir":"bull","net":0.733,"vol":7204,"vsBase":2.09,"body":0.5,"price":9.621,"exitScore":0.3,"wouldExit":false}
+{"t":3,"dir":"bear","net":-0.908,"vol":890,"vsBase":0.26,"body":0.5,"price":9.62,"exitScore":0.54,"wouldExit":false}
+{"t":4,"dir":"bull","net":0.849,"vol":10300,"vsBase":2.99,"body":0.429,"price":9.623,"exitScore":0.24,"wouldExit":false}
+{"t":5,"dir":"bull","net":0.816,"vol":1952,"vsBase":0.57,"body":1,"price":9.631,"exitScore":0.24,"wouldExit":false}
+{"t":6,"dir":"bear","net":-0.404,"vol":9787,"vsBase":2.84,"body":1,"price":9.62,"exitScore":1.15,"wouldExit":false}
+{"t":7,"dir":"doji","net":0.013,"vol":2325,"vsBase":0.68,"body":0,"price":9.62,"exitScore":1.15,"wouldExit":false}
+{"t":8,"dir":"bull","net":0.721,"vol":169278,"vsBase":49.18,"body":0.415,"price":9.642,"exitScore":1.15,"wouldExit":false}
+{"t":9,"dir":"bull","net":0.482,"vol":29093,"vsBase":8.45,"body":0.667,"price":9.645,"exitScore":0,"wouldExit":false}
+{"t":10,"dir":"bull","net":0.454,"vol":18299,"vsBase":5.32,"body":0.286,"price":9.649,"exitScore":0,"wouldExit":false}
+{"t":11,"dir":"bull","net":0.613,"vol":8090,"vsBase":2.35,"body":0.778,"price":9.656,"exitScore":0,"wouldExit":false}
+{"t":12,"dir":"bull","net":0.003,"vol":7579,"vsBase":2.2,"body":0.5,"price":9.659,"exitScore":0,"wouldExit":false}
+{"t":13,"dir":"bear","net":-0.201,"vol":9249,"vsBase":2.69,"body":0.5,"price":9.656,"exitScore":0.54,"wouldExit":false}
+{"t":14,"dir":"bull","net":0.632,"vol":87004,"vsBase":25.28,"body":0.409,"price":9.664,"exitScore":0.54,"wouldExit":false}
+{"type":"CLOSE","outcome":"TP_HIT","pnl":2,"win":true,"candles":15,"durationMin":15,"maxExitScore":1.15}

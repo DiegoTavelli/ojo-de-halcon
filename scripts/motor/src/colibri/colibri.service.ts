@@ -11,6 +11,7 @@ import { ExecutorService } from '../executor/executor.service';
 import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
 import { CapitalStateService } from '../capital/capital-state.service';
 import { EntryFilterService } from './entry-filters/entry-filter.service';
+import { PressureMonitorService } from '../pressure-monitor/pressure-monitor.service';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -103,6 +104,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly tpWatcher: TpWatcherService,
     private readonly capitalState: CapitalStateService,
     private readonly entryFilters: EntryFilterService,
+    private readonly pressureMonitor: PressureMonitorService,
   ) {
     this.loadState();
   }
@@ -221,6 +223,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         suppressTpZone: true,
         onClose: (exitPrice, outcome) =>
           this.onClose(symbol, exitPrice, outcome),
+      });
+      void this.pressureMonitor.start({
+        symbol,
+        direction: pos.direction!,
+        entryPrice: pos.entry!,
+        onExit: (reason) => this.onPressureExit(symbol, reason),
       });
 
       const DIM = '\x1b[2m',
@@ -458,7 +466,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         tp_algo_id: result.tpAlgoId,
       });
 
-      // 7. Activar TpWatcher
+      // 7. Activar TpWatcher + PressureMonitor
       this.tpWatcher.start({
         symbol,
         side: direction,
@@ -472,6 +480,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         suppressTpZone: true,
         onClose: (exitPrice, outcome) =>
           this.onClose(symbol, exitPrice, outcome),
+      });
+      void this.pressureMonitor.start({
+        symbol,
+        direction,
+        entryPrice: pos.entry!,
+        onExit: (reason) => this.onPressureExit(symbol, reason),
       });
 
       const R = '\x1b[0m',
@@ -588,6 +602,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               fixedCallback: params.ts_callback,
               onClose: (exitPrice, outcome) =>
                 this.onClose(symbol, exitPrice, outcome),
+            });
+            void this.pressureMonitor.start({
+              symbol,
+              direction: side,
+              entryPrice,
+              onExit: (reason) => this.onPressureExit(symbol, reason),
             });
             process.stdout.write(
               `ALERT:COLIBRI:ORPHAN_RECOVERED sym=${symbol} dir=${side} entry=${entryPrice} sl=${slPrice} tp=${tpPrice}\n`,
@@ -743,7 +763,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   private async onClose(
     symbol: string,
     exitPrice: number,
-    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
+    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL' | 'PRESSURE_EXIT',
   ): Promise<void> {
     const pos = this.state[symbol];
     if (!pos?.open) return;
@@ -751,6 +771,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // Limpiar estado inmediatamente para evitar re-entradas mientras el fetch corre
     this.state[symbol] = { open: false };
     this.persistState();
+    this.pressureMonitor.stop(symbol, outcome);
 
     // PnL estimado como fallback (sin fees, usa precio recibido del tp-watcher)
     let realExitPrice = exitPrice;
@@ -824,7 +845,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     pnl: number,
     fees: number,
     pnlSource: 'binance' | 'estimated',
-    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL' | 'RECONCILER',
+    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL' | 'RECONCILER' | 'PRESSURE_EXIT',
   ): void {
     try {
       if (!fs.existsSync(COLIBRI_OPS_DIR))
@@ -965,6 +986,24 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     );
 
     return lines.join('\n');
+  }
+
+  // ─── Salida por presión adversa (callback de PressureMonitor) ───────────────
+
+  private onPressureExit(symbol: string, reason: string): void {
+    const pos = this.state[symbol];
+    if (!pos?.open) return;
+    process.stdout.write(
+      `ALERT:COLIBRI:PRESSURE_EXIT sym=${symbol} ${reason}\n`,
+    );
+    void this.executor
+      .closeMarket(symbol, pos.direction!, pos.qty!)
+      .then((exitPrice) => void this.onClose(symbol, exitPrice, 'PRESSURE_EXIT'))
+      .catch((err: unknown) => {
+        process.stdout.write(
+          `ALERT:COLIBRI:TRADE_ERROR sym=${symbol} pressure_exit_failed=${(err as Error).message}\n`,
+        );
+      });
   }
 
   // ─── Cierre de emergencia ─────────────────────────────────────────────────────

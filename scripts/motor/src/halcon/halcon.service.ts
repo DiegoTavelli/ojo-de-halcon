@@ -11,6 +11,7 @@ import { FetcherService } from '../fetcher/fetcher.service';
 import { CapitalStateService } from '../capital/capital-state.service';
 import { PriceService } from '../price/price.service';
 import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
+import { CallbackStrategyService } from '../callback-strategy/callback-strategy.service';
 import { HALCON_SYMBOLS } from './halcon.config';
 import type {
   HalconState,
@@ -75,6 +76,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     private readonly capitalState: CapitalStateService,
     private readonly price: PriceService,
     private readonly tpWatcher: TpWatcherService,
+    private readonly callbackStrategy: CallbackStrategyService,
   ) {}
 
   onModuleDestroy(): void {
@@ -314,6 +316,12 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         tp_algo_id: result.tpAlgoId,
       });
 
+      // Callbacks proporcionales a la distancia entry→TP (rsi15m como proxy de momentum)
+      const cbRates = this.callbackStrategy.suggest(
+        entryPrice,
+        result.tpPrice,
+        signal.rsi15m,
+      );
       this.tpWatcher.start({
         symbol,
         side: direction,
@@ -323,6 +331,9 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         slAlgoId: result.slAlgoId,
         tpAlgoId: result.tpAlgoId,
         leverage: params.leverage,
+        ts1Callback: cbRates.ts1,
+        ts2Callback: cbRates.ts2,
+        ts3Callback: cbRates.ts3,
       });
 
       this.printAlert(
