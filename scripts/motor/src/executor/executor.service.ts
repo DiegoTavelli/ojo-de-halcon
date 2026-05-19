@@ -1124,30 +1124,48 @@ export class ExecutorService implements OnModuleInit {
     }
     const closeSide = side === 'SHORT' ? 'BUY' : 'SELL';
     const params: Record<string, string | number> = {
+      algoType: 'CONDITIONAL',
       symbol,
       side: closeSide,
       positionSide: side,
+      type: 'TRAILING_STOP_MARKET',
+      triggerPrice: activationPrice ?? 0,
       quantity: qty,
       callbackRate,
-      triggerType: 'MARK_PRICE',
+      workingType: 'MARK_PRICE',
       // useQty=true cuando hay TP activo con closePosition=true — Hedge Mode solo admite uno por dirección
       ...(useQty ? {} : { closePosition: 'true' }),
     };
-    if (activationPrice) {
-      params.activationPrice = activationPrice;
+    // triggerPrice=0 no es válido — omitirlo deja que Binance active desde precio actual
+    if (!activationPrice) delete params.triggerPrice;
+
+    const delays = [5000, 15000, 30000];
+    let lastErr: Error = new Error('unknown');
+    let result: { algoId: number } | undefined;
+    for (let attempt = 0; attempt <= delays.length; attempt++) {
+      try {
+        result = await this.post<{ algoId: number }>(
+          '/fapi/v1/algoOrder',
+          params,
+        );
+        break;
+      } catch (e: unknown) {
+        lastErr = e as Error;
+        const isHtml = lastErr.message.startsWith('JSON parse error:');
+        if (!isHtml || attempt === delays.length) break;
+        const wait = delays[attempt] ?? 30000;
+        this.logger.warn(
+          `TS_ALGO WAF ${symbol} attempt ${attempt + 1} — reintentando en ${wait / 1000}s`,
+        );
+        await new Promise((r) => setTimeout(r, wait));
+      }
     }
-    let result: { algoId: number };
-    try {
-      result = await this.post<{ algoId: number }>(
-        '/fapi/v1/algo/futures/newOrderTrailingStop',
-        params,
-      );
-    } catch (e: unknown) {
+    if (!result) {
       this.logTradeError(
         `TS_ALGO ${symbol} ${side} callback=${callbackRate}%`,
-        (e as Error).message,
+        lastErr.message,
       );
-      throw e;
+      throw lastErr;
     }
     if (!result.algoId) {
       throw new Error(

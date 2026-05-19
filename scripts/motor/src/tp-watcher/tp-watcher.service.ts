@@ -425,9 +425,8 @@ export class TpWatcherService implements OnModuleInit {
         const callbackRate =
           cfg.fixedCallback ?? this.suggestCallback(rsi1h);
 
-        state.tpZoneAlertSent = true;
-
         // place TS primero → si OK, placeCascadeTs cancela el TP fijo (place-first cancel-after)
+        // tpZoneAlertSent se marca DESPUÉS de éxito — si falla, el próximo tick reintenta
         await this.placeCascadeTs(
           symbol,
           cfg,
@@ -436,6 +435,7 @@ export class TpWatcherService implements OnModuleInit {
           'TP_ZONE',
           cfg.tpAlgoId,
         );
+        state.tpZoneAlertSent = true;
         state.cascadeMode = true;
         state.ts1Callback = callbackRate;
         this.persistState();
@@ -465,15 +465,14 @@ export class TpWatcherService implements OnModuleInit {
         cfg.side === 'SHORT' ? price <= state.m65 : price >= state.m65;
 
       if (!state.step3Sent && inStep3) {
-        // Fix: marcar step2 también para evitar activación tardía si algo se resetea
+        await this.placeCascadeTs(symbol, cfg, 2, price, 'STEP3');
         state.step2Sent = true;
         state.step3Sent = true;
         this.persistState();
-        await this.placeCascadeTs(symbol, cfg, 2, price, 'STEP3');
       } else if (!state.step2Sent && inStep2) {
+        await this.placeCascadeTs(symbol, cfg, ts2Callback, price, `STEP2`);
         state.step2Sent = true;
         this.persistState();
-        await this.placeCascadeTs(symbol, cfg, ts2Callback, price, `STEP2`);
       }
     }
 

@@ -70,3 +70,11 @@
 [2026-05-19T12:09:37.803Z] [HALCON_CLOSE SOLUSDC SHORT] ERROR: Binance error -1106: Parameter 'reduceonly' sent when not required.
 [2026-05-19T12:40:54.027Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -4130: An open stop or take profit order with GTE and closePosition in the direction is existing.
 [2026-05-19T12:47:28.430Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-19T14:48:28.801Z] [TS_ALGO SOLUSDC SHORT callback=6%] ERROR: JSON parse error: <!DOCTYPE html>
+<!-- saved from url=(0032)https://www.binance.com/en/error -->
+<html>
+
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+  <meta name="format-detection" con
