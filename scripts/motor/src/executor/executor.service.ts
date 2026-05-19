@@ -382,13 +382,12 @@ export class ExecutorService implements OnModuleInit {
    * Usado por el reconciler para registrar pérdidas/ganancias reales en capital-state.
    */
   async getRealizedPnl(symbol: string, startTime: number): Promise<number> {
-    const trades = await this.getAuth<{ realizedPnl: string; time: number }[]>(
-      '/fapi/v1/userTrades',
-      { symbol, startTime, limit: 100 },
-    );
-    return parseFloat(
-      trades.reduce((sum, t) => sum + parseFloat(t.realizedPnl), 0).toFixed(4),
-    );
+    const trades = await this.getAuth<
+      { realizedPnl: string; commission: string; time: number }[]
+    >('/fapi/v1/userTrades', { symbol, startTime, limit: 100 });
+    const pnl = trades.reduce((sum, t) => sum + parseFloat(t.realizedPnl), 0);
+    const fees = trades.reduce((sum, t) => sum + parseFloat(t.commission), 0);
+    return parseFloat((pnl - fees).toFixed(4));
   }
 
   /**
