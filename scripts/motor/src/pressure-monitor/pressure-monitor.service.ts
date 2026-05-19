@@ -56,7 +56,7 @@ interface PressureState {
   filePath: string;
   lastCandleTime: number; // evita procesar la misma vela dos veces
   window: PressureCandle[]; // últimas 5 velas para cálculo de exitScore
-  favorableVols: number[];  // últimas 5 velas favorables — para vol divergencia
+  favorableVols: number[]; // últimas 5 velas favorables — para vol divergencia
 }
 
 // ─── Umbral de salida activa ──────────────────────────────────────────────────
@@ -267,7 +267,8 @@ export class PressureMonitorService implements OnModuleDestroy {
       volDivergence = raw.volume >= avgFav * 3;
     }
 
-    const wouldExit = inLossZone && (exitScore >= EXIT_SCORE_THRESHOLD || volDivergence);
+    const wouldExit =
+      inLossZone && (exitScore >= EXIT_SCORE_THRESHOLD || volDivergence);
 
     return {
       t: Math.round((raw.openTime - startTime) / 60_000),
