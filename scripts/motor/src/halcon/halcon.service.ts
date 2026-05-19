@@ -589,6 +589,25 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
           tpAlgoId,
         };
         this.setSymState(symbol, { mode: 'monitoring', position: updatedPos });
+
+        // Registrar en capital state si no está ya (evita orphan alert del reconciler)
+        const stratState = this.capitalState.getStrategyState('halcon');
+        const alreadyRegistered = stratState?.operations.some(
+          (op) => op.symbol === symbol,
+        );
+        if (!alreadyRegistered) {
+          this.capitalState.onOpen('halcon', {
+            symbol,
+            model: 'HALCON',
+            direction: pos.side,
+            entry_price: entryPrice,
+            qty,
+            leverage: params.leverage,
+            sl_algo_id: slAlgoId,
+            tp_algo_id: tpAlgoId,
+          });
+        }
+
         this.tpWatcher.start({
           symbol,
           side: pos.side,
