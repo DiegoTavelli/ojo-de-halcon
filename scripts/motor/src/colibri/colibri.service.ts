@@ -216,6 +216,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         qty: pos.qty!,
         slAlgoId: pos.slAlgoId,
         tpAlgoId: pos.tpAlgoId,
+        leverage: params.leverage,
         fixedCallback: params.ts_callback,
         suppressTpZone: true,
         onClose: (exitPrice, outcome) =>
@@ -466,6 +467,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         qty: pos.qty!,
         slAlgoId: pos.slAlgoId!,
         tpAlgoId: pos.tpAlgoId!,
+        leverage: params.leverage,
         fixedCallback: params.ts_callback,
         suppressTpZone: true,
         onClose: (exitPrice, outcome) =>
@@ -582,6 +584,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               qty,
               slAlgoId,
               tpAlgoId,
+              leverage: params.leverage,
               fixedCallback: params.ts_callback,
               onClose: (exitPrice, outcome) =>
                 this.onClose(symbol, exitPrice, outcome),
