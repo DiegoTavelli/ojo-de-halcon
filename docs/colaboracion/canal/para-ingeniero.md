@@ -51,6 +51,12 @@
   Variante que no requiere pump_high histórico. Trigger: `rsi_1h < 75 AND funding > 0.04%
   AND vol_4h < 0.4x`. Requiere backtest antes de implementar.
 
+- [ ] **[MEJORA] Agregar `leverage` a `tpWatcher.start()` en Mantis**
+
+  Igual que se hizo en Colibrí (2026-05-19): pasar `leverage: params.leverage` al iniciar
+  el TpWatcher para que `pnlPct` en los logs muestre ROI real (× leverage) y no solo
+  el movimiento de precio puro. Solo afecta métricas de log, no ejecución de órdenes.
+
 - [ ] **[OPTIMIZACIÓN] TP LIMIT (maker fee) en Colibrí — baja prioridad**
 
   Reemplazar `TAKE_PROFIT_MARKET` por `TAKE_PROFIT` (limit-conditional) via `/fapi/v1/order`.

@@ -387,6 +387,14 @@ function simulateTrade(raw15m, entryIdx, side, raw1m, m1StartIdx, tpPct = TP_PCT
   }
 
   const exitClose = parseFloat(raw1m[Math.min(m1StartIdx + MAX_CANDLES * 15, raw1m.length - 1)][4]);
+  // Verificar si el precio de cierre cruzó SL o TP (datos 1m insuficientes para cubrir el hold completo)
+  if (side === 'SHORT') {
+    if (exitClose >= slPrice) return { result: 'SL', pnl: -(SL_PCT/100)*notional, candles: candles15 || MAX_CANDLES, entry, exit: slPrice, tpPrice, slPrice };
+    if (tpPrice && exitClose <= tpPrice) return { result: 'TP', pnl: (tpPct/100)*notional, candles: candles15 || MAX_CANDLES, entry, exit: tpPrice, tpPrice, slPrice };
+  } else {
+    if (exitClose <= slPrice) return { result: 'SL', pnl: -(SL_PCT/100)*notional, candles: candles15 || MAX_CANDLES, entry, exit: slPrice, tpPrice, slPrice };
+    if (tpPrice && exitClose >= tpPrice) return { result: 'TP', pnl: (tpPct/100)*notional, candles: candles15 || MAX_CANDLES, entry, exit: tpPrice, tpPrice, slPrice };
+  }
   const pnl = side === 'SHORT'
     ? (entry - exitClose) / entry * notional
     : (exitClose - entry) / entry * notional;

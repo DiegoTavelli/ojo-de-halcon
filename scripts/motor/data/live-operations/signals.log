@@ -69,3 +69,14 @@
 2026-05-18T20:15:07.396Z | ALERT:COLIBRI:SL_HIT sym=SOLUSDT dir=SHORT entry=84.3900 exit=84.8950 pnl=-3.59
 2026-05-19T00:35:01.753Z | ALERT:COLIBRI:ENTRY_APPROVED sym=AVAXUSDT dir=SHORT score=4 conviction=MEDIA capital=50.00 leverage=12x
 2026-05-19T00:41:03.667Z | ALERT:COLIBRI:ENTRY_APPROVED sym=LINKUSDT dir=SHORT score=4 conviction=MEDIA capital=50.00 leverage=12x
+2026-05-19T05:11:03.912Z | ALERT:COLIBRI:TP_HIT sym=AVAXUSDT dir=SHORT entry=9.2740 exit=9.2500 pnl=1.42 fees=0.1184 src=binance
+2026-05-19T06:17:32.033Z | ALERT:COLIBRI:ENTRY_APPROVED sym=AVAXUSDT dir=SHORT score=4 conviction=MEDIA capital=50.00 leverage=12x
+2026-05-19T06:47:30.018Z | ALERT:COLIBRI:ENTRY_APPROVED sym=SOLUSDT dir=SHORT score=8 conviction=ALTA capital=50.00 leverage=12x
+2026-05-19T06:49:59.898Z | ALERT:HALCON:DETECT sym=SOLUSDC dir=SHORT ENTRAR ALTA | ENTRAR ALTA (score 8) — ✓ CHoCH alineado — estructura SHORT confirmada | ✓ Vol 1.76x óptimo SHORT (WR 76%) | ✓ BTC BEARISH acompaña SHORT | ✓ SMC 1h BEARISH alineado SHORT | ✓ 6h hora óptima (WR ≥57%) — ✗ Sin zona OB | ✗ RSI 52.7 bajo para SHORT | Vol 1.76x RSI 52.7 6h
+2026-05-19T06:50:03.276Z | ALERT:HALCON:TRADE_ERROR sym=SOLUSDC dir=SHORT error=entryPrice.toFixed is not a function
+2026-05-19T06:50:16.046Z | ALERT:HALCON:ORPHAN_UNPROTECTED sym=SOLUSDC entry=85.19 — SL/TP fallaron, intervención manual urgente
+2026-05-19T06:50:16.050Z | ALERT:HALCON:ORPHAN_RECOVERED sym=SOLUSDC dir=SHORT entry=85.19 sl=86.89 tp=81.78
+2026-05-19T09:26:44.382Z | ALERT:COLIBRI:SL_HIT sym=AVAXUSDT dir=SHORT entry=9.2610 exit=9.1730 pnl=5.34 fees=0.2935 src=binance
+2026-05-19T09:32:40.929Z | ALERT:COLIBRI:SL_HIT sym=SOLUSDT dir=SHORT entry=85.2800 exit=84.4400 pnl=5.61 fees=0.2968 src=binance
+2026-05-19T12:09:37.804Z | ALERT:HALCON:CLOSE_FAILED sym=SOLUSDC reason=CHOCH_FLIP error=Binance error -1106: Parameter 'reduceonly' sent when not required.
+2026-05-19T12:09:43.323Z | ALERT:HALCON:CLOSE sym=SOLUSDC reason=CHOCH_FLIP pnl=+$2.75 fees=0.0000 src=estimated [CLOSE_FAILED]
