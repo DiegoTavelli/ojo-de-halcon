@@ -383,8 +383,16 @@ export class TpWatcherService implements OnModuleInit {
               `${symbol} BE: no se pudo cancelar SL viejo algoId=${oldSlId} — cancelar manualmente`,
             );
           }
+          const _R = '\x1b[0m',
+            _B = '\x1b[1m',
+            _GREEN = '\x1b[32m',
+            _DIM = '\x1b[2m';
           process.stdout.write(
-            `ALERT:TP_WATCHER:SL_MOVED_TO_BE symbol=${symbol} entry=${cfg.entry} new_sl_algo=${newSlId} old_sl_algo=${oldSlId} pnl=${pnlPct.toFixed(2)}%\n`,
+            `${_GREEN}┌─ 🛡 SL → BREAK EVEN ─────────────────────────────┐${_R}\n` +
+              `${_GREEN}|${_R}  ${_B}${symbol}${_R}  entry=${_B}${cfg.entry}${_R}  pnl=${_GREEN}${_B}${pnlPct.toFixed(2)}%${_R}\n` +
+              `${_GREEN}|${_R}  ${_DIM}new_sl=${newSlId}  old_sl=${oldSlId}${_R}\n` +
+              `${_GREEN}└──────────────────────────────────────────────────┘${_R}\n` +
+              `${_DIM}  ALERT:TP_WATCHER:SL_MOVED_TO_BE symbol=${symbol} entry=${cfg.entry} new_sl_algo=${newSlId} old_sl_algo=${oldSlId} pnl=${pnlPct.toFixed(2)}%${_R}\n`,
           );
         }
       } catch (e: unknown) {
@@ -432,16 +440,16 @@ export class TpWatcherService implements OnModuleInit {
         state.ts1Callback = callbackRate;
         this.persistState();
 
+        const _R = '\x1b[0m',
+          _B = '\x1b[1m',
+          _GREEN = '\x1b[32m',
+          _DIM = '\x1b[2m';
         process.stdout.write(
-          [
-            'ALERT:TP_WATCHER:TP_ZONE_AUTO',
-            `symbol=${symbol}`,
-            `price=${price}`,
-            `pct_traveled=${pctTraveled.toFixed(1)}%`,
-            `rsi_1h=${rsi1h.toFixed(1)}`,
-            `callback=${callbackRate}`,
-            `pnl=${pnlPct.toFixed(2)}%`,
-          ].join(' ') + '\n',
+          `${_GREEN}┌─ 🎯 TP ZONE → TRAILING STOP ─────────────────────┐${_R}\n` +
+            `${_GREEN}|${_R}  ${_B}${symbol}${_R}  price=${_B}${price}${_R}  traveled=${_GREEN}${pctTraveled.toFixed(1)}%${_R}\n` +
+            `${_GREEN}|${_R}  pnl=${_GREEN}${_B}${pnlPct.toFixed(2)}%${_R}  rsi_1h=${rsi1h.toFixed(1)}  callback=${_B}${callbackRate}%${_R}\n` +
+            `${_GREEN}└──────────────────────────────────────────────────┘${_R}\n` +
+            `${_DIM}  ALERT:TP_WATCHER:TP_ZONE_AUTO symbol=${symbol} price=${price} pct_traveled=${pctTraveled.toFixed(1)}% rsi_1h=${rsi1h.toFixed(1)} callback=${callbackRate} pnl=${pnlPct.toFixed(2)}%${_R}\n`,
         );
         this.logger.warn(
           `${symbol}: TP_ZONE_AUTO @ ${price} | rsi_1h=${rsi1h.toFixed(1)} callback=${callbackRate}%`,
@@ -513,14 +521,16 @@ export class TpWatcherService implements OnModuleInit {
       const state = this.watchers.get(symbol);
       if (state) state.tsAlgoId = newTsId;
       this.persistState();
+      const _R = '\x1b[0m',
+        _B = '\x1b[1m',
+        _CYAN = '\x1b[36m',
+        _DIM = '\x1b[2m';
       process.stdout.write(
-        [
-          `ALERT:TP_WATCHER:TS_CASCADE:${step}:EXECUTED`,
-          `symbol=${symbol}`,
-          `callback=${callbackRate}%`,
-          `price=${price}`,
-          `algo_id=${newTsId}`,
-        ].join(' ') + '\n',
+        `${_CYAN}┌─ 📉 TS CASCADE ${step} ${'─'.repeat(32 - step.length)}┐${_R}\n` +
+          `${_CYAN}|${_R}  ${_B}${symbol}${_R}  price=${price}  callback=${_CYAN}${_B}${callbackRate}%${_R}\n` +
+          `${_CYAN}|${_R}  ${_DIM}algo_id=${newTsId}${_R}\n` +
+          `${_CYAN}└──────────────────────────────────────────────────┘${_R}\n` +
+          `${_DIM}  ALERT:TP_WATCHER:TS_CASCADE:${step}:EXECUTED symbol=${symbol} callback=${callbackRate}% price=${price} algo_id=${newTsId}${_R}\n`,
       );
       this.logger.log(
         `${symbol} cascade ${step}: TS ${callbackRate}% @ ${price} algoId=${newTsId}`,

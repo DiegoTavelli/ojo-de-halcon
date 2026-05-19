@@ -396,8 +396,16 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
               this.appendSignalLog(
                 `ALERT:HALCON:ORPHAN_UNPROTECTED sym=${symbol} entry=${entryPrice} — SL/TP fallaron, intervención manual urgente`,
               );
+              const _R = '\x1b[0m',
+                _B = '\x1b[1m',
+                _RED = '\x1b[31m',
+                _DIM = '\x1b[2m';
               process.stdout.write(
-                `ALERT:HALCON:ORPHAN_UNPROTECTED sym=${symbol} entry=${entryPrice} — SL/TP fallaron, intervención manual urgente\n`,
+                `${_RED}╔═ 🔴 HALCÓN ORPHAN UNPROTECTED ═══════════════════╗${_R}\n` +
+                  `${_RED}║${_R}  ${_B}${symbol}${_R}  entry=${entryPrice}  SL/TP fallaron\n` +
+                  `${_RED}║${_R}  ${_RED}${_B}INTERVENCIÓN MANUAL URGENTE${_R}\n` +
+                  `${_RED}╚══════════════════════════════════════════════════╝${_R}\n` +
+                  `${_DIM}  ALERT:HALCON:ORPHAN_UNPROTECTED sym=${symbol} entry=${entryPrice}${_R}\n`,
               );
             }
           }
@@ -483,7 +491,12 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         `ALERT:HALCON:POSITION_CLOSED sym=${symbol} via=Binance pnl=${pnl.toFixed(2)} fees=${fees.toFixed(4)} src=${pnlSource}`,
       );
       try {
-        this.capitalState.onClose('halcon', symbol, pnl, 'BINANCE_CLOSE');
+        this.capitalState.onClose(
+          'halcon',
+          symbol,
+          pnl - fees,
+          'BINANCE_CLOSE',
+        );
       } catch (e: unknown) {
         this.logger.error(
           `[${symbol}] capitalState.onClose error: ${(e as Error).message}`,
@@ -759,7 +772,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
 
     // Actualizar capital central (siempre, incluso si el cierre falló — el reconciler lo corrige)
     try {
-      this.capitalState.onClose('halcon', symbol, finalPnl, reason);
+      this.capitalState.onClose('halcon', symbol, finalPnl - fees, reason);
     } catch (e: unknown) {
       this.logger.error(
         `[${symbol}] capitalState.onClose error: ${(e as Error).message}`,

@@ -605,8 +605,16 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               sl_algo_id: 0,
               tp_algo_id: 0,
             });
+            const _R = '\x1b[0m',
+              _B = '\x1b[1m',
+              _RED = '\x1b[31m',
+              _DIM = '\x1b[2m';
             process.stdout.write(
-              `ALERT:COLIBRI:ORPHAN_UNPROTECTED sym=${symbol} entry=${entryPrice} — SL/TP fallaron, intervención manual urgente\n`,
+              `${_RED}╔═ 🔴 COLIBRÍ ORPHAN UNPROTECTED ══════════════════╗${_R}\n` +
+                `${_RED}║${_R}  ${_B}${symbol}${_R}  entry=${entryPrice}  SL/TP fallaron\n` +
+                `${_RED}║${_R}  ${_RED}${_B}INTERVENCIÓN MANUAL URGENTE${_R}\n` +
+                `${_RED}╚══════════════════════════════════════════════════╝${_R}\n` +
+                `${_DIM}  ALERT:COLIBRI:ORPHAN_UNPROTECTED sym=${symbol} entry=${entryPrice}${_R}\n`,
             );
           }
         }
@@ -786,7 +794,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     this.appendSignalLog(closeLine);
 
     try {
-      this.capitalState.onClose('colibri', symbol, pnl, outcome);
+      this.capitalState.onClose('colibri', symbol, pnl - fees, outcome);
     } catch (e: unknown) {
       this.logger.error(
         `onClose: capitalState.onClose falló para ${symbol}: ${(e as Error).message}`,

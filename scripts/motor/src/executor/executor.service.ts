@@ -67,7 +67,16 @@ export class ExecutorService implements OnModuleInit {
         if (!content) return;
         const lines = content.split('\n').filter(Boolean);
         const last = lines[lines.length - 1];
-        process.stdout.write(`ALERT:TRADE_ERROR: ${last}\n`);
+        const _R = '\x1b[0m',
+          _B = '\x1b[1m',
+          _RED = '\x1b[31m',
+          _DIM = '\x1b[2m';
+        process.stdout.write(
+          `${_RED}╔═ 🔴 TRADE ERROR ═════════════════════════════════╗${_R}\n` +
+            `${_RED}║${_R}  ${_B}${last}${_R}\n` +
+            `${_RED}╚══════════════════════════════════════════════════╝${_R}\n` +
+            `${_DIM}  ALERT:TRADE_ERROR: ${last}${_R}\n`,
+        );
       } catch {
         // silencioso — no queremos un loop de errores
       }

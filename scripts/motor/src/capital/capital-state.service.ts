@@ -337,8 +337,16 @@ export class CapitalStateService {
           cooldownExpired ||
           absDiff > this.lastDiscrepancyDiff + this.DISCREPANCY_GROWTH_THRESHOLD
         ) {
+          const _R = '\x1b[0m',
+            _B = '\x1b[1m',
+            _RED = '\x1b[31m',
+            _DIM = '\x1b[2m';
           process.stdout.write(
-            `ALERT:CAPITAL:BALANCE_DROP balance_binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=-$${absDiff.toFixed(2)} — ¿retiro manual o pérdida no registrada? Llamar registerWithdrawal si fue retiro.\n`,
+            `${_RED}╔═ 🔴 BALANCE DROP ════════════════════════════════╗${_R}\n` +
+              `${_RED}║${_R}  Binance: ${_B}$${balance.toFixed(2)}${_R}  esperado: $${expectedNet.toFixed(2)}  diff: ${_RED}${_B}-$${absDiff.toFixed(2)}${_R}\n` +
+              `${_RED}║${_R}  ${_DIM}¿retiro manual o pérdida no registrada?${_R}\n` +
+              `${_RED}╚══════════════════════════════════════════════════╝${_R}\n` +
+              `${_DIM}  ALERT:CAPITAL:BALANCE_DROP balance_binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=-$${absDiff.toFixed(2)}${_R}\n`,
           );
           this.logger.warn(
             `Balance drop: Binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=-$${absDiff.toFixed(2)}`,
@@ -355,8 +363,16 @@ export class CapitalStateService {
         const cooldownExpired =
           now - this.lastDiscrepancyAlert > this.DISCREPANCY_COOLDOWN_MS;
         if (cooldownExpired || diffGrew) {
+          const _R2 = '\x1b[0m',
+            _B2 = '\x1b[1m',
+            _Y2 = '\x1b[33m',
+            _DIM2 = '\x1b[2m';
           process.stdout.write(
-            `ALERT:CAPITAL:DISCREPANCY balance_binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=+$${absDiff.toFixed(2)} — surplus inesperado (¿depósito no registrado?)\n`,
+            `${_Y2}┌─ 🟡 CAPITAL DISCREPANCY ─────────────────────────┐${_R2}\n` +
+              `${_Y2}|${_R2}  Binance: ${_B2}$${balance.toFixed(2)}${_R2}  esperado: $${expectedNet.toFixed(2)}  surplus: ${_Y2}${_B2}+$${absDiff.toFixed(2)}${_R2}\n` +
+              `${_Y2}|${_R2}  ${_DIM2}¿depósito no registrado?${_R2}\n` +
+              `${_Y2}└──────────────────────────────────────────────────┘${_R2}\n` +
+              `${_DIM2}  ALERT:CAPITAL:DISCREPANCY balance_binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=+$${absDiff.toFixed(2)}${_R2}\n`,
           );
           this.logger.warn(
             `Discrepancia capital: Binance=$${balance.toFixed(2)} expected=$${expectedNet.toFixed(2)} diff=+$${absDiff.toFixed(2)} — surplus inesperado`,
@@ -415,8 +431,15 @@ export class CapitalStateService {
     if (!alreadyOrphaned) {
       state.orphaned_operations.push(op);
       this.write(state);
+      const _R3 = '\x1b[0m',
+        _B3 = '\x1b[1m',
+        _Y3 = '\x1b[33m',
+        _DIM3 = '\x1b[2m';
       process.stdout.write(
-        `ALERT:CAPITAL:ORPHAN symbol=${op.symbol} margin=$${op.margin_usd} — no coincide con ninguna estrategia\n`,
+        `${_Y3}┌─ ⚠ CAPITAL ORPHAN ───────────────────────────────┐${_R3}\n` +
+          `${_Y3}|${_R3}  ${_B3}${op.symbol}${_R3}  margin=$${op.margin_usd}  sin estrategia registrada\n` +
+          `${_Y3}└──────────────────────────────────────────────────┘${_R3}\n` +
+          `${_DIM3}  ALERT:CAPITAL:ORPHAN symbol=${op.symbol} margin=$${op.margin_usd}${_R3}\n`,
       );
     }
   }
