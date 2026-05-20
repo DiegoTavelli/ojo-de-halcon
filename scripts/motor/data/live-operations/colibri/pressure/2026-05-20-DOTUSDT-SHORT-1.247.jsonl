@@ -182,3 +182,17 @@
 {"t":2,"dir":"bear","net":0.337,"vol":96730,"vsBase":3.39,"body":1,"price":1.247,"exitScore":1.59,"wouldExit":false}
 {"t":3,"dir":"doji","net":0.273,"vol":3888,"vsBase":0.14,"body":0,"price":1.247,"exitScore":1.23,"wouldExit":false}
 {"type":"OPEN","symbol":"DOTUSDT","direction":"SHORT","entryPrice":1.247,"baseline":31467,"mode":"ACTIVE"}
+{"t":0,"dir":"bull","net":-0.238,"vol":21592,"vsBase":0.69,"body":0.667,"price":1.247,"exitScore":0.16,"wouldExit":false}
+{"t":1,"dir":"doji","net":-0.534,"vol":2861,"vsBase":0.09,"body":0,"price":1.246,"exitScore":0.16,"wouldExit":false}
+{"t":2,"dir":"doji","net":0.624,"vol":1842,"vsBase":0.06,"body":0,"price":1.246,"exitScore":0.2,"wouldExit":false}
+{"t":3,"dir":"bull","net":0.875,"vol":6177,"vsBase":0.2,"body":0.5,"price":1.248,"exitScore":0.21,"wouldExit":false}
+{"t":4,"dir":"doji","net":-0.193,"vol":21706,"vsBase":0.69,"body":0,"price":1.247,"exitScore":0.21,"wouldExit":false}
+{"t":5,"dir":"bull","net":0.7,"vol":5376,"vsBase":0.17,"body":0.5,"price":1.247,"exitScore":0.29,"wouldExit":false}
+{"t":6,"dir":"doji","net":-0.07,"vol":5433,"vsBase":0.17,"body":0,"price":1.247,"exitScore":0.12,"wouldExit":false}
+{"t":7,"dir":"doji","net":-0.594,"vol":1170,"vsBase":0.04,"body":0,"price":1.247,"exitScore":0.12,"wouldExit":false}
+{"type":"OPEN","symbol":"DOTUSDT","direction":"SHORT","entryPrice":1.247,"baseline":8270,"mode":"ACTIVE"}
+{"t":-1,"dir":"doji","net":-0.763,"vol":3457,"vsBase":0.42,"body":0,"price":1.246,"exitScore":0,"wouldExit":false}
+{"t":0,"dir":"doji","net":0.554,"vol":15498,"vsBase":1.87,"body":0,"price":1.246,"exitScore":1.04,"wouldExit":false}
+{"t":1,"dir":"bull","net":0.951,"vol":7391,"vsBase":0.89,"body":0.5,"price":1.247,"exitScore":1.88,"wouldExit":false}
+{"t":2,"dir":"bear","net":0.756,"vol":2489,"vsBase":0.3,"body":0.5,"price":1.246,"exitScore":2.11,"wouldExit":false}
+{"t":3,"dir":"bull","net":0.96,"vol":1436,"vsBase":0.17,"body":1,"price":1.248,"exitScore":1.24,"wouldExit":false}
