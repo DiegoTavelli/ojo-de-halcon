@@ -1067,6 +1067,17 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     void (async () => {
       try {
         await this.executor.cancelAlgoOrder(symbol, oldSlAlgoId);
+
+        // Re-verificar que la posición sigue abierta después del cancel.
+        // El reconciler puede haberla marcado cerrada mientras esperábamos,
+        // y colocar el SL en ese caso dispararía -2021 (no position).
+        if (!this.state[symbol]?.open) {
+          this.logger.debug(
+            `[${symbol}] profit_lock: posición ya cerrada antes de colocar floor SL — abortando`,
+          );
+          return;
+        }
+
         const newSlAlgoId = await this.executor.placeAlgoSL(
           symbol,
           pos.direction!,
