@@ -92,7 +92,13 @@ function filterLINK_short(s: ColibriSignal): FilterResult {
   } else if (hourUTC >= 13 && hourUTC <= 17) {
     checks.push({ label: `${hourUTC}h americana (88-93% WR)`, ok: true });
     score += 2;
-  } else if (hourUTC === 7 || hourUTC === 8 || hourUTC === 12 || hourUTC === 21 || hourUTC === 22) {
+  } else if (
+    hourUTC === 7 ||
+    hourUTC === 8 ||
+    hourUTC === 12 ||
+    hourUTC === 21 ||
+    hourUTC === 22
+  ) {
     checks.push({ label: `${hourUTC}h hora débil SHORT`, ok: false });
     score -= 1;
   } else {
@@ -114,10 +120,16 @@ function filterLINK_short(s: ColibriSignal): FilterResult {
 
   // ── RSI ──────────────────────────────────────────────────────────────────────
   if (rsi15m >= 45 && rsi15m <= 55) {
-    checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona 45-55 SHORT (WR=80%)`, ok: true });
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} zona 45-55 SHORT (WR=80%)`,
+      ok: true,
+    });
     score += 2;
   } else if (rsi15m > 55 && rsi15m <= 80) {
-    checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona SHORT alta`, ok: true });
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} zona SHORT alta`,
+      ok: true,
+    });
     score += 1;
   }
 
@@ -144,75 +156,156 @@ function filterLINK_short(s: ColibriSignal): FilterResult {
 
 // ── LONG — laboratorio (copy de short como base, iterar libremente) ───────────
 
-function filterLINK_long(s: ColibriSignal): FilterResult {
-  const { direction, hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
+// ── LONG v1 — calibrado con análisis 138 trades reales 365d ──────────────────
+// Diferencias vs copy-short:
+//   Mecha 20-40 veto — mayor sangrado (-$24.45, N=41, WR=51%)
+//   BTC NEUTRAL +3 — mejor señal para LINK longs (WR=86%, N=14, +$20)
+//   RSI: <30 y 50-60 son premium (WR 79-80%), 30-50 mediocres
+//   Mecha >40%: buena para longs (WR 64-70%) — no penalizar
+//   14h penalizado (-1): N=16, PnL=-$11
+//   Vol: 0.5-1x es el mejor bucket (WR=68%, +$28)
 
-  if (volRatio >= 2.0)
-    return veto(`LONG vol≥2.0x — WR=66.7%, -$26.55/365d (N=37)`);
+function filterLINK_long(s: ColibriSignal): FilterResult {
+  const { hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
+
+  // ── Vetos duros ───────────────────────────────────────────────────────────
+  if (mechaPct >= 20 && mechaPct < 40)
+    return veto(`LINK LONG mecha 20-40% — WR 51%, -$24.45/365d (N=41)`);
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
 
+  // ── Mecha — <20 y >40 son buenas zonas para longs LINK ───────────────────
   if (mechaPct < 20) {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% premium`, ok: true });
+    checks.push({
+      label: `Mecha ${mechaPct.toFixed(1)}% limpia (WR 68%)`,
+      ok: true,
+    });
     score += 3;
-  } else if (mechaPct < 30) {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% moderada`, ok: true });
+  } else if (mechaPct < 60) {
+    checks.push({
+      label: `Mecha ${mechaPct.toFixed(1)}% media-alta (WR 64%)`,
+      ok: true,
+    });
+    score += 2;
+  } else {
+    checks.push({
+      label: `Mecha ${mechaPct.toFixed(1)}% alta (WR 70%)`,
+      ok: true,
+    });
+    score += 2;
+  }
+
+  // ── Vol — 0.5-1x es el mejor bucket para longs LINK ──────────────────────
+  if (volRatio >= 0.5 && volRatio < 1.0) {
+    checks.push({
+      label: `Vol ${volRatio.toFixed(2)}x premium LONG (WR 68%)`,
+      ok: true,
+    });
+    score += 3;
+  } else if (volRatio >= 1.0 && volRatio < 2.0) {
+    checks.push({
+      label: `Vol ${volRatio.toFixed(2)}x bueno (WR 57%)`,
+      ok: true,
+    });
     score += 1;
-  } else if (mechaPct >= 50) {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% spike`, ok: false });
+  } else if (volRatio >= 2.0) {
+    checks.push({
+      label: `Vol ${volRatio.toFixed(2)}x alto — PnL negativo`,
+      ok: false,
+    });
     score -= 1;
   } else {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% débil`, ok: false });
-  }
-
-  if (volRatio < 0.5) {
     checks.push({ label: `Vol ${volRatio.toFixed(2)}x muy bajo`, ok: false });
-    score -= 3;
-  } else if (volRatio >= 0.75 && volRatio < 2.0) {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x óptimo`, ok: true });
-    score += 2;
-  } else if (volRatio >= 0.5 && volRatio < 0.75) {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x bajo`, ok: true });
-    score += 1;
+    score -= 2;
   }
 
-  if ((hourUTC >= 2 && hourUTC <= 6) || hourUTC === 15) {
-    checks.push({ label: `${hourUTC}h óptima para LONG`, ok: true });
+  // ── Hora UTC ─────────────────────────────────────────────────────────────
+  if (hourUTC === 2 || hourUTC === 15) {
+    checks.push({
+      label: `${hourUTC}h excelente LONG LINK (WR 80%)`,
+      ok: true,
+    });
     score += 2;
-  } else if (hourUTC === 0 || hourUTC === 20 || hourUTC === 21) {
-    checks.push({ label: `${hourUTC}h buena para LONG`, ok: true });
-    score += 1;
-  } else if (hourUTC === 9) {
-    checks.push({ label: `${hourUTC}h NY open — peligro LONG`, ok: false });
+  } else if (hourUTC === 14) {
+    checks.push({ label: `${hourUTC}h débil LONG LINK (WR 56%, -$11)`, ok: false });
+    score -= 1;
+  } else if (hourUTC === 22 || hourUTC === 4) {
+    checks.push({ label: `${hourUTC}h débil LONG LINK (WR 33%)`, ok: false });
     score -= 2;
   } else {
-    checks.push({ label: `${hourUTC}h hora neutral LONG`, ok: false });
+    checks.push({ label: `${hourUTC}h neutral`, ok: true });
   }
 
-  if (btcBias === 'BULLISH') {
+  // ── BTC bias — NEUTRAL es la mejor señal para LINK longs ─────────────────
+  if (btcBias === 'NEUTRAL') {
+    checks.push({
+      label: `BTC NEUTRAL — señal premium LINK (WR 86%)`,
+      ok: true,
+    });
+    score += 3;
+  } else if (btcBias === 'BULLISH') {
     checks.push({ label: `BTC BULLISH acompaña LONG`, ok: true });
-    score += 2;
-  } else if (btcBias === 'BEARISH') {
+    score += 1;
+  } else {
     checks.push({ label: `BTC BEARISH contra LONG`, ok: false });
     score -= 2;
-  } else {
-    checks.push({ label: `BTC ${btcBias} neutral`, ok: true });
   }
 
-  if (rsi15m >= 30 && rsi15m <= 55) {
-    checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona LONG`, ok: true });
+  // ── RSI — <30 y 50-60 son premium, zonas medias son mediocres ────────────
+  if (rsi15m < 30) {
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} oversold premium (WR 80%)`,
+      ok: true,
+    });
+    score += 3;
+  } else if (rsi15m >= 50 && rsi15m <= 60) {
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} momentum (WR 79%)`,
+      ok: true,
+    });
+    score += 2;
+  } else if (rsi15m >= 40 && rsi15m < 50) {
+    checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona media`, ok: true });
     score += 1;
+  } else if (rsi15m >= 30 && rsi15m < 40) {
+    checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona mediocre`, ok: true });
+  } else {
+    checks.push({ label: `RSI ${rsi15m.toFixed(1)} sobrecomprado`, ok: false });
+    score -= 1;
   }
 
-  return buildResult(
-    direction,
-    volRatio,
-    mechaPct,
-    rsi15m,
-    hourUTC,
-    btcBias,
-    checks,
+  const ok = checks
+    .filter((c) => c.ok)
+    .map((c) => `✓ ${c.label}`)
+    .join(' | ');
+  const fail = checks
+    .filter((c) => !c.ok)
+    .map((c) => `✗ ${c.label}`)
+    .join(' | ');
+
+  let decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
+  let conviction: 'ALTA' | 'MEDIA' | 'BAJA';
+  if (score >= 7) {
+    decision = 'ENTRAR';
+    conviction = 'ALTA';
+  } else if (score >= 4) {
+    decision = 'ENTRAR';
+    conviction = 'MEDIA';
+  } else if (score >= 0) {
+    decision = 'ESPERAR';
+    conviction = 'BAJA';
+  } else {
+    decision = 'SKIP';
+    conviction = 'BAJA';
+  }
+
+  return {
+    approved: decision === 'ENTRAR',
+    decision,
+    conviction,
     score,
-  );
+    threshold: 4,
+    reason: `${decision} ${conviction} (score ${score}) — ${ok}${fail ? ' — ' + fail : ''} | Vol ${volRatio.toFixed(2)}x Mecha ${mechaPct.toFixed(1)}% RSI ${rsi15m.toFixed(1)} ${hourUTC}h ${btcBias}`,
+  };
 }
