@@ -257,11 +257,11 @@ export class PressureMonitorService implements OnModuleDestroy {
       against.reduce((s, c) => s + Math.abs(c.net) * c.vsBase, 0).toFixed(2),
     );
 
-    // Solo activa si el precio ya está ≥0.5% en contra — mitad del camino al SL
+    // Solo activa si el precio ya está ≥0.3% en contra — calibrado vs 0.5% y 0.1% en backtest SOL
     const inLossZone =
       cfg.direction === 'LONG'
-        ? raw.close < cfg.entryPrice * 0.995
-        : raw.close > cfg.entryPrice * 1.005;
+        ? raw.close < cfg.entryPrice * 0.997
+        : raw.close > cfg.entryPrice * 1.003;
 
     // Vol divergencia: vela adversa con volumen ≥3× promedio de últimas 5 velas favorables
     const isAdverse =
