@@ -10,29 +10,30 @@
 import { Module } from '@nestjs/common';
 import { EntryFilterService } from './entry-filter.service';
 import { MicroMomentumFilter } from './micro-momentum.filter';
+import { BtcMomentumFilter } from './btc-momentum.filter';
 // import { RsiDirectionFilter } from './rsi-direction.filter';  // ← DESACTIVADO: net-negativo en AVAX, pendiente revisión
 import { ENTRY_FILTERS_TOKEN } from './entry-filter.interface';
 
 @Module({
   providers: [
+    BtcMomentumFilter,
     MicroMomentumFilter,
     // RsiDirectionFilter,  // ← DESACTIVADO
-    // FuturoFiltro,  ← agregar acá para activar
     {
       provide: ENTRY_FILTERS_TOKEN,
       useFactory: (
+        btcMomentum: BtcMomentumFilter,
         microMomentum: MicroMomentumFilter,
         // rsiDirection: RsiDirectionFilter,
-        // futuroFiltro: FuturoFiltro,
       ) => [
-        microMomentum,
+        btcMomentum, // 1° — veto macro antes de evaluar microestructura
+        microMomentum, // 2° — confirmación 1m
         // rsiDirection,  // ← DESACTIVADO
-        // futuroFiltro,  ← y acá para incluirlo en la cadena
       ],
       inject: [
+        BtcMomentumFilter,
         MicroMomentumFilter,
-        // RsiDirectionFilter,  // ← DESACTIVADO
-        // FuturoFiltro,
+        // RsiDirectionFilter,
       ],
     },
     EntryFilterService,

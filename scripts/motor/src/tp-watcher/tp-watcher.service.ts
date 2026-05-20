@@ -341,10 +341,10 @@ export class TpWatcherService implements OnModuleInit {
             ? 'SL_HIT'
             : cfg.side === 'SHORT'
               ? closePrice <= cfg.entry - beTolerance
-                ? 'PROFIT_LOCK_HIT'  // cerró en zona de ganancia (SL movido a profit lock)
+                ? 'PROFIT_LOCK_HIT' // cerró en zona de ganancia (SL movido a profit lock)
                 : closePrice <= cfg.entry + beTolerance
-                  ? 'SL_BE_HIT'      // cerró en zona de breakeven
-                  : 'SL_HIT'         // defensivo: SL movido pero price superó entry
+                  ? 'SL_BE_HIT' // cerró en zona de breakeven
+                  : 'SL_HIT' // defensivo: SL movido pero price superó entry
               : closePrice >= cfg.entry + beTolerance
                 ? 'PROFIT_LOCK_HIT'
                 : closePrice >= cfg.entry - beTolerance
@@ -397,10 +397,16 @@ export class TpWatcherService implements OnModuleInit {
     // Orden: place new → validate → cancel old (así la posición nunca queda sin SL)
     if (!state.beSent && pnlPct >= 8.0 && cfg.slAlgoId > 0) {
       try {
-        const bePrice =
+        // Derivar precisión decimal del entry para evitar -1111 (too many decimals)
+        const entryStr = cfg.entry.toString();
+        const decimals = entryStr.includes('.')
+          ? entryStr.split('.')[1].length
+          : 0;
+        const rawBePrice =
           cfg.side === 'LONG'
             ? cfg.entry + state.distTotal * 0.8
             : cfg.entry - state.distTotal * 0.8;
+        const bePrice = parseFloat(rawBePrice.toFixed(decimals));
         // useQty=true cuando hay TP activo — Hedge Mode solo admite un closePosition=true por dirección
         const newSlId = await this.executor.placeAlgoSL(
           symbol,

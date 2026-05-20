@@ -791,9 +791,7 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     cfg: MantisConfig,
   ): { watch: boolean; reason: string } {
     const dropFromPeak =
-      cfg.pump_high > 0
-        ? (cfg.pump_high - currentPrice) / cfg.pump_high
-        : 0;
+      cfg.pump_high > 0 ? (cfg.pump_high - currentPrice) / cfg.pump_high : 0;
 
     if (dropFromPeak > 0.5) {
       return {
@@ -806,9 +804,7 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     if (completed15m.length >= 17) {
       const price4hAgo = completed15m[completed15m.length - 17].c;
       const pump4h =
-        price4hAgo > 0
-          ? ((cfg.pump_high - price4hAgo) / price4hAgo) * 100
-          : 0;
+        price4hAgo > 0 ? ((cfg.pump_high - price4hAgo) / price4hAgo) * 100 : 0;
       if (pump4h < 15) {
         return {
           watch: false,
@@ -880,13 +876,13 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     const greens = w.filter((k) => k.c >= k.o);
     const belowMid = greens.filter((k) => k.c < (k.h + k.l) / 2);
     const weak_greens =
-      greens.length > 0 &&
-      belowMid.length >= Math.ceil(greens.length / 2);
+      greens.length > 0 && belowMid.length >= Math.ceil(greens.length / 2);
 
     // ④ tight_range: rango total de la ventana < tightRangePct% del precio
     const windowHigh = Math.max(...w.map((k) => k.h));
     const windowLowAll = Math.min(...w.map((k) => k.l));
-    const rangePct = price > 0 ? ((windowHigh - windowLowAll) / price) * 100 : 0;
+    const rangePct =
+      price > 0 ? ((windowHigh - windowLowAll) / price) * 100 : 0;
     const tight_range = rangePct < tightRangePct;
 
     const conditions = { lower_highs, vol_balance, weak_greens, tight_range };
@@ -1047,12 +1043,7 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
   private buildCloseCallback(symbol: string, pos: MantisPosition) {
     return (
       exitPrice: number,
-      outcome:
-        | 'TP_HIT'
-        | 'SL_HIT'
-        | 'SL_BE_HIT'
-        | 'PROFIT_LOCK_HIT'
-        | 'MANUAL',
+      outcome: 'TP_HIT' | 'SL_HIT' | 'SL_BE_HIT' | 'PROFIT_LOCK_HIT' | 'MANUAL',
     ): void => {
       const current = this.positions.get(symbol);
       if (!current) return; // ya procesado
