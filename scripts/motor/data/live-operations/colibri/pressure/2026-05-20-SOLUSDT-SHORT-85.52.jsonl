@@ -1,0 +1,9 @@
+{"type":"OPEN","symbol":"SOLUSDT","direction":"SHORT","entryPrice":85.52,"baseline":28080,"mode":"ACTIVE"}
+{"t":-1,"dir":"bear","net":-0.337,"vol":32506,"vsBase":1.16,"body":0.438,"price":85.58,"exitScore":0,"wouldExit":false}
+{"t":0,"dir":"bull","net":0.299,"vol":28648,"vsBase":1.02,"body":0.846,"price":85.69,"exitScore":0.3,"wouldExit":false}
+{"t":1,"dir":"bear","net":0.243,"vol":25014,"vsBase":0.89,"body":0.333,"price":85.65,"exitScore":0.52,"wouldExit":false}
+{"t":2,"dir":"bear","net":-0.377,"vol":21515,"vsBase":0.77,"body":0.364,"price":85.61,"exitScore":0.52,"wouldExit":false}
+{"t":3,"dir":"bull","net":0.114,"vol":16779,"vsBase":0.6,"body":0.846,"price":85.72,"exitScore":0.28,"wouldExit":false}
+{"t":4,"dir":"bull","net":0.512,"vol":111494,"vsBase":3.97,"body":0.762,"price":85.88,"exitScore":2.1,"wouldExit":false}
+{"t":5,"dir":"bull","net":0.342,"vol":271204,"vsBase":9.66,"body":0.289,"price":85.98,"exitScore":5.4,"wouldExit":true}
+{"type":"CLOSE","outcome":"PRESSURE_EXIT","candles":7,"durationMin":7}

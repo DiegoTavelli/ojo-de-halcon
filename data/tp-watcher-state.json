@@ -1,21 +1,21 @@
 [
   {
-    "symbol": "SOLUSDC",
+    "symbol": "DOTUSDT",
     "side": "SHORT",
-    "entry": 85.19,
-    "tp": 81.78,
-    "qty": 3.52,
-    "slAlgoId": 3000001584589684,
-    "tpAlgoId": 3000001584589721,
+    "entry": 1.247,
+    "tp": 1.235,
+    "qty": 961.5,
+    "slAlgoId": 3000001598121172,
+    "tpAlgoId": 3000001598121213,
     "minFunding": 0,
     "leverage": 12,
-    "ts1Callback": 6,
-    "cascadeMode": true,
+    "fixedCallback": 0.3,
+    "cascadeMode": false,
     "ts1CallbackUsed": 0,
-    "tpZoneAlertSent": true,
+    "tpZoneAlertSent": false,
     "step2Sent": false,
     "step3Sent": false,
-    "beSent": true,
+    "beSent": false,
     "tsAlgoId": 0
   }
 ]

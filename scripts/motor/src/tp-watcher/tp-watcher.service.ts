@@ -40,8 +40,10 @@ export interface TpWatcherConfig {
   /** Callback cuando la posición se cierra (TP, SL o cierre manual). */
   onClose?: (
     exitPrice: number,
-    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
+    outcome: 'TP_HIT' | 'SL_HIT' | 'SL_BE_HIT' | 'PROFIT_LOCK_HIT' | 'MANUAL',
   ) => void;
+  /** Callback cuando el SL es movido a BE — notifica el nuevo algoId para actualizar state. */
+  onBeSet?: (newSlAlgoId: number) => void;
 }
 
 // ─── Tipos internos ───────────────────────────────────────────────────────────
@@ -324,17 +326,33 @@ export class TpWatcherService implements OnModuleInit {
         );
       }
 
-      const outcome: 'TP_HIT' | 'SL_HIT' =
+      // Tolerancia 0.15% para absorber slippage en fills cerca del TP
+      const tpTolerance = cfg.tp * 0.0015;
+      // Tolerancia 0.2% alrededor del entry para detectar cierre en BE exacto
+      const beTolerance = cfg.entry * 0.002;
+      const tpReached =
         cfg.side === 'SHORT'
-          ? closePrice <= cfg.tp
-            ? 'TP_HIT'
-            : 'SL_HIT'
-          : closePrice >= cfg.tp
-            ? 'TP_HIT'
-            : 'SL_HIT';
+          ? closePrice <= cfg.tp + tpTolerance
+          : closePrice >= cfg.tp - tpTolerance;
+      const outcome: 'TP_HIT' | 'SL_HIT' | 'SL_BE_HIT' | 'PROFIT_LOCK_HIT' =
+        tpReached
+          ? 'TP_HIT'
+          : !state.beSent
+            ? 'SL_HIT'
+            : cfg.side === 'SHORT'
+              ? closePrice <= cfg.entry - beTolerance
+                ? 'PROFIT_LOCK_HIT' // cerró en zona de ganancia (SL movido a profit lock)
+                : closePrice <= cfg.entry + beTolerance
+                  ? 'SL_BE_HIT' // cerró en zona de breakeven
+                  : 'SL_HIT' // defensivo: SL movido pero price superó entry
+              : closePrice >= cfg.entry + beTolerance
+                ? 'PROFIT_LOCK_HIT'
+                : closePrice >= cfg.entry - beTolerance
+                  ? 'SL_BE_HIT'
+                  : 'SL_HIT';
 
       process.stdout.write(
-        `ALERT:TP_WATCHER:POSITION_CLOSED symbol=${symbol} closePrice=${closePrice.toFixed(4)} outcome=${outcome}\n`,
+        `ALERT:TP_WATCHER:POSITION_CLOSED symbol=${symbol} closePrice=${closePrice.toFixed(4)} outcome=${outcome} beSent=${state.beSent}\n`,
       );
       this.logger.log(
         `${symbol}: posición cerrada — ${outcome} @ ${closePrice.toFixed(4)}`,
@@ -374,16 +392,27 @@ export class TpWatcherService implements OnModuleInit {
       }
     }
 
-    // 4. SL → Break Even cuando PnL ≥ 8% (una sola vez)
+    // 4. SL → 80% del recorrido al TP cuando PnL ≥ 8% (una sola vez)
+    // Precio = entry + 80% de la distancia entry→tp → asegura ~0.8% de ganancia real
     // Orden: place new → validate → cancel old (así la posición nunca queda sin SL)
     if (!state.beSent && pnlPct >= 8.0 && cfg.slAlgoId > 0) {
       try {
+        // Derivar precisión decimal del entry para evitar -1111 (too many decimals)
+        const entryStr = cfg.entry.toString();
+        const decimals = entryStr.includes('.')
+          ? entryStr.split('.')[1].length
+          : 0;
+        const rawBePrice =
+          cfg.side === 'LONG'
+            ? cfg.entry + state.distTotal * 0.8
+            : cfg.entry - state.distTotal * 0.8;
+        const bePrice = parseFloat(rawBePrice.toFixed(decimals));
         // useQty=true cuando hay TP activo — Hedge Mode solo admite un closePosition=true por dirección
         const newSlId = await this.executor.placeAlgoSL(
           symbol,
           cfg.side,
           cfg.qty,
-          cfg.entry,
+          bePrice,
           cfg.tpAlgoId > 0,
         );
         if (newSlId > 0) {
@@ -392,6 +421,7 @@ export class TpWatcherService implements OnModuleInit {
           cfg.slAlgoId = newSlId;
           state.beSent = true;
           this.persistState();
+          cfg.onBeSet?.(newSlId);
           try {
             await this.executor.cancelAlgoOrder(symbol, oldSlId);
           } catch {
@@ -404,11 +434,11 @@ export class TpWatcherService implements OnModuleInit {
             _GREEN = '\x1b[32m',
             _DIM = '\x1b[2m';
           process.stdout.write(
-            `${_GREEN}┌─ 🛡 SL → BREAK EVEN ─────────────────────────────┐${_R}\n` +
-              `${_GREEN}|${_R}  ${_B}${symbol}${_R}  entry=${_B}${cfg.entry}${_R}  pnl=${_GREEN}${_B}${pnlPct.toFixed(2)}%${_R}\n` +
+            `${_GREEN}┌─ 🛡 SL → PROFIT LOCK ────────────────────────────┐${_R}\n` +
+              `${_GREEN}|${_R}  ${_B}${symbol}${_R}  sl_price=${_B}${bePrice.toFixed(4)}${_R}  pnl=${_GREEN}${_B}${pnlPct.toFixed(2)}%${_R}\n` +
               `${_GREEN}|${_R}  ${_DIM}new_sl=${newSlId}  old_sl=${oldSlId}${_R}\n` +
               `${_GREEN}└──────────────────────────────────────────────────┘${_R}\n` +
-              `${_DIM}  ALERT:TP_WATCHER:SL_MOVED_TO_BE symbol=${symbol} entry=${cfg.entry} new_sl_algo=${newSlId} old_sl_algo=${oldSlId} pnl=${pnlPct.toFixed(2)}%${_R}\n`,
+              `${_DIM}  ALERT:TP_WATCHER:SL_MOVED_TO_BE symbol=${symbol} sl_price=${bePrice.toFixed(4)} new_sl_algo=${newSlId} old_sl_algo=${oldSlId} pnl=${pnlPct.toFixed(2)}%${_R}\n`,
           );
         }
       } catch (e: unknown) {

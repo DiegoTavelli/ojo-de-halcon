@@ -476,12 +476,13 @@ async function main() {
   console.log(` TP=${TP_PCT}% SL=${SL_PCT}% | $${CAPITAL} × ${LEVERAGE}x | threshold=${THRESHOLD}`);
   console.log(`${'═'.repeat(65)}\n`);
 
-  const [raw15m, rawSym1h, rawBtc4h, rawSol4h, raw1m] = await Promise.all([
+  const [raw15m, rawSym1h, rawBtc4h, rawSol4h, raw1m, rawBtc1h] = await Promise.all([
     fetchAllKlines(SYMBOL,    '15m', DAYS),
     fetchAllKlines(SYMBOL,    '1h',  DAYS),
     fetchAllKlines('BTCUSDT', '4h',  DAYS),
     fetchAllKlines(SYMBOL,    '4h',  DAYS),
     fetchAllKlines(SYMBOL,    '1m',  DAYS),
+    fetchAllKlines('BTCUSDT', '1h',  DAYS),
   ]);
 
   // Índice 1m: mapa timestamp → índice para lookup O(1)
@@ -503,13 +504,16 @@ async function main() {
   }));
 
   // Pre-calcular closes 1h para RSI rolling
-  const closes1h  = rawSym1h.map(k => parseFloat(k[4]));
-  const closes4h  = rawSol4h.map(k => parseFloat(k[4]));
+  const closes1h    = rawSym1h.map(k => parseFloat(k[4]));
+  const closes4h    = rawSol4h.map(k => parseFloat(k[4]));
+  const btc1hAll    = rawBtc1h.map(k => ({ ts: parseInt(k[0]), c: parseFloat(k[4]) }));
+  const btcCloses1h = btc1hAll.map(k => k.c);
 
   // Índices para lookup eficiente O(n) en vez de filter() en cada tick
   let h1Idx    = 0;
   let btc4hIdx = 0;
   let sol4hIdx = 0;
+  let btc1hIdx = 0;
 
   const WARMUP = 120;
   const trades = [];
@@ -529,6 +533,7 @@ async function main() {
     while (h1Idx < sym1hAll.length - 1 && sym1hAll[h1Idx + 1].ts <= ts) h1Idx++;
     while (btc4hIdx < btc4hAll.length - 1 && btc4hAll[btc4hIdx + 1].ts <= ts) btc4hIdx++;
     while (sol4hIdx < sol4hAll.length - 1 && sol4hAll[sol4hIdx + 1].ts <= ts) sol4hIdx++;
+    while (btc1hIdx < btc1hAll.length - 1 && btc1hAll[btc1hIdx + 1].ts <= ts) btc1hIdx++;
 
     // Ventanas rolling (mismo tamaño que el scanner en producción)
     const win15m = raw15m.slice(i - 119, i + 1); // 120 velas 15m
@@ -595,6 +600,10 @@ async function main() {
     const btcPivots = smcDetectPivots(win4h);
     const btcBias   = smcBias(btcPivots);
 
+    // BTC RSI 1h — momentum intradía de BTC (más dinámico que el bias 4h estructural)
+    const btcRsi1hWindow = btcCloses1h.slice(Math.max(0, btc1hIdx - 29), btc1hIdx + 1);
+    const btcRsi1h       = calcRSI(btcRsi1hWindow);
+
     // RSI 1h (usando closes 1h hasta el índice actual)
     const rsi1hWindow = closes1h.slice(Math.max(0, h1Idx - 29), h1Idx + 1);
     const rsi1h       = calcRSI(rsi1hWindow);
@@ -640,7 +649,7 @@ async function main() {
     }
 
     // Score efectivo (base + ajuste RSI dirección si modo score activo)
-    const effectiveScore = score + rsiDirAdj;
+    let effectiveScore = score + rsiDirAdj;
 
     if (score < THRESHOLD_PARTIAL) {
       rejBB++; // BB tocó pero score muy bajo
@@ -662,6 +671,26 @@ async function main() {
     if (args['btc-filter'] && direction === 'SHORT' && btcBias !== 'BEARISH') {
       rejFilter++;
       continue;
+    }
+
+    // ── BTC RSI 1h momentum — filtro intradía más dinámico que bias 4h ─────────
+    // --btc-rsi1h-veto  : veto duro — SHORT bloqueado si btcRsi1h > threshold (def 57)
+    //                                  LONG  bloqueado si btcRsi1h < 100-threshold (def 43)
+    // --btc-rsi1h-score : penalización de score (-2) en vez de veto
+    // --btc-rsi1h-thr   : umbral personalizado (default 57)
+    const BTC_RSI1H_THR = parseFloat(args['btc-rsi1h-thr'] || '57');
+    if (btcRsi1h !== null && (args['btc-rsi1h-veto'] || args['btc-rsi1h-score'])) {
+      const btcAlcista = btcRsi1h > BTC_RSI1H_THR;
+      const btcBajista = btcRsi1h < (100 - BTC_RSI1H_THR);
+      if (args['btc-rsi1h-veto']) {
+        if (direction === 'SHORT' && btcAlcista) { rejFilter++; continue; }
+        if (direction === 'LONG'  && btcBajista) { rejFilter++; continue; }
+      }
+      if (args['btc-rsi1h-score']) {
+        if (direction === 'SHORT' && btcAlcista) effectiveScore -= 2;
+        if (direction === 'LONG'  && btcBajista) effectiveScore -= 2;
+        if (effectiveScore < THRESHOLD) { rejFilter++; continue; }
+      }
     }
 
     // ── Filtro: mecha CONTRA la dirección (spike veto) ──────────────────────

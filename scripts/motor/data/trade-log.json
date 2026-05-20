@@ -264,6 +264,62 @@
       "outcome": "RECONCILER",
       "pnl": 0,
       "note": "Cerrada detectada por reconciler [colibri]. PnL real: verificar en Binance."
+    },
+    {
+      "date": "2026-05-20",
+      "symbol": "SOLUSDT",
+      "model": "COLIBRI",
+      "direction": "LONG",
+      "entry": 84,
+      "exit_price": 0,
+      "qty": 14.28,
+      "margin": 99.96,
+      "leverage": 12,
+      "outcome": "RECONCILER",
+      "pnl": 7.5813,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
+    },
+    {
+      "date": "2026-05-20",
+      "symbol": "SOLUSDT",
+      "model": "COLIBRI",
+      "direction": "SHORT",
+      "entry": 84.79,
+      "exit_price": 0,
+      "qty": 14.15,
+      "margin": 99.98,
+      "leverage": 12,
+      "outcome": "RECONCILER",
+      "pnl": 3.9748,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
+    },
+    {
+      "date": "2026-05-20",
+      "symbol": "SOLUSDC",
+      "model": "HALCON",
+      "direction": "SHORT",
+      "entry": 86.3,
+      "exit_price": 0,
+      "qty": 0,
+      "margin": null,
+      "leverage": 12,
+      "outcome": "RECONCILER",
+      "pnl": -2.6077,
+      "note": "Cerrada detectada por reconciler [halcon]. PnL real obtenido de Binance."
+    },
+    {
+      "date": "2026-05-20",
+      "symbol": "NEARUSDT",
+      "model": "COLIBRI",
+      "direction": "LONG",
+      "entry": 1.648,
+      "exit_price": 0,
+      "qty": 728,
+      "margin": 99.98,
+      "leverage": 12,
+      "outcome": "RECONCILER",
+      "pnl": 17.9062,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
     }
   ]
 }

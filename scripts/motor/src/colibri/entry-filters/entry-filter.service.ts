@@ -58,6 +58,7 @@ export class EntryFilterService {
       }
     }
 
+    this.logger.log(`[${symbol}] PASS — todos los filtros OK`);
     return { pass: true };
   }
 

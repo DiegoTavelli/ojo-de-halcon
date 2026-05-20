@@ -33,7 +33,16 @@
 import { veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
+/**
+ * Arquitectura separada SHORT/LONG:
+ *   filterNEAR_short — lógica validada, no tocar
+ *   filterNEAR_long  — laboratorio, iterar libremente
+ */
 export function filterNEAR(s: ColibriSignal): FilterResult {
+  return s.direction === 'SHORT' ? filterNEAR_short(s) : filterNEAR_long(s);
+}
+
+function filterNEAR_short(s: ColibriSignal): FilterResult {
   const { direction, hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
 
   // ── Vetos duros — N≥30 y PnL evitado claramente negativo ─────────────────────
@@ -126,6 +135,125 @@ export function filterNEAR(s: ColibriSignal): FilterResult {
   // score ≥ 3 → ENTRAR (vs buildResult estándar que usa 4)
   // Justificación: sin el bonus de meses, trades borderline de score=3 tienen
   // WR ~69% en 365d. PnL sube de +$160 a +$188 vs mecánico +$138.
+  const ok = checks
+    .filter((c) => c.ok)
+    .map((c) => `✓ ${c.label}`)
+    .join(' | ');
+  const fail = checks
+    .filter((c) => !c.ok)
+    .map((c) => `✗ ${c.label}`)
+    .join(' | ');
+
+  let decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
+  let conviction: 'ALTA' | 'MEDIA' | 'BAJA';
+  if (score >= 6) {
+    decision = 'ENTRAR';
+    conviction = 'ALTA';
+  } else if (score >= 3) {
+    decision = 'ENTRAR';
+    conviction = 'MEDIA';
+  } else if (score >= 0) {
+    decision = 'ESPERAR';
+    conviction = 'BAJA';
+  } else {
+    decision = 'SKIP';
+    conviction = 'BAJA';
+  }
+
+  return {
+    approved: decision === 'ENTRAR',
+    decision,
+    conviction,
+    score,
+    threshold: 3,
+    reason: `${decision} ${conviction} (score ${score}) — ${ok}${fail ? ' — ' + fail : ''} | Vol ${volRatio.toFixed(2)}x Mecha ${mechaPct.toFixed(1)}% RSI ${rsi15m.toFixed(1)} ${hourUTC}h ${btcBias}`,
+  };
+}
+
+// ── LONG — laboratorio (copy de short como base, iterar libremente) ───────────
+
+function filterNEAR_long(s: ColibriSignal): FilterResult {
+  const { hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
+
+  if (hourUTC >= 21)
+    return veto(`NEAR ambas dirs 21h-24h — WR 39.6%, -$26.40/365d (N=53)`);
+  if (mechaPct >= 60)
+    return veto(`NEAR mecha≥60% — WR 41.6%, -$43.56/365d (N=63)`);
+  if (volRatio < 0.2)
+    return veto(`NEAR vol<0.2x — señal fantasma sin participación real`);
+
+  const checks: { label: string; ok: boolean }[] = [];
+  let score = 0;
+
+  if (volRatio >= 1.0 && volRatio < 1.5) {
+    checks.push({
+      label: `Vol ${volRatio.toFixed(2)}x óptimo NEAR (WR 61%)`,
+      ok: true,
+    });
+    score += 3;
+  } else if (volRatio >= 2.5) {
+    checks.push({
+      label: `Vol ${volRatio.toFixed(2)}x impulso (WR 69%)`,
+      ok: true,
+    });
+    score += 2;
+  } else if (volRatio >= 1.5) {
+    checks.push({
+      label: `Vol ${volRatio.toFixed(2)}x moderado-alto`,
+      ok: true,
+    });
+    score += 1;
+  } else if (volRatio >= 0.5) {
+    checks.push({
+      label: `Vol ${volRatio.toFixed(2)}x débil NEAR (WR 47.8%)`,
+      ok: false,
+    });
+    score -= 2;
+  } else {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x muy bajo`, ok: false });
+    score -= 1;
+  }
+
+  if (mechaPct < 20) {
+    checks.push({
+      label: `Mecha ${mechaPct.toFixed(1)}% limpia (WR 72.6%)`,
+      ok: true,
+    });
+    score += 3;
+  } else if (mechaPct < 40) {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% moderada`, ok: true });
+    score += 1;
+  } else {
+    checks.push({
+      label: `Mecha ${mechaPct.toFixed(1)}% spike 40-60%`,
+      ok: false,
+    });
+  }
+
+  if (hourUTC >= 15 && hourUTC < 18) {
+    checks.push({
+      label: `${hourUTC}h mejor sesión NEAR (WR 65.2%)`,
+      ok: true,
+    });
+    score += 2;
+  } else if (hourUTC >= 3 && hourUTC < 6) {
+    checks.push({ label: `${hourUTC}h asiática tardía (WR 67.5%)`, ok: true });
+    score += 2;
+  } else if (hourUTC >= 6 && hourUTC < 15) {
+    checks.push({ label: `${hourUTC}h europea/mañana americana`, ok: true });
+    score += 1;
+  } else {
+    checks.push({ label: `${hourUTC}h horario moderado`, ok: true });
+  }
+
+  if (rsi15m >= 60 && rsi15m <= 80) {
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} zona fuerte NEAR`,
+      ok: true,
+    });
+    score += 1;
+  }
+
   const ok = checks
     .filter((c) => c.ok)
     .map((c) => `✓ ${c.label}`)

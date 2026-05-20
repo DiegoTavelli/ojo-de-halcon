@@ -95,6 +95,18 @@
   el TpWatcher para que `pnlPct` en los logs muestre ROI real (× leverage) y no solo
   el movimiento de precio puro. Solo afecta métricas de log, no ejecución de órdenes.
 
+- [ ] **[BUG + FEATURE] Halcón — fix -1102 en BE + profit lock**
+
+  BE actual mueve SL a entry (0% ganancia) al llegar a 1% priceDelta.
+  Error -1102 ("quantity not sent") en `placeAlgoSL` con `useQty: true` — bug en la llamada.
+
+  **Fix pendiente:** investigar cómo `placeAlgoSL` construye el request con `useQty` y corregir.
+  **Feature asociada:** una vez fixeado el -1102, mover el SL a profit lock en vez de entry:
+  `bePrice = entry + (entry→TP) × 0.5` (no 80% como Colibrí — Halcón tiene TPs más grandes 5-6%).
+  El umbral de disparo podría ajustarse de 1% a 1.5-2% para no saltar demasiado temprano.
+
+  **Prioridad:** fix del -1102 primero (bug activo en producción), profit lock después.
+
 - [ ] **[OPTIMIZACIÓN] TP LIMIT (maker fee) en Colibrí — baja prioridad**
 
   Reemplazar `TAKE_PROFIT_MARKET` por `TAKE_PROFIT` (limit-conditional) via `/fapi/v1/order`.

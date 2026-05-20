@@ -10,8 +10,6 @@ import { ExecutorService } from '../executor/executor.service';
 import { FetcherService } from '../fetcher/fetcher.service';
 import { CapitalStateService } from '../capital/capital-state.service';
 import { PriceService } from '../price/price.service';
-import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
-import { CallbackStrategyService } from '../callback-strategy/callback-strategy.service';
 import { HALCON_SYMBOLS } from './halcon.config';
 import type {
   HalconState,
@@ -75,8 +73,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     private readonly fetcher: FetcherService,
     private readonly capitalState: CapitalStateService,
     private readonly price: PriceService,
-    private readonly tpWatcher: TpWatcherService,
-    private readonly callbackStrategy: CallbackStrategyService,
+
   ) {}
 
   onModuleDestroy(): void {
@@ -301,6 +298,7 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         score,
         conviction,
         openedAt: new Date().toISOString(),
+        beSent: false,
       };
 
       this.setSymState(symbol, { mode: 'monitoring', position });
@@ -314,26 +312,6 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
         leverage: params.leverage,
         sl_algo_id: result.slAlgoId,
         tp_algo_id: result.tpAlgoId,
-      });
-
-      // Callbacks proporcionales a la distancia entry→TP (rsi15m como proxy de momentum)
-      const cbRates = this.callbackStrategy.suggest(
-        entryPrice,
-        result.tpPrice,
-        signal.rsi15m,
-      );
-      this.tpWatcher.start({
-        symbol,
-        side: direction,
-        entry: entryPrice,
-        tp: result.tpPrice,
-        qty: result.fill.qty,
-        slAlgoId: result.slAlgoId,
-        tpAlgoId: result.tpAlgoId,
-        leverage: params.leverage,
-        ts1Callback: cbRates.ts1,
-        ts2Callback: cbRates.ts2,
-        ts3Callback: cbRates.ts3,
       });
 
       this.printAlert(
@@ -462,17 +440,6 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
           leverage: params.leverage,
           sl_algo_id: slAlgoId,
           tp_algo_id: tpAlgoId,
-        });
-
-        this.tpWatcher.start({
-          symbol,
-          side,
-          entry: entryPrice,
-          tp: tpPrice,
-          qty,
-          slAlgoId,
-          tpAlgoId,
-          leverage: params.leverage,
         });
 
         process.stdout.write(
@@ -630,16 +597,6 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
           });
         }
 
-        this.tpWatcher.start({
-          symbol,
-          side: pos.side,
-          entry: entryPrice,
-          tp: tpPrice,
-          qty,
-          slAlgoId,
-          tpAlgoId,
-          leverage: params.leverage,
-        });
         process.stdout.write(
           `ALERT:HALCON:ORPHAN_RECOVERED sym=${symbol} dir=${pos.side} entry=${entryPrice} sl=${slPrice} tp=${tpPrice}\n`,
         );
@@ -663,6 +620,36 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
     const notional = (params?.capital ?? 100) * lev;
     const pnlUsd = (priceDelta / 100) * notional;
     const roiPct = priceDelta * lev;
+
+    // [BE] SL → Break Even al llegar al 1% de ganancia
+    if (priceDelta >= 1.0 && !pos.beSent && pos.slAlgoId) {
+      try {
+        await this.executor.cancelAlgoOrder(symbol, pos.slAlgoId);
+        const beSlId = await this.executor.placeAlgoSL(
+          symbol,
+          pos.side,
+          pos.qty,
+          pos.entry,
+          true, // useQty — evita -4130: no usa closePosition, usa quantity explícita
+        );
+        const updatedPos: HalconPosition = {
+          ...pos,
+          sl: pos.entry,
+          slAlgoId: beSlId,
+          beSent: true,
+        };
+        this.setSymState(symbol, { mode: 'monitoring', position: updatedPos });
+        pos = updatedPos;
+        this.logger.log(
+          `[${symbol}] SL movido a BE (entry=${pos.entry}) — priceDelta=${priceDelta.toFixed(2)}%`,
+        );
+        process.stdout.write(
+          `ALERT:HALCON:BE_SENT sym=${symbol} entry=${pos.entry} priceDelta=${priceDelta.toFixed(2)}\n`,
+        );
+      } catch (e: unknown) {
+        this.logger.warn(`[${symbol}] BE error: ${(e as Error).message}`);
+      }
+    }
 
     // [A] OB consumido
     if (pos.obHigh && pos.obLow) {
@@ -699,25 +686,11 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
           ? this.lastPivotHigh(raw1h, entryTs) > pos.choch
           : this.lastPivotLow(raw1h, entryTs) < pos.choch;
       if (chochFlip) {
-        const cascadeActive = this.tpWatcher.isCascadeActive(symbol);
-        const beActive = this.tpWatcher.isBeSent(symbol);
-        if (cascadeActive) {
-          this.logger.warn(
-            `[${symbol}] CHoCH flip detectado pero cascade activo — TS gestiona la salida`,
-          );
-        } else if (beActive) {
-          // SL en entry — posición protegida, dejar respirar
-          this.logger.warn(
-            `[${symbol}] CHoCH flip detectado pero BE activo — SL en entry, dejando correr`,
-          );
-        } else {
-          // Sin BE ni cascade — estructura invalidada sin protección
-          this.logger.warn(
-            `[${symbol}] CHoCH flip — estructura invalidada sin BE. Cerrando.`,
-          );
-          await this.closeAndReset(symbol, pos, pnlUsd, 'CHOCH_FLIP');
-          return;
-        }
+        this.logger.warn(
+          `[${symbol}] CHoCH flip — estructura invalidada. Cerrando.`,
+        );
+        await this.closeAndReset(symbol, pos, pnlUsd, 'CHOCH_FLIP');
+        return;
       }
     }
 
@@ -1158,8 +1131,19 @@ export class HalconService implements OnModuleInit, OnModuleDestroy {
             );
           }
 
-          this.logger.warn(
-            `[reconciler] ${symbol} cerrado externamente — pnl_real=$${realPnl.toFixed(4)}`,
+          const pnlStr =
+            realPnl >= 0
+              ? `+$${realPnl.toFixed(2)}`
+              : `-$${Math.abs(realPnl).toFixed(2)}`;
+          this.printAlert(
+            [
+              `HALCÓN RECONCILER — ${symbol} cerrado externamente`,
+              `PnL: ${pnlStr}`,
+            ],
+            'warn',
+          );
+          process.stdout.write(
+            `ALERT:HALCON:RECONCILER_CLOSE sym=${symbol} pnl=${realPnl.toFixed(4)}\n`,
           );
           this.capitalState.onClose(
             'halcon',

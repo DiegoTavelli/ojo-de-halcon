@@ -158,6 +158,9 @@ export class MicroMomentumFilter
       }
     }
 
+    this.logger.log(
+      `[${symbol}] MicroMomentum PASS — ${correctCandles}/3 velas ${direction} | mechaConfirm=${mechaConfirm}`,
+    );
     return {
       pass: true,
       tag: 'PASS',

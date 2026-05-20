@@ -1,19 +1,6 @@
 {
   "SOLUSDC": {
-    "mode": "monitoring",
-    "position": {
-      "side": "SHORT",
-      "entry": 85.19,
-      "sl": 86.89,
-      "tp": 81.78,
-      "qty": 3.52,
-      "slAlgoId": 3000001584589684,
-      "tpAlgoId": 3000001584589721,
-      "obHigh": null,
-      "obLow": null,
-      "choch": null,
-      "rsiEntry": 0,
-      "openedAt": "2026-05-19T06:50:00.000Z"
-    }
+    "mode": "detecting",
+    "position": null
   }
 }
