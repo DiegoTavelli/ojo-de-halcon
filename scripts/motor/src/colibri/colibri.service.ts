@@ -223,6 +223,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         suppressTpZone: true,
         onClose: (exitPrice, outcome) =>
           this.onClose(symbol, exitPrice, outcome),
+        onBeSet: (newSlAlgoId) => this.onTpWatcherBeSet(symbol, newSlAlgoId),
       });
       void this.pressureMonitor.start({
         symbol,
@@ -480,6 +481,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         suppressTpZone: true,
         onClose: (exitPrice, outcome) =>
           this.onClose(symbol, exitPrice, outcome),
+        onBeSet: (newSlAlgoId) => this.onTpWatcherBeSet(symbol, newSlAlgoId),
       });
       void this.pressureMonitor.start({
         symbol,
@@ -602,6 +604,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               fixedCallback: params.ts_callback,
               onClose: (exitPrice, outcome) =>
                 this.onClose(symbol, exitPrice, outcome),
+              onBeSet: (newSlAlgoId) =>
+                this.onTpWatcherBeSet(symbol, newSlAlgoId),
             });
             void this.pressureMonitor.start({
               symbol,
@@ -1002,6 +1006,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   }
 
   // ─── Salida por presión adversa (callback de PressureMonitor) ───────────────
+
+  private onTpWatcherBeSet(symbol: string, newSlAlgoId: number): void {
+    const pos = this.state[symbol];
+    if (!pos?.open) return;
+    this.state[symbol] = { ...pos, slAlgoId: newSlAlgoId };
+    this.persistState();
+  }
 
   private onPressureExit(symbol: string, reason: string): void {
     const pos = this.state[symbol];

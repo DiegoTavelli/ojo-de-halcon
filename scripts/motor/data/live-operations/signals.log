@@ -91,3 +91,7 @@
 2026-05-20T01:34:48.807Z | ALERT:HALCON:DETECT sym=SOLUSDC dir=LONG SKIP BAJA | SKIP BAJA (score 2) — ✓ CHoCH alineado — estructura LONG confirmada | ✓ Vol 0.89x aceptable | ✓ RSI 41.5 sobreventa moderada | ✓ 1h hora neutral — ✗ Sin zona OB | ✗ BTC BEARISH contra LONG | ✗ SMC 1h BEARISH no alineado | Vol 0.89x RSI 41.5 1h
 2026-05-20T01:39:48.846Z | ALERT:HALCON:DETECT sym=SOLUSDC dir=LONG SKIP VETO | 🚫 SKIP — TRAMPA ALCISTA — mecha top 25.0% en LONG (WR 23%, -$40/365d)
 2026-05-20T01:44:48.893Z | ALERT:HALCON:DETECT sym=SOLUSDC dir=LONG SKIP VETO | 🚫 SKIP — TRAMPA ALCISTA — mecha top 25.0% en LONG (WR 23%, -$40/365d)
+2026-05-20T05:11:53.453Z | ALERT:COLIBRI:SL_HIT sym=AVAXUSDT dir=LONG entry=9.0850 exit=9.1740 pnl=11.14 fees=0.6055 src=binance
+2026-05-20T05:15:40.904Z | ALERT:COLIBRI:ENTRY_APPROVED sym=AVAXUSDT dir=SHORT score=7 conviction=ALTA capital=100.00 leverage=12x
+2026-05-20T05:19:48.870Z | ALERT:HALCON:DETECT sym=SOLUSDC dir=SHORT ENTRAR ALTA | ENTRAR ALTA (score 7) — ✓ OB activo — estructura confirmada (WR 59%) | ✓ CHoCH alineado — estructura SHORT confirmada | ✓ Vol 0.86x bajo | ✓ RSI 60.5 sobrecomprado | ✓ SMC 1h BEARISH alineado SHORT | ✓ 5h hora óptima (WR ≥57%) — ✗ BTC BULLISH contra SHORT | Vol 0.86x RSI 60.5 5h
+2026-05-20T05:19:52.808Z | ALERT:HALCON:ENTRY sym=SOLUSDC dir=SHORT entry=86.3 sl=86.3 tp=81.23 score=7 ALTA

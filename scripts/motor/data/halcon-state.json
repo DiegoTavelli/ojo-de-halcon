@@ -1,6 +1,22 @@
 {
   "SOLUSDC": {
-    "mode": "detecting",
-    "position": null
+    "mode": "monitoring",
+    "position": {
+      "side": "SHORT",
+      "entry": 86.3,
+      "sl": 86.3,
+      "tp": 81.23,
+      "slAlgoId": 3000001593712643,
+      "tpAlgoId": 3000001593712680,
+      "obHigh": 85.55,
+      "obLow": 85.04,
+      "choch": 84.2,
+      "rsiEntry": 60.537027202943406,
+      "volEntry": 0.8585355567795646,
+      "score": 7,
+      "conviction": "ALTA",
+      "openedAt": "2026-05-20T05:19:52.807Z",
+      "beSent": false
+    }
   }
 }
