@@ -187,6 +187,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
             'RECONCILER',
           );
           this.state[symbol] = { open: false };
+          this.pressureMonitor.stop(symbol, 'RECONCILER');
           changed = true;
         }
       }
