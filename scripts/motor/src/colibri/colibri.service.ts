@@ -231,6 +231,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         direction: pos.direction!,
         entryPrice: pos.entry!,
         onExit: (reason) => this.onPressureExit(symbol, reason),
+        onProfitLock: (floorPrice) =>
+          this.onPressureProfitLock(symbol, floorPrice),
+        profitLockTriggerPct: params.profit_lock_trigger_pct,
+        profitLockFloorPct: params.profit_lock_floor_pct,
       });
 
       const DIM = '\x1b[2m',
@@ -489,6 +493,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         direction,
         entryPrice: pos.entry!,
         onExit: (reason) => this.onPressureExit(symbol, reason),
+        onProfitLock: (floorPrice) =>
+          this.onPressureProfitLock(symbol, floorPrice),
+        profitLockTriggerPct: params.profit_lock_trigger_pct,
+        profitLockFloorPct: params.profit_lock_floor_pct,
       });
 
       const R = '\x1b[0m',
@@ -613,6 +621,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               direction: side,
               entryPrice,
               onExit: (reason) => this.onPressureExit(symbol, reason),
+              onProfitLock: (floorPrice) =>
+                this.onPressureProfitLock(symbol, floorPrice),
+              profitLockTriggerPct: params.profit_lock_trigger_pct,
+              profitLockFloorPct: params.profit_lock_floor_pct,
             });
             process.stdout.write(
               `ALERT:COLIBRI:ORPHAN_RECOVERED sym=${symbol} dir=${side} entry=${entryPrice} sl=${slPrice} tp=${tpPrice}\n`,
@@ -848,12 +860,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     if (outcome === 'PRESSURE_EXIT') {
       const netPnl = pnl - fees;
       const arrow = netPnl >= 0 ? '▲' : '▼';
-      const sign  = netPnl >= 0 ? '+' : '';
+      const sign = netPnl >= 0 ? '+' : '';
       process.stdout.write(
         `┌─ 💨 PRESSURE EXIT ────────────────────────────────┐\n` +
-        `|  ${symbol}  ${pos.direction}  entry=${pos.entry?.toFixed(4)}  exit=${realExitPrice.toFixed(4)}\n` +
-        `|  ${arrow} net=${sign}${netPnl.toFixed(2)}  (pnl=${pnl.toFixed(2)}  fees=${fees.toFixed(4)})  src=${pnlSource}\n` +
-        `└───────────────────────────────────────────────────┘\n`,
+          `|  ${symbol}  ${pos.direction}  entry=${pos.entry?.toFixed(4)}  exit=${realExitPrice.toFixed(4)}\n` +
+          `|  ${arrow} net=${sign}${netPnl.toFixed(2)}  (pnl=${pnl.toFixed(2)}  fees=${fees.toFixed(4)})  src=${pnlSource}\n` +
+          `└───────────────────────────────────────────────────┘\n`,
       );
     }
 
@@ -1045,6 +1057,44 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     if (!pos?.open) return;
     this.state[symbol] = { ...pos, slAlgoId: newSlAlgoId };
     this.persistState();
+  }
+
+  private onPressureProfitLock(symbol: string, floorPrice: number): void {
+    const pos = this.state[symbol];
+    if (!pos?.open || !pos.slAlgoId) return;
+
+    const oldSlAlgoId = pos.slAlgoId;
+    void (async () => {
+      try {
+        await this.executor.cancelAlgoOrder(symbol, oldSlAlgoId);
+        const newSlAlgoId = await this.executor.placeAlgoSL(
+          symbol,
+          pos.direction!,
+          pos.qty!,
+          floorPrice,
+        );
+        this.state[symbol] = { ...pos, slAlgoId: newSlAlgoId, sl: floorPrice };
+        this.persistState();
+
+        const G = '\x1b[32m',
+          B = '\x1b[1m',
+          R = '\x1b[0m',
+          DIM = '\x1b[2m';
+        process.stdout.write(
+          `${G}┌─ 🔒 PROFIT LOCK ─────────────────────────────────┐${R}\n` +
+            `${G}|${R}  ${B}${symbol}${R}  ${pos.direction}  entry=${pos.entry?.toFixed(4)}  floorSL=${G}${floorPrice}${R}\n` +
+            `${G}|${R}  ${DIM}oldSlAlgoId=${oldSlAlgoId} → newSlAlgoId=${newSlAlgoId}${R}\n` +
+            `${G}└───────────────────────────────────────────────────┘${R}\n`,
+        );
+      } catch (err: unknown) {
+        this.logger.warn(
+          `[${symbol}] profit_lock falló: ${(err as Error).message}`,
+        );
+        process.stdout.write(
+          `ALERT:COLIBRI:PROFIT_LOCK_ERROR sym=${symbol} error=${(err as Error).message}\n`,
+        );
+      }
+    })();
   }
 
   private onPressureExit(symbol: string, reason: string): void {

@@ -11,7 +11,8 @@
       "tp_pct": 1.0,
       "sl_pct": 1.0,
       "ts_callback": 0.3,
-      "ts_activation_pct": 0.4
+      "profit_lock_trigger_pct": 0.8,
+      "profit_lock_floor_pct": 0.7
     },
     "NEARUSDT": {
       "enabled": true,
@@ -20,7 +21,8 @@
       "tp_pct": 1.0,
       "sl_pct": 1.0,
       "ts_callback": 0.3,
-      "ts_activation_pct": 0.4
+      "profit_lock_trigger_pct": 0.8,
+      "profit_lock_floor_pct": 0.7
     },
     "AVAXUSDT": {
       "enabled": true,
@@ -29,7 +31,8 @@
       "tp_pct": 1.0,
       "sl_pct": 1.0,
       "ts_callback": 0.3,
-      "ts_activation_pct": 0.4
+      "profit_lock_trigger_pct": 0.8,
+      "profit_lock_floor_pct": 0.7
     },
     "DOTUSDT": {
       "enabled": true,
@@ -38,7 +41,8 @@
       "tp_pct": 1.0,
       "sl_pct": 1.0,
       "ts_callback": 0.3,
-      "ts_activation_pct": 0.4
+      "profit_lock_trigger_pct": 0.8,
+      "profit_lock_floor_pct": 0.7
     },
     "LINKUSDT": {
       "enabled": true,
@@ -47,7 +51,8 @@
       "tp_pct": 1.0,
       "sl_pct": 1.0,
       "ts_callback": 0.3,
-      "ts_activation_pct": 0.4
+      "profit_lock_trigger_pct": 0.8,
+      "profit_lock_floor_pct": 0.7
     }
   }
 }

@@ -23,6 +23,12 @@ export interface PressureConfig {
   entryPrice: number;
   /** Si se provee, se llama cuando el exitScore supera el umbral activo. */
   onExit?: (reason: string) => void;
+  /** Si se provee, se llama una vez cuando el precio alcanza triggerPct% de ganancia. floorPrice = precio al que mover el SL. */
+  onProfitLock?: (floorPrice: number) => void;
+  /** % de ganancia que activa el lock (ej. 0.9). Requiere onProfitLock. */
+  profitLockTriggerPct?: number;
+  /** % de ganancia al que se mueve el SL al activar (ej. 0.8). */
+  profitLockFloorPct?: number;
 }
 
 interface Kline1m {
@@ -57,7 +63,8 @@ interface PressureState {
   lastCandleTime: number; // evita procesar la misma vela dos veces
   window: PressureCandle[]; // últimas 5 velas para cálculo de exitScore
   favorableVols: number[]; // últimas 5 velas favorables — para vol divergencia
-  exitFired: boolean;      // guard: evita disparar onExit más de una vez por trade
+  exitFired: boolean; // guard: evita disparar onExit más de una vez por trade
+  profitLockFired: boolean; // guard: evita disparar onProfitLock más de una vez por trade
 }
 
 // ─── Umbral de salida activa ──────────────────────────────────────────────────
@@ -114,6 +121,7 @@ export class PressureMonitorService implements OnModuleDestroy {
       window: [],
       favorableVols: [],
       exitFired: false,
+      profitLockFired: false,
     };
 
     // Escribir cabecera del archivo
@@ -214,11 +222,46 @@ export class PressureMonitorService implements OnModuleDestroy {
         // Modo ACTIVE — disparar salida
         state.exitFired = true;
         this.logger.warn(`[${symbol}] EXIT ACTIVO — ${reason}`);
-        process.stdout.write(`ALERT:PRESSURE:EXIT_ACTIVE sym=${symbol} t=${candle.t} ${reason}\n`);
+        process.stdout.write(
+          `ALERT:PRESSURE:EXIT_ACTIVE sym=${symbol} t=${candle.t} ${reason}\n`,
+        );
         state.cfg.onExit(reason);
       } else if (!state.cfg.onExit) {
         // Modo LOG — registrar que habría salido (trazabilidad)
-        process.stdout.write(`ALERT:PRESSURE:WOULD_EXIT sym=${symbol} t=${candle.t} ${reason}\n`);
+        process.stdout.write(
+          `ALERT:PRESSURE:WOULD_EXIT sym=${symbol} t=${candle.t} ${reason}\n`,
+        );
+      }
+    }
+
+    // Profit lock: mover SL al floor cuando el precio alcanza triggerPct% de ganancia
+    if (
+      state.cfg.onProfitLock &&
+      !state.profitLockFired &&
+      state.cfg.profitLockTriggerPct !== undefined &&
+      state.cfg.profitLockFloorPct !== undefined
+    ) {
+      const { entryPrice, direction } = state.cfg;
+      const triggerMult = state.cfg.profitLockTriggerPct / 100;
+      const floorMult = state.cfg.profitLockFloorPct / 100;
+      const hitTrigger =
+        direction === 'LONG'
+          ? raw.close >= entryPrice * (1 + triggerMult)
+          : raw.close <= entryPrice * (1 - triggerMult);
+
+      if (hitTrigger) {
+        state.profitLockFired = true;
+        const floorPrice =
+          direction === 'LONG'
+            ? parseFloat((entryPrice * (1 + floorMult)).toFixed(4))
+            : parseFloat((entryPrice * (1 - floorMult)).toFixed(4));
+        this.logger.log(
+          `[${symbol}] PROFIT LOCK — precio=${raw.close} trigger=${state.cfg.profitLockTriggerPct}% floor=${floorPrice}`,
+        );
+        process.stdout.write(
+          `ALERT:PRESSURE:PROFIT_LOCK sym=${symbol} t=${candle.t} price=${raw.close} floorSL=${floorPrice}\n`,
+        );
+        state.cfg.onProfitLock(floorPrice);
       }
     }
   }
