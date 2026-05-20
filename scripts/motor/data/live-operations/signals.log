@@ -99,3 +99,14 @@
 2026-05-20T06:22:53.150Z | ALERT:COLIBRI:SL_HIT sym=NEARUSDT dir=SHORT entry=1.6610 exit=1.6480 pnl=8.79 fees=0.5949 src=binance
 2026-05-20T06:26:39.526Z | ALERT:COLIBRI:ENTRY_APPROVED sym=SOLUSDT dir=SHORT score=5 conviction=MEDIA capital=100.00 leverage=12x
 2026-05-20T06:51:17.874Z | ALERT:COLIBRI:PRESSURE_EXIT sym=AVAXUSDT dir=SHORT entry=9.1740 exit=9.2300 pnl=-7.88 fees=0.5999 src=binance
+2026-05-20T10:42:46.430Z | ALERT:HALCON:DETECT sym=SOLUSDC dir=SHORT SKIP VETO | 🚫 SKIP — Hora 10h UTC — WR<25% en backtest 365d
+2026-05-20T12:56:47.034Z | ALERT:COLIBRI:ENTRY_APPROVED sym=NEARUSDT dir=LONG score=5 conviction=MEDIA capital=100.00 leverage=12x
+2026-05-20T14:47:46.512Z | ALERT:HALCON:DETECT sym=SOLUSDC dir=SHORT ENTRAR ALTA | ENTRAR ALTA (score 7) — ✓ OB activo — estructura confirmada (WR 59%) | ✓ CHoCH alineado — estructura SHORT confirmada | ✓ Vol 0.81x bajo | ✓ RSI 66.9 zona óptima SHORT (WR 67%) | ✓ SMC 1h BEARISH alineado SHORT | ✓ 14h hora neutral — ✗ BTC BULLISH contra SHORT | Vol 0.81x RSI 66.9 14h
+2026-05-20T14:47:46.620Z | ALERT:COLIBRI:ENTRY_APPROVED sym=SOLUSDT dir=SHORT score=6 conviction=ALTA capital=100.00 leverage=12x
+2026-05-20T14:47:49.900Z | ALERT:HALCON:ENTRY sym=SOLUSDC dir=SHORT entry=87.19 sl=87.19 tp=82.06 score=7 ALTA
+2026-05-20T14:54:56.662Z | ALERT:COLIBRI:PRESSURE_EXIT sym=SOLUSDT dir=SHORT entry=85.5200 exit=86.0100 pnl=-7.48 fees=0.6034 src=binance
+2026-05-20T15:02:58.222Z | ALERT:HALCON:CLOSE_FAILED sym=SOLUSDC reason=OB_BROKEN error=Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+2026-05-20T15:03:03.692Z | ALERT:HALCON:CLOSE sym=SOLUSDC reason=OB_BROKEN pnl=+$10.32 fees=0.0000 src=estimated [CLOSE_FAILED]
+2026-05-20T15:42:47.501Z | ALERT:COLIBRI:ENTRY_APPROVED sym=NEARUSDT dir=SHORT score=7 conviction=ALTA capital=100.00 leverage=12x
+2026-05-20T15:44:48.858Z | ALERT:COLIBRI:ENTRY_APPROVED sym=DOTUSDT dir=SHORT score=3 conviction=MEDIA capital=100.00 leverage=12x
+2026-05-20T16:17:58.589Z | ALERT:COLIBRI:TP_HIT sym=NEARUSDT dir=SHORT entry=1.6880 exit=1.6720 pnl=10.77 fees=0.5936 src=binance

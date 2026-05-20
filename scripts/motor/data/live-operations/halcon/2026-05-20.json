@@ -1,0 +1,22 @@
+[
+  {
+    "ts_open": "2026-05-20T14:47:49.896Z",
+    "ts_close": "2026-05-20T15:03:03.693Z",
+    "symbol": "SOLUSDC",
+    "direction": "SHORT",
+    "entry": 87.19,
+    "exit": null,
+    "tp": 82.06,
+    "sl": 87.19,
+    "pnl_usd": 10.32,
+    "pnl_source": "estimated",
+    "outcome": "OB_BROKEN",
+    "score": 7,
+    "conviction": "ALTA",
+    "rsi_entry": 66.9129475831088,
+    "vol_entry": 0.8087346502390387,
+    "ob_high": 85.55,
+    "ob_low": 85.04,
+    "choch": 84.2
+  }
+]

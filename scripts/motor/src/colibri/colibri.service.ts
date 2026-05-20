@@ -768,7 +768,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   private async onClose(
     symbol: string,
     exitPrice: number,
-    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL' | 'PRESSURE_EXIT',
+    outcome:
+      | 'TP_HIT'
+      | 'SL_HIT'
+      | 'SL_BE_HIT'
+      | 'PROFIT_LOCK_HIT'
+      | 'MANUAL'
+      | 'PRESSURE_EXIT',
   ): Promise<void> {
     const pos = this.state[symbol];
     if (!pos?.open) return;
@@ -777,7 +783,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // sobre una posición nueva si el símbolo vuelve a entrar antes de que Binance la expire.
     const toCancel: number[] = [];
     if (outcome === 'TP_HIT' && pos.slAlgoId) toCancel.push(pos.slAlgoId);
-    if (outcome === 'SL_HIT' && pos.tpAlgoId) toCancel.push(pos.tpAlgoId);
+    if (
+      (outcome === 'SL_HIT' ||
+        outcome === 'SL_BE_HIT' ||
+        outcome === 'PROFIT_LOCK_HIT') &&
+      pos.tpAlgoId
+    )
+      toCancel.push(pos.tpAlgoId);
     if (outcome === 'PRESSURE_EXIT' || outcome === 'MANUAL') {
       if (pos.slAlgoId) toCancel.push(pos.slAlgoId);
       if (pos.tpAlgoId) toCancel.push(pos.tpAlgoId);
@@ -863,7 +875,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     pnl: number,
     fees: number,
     pnlSource: 'binance' | 'estimated',
-    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL' | 'RECONCILER' | 'PRESSURE_EXIT',
+    outcome:
+      | 'TP_HIT'
+      | 'SL_HIT'
+      | 'SL_BE_HIT'
+      | 'PROFIT_LOCK_HIT'
+      | 'MANUAL'
+      | 'RECONCILER'
+      | 'PRESSURE_EXIT',
   ): void {
     try {
       if (!fs.existsSync(COLIBRI_OPS_DIR))

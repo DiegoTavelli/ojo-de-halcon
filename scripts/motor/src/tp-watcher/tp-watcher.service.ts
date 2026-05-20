@@ -40,7 +40,7 @@ export interface TpWatcherConfig {
   /** Callback cuando la posición se cierra (TP, SL o cierre manual). */
   onClose?: (
     exitPrice: number,
-    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
+    outcome: 'TP_HIT' | 'SL_HIT' | 'SL_BE_HIT' | 'PROFIT_LOCK_HIT' | 'MANUAL',
   ) => void;
   /** Callback cuando el SL es movido a BE — notifica el nuevo algoId para actualizar state. */
   onBeSet?: (newSlAlgoId: number) => void;
@@ -328,17 +328,31 @@ export class TpWatcherService implements OnModuleInit {
 
       // Tolerancia 0.15% para absorber slippage en fills cerca del TP
       const tpTolerance = cfg.tp * 0.0015;
-      const outcome: 'TP_HIT' | 'SL_HIT' =
+      // Tolerancia 0.2% alrededor del entry para detectar cierre en BE exacto
+      const beTolerance = cfg.entry * 0.002;
+      const tpReached =
         cfg.side === 'SHORT'
           ? closePrice <= cfg.tp + tpTolerance
-            ? 'TP_HIT'
-            : 'SL_HIT'
-          : closePrice >= cfg.tp - tpTolerance
-            ? 'TP_HIT'
-            : 'SL_HIT';
+          : closePrice >= cfg.tp - tpTolerance;
+      const outcome: 'TP_HIT' | 'SL_HIT' | 'SL_BE_HIT' | 'PROFIT_LOCK_HIT' =
+        tpReached
+          ? 'TP_HIT'
+          : !state.beSent
+            ? 'SL_HIT'
+            : cfg.side === 'SHORT'
+              ? closePrice <= cfg.entry - beTolerance
+                ? 'PROFIT_LOCK_HIT'  // cerró en zona de ganancia (SL movido a profit lock)
+                : closePrice <= cfg.entry + beTolerance
+                  ? 'SL_BE_HIT'      // cerró en zona de breakeven
+                  : 'SL_HIT'         // defensivo: SL movido pero price superó entry
+              : closePrice >= cfg.entry + beTolerance
+                ? 'PROFIT_LOCK_HIT'
+                : closePrice >= cfg.entry - beTolerance
+                  ? 'SL_BE_HIT'
+                  : 'SL_HIT';
 
       process.stdout.write(
-        `ALERT:TP_WATCHER:POSITION_CLOSED symbol=${symbol} closePrice=${closePrice.toFixed(4)} outcome=${outcome}\n`,
+        `ALERT:TP_WATCHER:POSITION_CLOSED symbol=${symbol} closePrice=${closePrice.toFixed(4)} outcome=${outcome} beSent=${state.beSent}\n`,
       );
       this.logger.log(
         `${symbol}: posición cerrada — ${outcome} @ ${closePrice.toFixed(4)}`,

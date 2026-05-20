@@ -1047,13 +1047,18 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
   private buildCloseCallback(symbol: string, pos: MantisPosition) {
     return (
       exitPrice: number,
-      outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
+      outcome:
+        | 'TP_HIT'
+        | 'SL_HIT'
+        | 'SL_BE_HIT'
+        | 'PROFIT_LOCK_HIT'
+        | 'MANUAL',
     ): void => {
       const current = this.positions.get(symbol);
       if (!current) return; // ya procesado
 
       const resolvedOutcome: 'TP_HIT' | 'SL_HIT' =
-        outcome === 'MANUAL' ? 'SL_HIT' : outcome;
+        outcome === 'TP_HIT' ? 'TP_HIT' : 'SL_HIT';
 
       const pnl = (pos.entry_price - exitPrice) * pos.qty;
 
