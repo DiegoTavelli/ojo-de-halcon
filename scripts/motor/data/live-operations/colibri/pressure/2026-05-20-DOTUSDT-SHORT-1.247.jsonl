@@ -217,3 +217,15 @@
 {"t":15,"dir":"doji","net":-0.872,"vol":12503,"vsBase":1.56,"body":0,"price":1.248,"exitScore":0.57,"wouldExit":false}
 {"type":"OPEN","symbol":"DOTUSDT","direction":"SHORT","entryPrice":1.247,"baseline":4643,"mode":"ACTIVE"}
 {"t":-1,"dir":"bull","net":0.688,"vol":121224,"vsBase":26.11,"body":1,"price":1.249,"exitScore":17.96,"wouldExit":false}
+{"t":0,"dir":"bull","net":0.979,"vol":11554,"vsBase":2.49,"body":0.667,"price":1.251,"exitScore":20.4,"wouldExit":false}
+{"t":1,"dir":"doji","net":0.069,"vol":11320,"vsBase":2.44,"body":0,"price":1.251,"exitScore":20.4,"wouldExit":false}
+{"t":2,"dir":"bull","net":-0.221,"vol":3340,"vsBase":0.72,"body":0.5,"price":1.252,"exitScore":2.6,"wouldExit":false}
+{"t":3,"dir":"bull","net":0.191,"vol":67188,"vsBase":14.47,"body":0.25,"price":1.253,"exitScore":2.92,"wouldExit":false}
+{"t":4,"dir":"bull","net":0.624,"vol":8967,"vsBase":1.93,"body":0.5,"price":1.254,"exitScore":4.13,"wouldExit":false}
+{"t":5,"dir":"doji","net":0.867,"vol":4298,"vsBase":0.93,"body":0,"price":1.254,"exitScore":4.77,"wouldExit":false}
+{"t":6,"dir":"doji","net":-0.603,"vol":28692,"vsBase":6.18,"body":0,"price":1.254,"exitScore":2.01,"wouldExit":false}
+{"t":7,"dir":"bull","net":-0.44,"vol":3634,"vsBase":0.78,"body":0.5,"price":1.254,"exitScore":1.15,"wouldExit":false}
+{"t":8,"dir":"bull","net":-0.832,"vol":4710,"vsBase":1.01,"body":1,"price":1.254,"exitScore":1.18,"wouldExit":false}
+{"t":9,"dir":"bear","net":0.893,"vol":2764,"vsBase":0.6,"body":1,"price":1.253,"exitScore":1.72,"wouldExit":false}
+{"t":10,"dir":"bull","net":0.994,"vol":32108,"vsBase":6.92,"body":1,"price":1.255,"exitScore":8.25,"wouldExit":true}
+{"type":"CLOSE","outcome":"PRESSURE_EXIT","candles":12,"durationMin":12}

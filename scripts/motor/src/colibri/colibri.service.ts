@@ -844,6 +844,19 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     }
 
     const closeLine = `ALERT:COLIBRI:${outcome} sym=${symbol} dir=${pos.direction} entry=${pos.entry?.toFixed(4)} exit=${realExitPrice.toFixed(4)} pnl=${pnl.toFixed(2)} fees=${fees.toFixed(4)} src=${pnlSource}`;
+
+    if (outcome === 'PRESSURE_EXIT') {
+      const netPnl = pnl - fees;
+      const arrow = netPnl >= 0 ? '▲' : '▼';
+      const sign  = netPnl >= 0 ? '+' : '';
+      process.stdout.write(
+        `┌─ 💨 PRESSURE EXIT ────────────────────────────────┐\n` +
+        `|  ${symbol}  ${pos.direction}  entry=${pos.entry?.toFixed(4)}  exit=${realExitPrice.toFixed(4)}\n` +
+        `|  ${arrow} net=${sign}${netPnl.toFixed(2)}  (pnl=${pnl.toFixed(2)}  fees=${fees.toFixed(4)})  src=${pnlSource}\n` +
+        `└───────────────────────────────────────────────────┘\n`,
+      );
+    }
+
     process.stdout.write(`${closeLine}\n`);
     this.appendSignalLog(closeLine);
 

@@ -9,26 +9,7 @@
     "open": false
   },
   "DOTUSDT": {
-    "open": true,
-    "direction": "SHORT",
-    "entry": 1.247,
-    "tp": 1.235,
-    "sl": 1.259,
-    "qty": 961.5,
-    "slAlgoId": 3000001598121172,
-    "tpAlgoId": 3000001598121213,
-    "openTs": "2026-05-20T15:44:55.631Z",
-    "score": 3,
-    "conviction": "MEDIA",
-    "reason": "ENTRAR MEDIA (score 3) — ✓ Mecha 50% moderada | ✓ Vol 0.53x normal | ✓ RSI 63.9 sobrecomprado — favorece SHORT | Vol 0.53x Mecha 50.0% RSI 63.9 15h BEARISH",
-    "rsi_entry": 63.873695096109316,
-    "rsi_1h_entry": 59.13873575160871,
-    "vol_entry": 0.5315322884090988,
-    "mecha_entry": 49.99999999999722,
-    "btc_bias": "BEARISH",
-    "hour_utc": 15,
-    "funding_entry": 0.01,
-    "bb_pct_entry": 1.089
+    "open": false
   },
   "LINKUSDT": {
     "open": false
