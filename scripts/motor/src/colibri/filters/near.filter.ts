@@ -172,40 +172,47 @@ function filterNEAR_short(s: ColibriSignal): FilterResult {
 
 // ── LONG — laboratorio (copy de short como base, iterar libremente) ───────────
 
+// ── LONG v1 — calibrado con análisis 146 trades reales 365d ──────────────────
+// Diferencias vs copy-short:
+//   14h veto duro — peor hora (PnL=-$28.50, N=16, WR=50% con avg loss mayor)
+//   21h-23h veto heredado del short — aplica también a longs
+//   Mecha: 40-60% es la mejor zona (WR 68%, +$28) — opuesto al short
+//   RSI: 40-50 premium (+$28), <30 sorpresivamente bueno (WR 73%), 50-60 malo (-$24.50)
+//   Vol: 1-2x mejor para longs (WR 66%), >2x WR ok pero PnL negativo
+//   BTC bias: no diferencia entre BULLISH/NEUTRAL — no se usa
+
 function filterNEAR_long(s: ColibriSignal): FilterResult {
   const { hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
 
+  // ── Vetos duros ───────────────────────────────────────────────────────────
+  if (hourUTC === 14)
+    return veto(`NEAR LONG 14h — peor hora, PnL=-$28.50 N=16`);
   if (hourUTC >= 21)
     return veto(`NEAR ambas dirs 21h-24h — WR 39.6%, -$26.40/365d (N=53)`);
   if (mechaPct >= 60)
-    return veto(`NEAR mecha≥60% — WR 41.6%, -$43.56/365d (N=63)`);
+    return veto(`NEAR mecha≥60% — WR 47%, -$21.25/365d (N=30)`);
   if (volRatio < 0.2)
     return veto(`NEAR vol<0.2x — señal fantasma sin participación real`);
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
 
-  if (volRatio >= 1.0 && volRatio < 1.5) {
+  // ── Vol — 1-2x es la zona óptima para longs NEAR ─────────────────────────
+  if (volRatio >= 1.0 && volRatio < 2.0) {
     checks.push({
-      label: `Vol ${volRatio.toFixed(2)}x óptimo NEAR (WR 61%)`,
+      label: `Vol ${volRatio.toFixed(2)}x óptimo LONG (WR 66%)`,
       ok: true,
     });
     score += 3;
-  } else if (volRatio >= 2.5) {
+  } else if (volRatio >= 2.0) {
     checks.push({
-      label: `Vol ${volRatio.toFixed(2)}x impulso (WR 69%)`,
-      ok: true,
-    });
-    score += 2;
-  } else if (volRatio >= 1.5) {
-    checks.push({
-      label: `Vol ${volRatio.toFixed(2)}x moderado-alto`,
+      label: `Vol ${volRatio.toFixed(2)}x alto (WR 82% en longs filtrados)`,
       ok: true,
     });
     score += 1;
   } else if (volRatio >= 0.5) {
     checks.push({
-      label: `Vol ${volRatio.toFixed(2)}x débil NEAR (WR 47.8%)`,
+      label: `Vol ${volRatio.toFixed(2)}x débil (WR 48%)`,
       ok: false,
     });
     score -= 2;
@@ -214,44 +221,65 @@ function filterNEAR_long(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  if (mechaPct < 20) {
+  // ── Mecha — 40-60% es la mejor zona para longs NEAR ─────────────────────
+  if (mechaPct >= 40 && mechaPct < 60) {
     checks.push({
-      label: `Mecha ${mechaPct.toFixed(1)}% limpia (WR 72.6%)`,
+      label: `Mecha ${mechaPct.toFixed(1)}% óptima LONG NEAR (WR 68%)`,
       ok: true,
     });
     score += 3;
+  } else if (mechaPct < 20) {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% baja`, ok: true });
+    score += 1;
   } else if (mechaPct < 40) {
     checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% moderada`, ok: true });
     score += 1;
   } else {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% extrema`, ok: false });
+    score -= 1;
+  }
+
+  // ── Hora UTC ─────────────────────────────────────────────────────────────
+  if (hourUTC === 1) {
     checks.push({
-      label: `Mecha ${mechaPct.toFixed(1)}% spike 40-60%`,
+      label: `${hourUTC}h excelente LONG NEAR (WR 86%)`,
+      ok: true,
+    });
+    score += 3;
+  } else if (hourUTC === 13) {
+    checks.push({ label: `${hourUTC}h buena LONG NEAR (WR 75%)`, ok: true });
+    score += 2;
+  } else if (hourUTC === 22 || hourUTC === 9) {
+    checks.push({ label: `${hourUTC}h débil LONG NEAR (WR 33%)`, ok: false });
+    score -= 2;
+  } else {
+    checks.push({ label: `${hourUTC}h neutral`, ok: true });
+  }
+
+  // ── RSI 15m — zona 40-50 es premium para longs NEAR ──────────────────────
+  if (rsi15m >= 40 && rsi15m < 50) {
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} premium LONG NEAR (WR 61%)`,
+      ok: true,
+    });
+    score += 3;
+  } else if (rsi15m < 30) {
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} oversold — bueno NEAR (WR 73%)`,
+      ok: true,
+    });
+    score += 2;
+  } else if (rsi15m >= 50 && rsi15m <= 60) {
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} alto — malo para LONG NEAR`,
       ok: false,
     });
-  }
-
-  if (hourUTC >= 15 && hourUTC < 18) {
-    checks.push({
-      label: `${hourUTC}h mejor sesión NEAR (WR 65.2%)`,
-      ok: true,
-    });
-    score += 2;
-  } else if (hourUTC >= 3 && hourUTC < 6) {
-    checks.push({ label: `${hourUTC}h asiática tardía (WR 67.5%)`, ok: true });
-    score += 2;
-  } else if (hourUTC >= 6 && hourUTC < 15) {
-    checks.push({ label: `${hourUTC}h europea/mañana americana`, ok: true });
-    score += 1;
+    score -= 2;
+  } else if (rsi15m > 60) {
+    checks.push({ label: `RSI ${rsi15m.toFixed(1)} sobrecomprado`, ok: false });
+    score -= 1;
   } else {
-    checks.push({ label: `${hourUTC}h horario moderado`, ok: true });
-  }
-
-  if (rsi15m >= 60 && rsi15m <= 80) {
-    checks.push({
-      label: `RSI ${rsi15m.toFixed(1)} zona fuerte NEAR`,
-      ok: true,
-    });
-    score += 1;
+    checks.push({ label: `RSI ${rsi15m.toFixed(1)} neutro`, ok: true });
   }
 
   const ok = checks

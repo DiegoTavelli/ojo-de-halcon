@@ -156,24 +156,33 @@ function filterDOT_long(s: ColibriSignal): FilterResult {
   }
 
   if (rsi15m !== undefined) {
-    if (rsi15m <= 40) {
+    if (rsi15m >= 40 && rsi15m < 50) {
       checks.push({
-        label: `RSI ${rsi15m.toFixed(1)} sobrevendido — favorece LONG`,
+        label: `RSI ${rsi15m.toFixed(1)} zona óptima LONG DOT (WR 55%)`,
         ok: true,
       });
       score += 2;
-    } else if (rsi15m >= 45 && rsi15m <= 55) {
-      checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona media`, ok: true });
+    } else if (rsi15m < 30) {
+      checks.push({
+        label: `RSI ${rsi15m.toFixed(1)} oversold (WR 55%)`,
+        ok: true,
+      });
       score += 1;
+    } else if (rsi15m >= 30 && rsi15m < 40) {
+      checks.push({
+        label: `RSI ${rsi15m.toFixed(1)} zona de colapso DOT (WR 46%, -$29)`,
+        ok: false,
+      });
+      score -= 2;
     } else {
-      checks.push({ label: `RSI ${rsi15m.toFixed(1)} neutro`, ok: false });
+      checks.push({ label: `RSI ${rsi15m.toFixed(1)} neutro`, ok: true });
     }
   }
 
-  const threshold = 4;
+  const threshold = 5;
   let decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
   let conviction: 'ALTA' | 'MEDIA' | 'BAJA';
-  if (score >= 4) {
+  if (score >= 6) {
     decision = 'ENTRAR';
     conviction = 'ALTA';
   } else if (score >= threshold) {
