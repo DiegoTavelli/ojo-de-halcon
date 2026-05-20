@@ -1,6 +1,25 @@
 {
   "SOLUSDT": {
-    "open": false
+    "open": true,
+    "direction": "LONG",
+    "entry": 84,
+    "tp": 84.84,
+    "sl": 83.16,
+    "qty": 14.28,
+    "slAlgoId": 3000001592179891,
+    "tpAlgoId": 3000001592179921,
+    "openTs": "2026-05-20T01:33:54.044Z",
+    "score": 6,
+    "conviction": "ALTA",
+    "reason": "ENTRAR ALTA (score 6) — ✓ Vol 0.68x óptimo (WR 64%) | ✓ Mecha 18.2% limpio (WR 72%) | ✓ 1h madrugada asiática | ✓ RSI 43.6 óptimo — ✗ BTC BEARISH contra LONG | Vol 0.68x Mecha 18.2% RSI 43.6 1h BEARISH",
+    "rsi_entry": 43.64564114086452,
+    "rsi_1h_entry": 41.128885629876606,
+    "vol_entry": 0.6821393464136007,
+    "mecha_entry": 18.181818181821118,
+    "btc_bias": "BEARISH",
+    "hour_utc": 1,
+    "funding_entry": 0.002839,
+    "bb_pct_entry": -0.659
   },
   "NEARUSDT": {
     "open": false

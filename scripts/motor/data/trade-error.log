@@ -78,3 +78,4 @@
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
   <meta name="format-detection" con
+[2026-05-20T01:32:57.835Z] [LIMIT_ENTRY SOLUSDT LONG] ERROR: LIMIT_NO_FILL SOLUSDT LONG @ 83.91 — cancelada tras 15s
