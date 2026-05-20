@@ -1,56 +1,31 @@
 {
   "_comment": "Fuente de verdad del capital Pilar 2. Cada estrategia tiene su pool aislado. El reconciler actualiza wallet_balance_usd cada 2 min y detecta discrepancias. wallet_balance_usd = USDT + USDC combinados.",
-  "wallet_balance_usd": 562.91,
-  "last_sync": "2026-05-20T05:41:15.161Z",
+  "wallet_balance_usd": 550.18,
+  "last_sync": "2026-05-20T07:19:16.722Z",
   "strategies": {
     "colibri": {
       "currency": "USDT",
       "capital_usd": 500,
       "op_size_usd": 100,
       "min_available_usd": 30,
-      "available_usd": 411.45,
-      "margin_in_use_usd": 99.38,
-      "pnl_net_usd": 10.83,
-      "pnl_today_usd": 18.12,
+      "available_usd": 514.52,
+      "margin_in_use_usd": 0,
+      "pnl_net_usd": 14.52,
+      "pnl_today_usd": 21.81,
       "pnl_date": "2026-05-20",
-      "operations": [
-        {
-          "symbol": "AVAXUSDT",
-          "model": "COLIBRI",
-          "direction": "SHORT",
-          "opened": "2026-05-20",
-          "entry_price": 9.174,
-          "qty": 130,
-          "margin_usd": 99.38,
-          "leverage": 12,
-          "sl_algo_id": 3000001593684005,
-          "tp_algo_id": 3000001593684040
-        }
-      ]
+      "operations": []
     },
     "halcon": {
       "currency": "USDC",
       "capital_usd": 50,
       "op_size_usd": 50,
       "min_available_usd": 20,
-      "available_usd": null,
-      "margin_in_use_usd": null,
-      "pnl_net_usd": 2.79,
-      "pnl_today_usd": 2.79,
-      "pnl_date": "2026-05-19",
-      "operations": [
-        {
-          "symbol": "SOLUSDC",
-          "model": "HALCON",
-          "direction": "SHORT",
-          "opened": "2026-05-20",
-          "entry_price": 86.3,
-          "margin_usd": null,
-          "leverage": 12,
-          "sl_algo_id": 3000001593712643,
-          "tp_algo_id": 3000001593712680
-        }
-      ]
+      "available_usd": 50.42,
+      "margin_in_use_usd": 0,
+      "pnl_net_usd": 0.42,
+      "pnl_today_usd": -2.37,
+      "pnl_date": "2026-05-20",
+      "operations": []
     },
     "mantis": {
       "currency": "USDT",

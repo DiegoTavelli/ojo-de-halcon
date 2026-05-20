@@ -6,26 +6,7 @@
     "open": false
   },
   "AVAXUSDT": {
-    "open": true,
-    "direction": "SHORT",
-    "entry": 9.174,
-    "tp": 9.082,
-    "sl": 9.266,
-    "qty": 130,
-    "slAlgoId": 3000001593684005,
-    "tpAlgoId": 3000001593684040,
-    "openTs": "2026-05-20T05:15:47.578Z",
-    "score": 7,
-    "conviction": "ALTA",
-    "reason": "ENTRAR ALTA (score 7) — ✓ Mecha 18.2% limpio (WR 64.2%) | ✓ 5h SHORT AVAX ok en todas horas | ✓ BTC BEARISH acompaña SHORT AVAX | ✓ RSI 64.8 zona fuerte AVAX — ✗ Vol 0.21x bajo (WR 51%) | Vol 0.21x Mecha 18.2% RSI 64.8 5h BEARISH",
-    "rsi_entry": 64.7966933074894,
-    "rsi_1h_entry": 55.15986371608308,
-    "vol_entry": 0.20823037872321307,
-    "mecha_entry": 18.18181818182552,
-    "btc_bias": "BEARISH",
-    "hour_utc": 5,
-    "funding_entry": 0.001035,
-    "bb_pct_entry": 1.5
+    "open": false
   },
   "DOTUSDT": {
     "open": false

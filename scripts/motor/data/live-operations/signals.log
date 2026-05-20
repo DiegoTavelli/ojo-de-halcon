@@ -95,3 +95,7 @@
 2026-05-20T05:15:40.904Z | ALERT:COLIBRI:ENTRY_APPROVED sym=AVAXUSDT dir=SHORT score=7 conviction=ALTA capital=100.00 leverage=12x
 2026-05-20T05:19:48.870Z | ALERT:HALCON:DETECT sym=SOLUSDC dir=SHORT ENTRAR ALTA | ENTRAR ALTA (score 7) — ✓ OB activo — estructura confirmada (WR 59%) | ✓ CHoCH alineado — estructura SHORT confirmada | ✓ Vol 0.86x bajo | ✓ RSI 60.5 sobrecomprado | ✓ SMC 1h BEARISH alineado SHORT | ✓ 5h hora óptima (WR ≥57%) — ✗ BTC BULLISH contra SHORT | Vol 0.86x RSI 60.5 5h
 2026-05-20T05:19:52.808Z | ALERT:HALCON:ENTRY sym=SOLUSDC dir=SHORT entry=86.3 sl=86.3 tp=81.23 score=7 ALTA
+2026-05-20T06:13:40.616Z | ALERT:COLIBRI:ENTRY_APPROVED sym=NEARUSDT dir=SHORT score=3 conviction=MEDIA capital=100.00 leverage=12x
+2026-05-20T06:22:53.150Z | ALERT:COLIBRI:SL_HIT sym=NEARUSDT dir=SHORT entry=1.6610 exit=1.6480 pnl=8.79 fees=0.5949 src=binance
+2026-05-20T06:26:39.526Z | ALERT:COLIBRI:ENTRY_APPROVED sym=SOLUSDT dir=SHORT score=5 conviction=MEDIA capital=100.00 leverage=12x
+2026-05-20T06:51:17.874Z | ALERT:COLIBRI:PRESSURE_EXIT sym=AVAXUSDT dir=SHORT entry=9.1740 exit=9.2300 pnl=-7.88 fees=0.5999 src=binance

@@ -1,0 +1,610 @@
+0|motor            | [HALCON] 05:14 SOLUSDC $84.66 rsi=62.3 btc=BULLISH fund=+1.000% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+0|motor            | [Nest] 33676  - 20/05/2026, 2:15:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  ✅ ENTRAR  AVAXUSDT  ▼ SHORT  [███████░]  7/8 ok  ALTA
+0|motor            | |  ✓ Mecha 18.2% limpio (WR 64.2%)  ✓ 5h SHORT AVAX ok en todas horas  ✓ BTC BEARISH acompaña SHORT AVAX  ✓ RSI 64.8 zona fuerte AVAX
+0|motor            | |  ✗ Vol 0.21x bajo (WR 51%)
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=AVAXUSDT dir=SHORT bbScore=0 filterScore=7 filter=ENTRAR conviction=ALTA
+0|motor            | [Nest] 33676  - 20/05/2026, 2:15:40     LOG [MicroMomentumFilter] [AVAXUSDT] MicroMomentum PASS — 2/3 velas SHORT | mechaConfirm=false
+0|motor            | [Nest] 33676  - 20/05/2026, 2:15:40     LOG [EntryFilterService] [AVAXUSDT] PASS — todos los filtros OK
+0|motor            | ALERT:COLIBRI:ENTRY_APPROVED sym=AVAXUSDT dir=SHORT score=7 conviction=ALTA capital=100.00 leverage=12x
+0|motor            | [Nest] 33676  - 20/05/2026, 2:15:42     LOG [ExecutorService] LIMIT placed: AVAXUSDT SHORT qty=130 price=9.174 orderId=38551551601
+0|motor            | [Nest] 33676  - 20/05/2026, 2:15:45     LOG [ExecutorService] LIMIT filled: AVAXUSDT SHORT qty=130 price=9.174
+0|motor            | [Nest] 33676  - 20/05/2026, 2:15:47     LOG [ExecutorService] [algo] SL algoId=3000001593684005 @ 9.266 | TP algoId=3000001593684040 @ 9.082
+0|motor            | [Nest] 33676  - 20/05/2026, 2:15:47     LOG [CapitalStateService] [colibri] onOpen: AVAXUSDT SHORT margin=$99.38 | available=$303.91
+0|motor            | [Nest] 33676  - 20/05/2026, 2:15:47     LOG [TpWatcherService] AVAXUSDT: tp-watcher iniciado | entry=9.174 tp=9.082 side=SHORT
+0|motor            | ┌─ ✅ ENTRADA EJECUTADA ──────────────────────────────────────────┐
+0|motor            | |  AVAXUSDT  ▼ SHORT  entry=9.1740  tp=9.0820  sl=9.2660
+0|motor            | |  score=7 conviction=ALTA
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:ENTRY sym=AVAXUSDT dir=SHORT entry=9.1740 tp=9.0820 sl=9.2660 score=7 conviction=ALTA
+1|colibri-scanner  | [POST] 2026-05-20T05:15 AVAXUSDT SHORT vol=0.21x mecha=18.2% → motor:accepted — ENTRAR ALTA (score 7) — ✓ Mecha 18.2% limpio (WR 64.2%) | ✓ 5h SHORT AVAX ok en todas horas | ✓ BTC BEARISH acompaña SHORT AVAX | ✓ RSI 64.8 zona fuerte AVAX — ✗ Vol 0.21x bajo (WR 51%) | Vol 0.21x Mecha 18.2% RSI 64.8 5h BEARISH
+0|motor            | [Nest] 33676  - 20/05/2026, 2:15:47     LOG [PressureMonitorService] [AVAXUSDT] PressureMonitor iniciado — baseline=19531 mode=ACTIVE
+1|colibri-scanner  | [TICK] 2026-05-20T05:15 btc=BEAR | SOLUSDT:60.5rsi|BEAR | NEARUSDT:58.7rsi|BEAR | DOTUSDT:63.4rsi|BEAR
+0|motor            | [Nest] 33676  - 20/05/2026, 2:16:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:16 AVAXUSDT SHORT vol=0.41x mecha=12.5% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-20T05:16 btc=BEAR | SOLUSDT:58.2rsi|BEAR | NEARUSDT:60.3rsi|BEAR | DOTUSDT:63.4rsi|BEAR
+0|motor            | [Nest] 33676  - 20/05/2026, 2:16:49     LOG [CapitalStateService] [colibri] onClose: SOLUSDT RECONCILER_CLOSE pnl=+$7.58 | available=$411.45 | pnl_net=$10.83
+0|motor            | [Nest] 33676  - 20/05/2026, 2:16:49     LOG [TradeLogService] trade-log: SOLUSDT LONG RECONCILER pnl=+7.58
+0|motor            | ALERT:CAPITAL_SYNC position_closed=SOLUSDT strategy=colibri pnl=+7.58 — removido del JSON.
+0|motor            | [Nest] 33676  - 20/05/2026, 2:16:49    WARN [CapitalReconcilerService] Reconciler: SOLUSDT [colibri] cerrada en Binance pero seguía en JSON — removida
+0|motor            | [Nest] 33676  - 20/05/2026, 2:16:50    WARN [ColibriService] [reconciler] SOLUSDT cerrado externamente — pnl_real=$7.8212 closePrice=84.59
+0|motor            | [Nest] 33676  - 20/05/2026, 2:16:50    WARN [CapitalStateService] [colibri] onClose: SOLUSDT no encontrado en operations — posición manual o ya removida
+0|motor            | ALERT:TP_WATCHER:POSITION_CLOSED symbol=SOLUSDT closePrice=84.5405 outcome=SL_HIT
+0|motor            | [Nest] 33676  - 20/05/2026, 2:16:57     LOG [TpWatcherService] SOLUSDT: posición cerrada — SL_HIT @ 84.5405
+0|motor            | [Nest] 33676  - 20/05/2026, 2:16:57     LOG [TpWatcherService] SOLUSDT: watcher detenido
+0|motor            | [Nest] 33676  - 20/05/2026, 2:17:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:17 AVAXUSDT SHORT vol=0.45x mecha=12.5% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-20T05:17 btc=BEAR | SOLUSDT:59.7rsi|BEAR | NEARUSDT:61.8rsi|BEAR | DOTUSDT:65.1rsi|BEAR
+0|motor            | [Nest] 33676  - 20/05/2026, 2:18:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:18 AVAXUSDT SHORT vol=0.52x mecha=12.5% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-20T05:18 btc=BEAR | SOLUSDT:60.8rsi|BEAR | NEARUSDT:63.2rsi|BEAR | DOTUSDT:65.1rsi|BEAR
+0|motor            | [Nest] 33676  - 20/05/2026, 2:19:41     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:19 AVAXUSDT SHORT vol=0.62x mecha=12.5% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-20T05:19 btc=BEAR | SOLUSDT:60.0rsi|BEAR | NEARUSDT:67.4rsi|BEAR | DOTUSDT:65.1rsi|BEAR
+0|motor            | ┌──────────────────────────────────────────╗
+0|motor            | │ HALCON ENTRADA APROBADA — SOLUSDC SHORT  ║
+0|motor            | │ Score: 7 | Convicción: ALTA              ║
+0|motor            | │ Precio: $84.610 | RSI: 60.5 | Vol: 0.86x ║
+0|motor            | └──────────────────────────────────────────╝
+0|motor            | [Nest] 33676  - 20/05/2026, 2:19:48     LOG [HalconService] [SOLUSDC] ENTERING SHORT | score=7 | capital=$50 | available=$52.79 | ENTRAR ALTA (score 7) — ✓ OB activo — estructura confirmada (WR 59%) | ✓ CHoCH alineado — estructura SHORT confirmada | ✓ Vol 0.86x bajo | ✓ RSI 60.5 sobrecomprado | ✓ SMC 1h BEARISH alineado SHORT | ✓ 5h hora óptima (WR ≥57%) — ✗ BTC BULLISH contra SHORT | Vol 0.86x RSI 60.5 5h
+0|motor            | [Nest] 33676  - 20/05/2026, 2:19:52     LOG [ExecutorService] MARKET fill: SOLUSDC SHORT qty=7.09 price=84.61
+0|motor            | [Nest] 33676  - 20/05/2026, 2:19:52     LOG [ExecutorService] [algo] SL algoId=3000001593712643 @ 86.3 | TP algoId=3000001593712680 @ 81.23
+0|motor            | [Nest] 33676  - 20/05/2026, 2:19:52     LOG [ExecutorService] SL id=3000001593712643 @ 86.3 | TP id=3000001593712680 @ 81.23
+0|motor            | [Nest] 33676  - 20/05/2026, 2:19:52     LOG [CapitalStateService] [halcon] onOpen: SOLUSDC SHORT margin=$NaN | available=$NaN
+0|motor            | ╔════════════════════════════════════════════╗
+0|motor            | ║ HALCON ENTRADA EJECUTADA — SOLUSDC SHORT   ║
+0|motor            | ║ Entry: $86.300 | SL: $86.300 | TP: $81.230 ║
+0|motor            | ║ Score: 7 | Convicción: ALTA                ║
+0|motor            | ╚════════════════════════════════════════════╝
+0|motor            | [HALCON] 05:19 SOLUSDC $84.61 rsi=60.5 btc=BULLISH fund=+1.000% — SHORT: ENTRAR(7)
+0|motor            | [Nest] 33676  - 20/05/2026, 2:20:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:20 AVAXUSDT SHORT vol=0.70x mecha=12.5% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-20T05:20 btc=BEAR | SOLUSDT:60.5rsi|BEAR | NEARUSDT:67.9rsi|BEAR | DOTUSDT:65.1rsi|BEAR
+0|motor            | [Nest] 33676  - 20/05/2026, 2:21:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:21 AVAXUSDT SHORT vol=0.83x mecha=12.5% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 33676  - 20/05/2026, 2:21:41     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  ✅ ENTRAR  DOTUSDT  ▼ SHORT  [███░░░░░]  3/8 ok  MEDIA
+0|motor            | |  ✓ Mecha 33% moderada  ✓ Vol 0.72x normal  ✓ RSI 63.4 sobrecomprado
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=SHORT bbScore=0 filterScore=3 filter=ENTRAR conviction=MEDIA
+0|motor            | [Nest] 33676  - 20/05/2026, 2:21:41     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | [Nest] 33676  - 20/05/2026, 2:21:41     LOG [ColibriService] [DOTUSDT] MicroMomentum ABORT → señal encolada (pending queue, max 5min)
+0|motor            | ALERT:COLIBRI:PENDING_ENQUEUE sym=DOTUSDT dir=SHORT reason=regla1: solo 0/3 velas en dirección SHORT
+1|colibri-scanner  | [POST] 2026-05-20T05:21 DOTUSDT SHORT vol=0.72x mecha=33.3% → motor:rejected — MicroMomentum ABORT → señal encolada (pending queue, max 5min)
+1|colibri-scanner  | [TICK] 2026-05-20T05:21 btc=BEAR | SOLUSDT:58.9rsi|BEAR | NEARUSDT:67.9rsi|BEAR
+0|motor            | [Nest] 33676  - 20/05/2026, 2:21:50     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | [Nest] 33676  - 20/05/2026, 2:22:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:22 AVAXUSDT SHORT vol=0.89x mecha=11.8% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 33676  - 20/05/2026, 2:22:41     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  ✅ ENTRAR  DOTUSDT  ▼ SHORT  [███░░░░░]  3/8 ok  MEDIA
+0|motor            | |  ✓ Mecha 33% moderada  ✓ Vol 0.81x normal  ✓ RSI 63.4 sobrecomprado
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=SHORT bbScore=0 filterScore=3 filter=ENTRAR conviction=MEDIA
+0|motor            | [Nest] 33676  - 20/05/2026, 2:22:41     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | [Nest] 33676  - 20/05/2026, 2:22:41     LOG [ColibriService] [DOTUSDT] EntryFilter ABORT [MicroMomentum1m]: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=DOTUSDT dir=SHORT filter=MicroMomentum1m reason=regla1: solo 0/3 velas en dirección SHORT
+1|colibri-scanner  | [POST] 2026-05-20T05:22 DOTUSDT SHORT vol=0.81x mecha=33.3% → motor:rejected — EntryFilter ABORT [MicroMomentum1m]: regla1: solo 0/3 velas en dirección SHORT
+1|colibri-scanner  | [TICK] 2026-05-20T05:22 btc=BEAR | SOLUSDT:58.9rsi|BEAR | NEARUSDT:66.8rsi|BEAR
+0|motor            | [Nest] 33676  - 20/05/2026, 2:22:50     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | [Nest] 33676  - 20/05/2026, 2:23:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:23 AVAXUSDT SHORT vol=0.96x mecha=11.1% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 33676  - 20/05/2026, 2:23:41     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  ✅ ENTRAR  DOTUSDT  ▼ SHORT  [███░░░░░]  3/8 ok  MEDIA
+0|motor            | |  ✓ Mecha 33% moderada  ✓ Vol 0.87x normal  ✓ RSI 63.4 sobrecomprado
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=SHORT bbScore=0 filterScore=3 filter=ENTRAR conviction=MEDIA
+0|motor            | [Nest] 33676  - 20/05/2026, 2:23:41     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | [Nest] 33676  - 20/05/2026, 2:23:41     LOG [ColibriService] [DOTUSDT] EntryFilter ABORT [MicroMomentum1m]: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=DOTUSDT dir=SHORT filter=MicroMomentum1m reason=regla1: solo 0/3 velas en dirección SHORT
+1|colibri-scanner  | [POST] 2026-05-20T05:23 DOTUSDT SHORT vol=0.87x mecha=33.3% → motor:rejected — EntryFilter ABORT [MicroMomentum1m]: regla1: solo 0/3 velas en dirección SHORT
+1|colibri-scanner  | [TICK] 2026-05-20T05:23 btc=BEAR | SOLUSDT:60.0rsi|BEAR | NEARUSDT:67.9rsi|BEAR
+0|motor            | [Nest] 33676  - 20/05/2026, 2:23:50     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | [Nest] 33676  - 20/05/2026, 2:24:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:24 AVAXUSDT SHORT vol=1.11x mecha=11.1% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 33676  - 20/05/2026, 2:24:41     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  ✅ ENTRAR  DOTUSDT  ▼ SHORT  [███░░░░░]  3/8 ok  MEDIA
+0|motor            | |  ✓ Mecha 33% moderada  ✓ Vol 0.89x normal  ✓ RSI 63.4 sobrecomprado
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=SHORT bbScore=0 filterScore=3 filter=ENTRAR conviction=MEDIA
+0|motor            | [Nest] 33676  - 20/05/2026, 2:24:41     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | [Nest] 33676  - 20/05/2026, 2:24:41     LOG [ColibriService] [DOTUSDT] EntryFilter ABORT [MicroMomentum1m]: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=DOTUSDT dir=SHORT filter=MicroMomentum1m reason=regla1: solo 0/3 velas en dirección SHORT
+1|colibri-scanner  | [POST] 2026-05-20T05:24 DOTUSDT SHORT vol=0.89x mecha=33.3% → motor:rejected — EntryFilter ABORT [MicroMomentum1m]: regla1: solo 0/3 velas en dirección SHORT
+1|colibri-scanner  | [TICK] 2026-05-20T05:24 btc=BEAR | SOLUSDT:60.0rsi|BEAR | NEARUSDT:66.3rsi|BEAR
+0|motor            | [Nest] 33676  - 20/05/2026, 2:24:50     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | [Nest] 33676  - 20/05/2026, 2:24:50    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 33676  - 20/05/2026, 2:24:50     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.59 pnl=+11.89 (+23.78% ROI | +1.98% price) rsi=59.6
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T05:24:50.323Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T05:24:50.323Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+PM2                | Stopping app:motor id:0
+PM2                | App [motor:0] exited with code [1] via signal [SIGINT]
+PM2                | pid=33676 msg=process killed
+PM2                | App [motor:0] starting in -fork mode-
+PM2                | App [motor:0] online
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [NestFactory] Starting Nest application...
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [SessionService] Session config cargada: SOLUSDT — BOTH
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] PriceModule dependencies initialized +4ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] FetcherModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] NotifyModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] AlertModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] PressureMonitorModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] ExecutorModule dependencies initialized +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] SessionModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] EntryFilterModule dependencies initialized +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] BinanceGatewayModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] MonitorModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] AppModule dependencies initialized +2ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] CapitalModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] TradesModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] TpWatcherModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] HalconModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] MantisModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] ColibriModule dependencies initialized +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] SignalModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] AppController {/}: +196ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/status, GET} route +2ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/health, GET} route +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] SessionController {/session}: +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/session, GET} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/session, POST} route +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] SignalController {/signal}: +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/signal/register, POST} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/signal/pending, GET} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/signal/:id/fetch, POST} route +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/signal/:id/decision, POST} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] TradesController {/trades}: +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/trades/today, GET} route +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/trades, GET} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] MonitorController {/monitor}: +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/monitor/alert, POST} route +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] MantisController {/mantis}: +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/mantis/activate, POST} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/mantis/deactivate/:symbol, DELETE} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/mantis/status, GET} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/mantis/confirm/:symbol, POST} route +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/mantis/skip/:symbol, POST} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] CapitalStateController {/capital}: +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/capital/state, GET} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/capital/withdraw, POST} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] TpWatcherController {/tp-watcher}: +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/tp-watcher/status, GET} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/tp-watcher/start, POST} route +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/tp-watcher/cascade/:symbol, POST} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/tp-watcher/:symbol, DELETE} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] BinanceGatewayController {/binance}: +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/binance/mark-price/:symbol, GET} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/binance/position/:symbol, GET} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/binance/algo-orders/:symbol, GET} route +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/binance/algo-order, POST} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/binance/algo-order, DELETE} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] ColibriController {/colibri}: +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri/signal, POST} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri/state, GET} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri/close/:symbol, POST} route +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri/tp-watcher/upgrade/:symbol, POST} route +2ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] HalconController {/halcon}: +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/halcon/enable/:symbol, POST} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/halcon/disable/:symbol, POST} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/halcon/close/:symbol, POST} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/halcon/status, GET} route +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [ExecutorService] Watcher trade-error.log activo
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [TradesService] No hay trades.json previo — iniciando vacío
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [CapitalReconcilerService] CapitalReconciler activo — sincronización cada 120s
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [TpWatcherService] Restaurados 1 tp-watcher(s) desde estado persistido
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [MantisService] Config cargada: 1 símbolo(s), 1 activo(s)
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [MantisService] Scanner iniciado: TSTUSDT
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [TpWatcherService] AVAXUSDT: watcher ya activo — callback actualizado
+0|motor            | ┌─ ♻ RECOVERY ─────────────────────────────────┐
+0|motor            | |  AVAXUSDT  ▼ SHORT  entry=9.174  tp=9.082  sl=9.266
+0|motor            | |  slAlgoId=3000001593684005 tpAlgoId=3000001593684040
+0|motor            | └──────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:RECOVERY sym=AVAXUSDT dir=SHORT entry=9.174 sl=9.266 tp=9.082
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [HalconService] Halcón iniciado. Símbolos en state: SOLUSDC
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [NestApplication] Nest application successfully started +1ms
+0|motor            | [SERVER] Motor corriendo — http://localhost:7331
+0|motor            | [SERVER] Endpoints: GET /status | GET /signal/pending | POST /signal/:id/fetch | POST /signal/:id/decision | GET /trades/today
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [PressureMonitorService] [AVAXUSDT] PressureMonitor iniciado — baseline=5026 mode=ACTIVE
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:19    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:19     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.6 pnl=+11.82 (+23.64% ROI | +1.97% price) rsi=59.8
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T05:25:19.463Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T05:25:19.463Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:25 AVAXUSDT SHORT vol=1.15x mecha=10.5% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:41     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  ✅ ENTRAR  DOTUSDT  ▼ SHORT  [███░░░░░]  3/8 ok  MEDIA
+0|motor            | |  ✓ Mecha 33% moderada  ✓ Vol 0.99x normal  ✓ RSI 63.4 sobrecomprado
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=SHORT bbScore=0 filterScore=3 filter=ENTRAR conviction=MEDIA
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:41     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 1/3 velas en dirección SHORT
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:41     LOG [ColibriService] [DOTUSDT] MicroMomentum ABORT → señal encolada (pending queue, max 5min)
+0|motor            | ALERT:COLIBRI:PENDING_ENQUEUE sym=DOTUSDT dir=SHORT reason=regla1: solo 1/3 velas en dirección SHORT
+1|colibri-scanner  | [POST] 2026-05-20T05:25 DOTUSDT SHORT vol=0.99x mecha=33.3% → motor:rejected — MicroMomentum ABORT → señal encolada (pending queue, max 5min)
+1|colibri-scanner  | [TICK] 2026-05-20T05:25 btc=BEAR | SOLUSDT:58.9rsi|BEAR | NEARUSDT:63.9rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 2:26:14     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 1/3 velas en dirección SHORT
+0|motor            | [Nest] 4868  - 20/05/2026, 2:26:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:26 AVAXUSDT SHORT vol=1.18x mecha=10.0% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 4868  - 20/05/2026, 2:26:41     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  ✅ ENTRAR  DOTUSDT  ▼ SHORT  [████░░░░]  4/8 ok  ALTA
+0|motor            | |  ✓ Mecha 25% limpia (WR 66%)  ✓ Vol 1.00x normal  ✓ RSI 61.8 sobrecomprado
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=SHORT bbScore=0 filterScore=4 filter=ENTRAR conviction=ALTA
+0|motor            | [Nest] 4868  - 20/05/2026, 2:26:41     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 1/3 velas en dirección SHORT
+0|motor            | [Nest] 4868  - 20/05/2026, 2:26:41     LOG [ColibriService] [DOTUSDT] EntryFilter ABORT [MicroMomentum1m]: regla1: solo 1/3 velas en dirección SHORT
+0|motor            | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=DOTUSDT dir=SHORT filter=MicroMomentum1m reason=regla1: solo 1/3 velas en dirección SHORT
+1|colibri-scanner  | [POST] 2026-05-20T05:26 DOTUSDT SHORT vol=1.00x mecha=25.0% → motor:rejected — EntryFilter ABORT [MicroMomentum1m]: regla1: solo 1/3 velas en dirección SHORT
+1|colibri-scanner  | [TICK] 2026-05-20T05:26 btc=BEAR | SOLUSDT:58.7rsi|BEAR | NEARUSDT:64.5rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 2:27:14     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 1/3 velas en dirección SHORT
+0|motor            | [Nest] 4868  - 20/05/2026, 2:27:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:27 AVAXUSDT SHORT vol=1.32x mecha=8.7% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 4868  - 20/05/2026, 2:27:41     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  ✅ ENTRAR  DOTUSDT  ▼ SHORT  [████░░░░]  4/8 ok  ALTA
+0|motor            | |  ✓ Mecha 25% limpia (WR 66%)  ✓ Vol 1.03x normal  ✓ RSI 61.8 sobrecomprado
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=SHORT bbScore=0 filterScore=4 filter=ENTRAR conviction=ALTA
+0|motor            | [Nest] 4868  - 20/05/2026, 2:27:41     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 1/3 velas en dirección SHORT
+0|motor            | [Nest] 4868  - 20/05/2026, 2:27:41     LOG [ColibriService] [DOTUSDT] EntryFilter ABORT [MicroMomentum1m]: regla1: solo 1/3 velas en dirección SHORT
+0|motor            | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=DOTUSDT dir=SHORT filter=MicroMomentum1m reason=regla1: solo 1/3 velas en dirección SHORT
+1|colibri-scanner  | [POST] 2026-05-20T05:27 DOTUSDT SHORT vol=1.03x mecha=25.0% → motor:rejected — EntryFilter ABORT [MicroMomentum1m]: regla1: solo 1/3 velas en dirección SHORT
+1|colibri-scanner  | [TICK] 2026-05-20T05:27 btc=BEAR | SOLUSDT:59.4rsi|BEAR | NEARUSDT:66.3rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 2:28:14     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 1/3 velas en dirección SHORT
+0|motor            | [Nest] 4868  - 20/05/2026, 2:28:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:28 AVAXUSDT SHORT vol=1.38x mecha=8.7% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 4868  - 20/05/2026, 2:28:41     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  ✅ ENTRAR  DOTUSDT  ▼ SHORT  [█████░░░]  5/8 ok  ALTA
+0|motor            | |  ✓ Mecha 25% limpia (WR 66%)  ✓ Vol 1.21x elevado  ✓ RSI 63.4 sobrecomprado
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=SHORT bbScore=0 filterScore=5 filter=ENTRAR conviction=ALTA
+0|motor            | [Nest] 4868  - 20/05/2026, 2:28:41     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | [Nest] 4868  - 20/05/2026, 2:28:41     LOG [ColibriService] [DOTUSDT] EntryFilter ABORT [MicroMomentum1m]: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=DOTUSDT dir=SHORT filter=MicroMomentum1m reason=regla1: solo 0/3 velas en dirección SHORT
+1|colibri-scanner  | [POST] 2026-05-20T05:28 DOTUSDT SHORT vol=1.21x mecha=25.0% → motor:rejected — EntryFilter ABORT [MicroMomentum1m]: regla1: solo 0/3 velas en dirección SHORT
+1|colibri-scanner  | [TICK] 2026-05-20T05:28 btc=BEAR | SOLUSDT:60.0rsi|BEAR | NEARUSDT:66.3rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 2:29:14     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 1/3 velas en dirección SHORT
+0|motor            | [Nest] 4868  - 20/05/2026, 2:29:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T05:29 AVAXUSDT SHORT vol=1.43x mecha=8.7% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
+0|motor            | [Nest] 4868  - 20/05/2026, 2:29:41     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  ✅ ENTRAR  DOTUSDT  ▼ SHORT  [█████░░░]  5/8 ok  ALTA
+0|motor            | |  ✓ Mecha 25% limpia (WR 66%)  ✓ Vol 1.31x elevado  ✓ RSI 63.4 sobrecomprado
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=SHORT bbScore=0 filterScore=5 filter=ENTRAR conviction=ALTA
+0|motor            | [Nest] 4868  - 20/05/2026, 2:29:41     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 1/3 velas en dirección SHORT
+0|motor            | [Nest] 4868  - 20/05/2026, 2:29:41     LOG [ColibriService] [DOTUSDT] EntryFilter ABORT [MicroMomentum1m]: regla1: solo 1/3 velas en dirección SHORT
+0|motor            | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=DOTUSDT dir=SHORT filter=MicroMomentum1m reason=regla1: solo 1/3 velas en dirección SHORT
+1|colibri-scanner  | [POST] 2026-05-20T05:29 DOTUSDT SHORT vol=1.31x mecha=25.0% → motor:rejected — EntryFilter ABORT [MicroMomentum1m]: regla1: solo 1/3 velas en dirección SHORT
+1|colibri-scanner  | [TICK] 2026-05-20T05:29 btc=BEAR | SOLUSDT:60.5rsi|BEAR | NEARUSDT:65.7rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 2:30:14     LOG [EntryFilterService] [DOTUSDT] ABORT por MicroMomentum1m: regla1: solo 0/3 velas en dirección SHORT
+0|motor            | [Nest] 4868  - 20/05/2026, 2:30:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 2:30:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.69 pnl=+11.19 (+22.39% ROI | +1.87% price) rsi=61.7
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T05:30:16.294Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T05:30:16.294Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T05:30 btc=BEAR | SOLUSDT:63.0rsi|BEAR | NEARUSDT:68.0rsi|BEAR | AVAXUSDT:64.9rsi|BEAR | DOTUSDT:65.4rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 2:31:14     LOG [ColibriService] [DOTUSDT] Pending expirado — señal descartada
+0|motor            | ALERT:COLIBRI:PENDING_EXPIRED sym=DOTUSDT dir=SHORT
+1|colibri-scanner  | [TICK] 2026-05-20T05:31 btc=BEAR | SOLUSDT:62.9rsi|BEAR | NEARUSDT:69.1rsi|BEAR | AVAXUSDT:66.3rsi|BEAR | DOTUSDT:67.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:32 btc=BEAR | SOLUSDT:63.8rsi|BEAR | NEARUSDT:69.1rsi|BEAR | AVAXUSDT:67.0rsi|BEAR | DOTUSDT:67.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:33 btc=BEAR | SOLUSDT:63.7rsi|BEAR | NEARUSDT:69.6rsi|BEAR | AVAXUSDT:66.7rsi|BEAR | DOTUSDT:67.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:34 btc=BEAR | SOLUSDT:62.4rsi|BEAR | NEARUSDT:69.1rsi|BEAR | AVAXUSDT:65.4rsi|BEAR | DOTUSDT:66.3rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 2:35:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 2:35:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.73 pnl=+10.92 (+21.83% ROI | +1.82% price) rsi=62.4
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T05:35:16.332Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T05:35:16.332Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T05:35 btc=BEAR | SOLUSDT:62.5rsi|BEAR | NEARUSDT:66.9rsi|BEAR | AVAXUSDT:65.1rsi|BEAR | DOTUSDT:65.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:36 btc=BEAR | SOLUSDT:62.9rsi|BEAR | NEARUSDT:66.9rsi|BEAR | AVAXUSDT:65.4rsi|BEAR | DOTUSDT:67.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:37 btc=BEAR | SOLUSDT:63.5rsi|BEAR | NEARUSDT:68.0rsi|BEAR | AVAXUSDT:66.7rsi|BEAR | DOTUSDT:68.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:38 btc=BEAR | SOLUSDT:63.4rsi|BEAR | NEARUSDT:67.4rsi|BEAR | AVAXUSDT:66.1rsi|BEAR | DOTUSDT:68.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:39 btc=BEAR | SOLUSDT:63.4rsi|BEAR | NEARUSDT:68.0rsi|BEAR | AVAXUSDT:67.0rsi|BEAR | DOTUSDT:68.0rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 2:40:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 2:40:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.82 pnl=+10.29 (+20.58% ROI | +1.71% price) rsi=63.9
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T05:40:16.396Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T05:40:16.396Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T05:40 btc=BEAR | SOLUSDT:64.3rsi|BEAR | NEARUSDT:69.6rsi|BEAR | AVAXUSDT:68.0rsi|BEAR | DOTUSDT:68.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:41 btc=BEAR | SOLUSDT:63.5rsi|BEAR | NEARUSDT:70.0rsi|BEAR | AVAXUSDT:66.4rsi|BEAR | DOTUSDT:67.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:42 btc=BEAR | SOLUSDT:63.2rsi|BEAR | NEARUSDT:69.6rsi|BEAR | AVAXUSDT:66.3rsi|BEAR | DOTUSDT:68.0rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:43 btc=BEAR | SOLUSDT:62.4rsi|BEAR | NEARUSDT:68.5rsi|BEAR | AVAXUSDT:66.0rsi|BEAR | DOTUSDT:66.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:44 btc=BEAR | SOLUSDT:62.0rsi|BEAR | NEARUSDT:67.4rsi|BEAR | AVAXUSDT:65.4rsi|BEAR | DOTUSDT:66.3rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 2:45:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 2:45:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.7 pnl=+11.12 (+22.25% ROI | +1.85% price) rsi=61.9
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T05:45:16.365Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T05:45:16.365Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T05:45 btc=BEAR | SOLUSDT:61.7rsi|BEAR | NEARUSDT:65.0rsi|BEAR | AVAXUSDT:65.0rsi|BEAR | DOTUSDT:66.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:46 btc=BEAR | SOLUSDT:61.9rsi|BEAR | NEARUSDT:69.2rsi|BEAR | AVAXUSDT:64.7rsi|BEAR | DOTUSDT:64.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:47 btc=BEAR | SOLUSDT:60.3rsi|BEAR | NEARUSDT:68.0rsi|BEAR | AVAXUSDT:63.8rsi|BEAR | DOTUSDT:66.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:48 btc=BEAR | SOLUSDT:60.3rsi|BEAR | NEARUSDT:69.2rsi|BEAR | AVAXUSDT:64.1rsi|BEAR | DOTUSDT:66.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:49 btc=BEAR | SOLUSDT:60.3rsi|BEAR | NEARUSDT:69.7rsi|BEAR | AVAXUSDT:65.2rsi|BEAR | DOTUSDT:66.3rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 2:50:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 2:50:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.66 pnl=+11.40 (+22.80% ROI | +1.90% price) rsi=60.9
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T05:50:16.487Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T05:50:16.487Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T05:50 btc=BEAR | SOLUSDT:61.5rsi|BEAR | NEARUSDT:70.7rsi|BEAR | AVAXUSDT:66.5rsi|BEAR | DOTUSDT:67.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:51 btc=BEAR | SOLUSDT:60.6rsi|BEAR | NEARUSDT:72.1rsi|BEAR | AVAXUSDT:65.5rsi|BEAR | DOTUSDT:66.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:52 btc=BEAR | SOLUSDT:60.6rsi|BEAR | NEARUSDT:71.7rsi|BEAR | AVAXUSDT:66.0rsi|BEAR | DOTUSDT:67.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:53 btc=BEAR | SOLUSDT:61.5rsi|BEAR | NEARUSDT:71.7rsi|BEAR | AVAXUSDT:66.6rsi|BEAR | DOTUSDT:67.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:54 btc=BEAR | SOLUSDT:61.2rsi|BEAR | NEARUSDT:72.1rsi|BEAR | AVAXUSDT:66.8rsi|BEAR | DOTUSDT:68.1rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 2:55:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 2:55:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.69 pnl=+11.19 (+22.39% ROI | +1.87% price) rsi=61.7
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T05:55:16.407Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T05:55:16.407Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T05:55 btc=BEAR | SOLUSDT:61.7rsi|BEAR | NEARUSDT:72.1rsi|BEAR | AVAXUSDT:67.0rsi|BEAR | DOTUSDT:68.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:56 btc=BEAR | SOLUSDT:61.5rsi|BEAR | NEARUSDT:71.2rsi|BEAR | AVAXUSDT:66.0rsi|BEAR | DOTUSDT:64.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:57 btc=BEAR | SOLUSDT:60.3rsi|BEAR | NEARUSDT:70.7rsi|BEAR | AVAXUSDT:65.2rsi|BEAR | DOTUSDT:62.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:58 btc=BEAR | SOLUSDT:61.2rsi|BEAR | NEARUSDT:81.9rsi|BEAR | AVAXUSDT:66.5rsi|BEAR | DOTUSDT:66.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T05:59 btc=BEAR | SOLUSDT:61.2rsi|BEAR | NEARUSDT:81.4rsi|BEAR | AVAXUSDT:66.0rsi|BEAR | DOTUSDT:67.2rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:00:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:00:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.7 pnl=+11.12 (+22.25% ROI | +1.85% price) rsi=61.8
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:00:16.623Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:00:16.623Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T06:00 btc=BEAR | SOLUSDT:62.0rsi|BEAR | NEARUSDT:81.4rsi|BEAR | AVAXUSDT:66.4rsi|BEAR | DOTUSDT:67.2rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:01:39     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  || ESPERAR  NEARUSDT  ▼ SHORT  [░░░░░░░░]  0/8 (min 3)  BAJA
+0|motor            | |  ✓ 6h europea/mañana americana  ✓ RSI 76.7 zona fuerte NEAR
+0|motor            | |  ✗ Vol 0.58x débil NEAR (WR 47.8%)  ✗ Mecha 40.0% spike 40-60%  — faltan 3 pts
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=SHORT bbScore=0 filterScore=0 filter=ESPERAR conviction=BAJA
+1|colibri-scanner  | [POST] 2026-05-20T06:01 NEARUSDT SHORT vol=0.58x mecha=40.0% → motor:rejected — ESPERAR BAJA (score 0) — ✓ 6h europea/mañana americana | ✓ RSI 76.7 zona fuerte NEAR — ✗ Vol 0.58x débil NEAR (WR 47.8%) | ✗ Mecha 40.0% spike 40-60% | Vol 0.58x Mecha 40.0% RSI 76.7 6h BEARISH
+1|colibri-scanner  | [TICK] 2026-05-20T06:01 btc=BEAR | SOLUSDT:61.2rsi|BEAR | AVAXUSDT:66.4rsi|BEAR | DOTUSDT:65.3rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:02 btc=BEAR | SOLUSDT:63.0rsi|BEAR | NEARUSDT:81.8rsi|BEAR | AVAXUSDT:67.8rsi|BEAR | DOTUSDT:68.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:03 btc=BEAR | SOLUSDT:62.4rsi|BEAR | NEARUSDT:82.0rsi|BEAR | AVAXUSDT:66.5rsi|BEAR | DOTUSDT:68.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:04 btc=BEAR | SOLUSDT:62.6rsi|BEAR | NEARUSDT:82.2rsi|BEAR | AVAXUSDT:67.3rsi|BEAR | DOTUSDT:68.1rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:05:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:05:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.71 pnl=+11.05 (+22.11% ROI | +1.84% price) rsi=62.0
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:05:16.379Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:05:16.379Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T06:05 btc=BEAR | SOLUSDT:62.6rsi|BEAR | NEARUSDT:82.8rsi|BEAR | AVAXUSDT:67.5rsi|BEAR | DOTUSDT:68.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:06 btc=BEAR | SOLUSDT:63.5rsi|BEAR | NEARUSDT:82.4rsi|BEAR | AVAXUSDT:67.3rsi|BEAR | DOTUSDT:67.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:07 btc=BEAR | SOLUSDT:63.0rsi|BEAR | NEARUSDT:82.0rsi|BEAR | AVAXUSDT:66.7rsi|BEAR | DOTUSDT:67.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:08 btc=BEAR | SOLUSDT:63.0rsi|BEAR | NEARUSDT:82.2rsi|BEAR | AVAXUSDT:67.2rsi|BEAR | DOTUSDT:67.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:09 btc=BEAR | SOLUSDT:63.0rsi|BEAR | NEARUSDT:82.2rsi|BEAR | AVAXUSDT:66.7rsi|BEAR | DOTUSDT:67.2rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:10:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:10:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.74 pnl=+10.85 (+21.69% ROI | +1.81% price) rsi=62.6
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:10:16.414Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:10:16.414Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T06:10 btc=BEAR | SOLUSDT:63.0rsi|BEAR | NEARUSDT:82.0rsi|BEAR | AVAXUSDT:66.4rsi|BEAR | DOTUSDT:67.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:11 btc=BEAR | SOLUSDT:63.0rsi|BEAR | NEARUSDT:82.4rsi|BEAR | AVAXUSDT:66.9rsi|BEAR | DOTUSDT:68.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:12 btc=BEAR | SOLUSDT:63.3rsi|BEAR | NEARUSDT:82.6rsi|BEAR | AVAXUSDT:67.2rsi|BEAR | DOTUSDT:68.1rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:13:40     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  ✅ ENTRAR  NEARUSDT  ▼ SHORT  [███░░░░░]  3/8 ok  MEDIA
+0|motor            | |  ✓ Vol 4.03x impulso (WR 69%)  ✓ 6h europea/mañana americana
+0|motor            | |  ✗ Mecha 53.3% spike 40-60%
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=SHORT bbScore=0 filterScore=3 filter=ENTRAR conviction=MEDIA
+0|motor            | [Nest] 4868  - 20/05/2026, 3:13:40     LOG [MicroMomentumFilter] [NEARUSDT] MicroMomentum PASS — 2/3 velas SHORT | mechaConfirm=false
+0|motor            | [Nest] 4868  - 20/05/2026, 3:13:40     LOG [EntryFilterService] [NEARUSDT] PASS — todos los filtros OK
+0|motor            | ALERT:COLIBRI:ENTRY_APPROVED sym=NEARUSDT dir=SHORT score=3 conviction=MEDIA capital=100.00 leverage=12x
+0|motor            | [Nest] 4868  - 20/05/2026, 3:13:43     LOG [PriceService] exchangeInfo cargado: 740 símbolos
+0|motor            | [Nest] 4868  - 20/05/2026, 3:13:44     LOG [PriceService] exchangeInfo cargado: 740 símbolos
+0|motor            | [Nest] 4868  - 20/05/2026, 3:13:44     LOG [ExecutorService] LIMIT placed: NEARUSDT SHORT qty=722 price=1.661 orderId=32966128245
+0|motor            | [Nest] 4868  - 20/05/2026, 3:13:47     LOG [ExecutorService] LIMIT filled: NEARUSDT SHORT qty=722 price=1.661
+0|motor            | [Nest] 4868  - 20/05/2026, 3:13:49     LOG [ExecutorService] [algo] SL algoId=3000001594078198 @ 1.678 | TP algoId=3000001594078232 @ 1.644
+0|motor            | [Nest] 4868  - 20/05/2026, 3:13:49     LOG [CapitalStateService] [colibri] onOpen: NEARUSDT SHORT margin=$99.94 | available=$311.51
+0|motor            | [Nest] 4868  - 20/05/2026, 3:13:49     LOG [TpWatcherService] NEARUSDT: tp-watcher iniciado | entry=1.661 tp=1.644 side=SHORT
+0|motor            | ┌─ ✅ ENTRADA EJECUTADA ──────────────────────────────────────────┐
+0|motor            | |  NEARUSDT  ▼ SHORT  entry=1.6610  tp=1.6440  sl=1.6780
+0|motor            | |  score=3 conviction=MEDIA
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:ENTRY sym=NEARUSDT dir=SHORT entry=1.6610 tp=1.6440 sl=1.6780 score=3 conviction=MEDIA
+1|colibri-scanner  | [POST] 2026-05-20T06:13 NEARUSDT SHORT vol=4.03x mecha=53.3% → motor:accepted — ENTRAR MEDIA (score 3) — ✓ Vol 4.03x impulso (WR 69%) | ✓ 6h europea/mañana americana — ✗ Mecha 53.3% spike 40-60% | Vol 4.03x Mecha 53.3% RSI 81.2 6h BEARISH
+0|motor            | [Nest] 4868  - 20/05/2026, 3:13:50     LOG [PressureMonitorService] [NEARUSDT] PressureMonitor iniciado — baseline=264975 mode=ACTIVE
+1|colibri-scanner  | [TICK] 2026-05-20T06:13 btc=BEAR | SOLUSDT:62.8rsi|BEAR | AVAXUSDT:66.4rsi|BEAR | DOTUSDT:65.3rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:14:40     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T06:14 NEARUSDT SHORT vol=4.14x mecha=53.3% → motor:rejected — NEARUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-20T06:14 btc=BEAR | SOLUSDT:63.0rsi|BEAR | AVAXUSDT:67.0rsi|BEAR | DOTUSDT:68.1rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:15:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:15:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.81 pnl=+10.36 (+20.72% ROI | +1.73% price) rsi=63.7
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:15:16.705Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:15:16.705Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T06:15 btc=BEAR | SOLUSDT:64.0rsi|BEAR | NEARUSDT:78.3rsi|BEAR | AVAXUSDT:68.3rsi|BEAR | DOTUSDT:68.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:16 btc=BEAR | SOLUSDT:63.4rsi|BEAR | NEARUSDT:78.3rsi|BEAR | AVAXUSDT:67.7rsi|BEAR | DOTUSDT:68.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:17 btc=BEAR | SOLUSDT:63.6rsi|BEAR | NEARUSDT:76.4rsi|BEAR | AVAXUSDT:67.9rsi|BEAR | DOTUSDT:68.1rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:18 btc=BEAR | SOLUSDT:63.2rsi|BEAR | NEARUSDT:72.2rsi|BEAR | AVAXUSDT:67.7rsi|BEAR | DOTUSDT:64.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:19 btc=BEAR | SOLUSDT:64.3rsi|BEAR | NEARUSDT:72.2rsi|BEAR | AVAXUSDT:67.9rsi|BEAR | DOTUSDT:64.2rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:19:51   ERROR [TpWatcherService] NEARUSDT SL→BE error: Binance error -2021: Order would immediately trigger.
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:19:51.254Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -2021: Order would immediately trigger.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:19:51.254Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -2021: Order would immediately trigger.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:20:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:20:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.84 pnl=+10.15 (+20.30% ROI | +1.69% price) rsi=64.3
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:20:16.348Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:20:16.348Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T06:20 btc=BEAR | SOLUSDT:64.5rsi|BEAR | NEARUSDT:69.1rsi|BEAR | AVAXUSDT:68.5rsi|BEAR | DOTUSDT:64.2rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:20:51   ERROR [TpWatcherService] NEARUSDT SL→BE error: Binance error -2021: Order would immediately trigger.
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:20:51.275Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -2021: Order would immediately trigger.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:20:51.275Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -2021: Order would immediately trigger.
+1|colibri-scanner  | [TICK] 2026-05-20T06:21 btc=BEAR | SOLUSDT:64.0rsi|BEAR | NEARUSDT:68.4rsi|BEAR | AVAXUSDT:68.3rsi|BEAR | DOTUSDT:62.4rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:21:51     LOG [ExecutorService] [algo] SL estructural: algoId=3000001594132583 @ 1.6474
+0|motor            | ┌─ 🛡 SL → PROFIT LOCK ────────────────────────────┐
+0|motor            | |  NEARUSDT  sl_price=1.6474  pnl=10.11%
+0|motor            | |  new_sl=3000001594132583  old_sl=3000001594078198
+0|motor            | └──────────────────────────────────────────────────┘
+0|motor            |   ALERT:TP_WATCHER:SL_MOVED_TO_BE symbol=NEARUSDT sl_price=1.6474 new_sl_algo=3000001594132583 old_sl_algo=3000001594078198 pnl=10.11%
+1|colibri-scanner  | [TICK] 2026-05-20T06:22 btc=BEAR | SOLUSDT:64.5rsi|BEAR | NEARUSDT:70.6rsi|BEAR | AVAXUSDT:68.0rsi|BEAR | DOTUSDT:64.2rsi|BEAR
+0|motor            | ALERT:TP_WATCHER:POSITION_CLOSED symbol=NEARUSDT closePrice=1.6520 outcome=SL_HIT
+0|motor            | [Nest] 4868  - 20/05/2026, 3:22:51     LOG [TpWatcherService] NEARUSDT: posición cerrada — SL_HIT @ 1.6520
+0|motor            | [Nest] 4868  - 20/05/2026, 3:22:51     LOG [TpWatcherService] NEARUSDT: watcher detenido
+0|motor            | [Nest] 4868  - 20/05/2026, 3:22:51     LOG [PressureMonitorService] [NEARUSDT] PressureMonitor detenido — 9 velas registradas
+0|motor            | ALERT:COLIBRI:SL_HIT sym=NEARUSDT dir=SHORT entry=1.6610 exit=1.6480 pnl=8.79 fees=0.5949 src=binance
+0|motor            | [Nest] 4868  - 20/05/2026, 3:22:53     LOG [CapitalStateService] [colibri] onClose: NEARUSDT SL_HIT pnl=+$8.20 | available=$419.65 | pnl_net=$19.03
+1|colibri-scanner  | [TICK] 2026-05-20T06:23 btc=BEAR | SOLUSDT:64.5rsi|BEAR | NEARUSDT:69.8rsi|BEAR | AVAXUSDT:68.3rsi|BEAR | DOTUSDT:62.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:24 btc=BEAR | SOLUSDT:65.4rsi|BEAR | NEARUSDT:73.0rsi|BEAR | AVAXUSDT:70.0rsi|BEAR | DOTUSDT:66.1rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:25:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:25:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.83 pnl=+10.22 (+20.44% ROI | +1.70% price) rsi=64.1
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:25:16.389Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:25:16.389Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T06:25 btc=BEAR | SOLUSDT:63.4rsi|BEAR | NEARUSDT:71.4rsi|BEAR | AVAXUSDT:68.7rsi|BEAR | DOTUSDT:64.2rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:26:39     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor            | |  ✅ ENTRAR  SOLUSDT  ▼ SHORT  [█████░░░]  5/8 ok  MEDIA
+0|motor            | |  ✓ Vol 0.67x óptimo (WR 64%)  ✓ 6h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 62.5 óptimo
+0|motor            | |  ✗ Mecha 73.3% spike
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=5 filter=ENTRAR conviction=MEDIA
+0|motor            | [Nest] 4868  - 20/05/2026, 3:26:39     LOG [MicroMomentumFilter] [SOLUSDT] MicroMomentum PASS — 2/3 velas SHORT | mechaConfirm=false
+0|motor            | [Nest] 4868  - 20/05/2026, 3:26:39     LOG [EntryFilterService] [SOLUSDT] PASS — todos los filtros OK
+0|motor            | ALERT:COLIBRI:ENTRY_APPROVED sym=SOLUSDT dir=SHORT score=5 conviction=MEDIA capital=100.00 leverage=12x
+0|motor            | [Nest] 4868  - 20/05/2026, 3:26:40     LOG [ExecutorService] LIMIT placed: SOLUSDT SHORT qty=14.15 price=84.79 orderId=215192430488
+0|motor            | [Nest] 4868  - 20/05/2026, 3:26:44     LOG [ExecutorService] LIMIT filled: SOLUSDT SHORT qty=14.15 price=84.79
+0|motor            | [Nest] 4868  - 20/05/2026, 3:26:46     LOG [ExecutorService] [algo] SL algoId=3000001594166507 @ 85.64 | TP algoId=3000001594166542 @ 83.94
+0|motor            | [Nest] 4868  - 20/05/2026, 3:26:46     LOG [CapitalStateService] [colibri] onOpen: SOLUSDT SHORT margin=$99.98 | available=$319.67
+0|motor            | [Nest] 4868  - 20/05/2026, 3:26:46     LOG [TpWatcherService] SOLUSDT: tp-watcher iniciado | entry=84.79 tp=83.94 side=SHORT
+0|motor            | ┌─ ✅ ENTRADA EJECUTADA ──────────────────────────────────────────┐
+0|motor            | |  SOLUSDT  ▼ SHORT  entry=84.7900  tp=83.9400  sl=85.6400
+0|motor            | |  score=5 conviction=MEDIA
+0|motor            | └──────────────────────────────────────────────────────────────┘
+0|motor            |   ALERT:COLIBRI:ENTRY sym=SOLUSDT dir=SHORT entry=84.7900 tp=83.9400 sl=85.6400 score=5 conviction=MEDIA
+1|colibri-scanner  | [POST] 2026-05-20T06:26 SOLUSDT SHORT vol=0.67x mecha=73.3% → motor:accepted — ENTRAR MEDIA (score 5) — ✓ Vol 0.67x óptimo (WR 64%) | ✓ 6h madrugada asiática | ✓ BTC BEARISH acompaña SHORT | ✓ RSI 62.5 óptimo — ✗ Mecha 73.3% spike | Vol 0.67x Mecha 73.3% RSI 62.5 6h BEARISH
+0|motor            | [Nest] 4868  - 20/05/2026, 3:26:46     LOG [PressureMonitorService] [SOLUSDT] PressureMonitor iniciado — baseline=7561 mode=ACTIVE
+1|colibri-scanner  | [TICK] 2026-05-20T06:26 btc=BEAR | NEARUSDT:73.0rsi|BEAR | AVAXUSDT:68.0rsi|BEAR | DOTUSDT:62.4rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:27:39     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T06:27 SOLUSDT SHORT vol=0.74x mecha=64.7% → motor:rejected — SOLUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-20T06:27 btc=BEAR | NEARUSDT:73.0rsi|BEAR | AVAXUSDT:68.0rsi|BEAR | DOTUSDT:64.2rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:28 btc=BEAR | SOLUSDT:63.6rsi|BEAR | NEARUSDT:73.0rsi|BEAR | AVAXUSDT:68.5rsi|BEAR | DOTUSDT:64.2rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:29:39     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+1|colibri-scanner  | [POST] 2026-05-20T06:29 SOLUSDT SHORT vol=0.79x mecha=64.7% → motor:rejected — SOLUSDT ya tiene posición abierta — señal ignorada
+1|colibri-scanner  | [TICK] 2026-05-20T06:29 btc=BEAR | NEARUSDT:73.8rsi|BEAR | AVAXUSDT:68.2rsi|BEAR | DOTUSDT:64.2rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:30:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:30:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.8 pnl=+10.43 (+20.86% ROI | +1.74% price) rsi=64.1
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:30:16.158Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:30:16.158Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T06:30 btc=BEAR | SOLUSDT:63.7rsi|BEAR | NEARUSDT:74.7rsi|BEAR | AVAXUSDT:69.0rsi|BEAR | DOTUSDT:62.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:31 btc=BEAR | SOLUSDT:62.5rsi|BEAR | NEARUSDT:72.9rsi|BEAR | AVAXUSDT:68.0rsi|BEAR | DOTUSDT:62.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:32 btc=BEAR | SOLUSDT:61.7rsi|BEAR | NEARUSDT:74.7rsi|BEAR | AVAXUSDT:67.6rsi|BEAR | DOTUSDT:60.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:33 btc=BEAR | SOLUSDT:61.7rsi|BEAR | NEARUSDT:77.0rsi|BEAR | AVAXUSDT:67.6rsi|BEAR | DOTUSDT:60.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:34 btc=BEAR | SOLUSDT:61.7rsi|BEAR | NEARUSDT:78.0rsi|BEAR | AVAXUSDT:67.3rsi|BEAR | DOTUSDT:62.4rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:35:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:35:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.73 pnl=+10.92 (+21.83% ROI | +1.82% price) rsi=62.1
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:35:16.430Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:35:16.430Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T06:35 btc=BEAR | SOLUSDT:60.4rsi|BEAR | NEARUSDT:74.7rsi|BEAR | AVAXUSDT:65.8rsi|BEAR | DOTUSDT:60.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:36 btc=BEAR | SOLUSDT:59.0rsi|BEAR | NEARUSDT:72.0rsi|BEAR | AVAXUSDT:65.8rsi|BEAR | DOTUSDT:60.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:37 btc=BEAR | SOLUSDT:60.0rsi|BEAR | NEARUSDT:73.8rsi|BEAR | AVAXUSDT:67.3rsi|BEAR | DOTUSDT:62.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:38 btc=BEAR | SOLUSDT:61.7rsi|BEAR | NEARUSDT:70.3rsi|BEAR | AVAXUSDT:67.6rsi|BEAR | DOTUSDT:62.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:39 btc=BEAR | SOLUSDT:63.3rsi|BEAR | NEARUSDT:73.8rsi|BEAR | AVAXUSDT:69.3rsi|BEAR | DOTUSDT:63.5rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:40:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:40:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.74 pnl=+10.85 (+21.69% ROI | +1.81% price) rsi=62.5
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:40:16.399Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:40:16.399Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T06:40 btc=BEAR | SOLUSDT:61.4rsi|BEAR | NEARUSDT:71.1rsi|BEAR | AVAXUSDT:68.3rsi|BEAR | DOTUSDT:60.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:41 btc=BEAR | SOLUSDT:61.0rsi|BEAR | NEARUSDT:72.9rsi|BEAR | AVAXUSDT:68.3rsi|BEAR | DOTUSDT:62.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:42 btc=BEAR | SOLUSDT:63.0rsi|BEAR | NEARUSDT:70.3rsi|BEAR | AVAXUSDT:68.5rsi|BEAR | DOTUSDT:62.4rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:43 btc=BEAR | SOLUSDT:63.5rsi|BEAR | NEARUSDT:72.0rsi|BEAR | AVAXUSDT:68.3rsi|BEAR | DOTUSDT:60.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:44 btc=BEAR | SOLUSDT:63.7rsi|BEAR | NEARUSDT:70.3rsi|BEAR | AVAXUSDT:68.5rsi|BEAR | DOTUSDT:62.4rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:45:17    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:45:17     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.83 pnl=+10.22 (+20.44% ROI | +1.70% price) rsi=64.5
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:45:17.293Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:45:17.293Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T06:45 btc=BEAR | SOLUSDT:64.1rsi|BEAR | NEARUSDT:71.5rsi|BEAR | AVAXUSDT:69.5rsi|BEAR | DOTUSDT:63.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:46 btc=BEAR | SOLUSDT:64.7rsi|BEAR | NEARUSDT:71.9rsi|BEAR | AVAXUSDT:69.5rsi|BEAR | DOTUSDT:61.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:47 btc=BEAR | SOLUSDT:61.5rsi|BEAR | NEARUSDT:71.1rsi|BEAR | AVAXUSDT:70.0rsi|BEAR | DOTUSDT:61.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:48 btc=BEAR | SOLUSDT:62.6rsi|BEAR | NEARUSDT:71.1rsi|BEAR | AVAXUSDT:70.5rsi|BEAR | DOTUSDT:63.5rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:49 btc=BEAR | SOLUSDT:64.5rsi|BEAR | NEARUSDT:71.5rsi|BEAR | AVAXUSDT:71.4rsi|BEAR | DOTUSDT:64.6rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:50:16    WARN [HalconService] [SOLUSDC] BE error: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:50:16     LOG [HalconService] [SOLUSDC] MONITOR SHORT price=84.86 pnl=+10.01 (+20.02% ROI | +1.67% price) rsi=65.2
+0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor            | ║  [2026-05-20T06:50:16.440Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:50:16.440Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+1|colibri-scanner  | [TICK] 2026-05-20T06:50 btc=BEAR | SOLUSDT:64.7rsi|BEAR | NEARUSDT:71.9rsi|BEAR | AVAXUSDT:72.0rsi|BEAR | DOTUSDT:64.6rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:51:15    WARN [PressureMonitorService] [AVAXUSDT] EXIT ACTIVO — exitScore=3.4 net=0.57 vsBase=3.7x price=9.227
+0|motor            | ALERT:PRESSURE:EXIT_ACTIVE sym=AVAXUSDT t=85 exitScore=3.4 net=0.57 vsBase=3.7x price=9.227
+0|motor            | ALERT:COLIBRI:PRESSURE_EXIT sym=AVAXUSDT exitScore=3.4 net=0.57 vsBase=3.7x price=9.227
+0|motor            | [Nest] 4868  - 20/05/2026, 3:51:16     LOG [PressureMonitorService] [AVAXUSDT] PressureMonitor detenido — 86 velas registradas
+0|motor            | ALERT:COLIBRI:PRESSURE_EXIT sym=AVAXUSDT dir=SHORT entry=9.1740 exit=9.2300 pnl=-7.88 fees=0.5999 src=binance
+0|motor            | [Nest] 4868  - 20/05/2026, 3:51:17     LOG [CapitalStateService] [colibri] onClose: AVAXUSDT PRESSURE_EXIT pnl=$-8.48 | available=$410.57 | pnl_net=$10.55
+1|colibri-scanner  | [TICK] 2026-05-20T06:51 btc=BEAR | SOLUSDT:65.3rsi|BEAR | NEARUSDT:72.2rsi|BEAR | AVAXUSDT:72.6rsi|BEAR | DOTUSDT:65.7rsi|BEAR
+0|motor            | ALERT:TP_WATCHER:POSITION_CLOSED symbol=AVAXUSDT closePrice=9.1961 outcome=SL_HIT
+0|motor            | [Nest] 4868  - 20/05/2026, 3:52:16     LOG [TpWatcherService] AVAXUSDT: posición cerrada — SL_HIT @ 9.1961
+0|motor            | [Nest] 4868  - 20/05/2026, 3:52:16     LOG [TpWatcherService] AVAXUSDT: watcher detenido
+1|colibri-scanner  | [TICK] 2026-05-20T06:52 btc=BEAR | SOLUSDT:65.7rsi|BEAR | NEARUSDT:74.1rsi|BEAR | AVAXUSDT:73.0rsi|BEAR | DOTUSDT:65.7rsi|BEAR
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15     LOG [CapitalStateService] [colibri] onClose: SOLUSDT RECONCILER_CLOSE pnl=+$3.97 | available=$514.52 | pnl_net=$14.52
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15     LOG [TradeLogService] trade-log: SOLUSDT SHORT RECONCILER pnl=+3.97
+0|motor            | ALERT:CAPITAL_SYNC position_closed=SOLUSDT strategy=colibri pnl=+3.97 — removido del JSON.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15    WARN [CapitalReconcilerService] Reconciler: SOLUSDT [colibri] cerrada en Binance pero seguía en JSON — removida
+0|motor            | ┌──────────────────────────────────────────────────╗
+0|motor            | │ HALCÓN RECONCILER — SOLUSDC cerrado externamente ║
+0|motor            | │ PnL: -$2.37                                      ║
+0|motor            | └──────────────────────────────────────────────────╝
+0|motor            | ALERT:HALCON:RECONCILER_CLOSE sym=SOLUSDC pnl=-2.3678
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15     LOG [CapitalStateService] [halcon] onClose: SOLUSDC RECONCILER_CLOSE pnl=$-2.37 | available=$50.42 | pnl_net=$0.42
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15    WARN [ColibriService] [reconciler] SOLUSDT cerrado externamente — pnl_real=$-3.0066 closePrice=84.96
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15    WARN [CapitalStateService] [colibri] onClose: SOLUSDT no encontrado en operations — posición manual o ya removida
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15    WARN [CapitalStateService] [halcon] onClose: SOLUSDC no encontrado en operations — posición manual o ya removida
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15     LOG [TradeLogService] trade-log: SOLUSDC SHORT RECONCILER pnl=-2.61
+0|motor            | ALERT:CAPITAL_SYNC position_closed=SOLUSDC strategy=halcon pnl=-2.61 — removido del JSON.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15    WARN [CapitalReconcilerService] Reconciler: SOLUSDC [halcon] cerrada en Binance pero seguía en JSON — removida
+0|motor            | ╔═ 🔴 BALANCE DROP ════════════════════════════════╗
+0|motor            | ║  Binance: $557.25  esperado: $564.94  diff: -$7.69
+0|motor            | ║  ¿retiro manual o pérdida no registrada?
+0|motor            | ╚══════════════════════════════════════════════════╝
+0|motor            |   ALERT:CAPITAL:BALANCE_DROP balance_binance=$557.25 expected=$564.94 diff=-$7.69
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15    WARN [CapitalStateService] Balance drop: Binance=$557.25 expected=$564.94 diff=-$7.69
+1|colibri-scanner  | [TICK] 2026-05-20T06:53 btc=BEAR | SOLUSDT:65.3rsi|BEAR | NEARUSDT:74.1rsi|BEAR | AVAXUSDT:73.5rsi|BEAR | DOTUSDT:66.7rsi|BEAR
+0|motor            | ALERT:TP_WATCHER:POSITION_CLOSED symbol=SOLUSDT closePrice=84.7079 outcome=SL_HIT
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:47     LOG [TpWatcherService] SOLUSDT: posición cerrada — SL_HIT @ 84.7079
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:47     LOG [TpWatcherService] SOLUSDT: watcher detenido
+1|colibri-scanner  | [TICK] 2026-05-20T06:54 btc=BEAR | SOLUSDT:64.7rsi|BEAR | NEARUSDT:73.2rsi|BEAR | AVAXUSDT:72.6rsi|BEAR | DOTUSDT:66.7rsi|BEAR
+0|motor            | [HALCON] 06:55 SOLUSDC $84.87 rsi=65.3 btc=BULLISH fund=+1.000% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-20T06:55 btc=BEAR | SOLUSDT:65.5rsi|BEAR | NEARUSDT:73.2rsi|BEAR | AVAXUSDT:72.7rsi|BEAR | DOTUSDT:64.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:56 btc=BEAR | SOLUSDT:65.3rsi|BEAR | NEARUSDT:73.2rsi|BEAR | AVAXUSDT:72.6rsi|BEAR | DOTUSDT:65.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:57 btc=BEAR | SOLUSDT:65.7rsi|BEAR | NEARUSDT:73.5rsi|BEAR | AVAXUSDT:72.7rsi|BEAR | DOTUSDT:65.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:58 btc=BEAR | SOLUSDT:65.3rsi|BEAR | NEARUSDT:72.9rsi|BEAR | AVAXUSDT:72.6rsi|BEAR | DOTUSDT:65.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T06:59 btc=BEAR | SOLUSDT:65.3rsi|BEAR | NEARUSDT:72.9rsi|BEAR | AVAXUSDT:72.4rsi|BEAR | DOTUSDT:65.7rsi|BEAR
+0|motor            | [HALCON] 07:00 SOLUSDC $84.87 rsi=65.1 btc=BULLISH fund=+1.000% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-20T07:00 btc=BEAR | SOLUSDT:64.9rsi|BEAR | NEARUSDT:73.2rsi|BEAR | AVAXUSDT:71.5rsi|BEAR | DOTUSDT:65.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T07:01 btc=BEAR | SOLUSDT:62.9rsi|BEAR | NEARUSDT:73.2rsi|BEAR | AVAXUSDT:71.1rsi|BEAR | DOTUSDT:63.6rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T07:02 btc=BEAR | SOLUSDT:62.6rsi|BEAR | NEARUSDT:73.2rsi|BEAR | AVAXUSDT:69.3rsi|BEAR | DOTUSDT:61.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T07:03 btc=BEAR | SOLUSDT:61.1rsi|BEAR | NEARUSDT:73.2rsi|BEAR | AVAXUSDT:67.5rsi|BEAR | DOTUSDT:61.7rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T07:04 btc=BEAR | SOLUSDT:60.0rsi|BEAR | NEARUSDT:73.2rsi|BEAR | AVAXUSDT:67.1rsi|BEAR | DOTUSDT:59.9rsi|BEAR
+0|motor            | [HALCON] 07:05 SOLUSDC $84.74 rsi=60.2 btc=BULLISH fund=+0.959% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+1|colibri-scanner  | [TICK] 2026-05-20T07:05 btc=BEAR | SOLUSDT:61.1rsi|BEAR | NEARUSDT:73.2rsi|BEAR | AVAXUSDT:67.1rsi|BEAR | DOTUSDT:59.9rsi|BEAR
+1|colibri-scanner  | [TICK] 2026-05-20T07:06 btc=BEAR | SOLUSDT:60.7rsi|BEAR | NEARUSDT:73.2rsi|BEAR | AVAXUSDT:66.8rsi|BEAR | DOTUSDT:59.9rsi|BEAR

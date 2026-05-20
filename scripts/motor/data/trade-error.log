@@ -84,3 +84,19 @@
 [2026-05-20T05:30:16.294Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
 [2026-05-20T05:35:16.332Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
 [2026-05-20T05:40:16.396Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T05:45:16.365Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T05:50:16.487Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T05:55:16.407Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T06:00:16.623Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T06:05:16.379Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T06:10:16.414Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T06:15:16.705Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T06:19:51.254Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -2021: Order would immediately trigger.
+[2026-05-20T06:20:16.348Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T06:20:51.275Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -2021: Order would immediately trigger.
+[2026-05-20T06:25:16.389Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T06:30:16.158Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T06:35:16.430Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T06:40:16.399Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T06:45:17.293Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-20T06:50:16.440Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
