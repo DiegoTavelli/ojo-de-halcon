@@ -3,7 +3,7 @@
     "enabled": false
   },
   "SOLUSDC": {
-    "enabled": true,
+    "enabled": false,
     "capital": 50,
     "leverage": 12,
     "tp_pct": 4,
