@@ -53,3 +53,4 @@
 {"t":50,"dir":"bear","net":-0.586,"vol":21697,"vsBase":2.87,"body":0.5,"price":84.82,"exitScore":0.32,"wouldExit":false}
 {"t":51,"dir":"bull","net":0.3,"vol":4689,"vsBase":0.62,"body":0.8,"price":84.86,"exitScore":0.5,"wouldExit":false}
 {"t":52,"dir":"bear","net":-0.53,"vol":1599,"vsBase":0.21,"body":0.5,"price":84.85,"exitScore":0.19,"wouldExit":false}
+{"t":53,"dir":"bull","net":-0.184,"vol":8372,"vsBase":1.11,"body":1,"price":84.93,"exitScore":0.39,"wouldExit":false}
