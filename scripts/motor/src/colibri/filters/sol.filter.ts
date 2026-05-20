@@ -91,83 +91,146 @@ function filterSOL_short(s: ColibriSignal): FilterResult {
   );
 }
 
-// ── LONG — laboratorio (copy de short como base, iterar libremente) ───────────
+// ── LONG v1 — calibrado con análisis 161 trades reales 365d ──────────────────
+// Cambios vs copy-short:
+//   BTC NEUTRAL vetado (WR 38%, -$8 N=16)
+//   BTC BULLISH +3 (era +2) — señal dominante, +$51 de 142 trades
+//   Horas 07h-08h vetadas (WR 42-45%, N=42)
+//   Hora 06h liberada (WR 70%, N=20) — era veto heredado del short
+//   RSI 50-60 +3 (WR 80%), 40-50 +2, 30-40 +0 (ya no penaliza)
+//   Mecha: 20-40% +2 (WR 59% > mecha <20% WR 56%), <20% +1
 
 function filterSOL_long(s: ColibriSignal): FilterResult {
-  const { direction, hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
+  const { hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
 
-  // Septiembre SOL — DESACTIVADO (1 sola muestra)
-  if (hourUTC >= 6 && hourUTC < 9)
-    return veto(`LONG 6-9h UTC — WR 41.7%, -$8/365d`);
+  // ── Vetos duros ───────────────────────────────────────────────────────────
+  if (hourUTC === 7 || hourUTC === 8)
+    return veto(`LONG SOL 07-08h UTC — WR 42-45%, N=42`);
+  if (btcBias === 'NEUTRAL')
+    return veto(`LONG SOL BTC NEUTRAL — WR 38%, -$8/365d (N=16)`);
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
 
+  // ── Vol ratio — sin diferencia clara entre buckets, mantener referencia ───
   if (volRatio >= 0.5 && volRatio < 1.0) {
     checks.push({
-      label: `Vol ${volRatio.toFixed(2)}x óptimo (WR 64%)`,
+      label: `Vol ${volRatio.toFixed(2)}x óptimo (WR 62%)`,
       ok: true,
     });
-    score += 3;
+    score += 2;
   } else if (volRatio < 0.5) {
     checks.push({ label: `Vol ${volRatio.toFixed(2)}x muy bajo`, ok: false });
     score -= 1;
-  } else if (volRatio < 1.5) {
+  } else if (volRatio < 2.5) {
     checks.push({ label: `Vol ${volRatio.toFixed(2)}x moderado`, ok: true });
     score += 1;
   } else {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x alto`, ok: false });
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x alto`, ok: true });
+    score += 1;
   }
 
-  if (mechaPct < 20) {
+  // ── Mecha — 20-40% es la mejor zona para longs ────────────────────────────
+  if (mechaPct >= 20 && mechaPct < 40) {
     checks.push({
-      label: `Mecha ${mechaPct.toFixed(1)}% limpio (WR 72%)`,
+      label: `Mecha ${mechaPct.toFixed(1)}% óptima LONG (WR 59%)`,
+      ok: true,
+    });
+    score += 2;
+  } else if (mechaPct < 20) {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% baja`, ok: true });
+    score += 1;
+  } else if (mechaPct < 60) {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% alta`, ok: true });
+    score += 1;
+  } else {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% extrema`, ok: true });
+    score += 1;
+  }
+
+  // ── Hora UTC ─────────────────────────────────────────────────────────────
+  if (hourUTC === 10 || hourUTC === 6) {
+    checks.push({
+      label: `${hourUTC}h excelente LONG SOL (WR 70-71%)`,
       ok: true,
     });
     score += 3;
-  } else if (mechaPct < 40) {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% moderada`, ok: true });
-    score += 1;
-  } else {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% spike`, ok: false });
-  }
-
-  if (hourUTC >= 3 && hourUTC < 6) {
-    checks.push({ label: `${hourUTC}h asiática tardía (WR 70%)`, ok: true });
+  } else if (hourUTC === 12 || hourUTC === 13) {
+    checks.push({ label: `${hourUTC}h buena LONG SOL (WR 68-69%)`, ok: true });
     score += 2;
-  } else if (hourUTC >= 12 && hourUTC < 21) {
-    checks.push({ label: `${hourUTC}h europea/americana`, ok: true });
-    score += 1;
+  } else if (hourUTC === 5 || hourUTC === 11 || hourUTC === 14) {
+    checks.push({ label: `${hourUTC}h débil LONG SOL (WR 40-50%)`, ok: false });
+    score -= 1;
   } else {
-    checks.push({ label: `${hourUTC}h madrugada asiática`, ok: true });
+    checks.push({ label: `${hourUTC}h neutral`, ok: true });
   }
 
+  // ── BTC bias — señal dominante para longs ────────────────────────────────
   if (btcBias === 'BULLISH') {
-    checks.push({ label: `BTC BULLISH acompaña LONG`, ok: true });
-    score += 2;
-  } else if (btcBias === 'BEARISH') {
-    checks.push({ label: `BTC BEARISH contra LONG`, ok: false });
-    score -= 1;
+    checks.push({
+      label: `BTC BULLISH acompaña LONG (WR 61%, +$51)`,
+      ok: true,
+    });
+    score += 3;
   } else {
-    checks.push({ label: `BTC ${btcBias} neutral`, ok: true });
+    checks.push({ label: `BTC BEARISH contra LONG`, ok: false });
+    score -= 2;
   }
 
-  if (rsi15m >= 40 && rsi15m <= 70) {
-    checks.push({ label: `RSI ${rsi15m.toFixed(1)} óptimo`, ok: true });
-    score += 1;
+  // ── RSI 15m — zona 40-60 es la más rentable para longs ───────────────────
+  if (rsi15m >= 50 && rsi15m <= 60) {
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} momentum alcista (WR 80%)`,
+      ok: true,
+    });
+    score += 3;
+  } else if (rsi15m >= 40 && rsi15m < 50) {
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} zona óptima LONG`,
+      ok: true,
+    });
+    score += 2;
   } else if (rsi15m >= 30 && rsi15m < 40) {
-    checks.push({ label: `RSI ${rsi15m.toFixed(1)} débil`, ok: false });
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} oversold — neutro`,
+      ok: true,
+    });
+  } else if (rsi15m < 30) {
+    checks.push({ label: `RSI ${rsi15m.toFixed(1)} extremo`, ok: false });
     score -= 1;
   }
 
-  return buildResult(
-    direction,
-    volRatio,
-    mechaPct,
-    rsi15m,
-    hourUTC,
-    btcBias,
-    checks,
+  const ok = checks
+    .filter((c) => c.ok)
+    .map((c) => `✓ ${c.label}`)
+    .join(' | ');
+  const fail = checks
+    .filter((c) => !c.ok)
+    .map((c) => `✗ ${c.label}`)
+    .join(' | ');
+
+  let decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
+  let conviction: 'ALTA' | 'MEDIA' | 'BAJA';
+  if (score >= 6) {
+    decision = 'ENTRAR';
+    conviction = 'ALTA';
+  } else if (score >= 3) {
+    decision = 'ENTRAR';
+    conviction = 'MEDIA';
+  } else if (score >= 0) {
+    decision = 'ESPERAR';
+    conviction = 'BAJA';
+  } else {
+    decision = 'SKIP';
+    conviction = 'BAJA';
+  }
+
+  return {
+    approved: decision === 'ENTRAR',
+    decision,
+    conviction,
     score,
-  );
+    threshold: 3,
+    reason: `${decision} ${conviction} (score ${score}) — ${ok}${fail ? ' — ' + fail : ''} | Vol ${volRatio.toFixed(2)}x Mecha ${mechaPct.toFixed(1)}% RSI ${rsi15m.toFixed(1)} ${hourUTC}h ${btcBias}`,
+  };
 }
