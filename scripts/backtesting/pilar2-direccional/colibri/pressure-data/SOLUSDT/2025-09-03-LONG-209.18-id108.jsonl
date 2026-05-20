@@ -1,4 +1,4 @@
-{"type":"OPEN","symbol":"SOLUSDT","direction":"LONG","entryPrice":209.18,"baseline":17002,"mode":"BACKTEST","claudeDecision":"ENTRAR","claudeScore":7,"volRatio":0.87,"mechaPct":51.2,"rsi15m":44}
+{"type":"OPEN","symbol":"SOLUSDT","direction":"LONG","entryPrice":209.18,"baseline":17002,"mode":"BACKTEST","claudeDecision":"ENTRAR","claudeScore":8,"volRatio":0.87,"mechaPct":51.2,"rsi15m":44}
 {"t":0,"dir":"bear","net":-0.579,"vol":30313,"vsBase":1.78,"body":0.125,"price":209.13,"exitScore":1.03,"wouldExit":false}
 {"t":1,"dir":"bear","net":-0.464,"vol":47014,"vsBase":2.77,"body":0.679,"price":208.94,"exitScore":2.32,"wouldExit":false}
 {"t":2,"dir":"bear","net":-0.193,"vol":10702,"vsBase":0.63,"body":0.4,"price":208.9,"exitScore":2.44,"wouldExit":false}
