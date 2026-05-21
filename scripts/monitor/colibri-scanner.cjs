@@ -66,6 +66,16 @@ function getFunding(symbol) {
     .catch(() => 0);
 }
 
+function getObRatio(symbol) {
+  return fetchJSON(`/fapi/v1/depth?symbol=${symbol}&limit=20`)
+    .then(d => {
+      const bidVol = d.bids.reduce((s, [, q]) => s + parseFloat(q), 0);
+      const askVol = d.asks.reduce((s, [, q]) => s + parseFloat(q), 0);
+      return askVol > 0 ? parseFloat((bidVol / askVol).toFixed(3)) : 1;
+    })
+    .catch(() => 1);
+}
+
 // ─── POST al motor ────────────────────────────────────────────────────────────
 function postSignal(signal) {
   return new Promise((resolve, reject) => {
@@ -158,10 +168,11 @@ function smcBias(candles, size = 5) {
 
 // ─── Snapshot por símbolo ─────────────────────────────────────────────────────
 async function buildSnap(symbol, btcBias) {
-  const [raw15m, rawSym1h, funding] = await Promise.all([
+  const [raw15m, rawSym1h, funding, obRatio] = await Promise.all([
     getKlines(symbol, '15m', 120),
     getKlines(symbol, '1h', 150),
     getFunding(symbol),
+    getObRatio(symbol),
   ]);
 
   const closes15 = raw15m.map(k => parseFloat(k[4]));
@@ -226,7 +237,7 @@ async function buildSnap(symbol, btcBias) {
   return {
     symbol, direction, price: cur.c,
     volRatio, mechaPct, funding,
-    rsi15m, rsi1h, btcBias, bb_pct,
+    rsi15m, rsi1h, btcBias, bb_pct, obRatio,
   };
 }
 
@@ -302,6 +313,7 @@ async function tick() {
       monthUTC,
       funding: snap.funding,
       bb_pct: snap.bb_pct,
+      obRatio: snap.obRatio,
     };
 
     try {

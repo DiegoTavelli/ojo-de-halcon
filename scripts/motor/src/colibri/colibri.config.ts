@@ -26,6 +26,7 @@ export interface ColibriSignal {
   monthUTC: number;
   funding: number; // % funding rate del par al momento del trigger
   bb_pct: number; // profundidad del toque BB: (price - bbMid) / (bbUpper - bbMid), negativo para LONG
+  obRatio?: number; // bid_vol / ask_vol al momento de la señal — <1 más vendedores, >1 más compradores
 }
 
 export interface FilterResult {

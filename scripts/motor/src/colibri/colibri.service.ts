@@ -44,6 +44,7 @@ export interface ColibriPosition {
   hour_utc?: number;
   funding_entry?: number;
   bb_pct_entry?: number;
+  ob_ratio_entry?: number;
 }
 
 export type ColibriState = Record<string, ColibriPosition>;
@@ -471,6 +472,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         hour_utc: signal.hourUTC,
         funding_entry: signal.funding,
         bb_pct_entry: signal.bb_pct,
+        ob_ratio_entry: signal.obRatio,
       };
       this.state[symbol] = pos;
       this.persistState();
@@ -613,6 +615,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               hour_utc: signal.hourUTC,
               funding_entry: signal.funding,
               bb_pct_entry: signal.bb_pct,
+              ob_ratio_entry: signal.obRatio,
             };
             this.state[symbol] = pos;
             this.persistState();
