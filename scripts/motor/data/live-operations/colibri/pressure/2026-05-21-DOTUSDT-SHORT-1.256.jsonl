@@ -1,0 +1,4 @@
+{"type":"OPEN","symbol":"DOTUSDT","direction":"SHORT","entryPrice":1.256,"baseline":41390,"mode":"ACTIVE"}
+{"t":-1,"dir":"bull","net":0.8,"vol":40167,"vsBase":0.97,"body":1,"price":1.257,"exitScore":0.78,"wouldExit":false}
+{"t":0,"dir":"bear","net":-0.058,"vol":66235,"vsBase":1.6,"body":1,"price":1.254,"exitScore":0.78,"wouldExit":false}
+{"type":"OPEN","symbol":"DOTUSDT","direction":"SHORT","entryPrice":1.256,"baseline":49860,"mode":"ACTIVE"}

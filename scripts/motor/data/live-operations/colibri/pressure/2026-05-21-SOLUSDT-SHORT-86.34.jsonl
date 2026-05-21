@@ -1,0 +1,5 @@
+{"type":"OPEN","symbol":"SOLUSDT","direction":"SHORT","entryPrice":86.34,"baseline":24883,"mode":"ACTIVE"}
+{"t":-1,"dir":"bear","net":-0.24,"vol":80459,"vsBase":3.23,"body":0.733,"price":86.39,"exitScore":0,"wouldExit":false}
+{"t":0,"dir":"bull","net":0.325,"vol":17771,"vsBase":0.71,"body":0.937,"price":86.55,"exitScore":0.23,"wouldExit":false}
+{"t":1,"dir":"bear","net":-0.432,"vol":79683,"vsBase":3.2,"body":0.857,"price":86.36,"exitScore":0.23,"wouldExit":false}
+{"type":"OPEN","symbol":"SOLUSDT","direction":"SHORT","entryPrice":86.34,"baseline":39658,"mode":"ACTIVE"}

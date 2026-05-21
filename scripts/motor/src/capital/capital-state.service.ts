@@ -58,6 +58,8 @@ export interface PreTradeCheckResult {
   reason?: string;
   max_loss_usd: number;
   available_usd: number;
+  /** Capital efectivo a usar cuando available < margin_pedido pero >= min_available */
+  effective_margin_usd?: number;
 }
 
 // ─── Service ──────────────────────────────────────────────────────────────────
@@ -160,13 +162,16 @@ export class CapitalStateService {
       };
     }
 
-    // ② Capital suficiente para el margen requerido
+    // ② Capital suficiente para el margen requerido.
+    // Si available < margin pero available >= min_available → OK con capital reducido.
+    // El caller usa available_usd como effectiveCapital en ese caso.
     if (params.margin_usd > s.available_usd) {
       return {
-        ok: false,
-        reason: `Margen $${params.margin_usd} > disponible $${s.available_usd.toFixed(2)} en ${strategy}`,
+        ok: true,
+        reason: `Capital reducido: usando $${s.available_usd.toFixed(2)} disponible (pedido $${params.margin_usd})`,
         max_loss_usd: max_loss,
         available_usd: s.available_usd,
+        effective_margin_usd: s.available_usd,
       };
     }
 
