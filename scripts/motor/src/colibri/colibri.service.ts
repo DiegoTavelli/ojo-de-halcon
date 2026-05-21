@@ -396,6 +396,17 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       }
 
       const msg = `EntryFilter ABORT [${entryEval.filterName}]: ${entryEval.reason ?? ''}`;
+      const R = '\x1b[0m',
+        B = '\x1b[1m',
+        RED = '\x1b[31m',
+        DIM = '\x1b[2m';
+      const dirArrow = direction === 'SHORT' ? '▼' : '▲';
+      process.stdout.write(
+        `${RED}┌─ 🚫 ENTRY FILTER ABORT ──────────────────────────────────────┐${R}\n` +
+          `${RED}|${R}  ${B}${symbol}${R}  ${dirArrow} ${direction}  ${DIM}filtro: ${entryEval.filterName}${R}\n` +
+          `${RED}|${R}  ${entryEval.reason ?? ''}\n` +
+          `${RED}└───────────────────────────────────────────────────────────────┘${R}\n`,
+      );
       process.stdout.write(
         `ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=${symbol} dir=${direction} filter=${entryEval.filterName} reason=${entryEval.reason}\n`,
       );
