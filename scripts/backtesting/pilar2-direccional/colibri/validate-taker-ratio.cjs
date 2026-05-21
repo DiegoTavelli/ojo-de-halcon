@@ -37,27 +37,37 @@ function fetchJSON(urlPath) {
   });
 }
 
-// Retorna taker_buy_ratio de la vela 1m que contiene el timestamp dado
+// Retorna taker_buy_ratio de la vela en el intervalo que contiene el timestamp
 // klines[9] = taker_buy_base_asset_volume, klines[5] = volume
-async function getTakerRatio(symbol, timestampMs) {
-  // Pedimos 3 velas 1m centradas en el timestamp para asegurarnos de caer en la correcta
-  const startTime = timestampMs - 60_000;
-  const url = `/fapi/v1/klines?symbol=${symbol}&interval=1m&startTime=${startTime}&limit=3`;
+async function getTakerRatio(symbol, interval, timestampMs) {
+  const intervalMs = interval === '1m' ? 60_000 : interval === '1h' ? 3_600_000 : 60_000;
+  const startTime  = timestampMs - intervalMs;
+  const url = `/fapi/v1/klines?symbol=${symbol}&interval=${interval}&startTime=${startTime}&limit=3`;
   const klines = await fetchJSON(url);
   if (!klines.length) return null;
 
-  // Encontrar la vela que contiene el timestamp
-  const candle = klines.find(k => k[0] <= timestampMs && timestampMs < k[6]);
-  if (!candle) return null;
+  const candle = klines.find(k => k[0] <= timestampMs && timestampMs < k[6])
+    ?? klines[klines.length - 1]; // fallback a la última
 
-  const totalVol  = parseFloat(candle[5]);
-  const takerBuy  = parseFloat(candle[9]);
+  const totalVol = parseFloat(candle[5]);
+  const takerBuy = parseFloat(candle[9]);
   if (totalVol === 0) return null;
 
-  return parseFloat((takerBuy / totalVol).toFixed(3));
+  // Dirección de la vela: 1 = verde (close > open), -1 = roja
+  const open  = parseFloat(candle[1]);
+  const close = parseFloat(candle[4]);
+  const dir   = close >= open ? 1 : -1;
+
+  return {
+    ratio: parseFloat((takerBuy / totalVol).toFixed(3)),
+    dir,   // 1 alcista / -1 bajista
+    pct: parseFloat(((close - open) / open * 100).toFixed(2)),
+  };
 }
 
 // ─── Leer trade de JSONL ──────────────────────────────────────────────────────
+// Timestamp: si el OPEN tiene ts/openTs lo usamos. Si no, lo derivamos del nombre
+// del archivo (formato YYYY-MM-DD-DIR-price-idN.jsonl) asumiendo 12:00 UTC.
 function readTrade(filePath) {
   const lines = fs.readFileSync(filePath, 'utf8')
     .split('\n').filter(Boolean).map(l => JSON.parse(l));
@@ -65,12 +75,21 @@ function readTrade(filePath) {
   const close = lines.find(l => l.type === 'CLOSE');
   if (!open || !close) return null;
   const candles = lines.filter(l => l.t !== undefined && l.price !== undefined);
+
+  // Derivar timestamp: prioridad → campo en OPEN → nombre del archivo a 12:00 UTC
+  let openTs = open.ts ?? open.openTs ?? null;
+  if (!openTs) {
+    const fname = path.basename(filePath);
+    const dateMatch = fname.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (dateMatch) openTs = `${dateMatch[1]}T12:00:00.000Z`;
+  }
+
   return {
     file: path.basename(filePath),
     symbol: open.symbol,
     direction: open.direction,
     entryPrice: open.entryPrice,
-    openTs: open.ts ?? open.openTs,
+    openTs,
     candles,
     originalPnl: close.pnl,
     originalWin: close.win,
@@ -147,7 +166,7 @@ const BUCKETS = [
   if (withoutTs > 0) console.log(`[WARN] ${withoutTs} trades sin openTs — omitidos.`);
   console.log(`[INFO] ${withTs.length} trades con timestamp → fetcheando taker ratios de Binance...\n`);
 
-  // 3. Fetchear taker ratio en paralelo (batches de 10 para no saturar el rate limit)
+  // 3. Fetchear taker ratio + BTC 1h en paralelo (batches de 10)
   const BATCH = 10;
   const results = [];
   for (let i = 0; i < withTs.length; i += BATCH) {
@@ -155,18 +174,28 @@ const BUCKETS = [
     const fetched = await Promise.allSettled(
       batch.map(async t => {
         const tsMs = new Date(t.openTs).getTime();
-        const takerRatio = await getTakerRatio(t.symbol, tsMs);
+        const [symData, btcData] = await Promise.all([
+          getTakerRatio(t.symbol,   '1m', tsMs),
+          getTakerRatio('BTCUSDT',  '1h', tsMs),
+        ]);
+        if (!symData || !btcData) return null;
         const sim = simulate(t.candles, t.entryPrice, t.direction);
-        return { ...t, ...sim, takerRatio };
+        return {
+          ...t, ...sim,
+          takerRatio:   symData.ratio,
+          symCandleDir: symData.dir,
+          btcTaker1h:   btcData.ratio,
+          btcDir1h:     btcData.dir,    // 1 = vela 1h BTC verde, -1 = roja
+          btcPct1h:     btcData.pct,    // % de la vela 1h BTC
+        };
       })
     );
     for (const r of fetched) {
-      if (r.status === 'fulfilled' && r.value.takerRatio !== null) {
+      if (r.status === 'fulfilled' && r.value !== null) {
         results.push(r.value);
       }
     }
     process.stdout.write(`\r  Procesados ${Math.min(i + BATCH, withTs.length)}/${withTs.length}...`);
-    // Pequeña pausa para respetar rate limit
     if (i + BATCH < withTs.length) await new Promise(r => setTimeout(r, 200));
   }
   console.log(`\n[INFO] ${results.length} trades con taker ratio obtenido.\n`);
@@ -238,5 +267,64 @@ const BUCKETS = [
     const bar = '█'.repeat(Math.round(n / results.length * 40));
     console.log(`  ${b.label.padEnd(24)} ${String(n).padStart(3)} ${bar}`);
   }
+
+  // ─── BTC 1h context — el contexto que faltaba ─────────────────────────────
+  console.log('\n' + '═'.repeat(72));
+  console.log(' BTC 1H CONTEXT — ¿importa si BTC subía o bajaba al entrar?');
+  console.log('═'.repeat(72));
+
+  for (const [dir, pool] of [['SHORT', results.filter(r => r.direction === 'SHORT')],
+                               ['LONG',  results.filter(r => r.direction === 'LONG')]]) {
+    if (!pool.length) continue;
+    const btcGreen = pool.filter(r => r.btcDir1h === 1);
+    const btcRed   = pool.filter(r => r.btcDir1h === -1);
+
+    console.log(`\n  ── ${dir} según vela 1h BTC al momento de entrada:`);
+    console.log(statsRow(btcGreen, 'BTC 1h VERDE (alcista)'));
+    console.log(statsRow(btcRed,   'BTC 1h ROJA  (bajista)'));
+
+    // Buckets por magnitud de la vela BTC
+    console.log(`\n  ── ${dir} por magnitud vela 1h BTC (|pct|):`);
+    const btcBuckets = [
+      { label: 'BTC 1h |%| < 0.3%',   fn: r => Math.abs(r.btcPct1h) < 0.3 },
+      { label: 'BTC 1h |%| 0.3-0.7%', fn: r => Math.abs(r.btcPct1h) >= 0.3 && Math.abs(r.btcPct1h) < 0.7 },
+      { label: 'BTC 1h |%| 0.7-1.2%', fn: r => Math.abs(r.btcPct1h) >= 0.7 && Math.abs(r.btcPct1h) < 1.2 },
+      { label: 'BTC 1h |%| > 1.2%',   fn: r => Math.abs(r.btcPct1h) >= 1.2 },
+    ];
+    for (const b of btcBuckets) {
+      const subset = pool.filter(b.fn);
+      // Para SHORT: verde BTC es adverso, roja es favorable
+      const aligned = dir === 'SHORT'
+        ? subset.filter(r => r.btcDir1h === -1).length
+        : subset.filter(r => r.btcDir1h === 1).length;
+      const row = statsRow(subset, b.label);
+      const alignedTag = subset.length ? ` (BTC alineado: ${aligned}/${subset.length})` : '';
+      console.log(row + alignedTag);
+    }
+
+    // Análisis de corte: ¿vale la pena vetar cuando BTC 1h es adverso?
+    console.log(`\n  ── ${dir} veto si BTC 1h es contrario a la dirección:`);
+    const pnlAll   = pool.reduce((s, r) => s + MARGIN * LEVERAGE * r.pnlPct, 0);
+    const adverso  = dir === 'SHORT' ? btcGreen : btcRed;   // BTC verde = adverso para SHORT
+    const favorable = dir === 'SHORT' ? btcRed  : btcGreen;
+    const pnlFav   = favorable.reduce((s, r) => s + MARGIN * LEVERAGE * r.pnlPct, 0);
+    const pnlAdv   = adverso.reduce((s, r)   => s + MARGIN * LEVERAGE * r.pnlPct, 0);
+    const wrFav    = favorable.length ? (favorable.filter(r => r.pnlPct > 0).length / favorable.length * 100).toFixed(1) : '-';
+    const delta    = pnlFav - pnlAll;
+    const sign     = delta >= 0 ? '+' : '';
+    console.log(`  veto si BTC 1h contrario   pasan=${String(favorable.length).padStart(3)}  WR=${wrFav.padStart(5)}%  PnL=$${pnlFav.toFixed(2).padStart(8)}  Δ=${sign}$${delta.toFixed(2)}  (vetados=${adverso.length} PnL=$${pnlAdv.toFixed(2)})`);
+
+    // ¿Y si además combinamos BTC 1h adverso + taker_buy adverso?
+    const dobleVeto = dir === 'SHORT'
+      ? pool.filter(r => r.btcDir1h === 1 && r.takerRatio > 0.55)
+      : pool.filter(r => r.btcDir1h === -1 && r.takerRatio < 0.45);
+    const pasanDoble = pool.filter(r => !dobleVeto.includes(r));
+    const pnlDoble   = pasanDoble.reduce((s, r) => s + MARGIN * LEVERAGE * r.pnlPct, 0);
+    const wrDoble    = pasanDoble.length ? (pasanDoble.filter(r => r.pnlPct > 0).length / pasanDoble.length * 100).toFixed(1) : '-';
+    const deltaDoble = pnlDoble - pnlAll;
+    const signD      = deltaDoble >= 0 ? '+' : '';
+    console.log(`  veto BTC+taker combo        pasan=${String(pasanDoble.length).padStart(3)}  WR=${wrDoble.padStart(5)}%  PnL=$${pnlDoble.toFixed(2).padStart(8)}  Δ=${signD}$${deltaDoble.toFixed(2)}  (vetados=${dobleVeto.length} PnL=${(pnlAll - pnlDoble).toFixed(2)})`);
+  }
+
   console.log('\n' + '═'.repeat(72) + '\n');
 })();

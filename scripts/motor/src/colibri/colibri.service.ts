@@ -472,6 +472,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         hour_utc: signal.hourUTC,
         funding_entry: signal.funding,
         bb_pct_entry: signal.bb_pct,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
         ob_ratio_entry: signal.obRatio,
       };
       this.state[symbol] = pos;
@@ -615,6 +616,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               hour_utc: signal.hourUTC,
               funding_entry: signal.funding,
               bb_pct_entry: signal.bb_pct,
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
               ob_ratio_entry: signal.obRatio,
             };
             this.state[symbol] = pos;
