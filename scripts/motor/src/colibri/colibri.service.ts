@@ -396,7 +396,6 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       }
 
       const msg = `EntryFilter ABORT [${entryEval.filterName}]: ${entryEval.reason ?? ''}`;
-      this.logger.log(`[${symbol}] ${msg}`);
       process.stdout.write(
         `ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=${symbol} dir=${direction} filter=${entryEval.filterName} reason=${entryEval.reason}\n`,
       );
