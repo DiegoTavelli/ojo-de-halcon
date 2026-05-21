@@ -1,0 +1,6 @@
+{"type":"OPEN","symbol":"AVAXUSDT","direction":"SHORT","entryPrice":9.379,"baseline":7886,"mode":"ACTIVE"}
+{"t":-1,"dir":"bear","net":-0.474,"vol":6615,"vsBase":0.84,"body":0.5,"price":9.38,"exitScore":0,"wouldExit":false}
+{"t":0,"dir":"bear","net":-0.651,"vol":19422,"vsBase":2.46,"body":0.879,"price":9.351,"exitScore":0,"wouldExit":false}
+{"t":1,"dir":"bull","net":0.271,"vol":7459,"vsBase":0.95,"body":0.75,"price":9.361,"exitScore":0.26,"wouldExit":false}
+{"t":2,"dir":"bear","net":-0.458,"vol":9146,"vsBase":1.16,"body":0.9,"price":9.352,"exitScore":0.26,"wouldExit":false}
+{"type":"OPEN","symbol":"AVAXUSDT","direction":"SHORT","entryPrice":9.379,"baseline":11742,"mode":"ACTIVE"}

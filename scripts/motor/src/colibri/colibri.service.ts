@@ -365,7 +365,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       );
       return { accepted: false, reason: msg };
     }
-    const effectiveCapital = params.capital;
+    const effectiveCapital = check.effective_margin_usd ?? params.capital;
+    if (check.effective_margin_usd) {
+      this.logger.warn(
+        `[${symbol}] Capital reducido: $${effectiveCapital.toFixed(2)} (disponible) en lugar de $${params.capital}`,
+      );
+    }
 
     // 5.5. Filtros pre-entrada (micro-momentum 1m, RSI direction y cualquier filtro activo)
     const entryEval = await this.entryFilters.evaluate(symbol, direction, {

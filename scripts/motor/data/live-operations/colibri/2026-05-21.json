@@ -1,0 +1,27 @@
+[
+  {
+    "ts_open": "2026-05-21T10:34:52.153Z",
+    "ts_close": "2026-05-21T11:01:55.517Z",
+    "symbol": "SOLUSDT",
+    "direction": "LONG",
+    "entry": 85.98,
+    "exit": 85.69,
+    "tp": 86.84,
+    "sl": 85.12,
+    "qty": 23.26,
+    "pnl_usd": -7.74,
+    "fees_usd": 0.9966,
+    "pnl_source": "binance",
+    "outcome": "PRESSURE_EXIT",
+    "score": 4,
+    "conviction": "MEDIA",
+    "rsi_entry": 35.016035251943435,
+    "rsi_1h_entry": 49.64817668104823,
+    "vol_entry": 0.9,
+    "mecha_entry": 70.7,
+    "btc_bias": "BEARISH",
+    "hour_utc": 10,
+    "funding_entry": 0.0062,
+    "bb_pct_entry": -1.073
+  }
+]

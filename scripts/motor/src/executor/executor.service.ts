@@ -770,13 +770,12 @@ export class ExecutorService implements OnModuleInit {
     }
 
     if (!fillStatus) {
-      // No se llenó — cancelar y propagar error para que el caller libere el lock
+      // No se llenó — cancelar y propagar para que el caller libere el lock.
+      // No es un error real: el mercado se movió y la orden no tocó precio.
       await this.deleteOrder(symbol, orderId).catch(() => {});
-      const err = new Error(
-        `LIMIT_NO_FILL ${symbol} ${side} @ ${limitPrice} — cancelada tras 15s`,
-      );
-      this.logTradeError(`LIMIT_ENTRY ${symbol} ${side}`, err.message);
-      throw err;
+      const msg = `LIMIT_NO_FILL ${symbol} ${side} @ ${limitPrice} — cancelada tras 15s`;
+      this.logger.warn(msg);
+      throw new Error(msg);
     }
 
     const entryPrice =

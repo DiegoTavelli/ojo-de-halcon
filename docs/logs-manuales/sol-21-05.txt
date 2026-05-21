@@ -1,0 +1,232 @@
+
+0|motor  | [Nest] 22268  - 21/05/2026, 5:15:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  XX SKIP  SOLUSDT  ▼ SHORT  [█░░░░░░░]  1/8 (min 4)  BAJA
+0|motor  | |  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 66.7 óptimo
+0|motor  | |  ✗ Vol 0.24x muy bajo  ✗ Mecha 88.9% spike  — faltan 3 pts
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=1 filter=SKIP conviction=BAJA
+0|motor  | [Nest] 22268  - 21/05/2026, 5:17:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  XX SKIP  SOLUSDT  ▼ SHORT  [█░░░░░░░]  1/8 (min 4)  BAJA
+0|motor  | |  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 66.3 óptimo
+0|motor  | |  ✗ Vol 0.41x muy bajo  ✗ Mecha 66.7% spike  — faltan 3 pts
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=1 filter=SKIP conviction=BAJA
+0|motor  | [Nest] 22268  - 21/05/2026, 5:18:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  XX SKIP  SOLUSDT  ▼ SHORT  [█░░░░░░░]  1/8 (min 4)  BAJA
+0|motor  | |  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 63.5 óptimo
+0|motor  | |  ✗ Vol 0.47x muy bajo  ✗ Mecha 44.4% spike  — faltan 3 pts
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=1 filter=SKIP conviction=BAJA
+0|motor  | [Nest] 22268  - 21/05/2026, 5:19:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▼ SHORT  [██████░░]  6/8 ok  ALTA
+0|motor  | |  ✓ Vol 0.54x óptimo (WR 64%)  ✓ Mecha 36.4% moderada  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 62.4 óptimo
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=6 filter=ENTRAR conviction=ALTA
+0|motor  | ┌─ 🚫 BTC MOMENTUM VETO ───────────────────────────┐
+0|motor  | |  SOLUSDT  btcRsi1h=63.1 > 59  BTC alcista — SHORT bloqueado
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ┌─ 🚫 ENTRY FILTER ABORT ──────────────────────────────────────┐
+0|motor  | |  SOLUSDT  ▼ SHORT  filtro: BtcMomentum1h
+0|motor  | |  btcRsi1h=63.1 > 59 — SHORT vetado en BTC alcista
+0|motor  | └───────────────────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=SOLUSDT dir=SHORT filter=BtcMomentum1h reason=btcRsi1h=63.1 > 59 — SHORT vetado en BTC alcista
+0|motor  | [Nest] 22268  - 21/05/2026, 5:20:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▼ SHORT  [██████░░]  6/8 ok  ALTA
+0|motor  | |  ✓ Vol 0.68x óptimo (WR 64%)  ✓ Mecha 27.6% moderada  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 59.3 óptimo
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=6 filter=ENTRAR conviction=ALTA
+0|motor  | ┌─ 🚫 BTC MOMENTUM VETO ───────────────────────────┐
+0|motor  | |  SOLUSDT  btcRsi1h=62.5 > 59  BTC alcista — SHORT bloqueado
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ┌─ 🚫 ENTRY FILTER ABORT ──────────────────────────────────────┐
+0|motor  | |  SOLUSDT  ▼ SHORT  filtro: BtcMomentum1h
+0|motor  | |  btcRsi1h=62.5 > 59 — SHORT vetado en BTC alcista
+0|motor  | └───────────────────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=SOLUSDT dir=SHORT filter=BtcMomentum1h reason=btcRsi1h=62.5 > 59 — SHORT vetado en BTC alcista
+0|motor  | [Nest] 22268  - 21/05/2026, 5:21:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▼ SHORT  [██████░░]  6/8 ok  ALTA
+0|motor  | |  ✓ Vol 0.73x óptimo (WR 64%)  ✓ Mecha 24.2% moderada  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 59.3 óptimo
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=6 filter=ENTRAR conviction=ALTA
+0|motor  | ┌─ 🚫 BTC MOMENTUM VETO ───────────────────────────┐
+0|motor  | |  SOLUSDT  btcRsi1h=62.2 > 59  BTC alcista — SHORT bloqueado
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ┌─ 🚫 ENTRY FILTER ABORT ──────────────────────────────────────┐
+0|motor  | |  SOLUSDT  ▼ SHORT  filtro: BtcMomentum1h
+0|motor  | |  btcRsi1h=62.2 > 59 — SHORT vetado en BTC alcista
+0|motor  | └───────────────────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=SOLUSDT dir=SHORT filter=BtcMomentum1h reason=btcRsi1h=62.2 > 59 — SHORT vetado en BTC alcista
+0|motor  | [Nest] 22268  - 21/05/2026, 5:22:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▼ SHORT  [██████░░]  6/8 ok  ALTA
+0|motor  | |  ✓ Vol 0.78x óptimo (WR 64%)  ✓ Mecha 24.2% moderada  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 59.3 óptimo
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=6 filter=ENTRAR conviction=ALTA
+0|motor  | ┌─ 🚫 BTC MOMENTUM VETO ───────────────────────────┐
+0|motor  | |  SOLUSDT  btcRsi1h=62.7 > 59  BTC alcista — SHORT bloqueado
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ┌─ 🚫 ENTRY FILTER ABORT ──────────────────────────────────────┐
+0|motor  | |  SOLUSDT  ▼ SHORT  filtro: BtcMomentum1h
+0|motor  | |  btcRsi1h=62.7 > 59 — SHORT vetado en BTC alcista
+0|motor  | └───────────────────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=SOLUSDT dir=SHORT filter=BtcMomentum1h reason=btcRsi1h=62.7 > 59 — SHORT vetado en BTC alcista
+0|motor  | [Nest] 22268  - 21/05/2026, 5:23:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▼ SHORT  [██████░░]  6/8 ok  ALTA
+0|motor  | |  ✓ Vol 0.84x óptimo (WR 64%)  ✓ Mecha 24.2% moderada  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 59.9 óptimo
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=6 filter=ENTRAR conviction=ALTA
+0|motor  | ┌─ 🚫 BTC MOMENTUM VETO ───────────────────────────┐
+0|motor  | |  SOLUSDT  btcRsi1h=63.3 > 59  BTC alcista — SHORT bloqueado
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ┌─ 🚫 ENTRY FILTER ABORT ──────────────────────────────────────┐
+0|motor  | |  SOLUSDT  ▼ SHORT  filtro: BtcMomentum1h
+0|motor  | |  btcRsi1h=63.3 > 59 — SHORT vetado en BTC alcista
+0|motor  | └───────────────────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=SOLUSDT dir=SHORT filter=BtcMomentum1h reason=btcRsi1h=63.3 > 59 — SHORT vetado en BTC alcista
+0|motor  | [Nest] 22268  - 21/05/2026, 5:24:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▼ SHORT  [██████░░]  6/8 ok  ALTA
+0|motor  | |  ✓ Vol 0.93x óptimo (WR 64%)  ✓ Mecha 24.2% moderada  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 63.1 óptimo
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=6 filter=ENTRAR conviction=ALTA
+0|motor  | ┌─ 🚫 BTC MOMENTUM VETO ───────────────────────────┐
+0|motor  | |  SOLUSDT  btcRsi1h=62.8 > 59  BTC alcista — SHORT bloqueado
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ┌─ 🚫 ENTRY FILTER ABORT ──────────────────────────────────────┐
+0|motor  | |  SOLUSDT  ▼ SHORT  filtro: BtcMomentum1h
+0|motor  | |  btcRsi1h=62.8 > 59 — SHORT vetado en BTC alcista
+0|motor  | └───────────────────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=SOLUSDT dir=SHORT filter=BtcMomentum1h reason=btcRsi1h=62.8 > 59 — SHORT vetado en BTC alcista
+0|motor  | [Nest] 22268  - 21/05/2026, 5:25:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▼ SHORT  [██████░░]  6/8 ok  ALTA
+0|motor  | |  ✓ Vol 0.97x óptimo (WR 64%)  ✓ Mecha 24.2% moderada  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 59.9 óptimo
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=6 filter=ENTRAR conviction=ALTA
+0|motor  | ┌─ 🚫 BTC MOMENTUM VETO ───────────────────────────┐
+0|motor  | |  SOLUSDT  btcRsi1h=62.0 > 59  BTC alcista — SHORT bloqueado
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ┌─ 🚫 ENTRY FILTER ABORT ──────────────────────────────────────┐
+0|motor  | |  SOLUSDT  ▼ SHORT  filtro: BtcMomentum1h
+0|motor  | |  btcRsi1h=62.0 > 59 — SHORT vetado en BTC alcista
+0|motor  | └───────────────────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=SOLUSDT dir=SHORT filter=BtcMomentum1h reason=btcRsi1h=62.0 > 59 — SHORT vetado en BTC alcista
+0|motor  | [Nest] 22268  - 21/05/2026, 5:26:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▼ SHORT  [████░░░░]  4/8 ok  MEDIA
+0|motor  | |  ✓ Vol 1.10x moderado  ✓ Mecha 24.2% moderada  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 59.3 óptimo
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=4 filter=ENTRAR conviction=MEDIA
+0|motor  | ┌─ 🚫 BTC MOMENTUM VETO ───────────────────────────┐
+0|motor  | |  SOLUSDT  btcRsi1h=61.8 > 59  BTC alcista — SHORT bloqueado
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ┌─ 🚫 ENTRY FILTER ABORT ──────────────────────────────────────┐
+0|motor  | |  SOLUSDT  ▼ SHORT  filtro: BtcMomentum1h
+0|motor  | |  btcRsi1h=61.8 > 59 — SHORT vetado en BTC alcista
+0|motor  | └───────────────────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=SOLUSDT dir=SHORT filter=BtcMomentum1h reason=btcRsi1h=61.8 > 59 — SHORT vetado en BTC alcista
+0|motor  | [Nest] 22268  - 21/05/2026, 5:27:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▼ SHORT  [████░░░░]  4/8 ok  MEDIA
+0|motor  | |  ✓ Vol 1.15x moderado  ✓ Mecha 24.2% moderada  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 59.0 óptimo
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=4 filter=ENTRAR conviction=MEDIA
+0|motor  | ┌─ 🚫 BTC MOMENTUM VETO ───────────────────────────┐
+0|motor  | |  SOLUSDT  btcRsi1h=62.0 > 59  BTC alcista — SHORT bloqueado
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ┌─ 🚫 ENTRY FILTER ABORT ──────────────────────────────────────┐
+0|motor  | |  SOLUSDT  ▼ SHORT  filtro: BtcMomentum1h
+0|motor  | |  btcRsi1h=62.0 > 59 — SHORT vetado en BTC alcista
+0|motor  | └───────────────────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=SOLUSDT dir=SHORT filter=BtcMomentum1h reason=btcRsi1h=62.0 > 59 — SHORT vetado en BTC alcista
+0|motor  | [Nest] 22268  - 21/05/2026, 5:28:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▼ SHORT  [████░░░░]  4/8 ok  MEDIA
+0|motor  | |  ✓ Vol 1.26x moderado  ✓ Mecha 22.9% moderada  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 61.0 óptimo
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=4 filter=ENTRAR conviction=MEDIA
+0|motor  | ┌─ 🚫 BTC MOMENTUM VETO ───────────────────────────┐
+0|motor  | |  SOLUSDT  btcRsi1h=62.7 > 59  BTC alcista — SHORT bloqueado
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ┌─ 🚫 ENTRY FILTER ABORT ──────────────────────────────────────┐
+0|motor  | |  SOLUSDT  ▼ SHORT  filtro: BtcMomentum1h
+0|motor  | |  btcRsi1h=62.7 > 59 — SHORT vetado en BTC alcista
+0|motor  | └───────────────────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=SOLUSDT dir=SHORT filter=BtcMomentum1h reason=btcRsi1h=62.7 > 59 — SHORT vetado en BTC alcista
+0|motor  | [Nest] 22268  - 21/05/2026, 5:29:44     LOG [ColibriController] Signal recibida: SOLUSDT SHORT score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▼ SHORT  [████░░░░]  4/8 ok  MEDIA
+0|motor  | |  ✓ Vol 1.36x moderado  ✓ Mecha 22.9% moderada  ✓ 8h madrugada asiática  ✓ BTC BEARISH acompaña SHORT  ✓ RSI 64.3 óptimo
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=SHORT bbScore=0 filterScore=4 filter=ENTRAR conviction=MEDIA
+0|motor  | ┌─ 🚫 BTC MOMENTUM VETO ───────────────────────────┐
+0|motor  | |  SOLUSDT  btcRsi1h=63.1 > 59  BTC alcista — SHORT bloqueado
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ┌─ 🚫 ENTRY FILTER ABORT ──────────────────────────────────────┐
+0|motor  | |  SOLUSDT  ▼ SHORT  filtro: BtcMomentum1h
+0|motor  | |  btcRsi1h=63.1 > 59 — SHORT vetado en BTC alcista
+0|motor  | └───────────────────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_FILTER_ABORT sym=SOLUSDT dir=SHORT filter=BtcMomentum1h reason=btcRsi1h=63.1 > 59 — SHORT vetado en BTC alcista
+0|motor  | [Nest] 22268  - 21/05/2026, 6:56:48     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  || ESPERAR  LINKUSDT  ▲ LONG  [███░░░░░]  3/8 (min 4)  BAJA
+0|motor  | |  ✓ Mecha 51.9% media-alta (WR 64%)  ✓ Vol 0.54x premium LONG (WR 68%)  ✓ 9h neutral  ✓ RSI 37.9 zona mediocre
+0|motor  | |  ✗ BTC BEARISH contra LONG  — faltan 1 pt
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=LINKUSDT dir=LONG bbScore=0 filterScore=3 filter=ESPERAR conviction=BAJA
+0|motor  | [Nest] 22268  - 21/05/2026, 7:33:45     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▲ LONG  [████░░░░]  4/8 ok  MEDIA
+0|motor  | |  ✓ Vol 0.78x óptimo (WR 62%)  ✓ Mecha 90.6% extrema  ✓ 10h excelente LONG SOL (WR 70-71%)  ✓ RSI 34.7 oversold
+0|motor  | |  ✗ BTC BEARISH contra LONG
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=LONG bbScore=0 filterScore=4 filter=ENTRAR conviction=MEDIA
+0|motor  | ┌─ ✅ MICRO MOMENTUM OK ───────────────────────────┐
+0|motor  | |  SOLUSDT  LONG  2/3 velas OK  sin mecha confirm
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_APPROVED sym=SOLUSDT dir=LONG score=4 conviction=MEDIA capital=200.00 leverage=10x
+0|motor  | [Nest] 22268  - 21/05/2026, 7:33:47     LOG [PriceService] exchangeInfo cargado: 741 símbolos
+0|motor  | [Nest] 22268  - 21/05/2026, 7:33:47     LOG [PriceService] exchangeInfo cargado: 741 símbolos
+0|motor  | [Nest] 22268  - 21/05/2026, 7:33:48     LOG [ExecutorService] LIMIT placed: SOLUSDT LONG qty=23.27 price=85.94 orderId=215436342101
+0|motor  | ALERT:COLIBRI:TRADE_ERROR sym=SOLUSDT error=LIMIT_NO_FILL SOLUSDT LONG @ 85.94 — cancelada tras 15s
+0|motor  | [Nest] 22268  - 21/05/2026, 7:34:05   ERROR [ColibriService] Error ejecutando entrada SOLUSDT: LIMIT_NO_FILL SOLUSDT LONG @ 85.94 — cancelada tras 15s
+0|motor  | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
+0|motor  | ║  [2026-05-21T10:34:05.166Z] [LIMIT_ENTRY SOLUSDT LONG] ERROR: LIMIT_NO_FILL SOLUSDT LONG @ 85.94 — cancelada tras 15s
+0|motor  | ╚══════════════════════════════════════════════════╝
+0|motor  |   ALERT:TRADE_ERROR: [2026-05-21T10:34:05.166Z] [LIMIT_ENTRY SOLUSDT LONG] ERROR: LIMIT_NO_FILL SOLUSDT LONG @ 85.94 — cancelada tras 15s
+0|motor  | [Nest] 22268  - 21/05/2026, 7:34:07    WARN [ColibriService] [SOLUSDT] Error en execute + sin posición en Binance — lock liberado
+0|motor  | [Nest] 22268  - 21/05/2026, 7:34:10     LOG [ColibriController] Signal recibida: DOTUSDT LONG score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  XX SKIP  DOTUSDT  ▲ LONG  [░░░░░░░░]  -3/8 (min 5)  BAJA
+0|motor  | |  ✓ Vol 0.71x normal
+0|motor  | |  ✗ Mecha 50% alta  ✗ RSI 34.1 zona de colapso DOT (WR 46%, -$29)  — faltan 8 pts
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=LONG bbScore=0 filterScore=-3 filter=SKIP conviction=BAJA
+0|motor  | [Nest] 22268  - 21/05/2026, 7:34:11     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  || ESPERAR  LINKUSDT  ▲ LONG  [███░░░░░]  3/8 (min 4)  BAJA
+0|motor  | |  ✓ Mecha 67.4% alta (WR 70%)  ✓ Vol 0.64x premium LONG (WR 68%)  ✓ 10h neutral  ✓ RSI 33.2 zona mediocre
+0|motor  | |  ✗ BTC BEARISH contra LONG  — faltan 1 pt
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=LINKUSDT dir=LONG bbScore=0 filterScore=3 filter=ESPERAR conviction=BAJA
+0|motor  | [Nest] 22268  - 21/05/2026, 7:34:45     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=0
+0|motor  | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
+0|motor  | |  ✅ ENTRAR  SOLUSDT  ▲ LONG  [████░░░░]  4/8 ok  MEDIA
+0|motor  | |  ✓ Vol 0.90x óptimo (WR 62%)  ✓ Mecha 70.7% extrema  ✓ 10h excelente LONG SOL (WR 70-71%)  ✓ RSI 35.0 oversold
+0|motor  | |  ✗ BTC BEARISH contra LONG
+0|motor  | └──────────────────────────────────────────────────────────────┘
+0|motor  |   ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=LONG bbScore=0 filterScore=4 filter=ENTRAR conviction=MEDIA
+0|motor  | ┌─ ✅ MICRO MOMENTUM OK ───────────────────────────┐
+0|motor  | |  SOLUSDT  LONG  3/3 velas OK  sin mecha confirm
+0|motor  | └───────────────────────────────────────────────────┘
+0|motor  | ALERT:COLIBRI:ENTRY_APPROVED sym=SOLUSDT dir=LONG score=4 conviction=MEDIA capital=200.00 leverage=10x
+0|motor  | [Nest] 22268  - 21/05/2026, 7:34:46     LOG [ExecutorService] LIMIT placed: SOLUSDT LONG qty=23.26 price=85.98 orderId=215436479078
+0|motor  | [Nest] 22268  - 21/05/2026, 7:34:50     LOG [ExecutorService] LIMIT filled: SOLUSDT LONG qty=23.26 price=85.98
+0|motor  | [Nest] 22268  - 21/05/2026, 7:34:52     LOG [ExecutorService] [algo] SL algoId=3000001605670318 @ 85.12 | TP algoId=3000001605670352 @ 86.84
