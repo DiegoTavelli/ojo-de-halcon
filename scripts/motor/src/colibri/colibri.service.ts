@@ -332,7 +332,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // 3. Sin posición abierta en ese símbolo
     if (this.state[symbol]?.open) {
       const msg = `${symbol} ya tiene posición abierta — señal ignorada`;
-      this.logger.debug(msg);
+      this.logger.log(`[${symbol}] SKIP: posición ya abierta`);
       return { accepted: false, reason: msg };
     }
 
@@ -345,7 +345,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     );
 
     if (!filter.approved) {
-      this.logger.debug(`${symbol} filtrado: ${filter.reason}`);
+      this.logger.log(`[${symbol}] SKIP filtro: ${filter.reason}`);
       return { accepted: false, reason: filter.reason };
     }
 
