@@ -15,7 +15,7 @@ const BASE_FAPI =
     : 'https://fapi.binance.com';
 
 // BTC RSI 1h > este umbral → mercado alcista intradía → SHORT vetado
-const BTC_RSI_THRESHOLD = 57;
+const BTC_RSI_THRESHOLD = 59;
 
 // Cuántas velas 1h pedir para calcular RSI 14 con calentamiento
 const RSI_PERIOD = 14;
