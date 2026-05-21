@@ -22,8 +22,8 @@ const CONFIGS = [
     sl:           0.010,   // -1% → salida SL
     lockTrigger:  0.008,   // precio llega a +0.8% → activa profit lock
     lockFloor:    0.007,   // floor SL en +0.7%
-    pressureMinLoss: -0.999, // sin requisito de pérdida mínima para pressure
-    pressureScore: 999,    // desactivado — no hay pressure exit en config actual
+    pressureMinLoss: 0.003, // activa si precio ≥0.3% en contra (igual producción)
+    pressureScore: 5.0,    // exitScore threshold actual (EXIT_SCORE_THRESHOLD=5)
   },
   {
     name: 'B — nuevo    (TP 2% / SL 1%)',
@@ -31,8 +31,8 @@ const CONFIGS = [
     sl:           0.010,   // -1% → salida SL (igual)
     lockTrigger:  0.011,   // precio llega a +1.1% → activa profit lock
     lockFloor:    0.010,   // floor SL en +1%
-    pressureMinLoss: -0.003, // presión activa solo si ya perdemos ≥0.3%
-    pressureScore: 1.5,    // exitScore para salida por presión
+    pressureMinLoss: 0.003, // mismo requisito de pérdida mínima
+    pressureScore: 5.0,    // mismo threshold que A
   },
 ];
 
@@ -79,8 +79,10 @@ function simulate(candles, entryPrice, direction, cfg) {
       return { outcome: 'TP_HIT', pnlPct: cfg.tp, candle: c.t, lockFired };
     }
 
-    // Pressure exit: solo si cumple condición de pérdida mínima Y exitScore alto
-    if (move <= cfg.pressureMinLoss && c.exitScore >= cfg.pressureScore) {
+    // Pressure exit: precio ≥ pressureMinLoss% en contra Y exitScore alto
+    // (replica: inLossZone && exitScore >= threshold)
+    const inLossZone = move <= -cfg.pressureMinLoss;
+    if (inLossZone && c.exitScore >= cfg.pressureScore) {
       return { outcome: 'PRESSURE_EXIT', pnlPct: move, candle: c.t, lockFired };
     }
   }
