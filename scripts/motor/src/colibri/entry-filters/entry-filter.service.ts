@@ -46,9 +46,6 @@ export class EntryFilterService {
       }
 
       if (result.tag === 'ABORT') {
-        this.logger.log(
-          `[${symbol}] ABORT por ${filter.name}: ${result.reason ?? ''}`,
-        );
         return {
           pass: false,
           filterName: filter.name,
@@ -58,7 +55,6 @@ export class EntryFilterService {
       }
     }
 
-    this.logger.log(`[${symbol}] PASS — todos los filtros OK`);
     return { pass: true };
   }
 

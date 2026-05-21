@@ -76,9 +76,13 @@ export class BtcMomentumFilter
       return { pass: true, tag: 'PASS', reason: 'btc_rsi_unavailable' };
     }
 
+    const R = '\x1b[0m', B = '\x1b[1m', RED = '\x1b[31m', GRN = '\x1b[32m', DIM = '\x1b[2m';
+
     if (rsi > BTC_RSI_THRESHOLD) {
-      this.logger.log(
-        `[${symbol}] BtcMomentum ABORT — btcRsi1h=${rsi.toFixed(1)} > ${BTC_RSI_THRESHOLD} (BTC alcista intradía)`,
+      process.stdout.write(
+        `${RED}┌─ 🚫 BTC MOMENTUM VETO ───────────────────────────┐${R}\n` +
+        `${RED}|${R}  ${B}${symbol}${R}  btcRsi1h=${B}${rsi.toFixed(1)}${R} > ${BTC_RSI_THRESHOLD}  ${DIM}BTC alcista — SHORT bloqueado${R}\n` +
+        `${RED}└───────────────────────────────────────────────────┘${R}\n`,
       );
       return {
         pass: false,
@@ -88,8 +92,10 @@ export class BtcMomentumFilter
       };
     }
 
-    this.logger.log(
-      `[${symbol}] BtcMomentum PASS — btcRsi1h=${rsi.toFixed(1)} ≤ ${BTC_RSI_THRESHOLD}`,
+    process.stdout.write(
+      `${GRN}┌─ ✅ BTC MOMENTUM OK ─────────────────────────────┐${R}\n` +
+      `${GRN}|${R}  ${B}${symbol}${R}  btcRsi1h=${GRN}${B}${rsi.toFixed(1)}${R} ≤ ${BTC_RSI_THRESHOLD}  ${DIM}SHORT habilitado${R}\n` +
+      `${GRN}└───────────────────────────────────────────────────┘${R}\n`,
     );
     return {
       pass: true,
