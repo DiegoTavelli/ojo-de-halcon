@@ -4,7 +4,7 @@
     "pump_high": 0.0348,
     "capital": 10,
     "leverage": 5,
-    "active": true,
+    "active": false,
     "tp_pct": 20
   }
 ]

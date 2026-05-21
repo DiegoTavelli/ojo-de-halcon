@@ -158,8 +158,11 @@ export class MicroMomentumFilter
       }
     }
 
-    this.logger.log(
-      `[${symbol}] MicroMomentum PASS — ${correctCandles}/3 velas ${direction} | mechaConfirm=${mechaConfirm}`,
+    const R = '\x1b[0m', B = '\x1b[1m', GRN = '\x1b[32m', DIM = '\x1b[2m', YLW = '\x1b[33m';
+    process.stdout.write(
+      `${GRN}┌─ ✅ MICRO MOMENTUM OK ───────────────────────────┐${R}\n` +
+      `${GRN}|${R}  ${B}${symbol}${R}  ${direction}  ${correctCandles}/3 velas OK${mechaConfirm ? `  ${YLW}mecha confirm${R}` : `  ${DIM}sin mecha confirm${R}`}\n` +
+      `${GRN}└───────────────────────────────────────────────────┘${R}\n`,
     );
     return {
       pass: true,

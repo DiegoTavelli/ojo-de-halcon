@@ -24,8 +24,8 @@ export interface ColibriSignal {
   rsi1h: number;
   hourUTC: number;
   monthUTC: number;
-  funding: number;   // % funding rate del par al momento del trigger
-  bb_pct: number;    // profundidad del toque BB: (price - bbMid) / (bbUpper - bbMid), negativo para LONG
+  funding: number; // % funding rate del par al momento del trigger
+  bb_pct: number; // profundidad del toque BB: (price - bbMid) / (bbUpper - bbMid), negativo para LONG
 }
 
 export interface FilterResult {
@@ -45,7 +45,10 @@ export interface ColibriSymbolParams {
   tp_pct: number;
   sl_pct: number;
   ts_callback: number;
-  ts_activation_pct: number;
+  /** Si el precio llega a este % de ganancia, mover SL al floor. Default: sin lock. */
+  profit_lock_trigger_pct?: number;
+  /** SL se mueve a este % de ganancia cuando se activa el lock. */
+  profit_lock_floor_pct?: number;
 }
 
 export interface SymbolConfig {

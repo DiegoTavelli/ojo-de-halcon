@@ -1,4 +1,4 @@
-{"type":"OPEN","symbol":"SOLUSDT","direction":"LONG","entryPrice":94.05,"baseline":131108,"mode":"BACKTEST","claudeDecision":"ENTRAR","claudeScore":6,"volRatio":1.09,"mechaPct":9.1,"rsi15m":36.4}
+{"type":"OPEN","symbol":"SOLUSDT","direction":"LONG","entryPrice":94.05,"baseline":131108,"mode":"BACKTEST","claudeDecision":"ENTRAR","claudeScore":5,"volRatio":1.09,"mechaPct":9.1,"rsi15m":36.4}
 {"t":0,"dir":"doji","net":0.005,"vol":34227,"vsBase":0.26,"body":0,"price":93.8,"exitScore":0,"wouldExit":false}
 {"t":1,"dir":"bull","net":0.602,"vol":55519,"vsBase":0.42,"body":0.893,"price":94.05,"exitScore":0,"wouldExit":false}
 {"t":2,"dir":"bear","net":0.156,"vol":45483,"vsBase":0.35,"body":0.25,"price":94.03,"exitScore":0.05,"wouldExit":false}
