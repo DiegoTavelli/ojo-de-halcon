@@ -402,7 +402,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           filterThreshold: Number(filter.threshold),
         };
         this.pendingSignals.set(symbol, pending);
-        const msg = `RsiPattern ABORT → señal encolada (pending queue, max 5min)`;
+        const msg = `RsiPattern ABORT → señal encolada (pending queue, max 30min)`;
         this.logger.log(`[${symbol}] ${msg}`);
         process.stdout.write(
           `ALERT:COLIBRI:PENDING_ENQUEUE sym=${symbol} dir=${direction} reason=${entryEval.reason ?? ''}\n`,
@@ -742,7 +742,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    // 3. Re-evaluar filtros — stale adverso (precio >1% en contra) lo maneja RsiPatternFilter
+    // 3. Forzar refresh del buffer RSI antes de re-evaluar (evita datos stale en pending)
+    await this.entryFilters.warmup(symbol);
+
+    // 4. Re-evaluar filtros — stale adverso (precio >1% en contra) lo maneja RsiPatternFilter
     const currentEval = await this.entryFilters.evaluate(
       symbol,
       pending.direction,

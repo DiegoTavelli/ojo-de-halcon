@@ -32,6 +32,9 @@ const RSI_PERIOD = 14;
 // (LONG:  precio bajó  >1% desde señal → SL ya comprometido)
 const STALE_ADVERSE_PCT = 0.01; // 1% — igual al SL de Colibrí
 
+// Caída mínima desde el peak para confirmar agotamiento real (3pts = ruido, 5pts = giro real)
+const MIN_RSI_DECLINE = 5;
+
 // Score que suma/resta al score del filtro per-símbolo
 const SCORE_ADJ = 2;
 
@@ -150,12 +153,12 @@ export class RsiPatternFilter
     const prevInWindow = window[window.length - 1];
 
     if (direction === 'SHORT') {
-      const peaked = peakRsi >= 60;
+      const peaked = peakRsi >= 65;
       // declining: última cerrada bajó respecto a la anterior Y está bajo el peak
       const declining =
         prevInWindow !== undefined &&
         currentRsi < prevInWindow.rsi &&
-        currentRsi < peakRsi;
+        peakRsi - currentRsi >= MIN_RSI_DECLINE;
 
       if (peaked && declining) {
         signal = 'confirms';
@@ -170,11 +173,11 @@ export class RsiPatternFilter
     }
 
     if (direction === 'LONG') {
-      const troughed = troughRsi <= 40;
+      const troughed = troughRsi <= 35;
       const rising =
         prevInWindow !== undefined &&
         currentRsi > prevInWindow.rsi &&
-        currentRsi > troughRsi;
+        currentRsi - troughRsi >= MIN_RSI_DECLINE;
 
       if (troughed && rising) {
         signal = 'confirms';
