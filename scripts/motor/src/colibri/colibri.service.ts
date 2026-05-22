@@ -12,6 +12,7 @@ import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
 import { CapitalStateService } from '../capital/capital-state.service';
 import { EntryFilterService } from './entry-filters/entry-filter.service';
 import { PressureMonitorService } from '../pressure-monitor/pressure-monitor.service';
+import { RsiTrendWatcher } from './rsi-trend-watcher';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -44,6 +45,7 @@ export interface ColibriPosition {
   hour_utc?: number;
   funding_entry?: number;
   bb_pct_entry?: number;
+  ob_ratio_entry?: number;
 }
 
 export type ColibriState = Record<string, ColibriPosition>;
@@ -105,6 +107,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly capitalState: CapitalStateService,
     private readonly entryFilters: EntryFilterService,
     private readonly pressureMonitor: PressureMonitorService,
+    private readonly rsiTrendWatcher: RsiTrendWatcher,
   ) {
     this.loadState();
   }
@@ -188,6 +191,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           );
           this.state[symbol] = { open: false };
           this.pressureMonitor.stop(symbol, 'RECONCILER');
+          this.rsiTrendWatcher.stop(symbol);
           changed = true;
         }
       }
@@ -235,6 +239,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           this.onPressureProfitLock(symbol, floorPrice),
         profitLockTriggerPct: params.profit_lock_trigger_pct,
         profitLockFloorPct: params.profit_lock_floor_pct,
+      });
+      this.rsiTrendWatcher.start({
+        symbol,
+        direction: pos.direction!,
+        rsiEntry: pos.rsi_entry!,
+        onExit: (reason) => this.onPressureExit(symbol, reason),
       });
 
       const DIM = '\x1b[2m',
@@ -332,7 +342,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // 3. Sin posición abierta en ese símbolo
     if (this.state[symbol]?.open) {
       const msg = `${symbol} ya tiene posición abierta — señal ignorada`;
-      this.logger.debug(msg);
+      this.logger.log(`[${symbol}] SKIP: posición ya abierta`);
       return { accepted: false, reason: msg };
     }
 
@@ -345,7 +355,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     );
 
     if (!filter.approved) {
-      this.logger.debug(`${symbol} filtrado: ${filter.reason}`);
+      this.logger.log(`[${symbol}] SKIP filtro: ${filter.reason}`);
       return { accepted: false, reason: filter.reason };
     }
 
@@ -471,6 +481,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         hour_utc: signal.hourUTC,
         funding_entry: signal.funding,
         bb_pct_entry: signal.bb_pct,
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+        ob_ratio_entry: signal.obRatio,
       };
       this.state[symbol] = pos;
       this.persistState();
@@ -512,6 +524,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           this.onPressureProfitLock(symbol, floorPrice),
         profitLockTriggerPct: params.profit_lock_trigger_pct,
         profitLockFloorPct: params.profit_lock_floor_pct,
+      });
+      this.rsiTrendWatcher.start({
+        symbol,
+        direction,
+        rsiEntry: pos.rsi_entry!,
+        onExit: (reason) => this.onPressureExit(symbol, reason),
       });
 
       const R = '\x1b[0m',
@@ -613,6 +631,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               hour_utc: signal.hourUTC,
               funding_entry: signal.funding,
               bb_pct_entry: signal.bb_pct,
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+              ob_ratio_entry: signal.obRatio,
             };
             this.state[symbol] = pos;
             this.persistState();
@@ -640,6 +660,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
                 this.onPressureProfitLock(symbol, floorPrice),
               profitLockTriggerPct: params.profit_lock_trigger_pct,
               profitLockFloorPct: params.profit_lock_floor_pct,
+            });
+            this.rsiTrendWatcher.start({
+              symbol,
+              direction: side,
+              rsiEntry: signal.rsi15m,
+              onExit: (reason) => this.onPressureExit(symbol, reason),
             });
             process.stdout.write(
               `ALERT:COLIBRI:ORPHAN_RECOVERED sym=${symbol} dir=${side} entry=${entryPrice} sl=${slPrice} tp=${tpPrice}\n`,
@@ -829,6 +855,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     this.state[symbol] = { open: false };
     this.persistState();
     this.pressureMonitor.stop(symbol, outcome);
+    this.rsiTrendWatcher.stop(symbol);
 
     // PnL estimado como fallback (sin fees, usa precio recibido del tp-watcher)
     let realExitPrice = exitPrice;

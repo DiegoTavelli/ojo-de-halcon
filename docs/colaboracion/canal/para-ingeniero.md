@@ -107,6 +107,36 @@
 
   **Prioridad:** fix del -1102 primero (bug activo en producción), profit lock después.
 
+- [ ] **[FEATURE] Colibrí — Capa 2: RsiTrendWatcher post-entrada**
+
+  Módulo que corre en paralelo con los pressure bars durante una posición abierta.
+  Detecta si el RSI 15m se está moviendo en contra de la dirección del trade y dispara
+  salida anticipada antes de que los pressure bars lo detecten.
+
+  **Arquitectura:**
+  - Archivo separado `scripts/motor/src/colibri/rsi-trend-watcher.ts`
+  - Mismo patrón que `micro-momentum.filter.ts` — módulo independiente, configurable por símbolo
+  - Corre dentro del loop de presión tick-a-tick (cada 3 ticks aprox)
+  - `rsi_entry` ya se guarda en ColibriPosition — usarlo como baseline
+
+  **Lógica para SHORT:**
+  ```
+  delta = rsi_actual_15m - rsi_entry
+  delta > +3 → sumar +0.3 al exitScore (modo suave)
+  delta > +5 → trigger directo de salida (modo agresivo, configurable)
+  ```
+  Para LONG: espejo (delta negativo dispara).
+
+  **Motivación:** LINK SHORT 2026-05-21 entró RSI 69.3, salió por presión a 9.838 (+0.5% adverso).
+  Con RSI watcher hubiera salido ~t=6 en 9.802 — ahorro estimado ~$7 de $11 perdidos.
+
+  **Backtest:** requiere capturar RSI 15m por tick en las operaciones reales (~30-40 trades).
+  No backtesteable con pressure-data actual (no tiene RSI por tick).
+  Análisis de arquitectura: `docs/arquitectura/market-mood-colibri.md` sección 5.
+
+  **Prerequisito:** definir si el trigger es aditivo (suma a exitScore) o independiente.
+  Recomendación: empezar aditivo para evitar falsos positivos — validar con datos reales.
+
 - [ ] **[OPTIMIZACIÓN] TP LIMIT (maker fee) en Colibrí — baja prioridad**
 
   Reemplazar `TAKE_PROFIT_MARKET` por `TAKE_PROFIT` (limit-conditional) via `/fapi/v1/order`.

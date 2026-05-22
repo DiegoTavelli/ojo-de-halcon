@@ -66,6 +66,16 @@ function getFunding(symbol) {
     .catch(() => 0);
 }
 
+function getObRatio(symbol) {
+  return fetchJSON(`/fapi/v1/depth?symbol=${symbol}&limit=20`)
+    .then(d => {
+      const bidVol = d.bids.reduce((s, [, q]) => s + parseFloat(q), 0);
+      const askVol = d.asks.reduce((s, [, q]) => s + parseFloat(q), 0);
+      return askVol > 0 ? parseFloat((bidVol / askVol).toFixed(3)) : 1;
+    })
+    .catch(() => 1);
+}
+
 // ─── POST al motor ────────────────────────────────────────────────────────────
 function postSignal(signal) {
   return new Promise((resolve, reject) => {
@@ -158,10 +168,11 @@ function smcBias(candles, size = 5) {
 
 // ─── Snapshot por símbolo ─────────────────────────────────────────────────────
 async function buildSnap(symbol, btcBias) {
-  const [raw15m, rawSym1h, funding] = await Promise.all([
+  const [raw15m, rawSym1h, funding, obRatio] = await Promise.all([
     getKlines(symbol, '15m', 120),
     getKlines(symbol, '1h', 150),
     getFunding(symbol),
+    getObRatio(symbol),
   ]);
 
   const closes15 = raw15m.map(k => parseFloat(k[4]));
@@ -226,7 +237,7 @@ async function buildSnap(symbol, btcBias) {
   return {
     symbol, direction, price: cur.c,
     volRatio, mechaPct, funding,
-    rsi15m, rsi1h, btcBias, bb_pct,
+    rsi15m, rsi1h, btcBias, bb_pct, obRatio,
   };
 }
 
@@ -249,26 +260,29 @@ async function tick() {
     process.stdout.write(`[TICK] ${ts} BTC_ERROR: ${e.message}\n`);
   }
 
-  // Snapshots secuenciales — un símbolo a la vez con 600ms de pausa entre cada uno
-  // Evita burst de requests simultáneos que activa el rate limit / WAF de Binance
-  const STAGGER_MS = 600;
+  // Snapshots en paralelo — todos los símbolos simultáneamente.
+  // buildSnap ya usa Promise.all internamente, y cada símbolo hace 3 llamadas a Binance.
+  // Con 5 símbolos en paralelo el burst total es 15 req/tick — bien dentro del rate limit.
+  const results = await Promise.allSettled(
+    SYMBOLS.map(sym => buildSnap(sym, btcBias).then(snap => ({ sym, snap })))
+  );
+
   const tickParts = [];
 
-  for (const sym of SYMBOLS) {
-    let snap;
-    try {
-      snap = await buildSnap(sym, btcBias);
-    } catch (e) {
-      tickParts.push(`${sym}:ERR(${(e?.message ?? '?').slice(0, 20)})`);
-      await new Promise(r => setTimeout(r, STAGGER_MS));
-      continue;
+  // POST al motor también en paralelo — el motor tiene su propio lock por símbolo
+  await Promise.allSettled(results.map(async (res) => {
+    if (res.status === 'rejected') {
+      const sym = res.reason?.sym ?? '?';
+      tickParts.push(`${sym}:ERR(${(res.reason?.message ?? '?').slice(0, 20)})`);
+      return;
     }
+
+    const { sym, snap } = res.value;
 
     if (!snap.direction) {
       const rsi = snap.rsi15m.toFixed(1);
       tickParts.push(`${sym}:${rsi}rsi|${snap.btcBias.slice(0,4)}`);
-      await new Promise(r => setTimeout(r, STAGGER_MS));
-      continue;
+      return;
     }
 
     // BB detectado → construir señal y POST al motor
@@ -299,6 +313,7 @@ async function tick() {
       monthUTC,
       funding: snap.funding,
       bb_pct: snap.bb_pct,
+      obRatio: snap.obRatio,
     };
 
     try {
@@ -312,9 +327,7 @@ async function tick() {
         `[ERR]  ${ts} ${sym} motor_unreachable: ${err.message}\n`
       );
     }
-
-    await new Promise(r => setTimeout(r, STAGGER_MS));
-  }
+  }));
 
   process.stdout.write(`[TICK] ${ts} btc=${btcBias.slice(0,4)} | ${tickParts.join(' | ')}\n`);
 }
