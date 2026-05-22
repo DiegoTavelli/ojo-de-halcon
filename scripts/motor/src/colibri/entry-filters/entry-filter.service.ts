@@ -14,6 +14,9 @@ export interface Decline5mResult {
   rsi1: number; // c[-1] cerrada (última cerrada)
   rsiFresh: number; // vela fresca (formando)
   freshGap: number; // rsi1 - rsiFresh (SHORT) / rsiFresh - rsi1 (LONG) — cuánto cayó la fresca
+  volRatio: number; // vol fresca / avg vol últimas 10 cerradas — >1.5 confirma flujo real
+  bbPct5m: number; // posición en BB 20p: 0=lower band, 1=upper band — LONG quiere <0.3, SHORT >0.7
+  btcRsi5m: number; // RSI 5m de BTC última vela cerrada — contexto macro
 }
 
 export interface EntryEvaluation {
@@ -90,6 +93,9 @@ export class EntryFilterService {
       rsi1: 0,
       rsiFresh: 0,
       freshGap: 0,
+      volRatio: 0,
+      bbPct5m: 0,
+      btcRsi5m: 0,
     };
   }
 

@@ -31,6 +31,7 @@ export interface RsiWatcherConfig {
 interface WatcherState {
   cfg: RsiWatcherConfig;
   exitFired: boolean;
+  lastLoggedRsi: number | null; // evita spam del log OK cuando RSI no cambia
 }
 
 // ─── Servicio ─────────────────────────────────────────────────────────────────
@@ -61,7 +62,7 @@ export class RsiTrendWatcher implements OnModuleDestroy {
       return;
     }
 
-    this.states.set(cfg.symbol, { cfg, exitFired: false });
+    this.states.set(cfg.symbol, { cfg, exitFired: false, lastLoggedRsi: null });
     this.logger.log(
       `[${cfg.symbol}] RsiTrendWatcher iniciado — dir=${cfg.direction} rsiEntry=${cfg.rsiEntry.toFixed(1)} hardDelta=${HARD_DELTA}`,
     );
@@ -212,5 +213,4 @@ function calcRsi(closes: number[], period: number): number {
     al = (al * (period - 1) + Math.max(-d, 0)) / period;
   }
 
-  return al === 0 ? 100 : 100 - 100 / (1 + ag / al);
-}
+  return al === 0 ? 100 : 100 - 10

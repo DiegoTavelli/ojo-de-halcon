@@ -110,3 +110,4 @@
 [2026-05-20T15:02:58.221Z] [HALCON_CLOSE SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
 [2026-05-20T16:16:55.844Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -2021: Order would immediately trigger.
 [2026-05-21T10:34:05.166Z] [LIMIT_ENTRY SOLUSDT LONG] ERROR: LIMIT_NO_FILL SOLUSDT LONG @ 85.94 — cancelada tras 15s
+[2026-05-22T13:34:09.817Z] [TS_ALGO DOTUSDT SHORT callback=1%] ERROR: Binance error -4136: Target strategy invalid for orderType TRAILING_STOP_MARKET,closePosition true
