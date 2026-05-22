@@ -87,6 +87,7 @@ const LIVE_OPS_DIR = path.resolve(
   '../../../../scripts/motor/data/live-operations',
 );
 const COLIBRI_OPS_DIR = path.resolve(LIVE_OPS_DIR, 'colibri');
+const SNAPSHOTS_5M_DIR = path.resolve(COLIBRI_OPS_DIR, '5m-snapshots');
 
 // ─── Service ──────────────────────────────────────────────────────────────────
 
@@ -792,10 +793,21 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         process.stdout.write(
           `ALERT:COLIBRI:PENDING_5M_ACCEL sym=${symbol} dir=${pending.direction} rsi5m=${dec5m.rsi3.toFixed(1)}-${dec5m.rsi2.toFixed(1)}-${dec5m.rsi1.toFixed(1)}\n`,
         );
+        this.append5mSnapshot(
+          symbol,
+          pending.direction,
+          pending.signalPrice,
+          dec5m,
+          true,
+        );
       } else {
-        // Snapshot para análisis posterior — captura el estado 5m aunque no confirme
-        process.stdout.write(
-          `ALERT:COLIBRI:5M_SNAPSHOT sym=${symbol} dir=${pending.direction} rsi5m=${dec5m.rsi3.toFixed(1)}-${dec5m.rsi2.toFixed(1)}-${dec5m.rsi1.toFixed(1)} confirmed=false drop1=${(dec5m.rsi3 - dec5m.rsi2).toFixed(1)}\n`,
+        // Snapshot para análisis posterior — guarda estado 5m aunque no confirme
+        this.append5mSnapshot(
+          symbol,
+          pending.direction,
+          pending.signalPrice,
+          dec5m,
+          false,
         );
         // RSI aún no confirma — mantener en cola, reintentar en 60s
         return;
@@ -928,6 +940,39 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       pnlSource,
       outcome,
     );
+  }
+
+  private append5mSnapshot(
+    symbol: string,
+    direction: 'SHORT' | 'LONG',
+    signalPrice: number,
+    dec: { rsi3: number; rsi2: number; rsi1: number },
+    confirmed: boolean,
+  ): void {
+    try {
+      if (!fs.existsSync(SNAPSHOTS_5M_DIR)) {
+        fs.mkdirSync(SNAPSHOTS_5M_DIR, { recursive: true });
+      }
+      const date = new Date().toISOString().slice(0, 10);
+      const filePath = path.join(SNAPSHOTS_5M_DIR, `${date}.json`);
+      const entry =
+        JSON.stringify({
+          ts: new Date().toISOString(),
+          sym: symbol,
+          dir: direction,
+          signalPrice,
+          rsi3: +dec.rsi3.toFixed(1),
+          rsi2: +dec.rsi2.toFixed(1),
+          rsi1: +dec.rsi1.toFixed(1),
+          drop1: +(dec.rsi3 - dec.rsi2).toFixed(1),
+          confirmed,
+        }) + '\n';
+      fs.appendFileSync(filePath, entry);
+    } catch (e) {
+      this.logger.warn(
+        `[5m-snapshot] Error guardando: ${(e as Error).message}`,
+      );
+    }
   }
 
   private appendLiveOp(
