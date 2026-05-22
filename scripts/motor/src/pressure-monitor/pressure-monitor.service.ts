@@ -108,8 +108,10 @@ export class PressureMonitorService implements OnModuleDestroy {
     }
 
     const date = new Date().toISOString().slice(0, 10);
+    const dayDir = path.join(PRESSURE_DIR, date);
+    if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
     const fileName = `${date}-${cfg.symbol}-${cfg.direction}-${cfg.entryPrice}.jsonl`;
-    const filePath = path.join(PRESSURE_DIR, fileName);
+    const filePath = path.join(dayDir, fileName);
 
     const state: PressureState = {
       cfg,
