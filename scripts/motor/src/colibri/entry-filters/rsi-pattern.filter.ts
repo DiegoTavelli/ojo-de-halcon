@@ -114,14 +114,13 @@ export class RsiPatternFilter
     const fresh = series[series.length - 1]; // la vela fresca (o la última cerrada)
 
     // Ventana de análisis: últimas LOOKBACK velas cerradas (excluye la más reciente cerrada)
-    // La más reciente cerrada es el "prev" para comparar contra la fresca
+    const prevClosed = closed[closed.length - 1]; // última vela cerrada = referencia "actual"
     const window = closed.slice(-(LOOKBACK + 1), -1); // LOOKBACK velas de historia
-    const prevClosed = closed[closed.length - 1]; // última vela cerrada
 
-    // RSI y precio actuales (fresca si existe, última cerrada si no)
-    const current = fresh;
-    const currentRsi = current.rsi;
-    const currentClose = current.close;
+    // Usamos solo velas CERRADAS para current — la fresca es ruidosa (RSI oscila intra-vela)
+    const currentRsi = prevClosed.rsi;
+    const currentClose = prevClosed.close;
+    void fresh; // retenida en buffer para stale adverso pero no usada en detección
 
     // Peak/trough en la ventana histórica de cerradas
     let peakRsi = -Infinity;
@@ -139,16 +138,6 @@ export class RsiPatternFilter
         troughClose = c.close;
       }
     }
-    // También considerar la vela prev cerrada como parte del peak potencial
-    if (prevClosed.rsi > peakRsi) {
-      peakRsi = prevClosed.rsi;
-      peakClose = prevClosed.close;
-    }
-    if (prevClosed.rsi < troughRsi) {
-      troughRsi = prevClosed.rsi;
-      troughClose = prevClosed.close;
-    }
-
     // priceMoveFromPeak: solo informativo, ya no decide stale
     const priceMoveFromPeak =
       direction === 'SHORT'
@@ -157,15 +146,24 @@ export class RsiPatternFilter
 
     let signal: PatternResult['signal'] = 'neutral';
 
+    // prevInWindow: la vela justo antes del current (último del window)
+    const prevInWindow = window[window.length - 1];
+
     if (direction === 'SHORT') {
       const peaked = peakRsi >= 60;
-      const declining = currentRsi < prevClosed.rsi && currentRsi < peakRsi;
+      // declining: última cerrada bajó respecto a la anterior Y está bajo el peak
+      const declining =
+        prevInWindow !== undefined &&
+        currentRsi < prevInWindow.rsi &&
+        currentRsi < peakRsi;
 
       if (peaked && declining) {
         signal = 'confirms';
       } else if (
         currentRsi > peakRsi ||
-        (currentRsi >= prevClosed.rsi && currentRsi > 65)
+        (prevInWindow !== undefined &&
+          currentRsi >= prevInWindow.rsi &&
+          currentRsi > 65)
       ) {
         signal = 'contradicts';
       }
@@ -173,13 +171,18 @@ export class RsiPatternFilter
 
     if (direction === 'LONG') {
       const troughed = troughRsi <= 40;
-      const rising = currentRsi > prevClosed.rsi && currentRsi > troughRsi;
+      const rising =
+        prevInWindow !== undefined &&
+        currentRsi > prevInWindow.rsi &&
+        currentRsi > troughRsi;
 
       if (troughed && rising) {
         signal = 'confirms';
       } else if (
         currentRsi < troughRsi ||
-        (currentRsi <= prevClosed.rsi && currentRsi < 35)
+        (prevInWindow !== undefined &&
+          currentRsi <= prevInWindow.rsi &&
+          currentRsi < 35)
       ) {
         signal = 'contradicts';
       }
@@ -262,14 +265,24 @@ export class RsiPatternFilter
         };
       }
 
-      const signalColor =
-        p.signal === 'confirms' ? G : p.signal === 'contradicts' ? R : Y;
-      const signalLabel =
-        p.signal === 'confirms'
-          ? 'agotado ✓'
-          : p.signal === 'contradicts'
-            ? 'acelerando'
-            : 'neutral';
+      // neutral → pending: no entra hasta que RSI tome rumbo claro
+      if (p.signal === 'neutral') {
+        process.stdout.write(
+          `${Y}┌─ ⏳ RSI PATTERN PENDING ────────────────────────────┐${RST}\n` +
+            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  sin peak claro — esperando rumbo\n` +
+            `${Y}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  move=${movePct}%${RST}\n` +
+            `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+        );
+        return {
+          pass: false,
+          tag: 'ABORT',
+          reason: `rsiPattern: neutral — sin peak claro, esperando rumbo (rsi=${p.currentRsi.toFixed(1)})`,
+          meta: { ...p, effectiveScore, adj },
+        };
+      }
+
+      const signalColor = p.signal === 'confirms' ? G : R;
+      const signalLabel = p.signal === 'confirms' ? 'agotado ✓' : 'acelerando';
       process.stdout.write(
         `${G}┌─ ✅ RSI PATTERN OK ─────────────────────────────────┐${RST}\n` +
           `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  ${signalColor}${signalLabel}${RST}\n` +
@@ -284,15 +297,24 @@ export class RsiPatternFilter
       };
     }
 
-    // Sin contexto de score — pass-through informativo
-    const signalColor =
-      p.signal === 'confirms' ? G : p.signal === 'contradicts' ? R : Y;
-    const signalLabel =
-      p.signal === 'confirms'
-        ? 'agotado ✓'
-        : p.signal === 'contradicts'
-          ? 'acelerando'
-          : 'neutral';
+    // Sin contexto de score — neutral también queda en pending
+    if (p.signal === 'neutral') {
+      process.stdout.write(
+        `${Y}┌─ ⏳ RSI PATTERN PENDING ────────────────────────────┐${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  sin peak claro — esperando rumbo\n` +
+          `${Y}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  move=${movePct}%${RST}\n` +
+          `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+      );
+      return {
+        pass: false,
+        tag: 'ABORT',
+        reason: `rsiPattern: neutral — sin peak claro, esperando rumbo (rsi=${p.currentRsi.toFixed(1)})`,
+        meta: { ...p, adj },
+      };
+    }
+
+    const signalColor = p.signal === 'confirms' ? G : R;
+    const signalLabel = p.signal === 'confirms' ? 'agotado ✓' : 'acelerando';
     process.stdout.write(
       `${G}┌─ 🔍 RSI PATTERN ────────────────────────────────────┐${RST}\n` +
         `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  ${signalColor}${signalLabel}${RST}\n` +

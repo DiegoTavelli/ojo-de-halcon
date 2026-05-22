@@ -1,0 +1,27 @@
+[
+  {
+    "ts_open": "2026-05-22T02:49:26.409Z",
+    "ts_close": "2026-05-22T03:05:39.586Z",
+    "symbol": "DOTUSDT",
+    "direction": "SHORT",
+    "entry": 1.303,
+    "exit": 1.308,
+    "tp": 1.29,
+    "sl": 1.316,
+    "qty": 1533.7,
+    "pnl_usd": -8.67,
+    "fees_usd": 1.003,
+    "pnl_source": "binance",
+    "outcome": "PRESSURE_EXIT",
+    "score": 3,
+    "conviction": "MEDIA",
+    "rsi_entry": 63.28762556853668,
+    "rsi_1h_entry": 64.90482094647804,
+    "vol_entry": 0.71,
+    "mecha_entry": 42.9,
+    "btc_bias": "BEARISH",
+    "hour_utc": 2,
+    "funding_entry": 0.01,
+    "bb_pct_entry": 0.867
+  }
+]
