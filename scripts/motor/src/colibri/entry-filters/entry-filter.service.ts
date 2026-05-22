@@ -8,9 +8,12 @@ import { ENTRY_FILTERS_TOKEN } from './entry-filter.interface';
 
 export interface Decline5mResult {
   confirmed: boolean;
-  rsi3: number;
-  rsi2: number;
-  rsi1: number;
+  path: 'A' | 'B' | null; // A = 3 cerradas consecutivas, B = 2 cerradas + fresca >2pts
+  rsi3: number; // c[-3] cerrada
+  rsi2: number; // c[-2] cerrada
+  rsi1: number; // c[-1] cerrada (última cerrada)
+  rsiFresh: number; // vela fresca (formando)
+  freshGap: number; // rsi1 - rsiFresh (SHORT) / rsiFresh - rsi1 (LONG) — cuánto cayó la fresca
 }
 
 export interface EntryEvaluation {
@@ -79,7 +82,15 @@ export class EntryFilterService {
         return result as Decline5mResult;
       }
     }
-    return { confirmed: false, rsi3: 0, rsi2: 0, rsi1: 0 };
+    return {
+      confirmed: false,
+      path: null,
+      rsi3: 0,
+      rsi2: 0,
+      rsi1: 0,
+      rsiFresh: 0,
+      freshGap: 0,
+    };
   }
 
   /** Fuerza refresco del buffer 1m para un símbolo — útil en tests manuales. */

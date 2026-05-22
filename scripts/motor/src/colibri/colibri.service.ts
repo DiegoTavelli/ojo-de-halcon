@@ -68,6 +68,7 @@ interface PendingSignal {
   expiresAt: number; // Date.now() + PENDING_MAX_MS
   filterScore: number; // score del filtro per-símbolo (para RSI direction en retry)
   filterThreshold: number; // threshold del filtro per-símbolo
+  pendingId: string; // ID único del pending — agrupa todos los snapshots 5m del mismo ciclo
 }
 
 // ─── Paths ────────────────────────────────────────────────────────────────────
@@ -405,6 +406,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           expiresAt: Date.now() + PENDING_MAX_MS,
           filterScore: Number(filter.score),
           filterThreshold: Number(filter.threshold),
+          pendingId: `${symbol}-${Date.now()}`,
         };
         this.pendingSignals.set(symbol, pending);
         const msg = replaced
@@ -785,9 +787,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       );
       if (dec5m.confirmed) {
         process.stdout.write(
-          `\x1b[32m┌─ ⚡ 5M ACCELERATOR ──────────────────────────────────┐\x1b[0m\n` +
-            `\x1b[32m|\x1b[0m  \x1b[1m${symbol}\x1b[0m  ${pending.direction}  RSI 5m: ${dec5m.rsi3.toFixed(1)} → ${dec5m.rsi2.toFixed(1)} → ${dec5m.rsi1.toFixed(1)} (3 cierres consecutivos)\n` +
-            `\x1b[32m|\x1b[0m  \x1b[2mgiro confirmado en 5m antes del cierre 15m\x1b[0m\n` +
+          `\x1b[32m┌─ ⚡ 5M ACCELERATOR [${dec5m.path}] ─────────────────────────┐\x1b[0m\n` +
+            `\x1b[32m|\x1b[0m  \x1b[1m${symbol}\x1b[0m  ${pending.direction}  c3=${dec5m.rsi3} c2=${dec5m.rsi2} c1=${dec5m.rsi1} fresh=${dec5m.rsiFresh} gap=${dec5m.freshGap}\n` +
+            `\x1b[32m|\x1b[0m  \x1b[2m${dec5m.path === 'B' ? 'fresca >2pts — entrada anticipada' : '3 cerradas consecutivas'}\x1b[0m\n` +
             `\x1b[32m└───────────────────────────────────────────────────────┘\x1b[0m\n`,
         );
         process.stdout.write(
@@ -797,6 +799,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           symbol,
           pending.direction,
           pending.signalPrice,
+          pending.pendingId,
           dec5m,
           true,
         );
@@ -806,6 +809,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           symbol,
           pending.direction,
           pending.signalPrice,
+          pending.pendingId,
           dec5m,
           false,
         );
@@ -946,7 +950,15 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     symbol: string,
     direction: 'SHORT' | 'LONG',
     signalPrice: number,
-    dec: { rsi3: number; rsi2: number; rsi1: number },
+    pendingId: string,
+    dec: {
+      path: 'A' | 'B' | null;
+      rsi3: number;
+      rsi2: number;
+      rsi1: number;
+      rsiFresh: number;
+      freshGap: number;
+    },
     confirmed: boolean,
   ): void {
     try {
@@ -958,13 +970,17 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const entry =
         JSON.stringify({
           ts: new Date().toISOString(),
+          pendingId,
           sym: symbol,
           dir: direction,
           signalPrice,
-          rsi3: +dec.rsi3.toFixed(1),
-          rsi2: +dec.rsi2.toFixed(1),
-          rsi1: +dec.rsi1.toFixed(1),
-          drop1: +(dec.rsi3 - dec.rsi2).toFixed(1),
+          path: dec.path,
+          rsi3: dec.rsi3,
+          rsi2: dec.rsi2,
+          rsi1: dec.rsi1,
+          rsiFresh: dec.rsiFresh,
+          peakRsi5m: +Math.max(dec.rsi3, dec.rsi2).toFixed(1),
+          freshGap: dec.freshGap,
           confirmed,
         }) + '\n';
       fs.appendFileSync(filePath, entry);

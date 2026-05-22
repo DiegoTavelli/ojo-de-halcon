@@ -334,31 +334,68 @@ export class RsiPatternFilter
   }
 
   // ─── Check acelerador 5m ─────────────────────────────────────────────────
-  // Usado por evalPending en ColibriService para confirmar giro intra-15m.
-  // Condición: últimas 3 velas 5m CERRADAS con RSI c[-1] < c[-2] < c[-3]
+  // Camino A: 3 velas CERRADAS consecutivas bajando (c1 < c2 < c3)
+  // Camino B: 2 velas CERRADAS + vela FRESCA >2pts abajo de la última cerrada
+  //           → entrada anticipada antes del cierre de la vela actual
   // Requiere que el 15m peak ≥65 ya esté confirmado (lo valida el caller).
 
   async check5mDecline(
     symbol: string,
     direction: 'SHORT' | 'LONG',
-  ): Promise<{ confirmed: boolean; rsi3: number; rsi2: number; rsi1: number }> {
-    const closes = await this.fetchCloses5m(symbol, 30); // 14 seed + extras
-    if (closes.length < RSI_PERIOD + 3) {
-      return { confirmed: false, rsi3: 0, rsi2: 0, rsi1: 0 };
+  ): Promise<{
+    confirmed: boolean;
+    path: 'A' | 'B' | null;
+    rsi3: number;
+    rsi2: number;
+    rsi1: number;
+    rsiFresh: number;
+    freshGap: number;
+  }> {
+    const closes = await this.fetchCloses5m(symbol, 30);
+    if (closes.length < RSI_PERIOD + 4) {
+      return {
+        confirmed: false,
+        path: null,
+        rsi3: 0,
+        rsi2: 0,
+        rsi1: 0,
+        rsiFresh: 0,
+        freshGap: 0,
+      };
     }
 
     const rsiSeries = this.computeRsiSeries(closes);
-    // Excluir última vela (puede estar formando) — usar solo cerradas
+
+    // índices: length-1 = fresca, length-2 = última cerrada, etc.
+    const fresh = rsiSeries[rsiSeries.length - 1]; // vela formando
     const c1 = rsiSeries[rsiSeries.length - 2]; // última cerrada
-    const c2 = rsiSeries[rsiSeries.length - 3]; // anterior
+    const c2 = rsiSeries[rsiSeries.length - 3]; // anterior cerrada
     const c3 = rsiSeries[rsiSeries.length - 4]; // la de antes
 
-    const confirmed =
-      direction === 'SHORT'
-        ? c1 < c2 && c2 < c3 // bajando consecutivamente
-        : c1 > c2 && c2 > c3; // subiendo consecutivamente (LONG)
+    const freshGap = direction === 'SHORT' ? c1 - fresh : fresh - c1;
 
-    return { confirmed, rsi3: c3, rsi2: c2, rsi1: c1 };
+    // Camino A — 3 cerradas consecutivas
+    const pathA =
+      direction === 'SHORT' ? c1 < c2 && c2 < c3 : c1 > c2 && c2 > c3;
+
+    // Camino B — 2 cerradas + fresca >2pts en la dirección correcta
+    const pathB =
+      direction === 'SHORT'
+        ? fresh < c1 && c1 < c2 && freshGap > 2
+        : fresh > c1 && c1 > c2 && freshGap > 2;
+
+    const confirmed = pathA || pathB;
+    const path: 'A' | 'B' | null = pathA ? 'A' : pathB ? 'B' : null;
+
+    return {
+      confirmed,
+      path,
+      rsi3: +c3.toFixed(1),
+      rsi2: +c2.toFixed(1),
+      rsi1: +c1.toFixed(1),
+      rsiFresh: +fresh.toFixed(1),
+      freshGap: +freshGap.toFixed(1),
+    };
   }
 
   private fetchCloses5m(symbol: string, limit: number): Promise<number[]> {
