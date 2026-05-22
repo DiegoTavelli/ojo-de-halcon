@@ -6,6 +6,13 @@ import type {
 } from './entry-filter.interface';
 import { ENTRY_FILTERS_TOKEN } from './entry-filter.interface';
 
+export interface Decline5mResult {
+  confirmed: boolean;
+  rsi3: number;
+  rsi2: number;
+  rsi1: number;
+}
+
 export interface EntryEvaluation {
   pass: boolean;
   filterName?: string;
@@ -56,6 +63,23 @@ export class EntryFilterService {
     }
 
     return { pass: true };
+  }
+
+  /** Acelerador 5m: delega a RsiPatternFilter si está activo en la cadena. */
+  async check5mDecline(
+    symbol: string,
+    direction: 'SHORT' | 'LONG',
+  ): Promise<Decline5mResult> {
+    for (const filter of this.filters) {
+      if (
+        'check5mDecline' in filter &&
+        typeof (filter as any).check5mDecline === 'function'
+      ) {
+        const result = await (filter as any).check5mDecline(symbol, direction);
+        return result as Decline5mResult;
+      }
+    }
+    return { confirmed: false, rsi3: 0, rsi2: 0, rsi1: 0 };
   }
 
   /** Fuerza refresco del buffer 1m para un símbolo — útil en tests manuales. */

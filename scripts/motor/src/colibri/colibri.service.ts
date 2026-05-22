@@ -10,6 +10,7 @@ import { ExecutorService } from '../executor/executor.service';
 import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
 import { CapitalStateService } from '../capital/capital-state.service';
 import { EntryFilterService } from './entry-filters/entry-filter.service';
+import { RsiPatternFilter } from './entry-filters/rsi-pattern.filter';
 import { PressureMonitorService } from '../pressure-monitor/pressure-monitor.service';
 import { RsiTrendWatcher } from './rsi-trend-watcher';
 import {
@@ -105,6 +106,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly tpWatcher: TpWatcherService,
     private readonly capitalState: CapitalStateService,
     private readonly entryFilters: EntryFilterService,
+    private readonly rsiPatternFilter: RsiPatternFilter,
     private readonly pressureMonitor: PressureMonitorService,
     private readonly rsiTrendWatcher: RsiTrendWatcher,
   ) {
@@ -773,14 +775,34 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         );
         return;
       }
-      // RSI aún no confirma (contradicts) — mantener en cola, reintentar en 60s
-      this.logger.debug(
-        `[${symbol}] Pending: RSI contradicts — reintentando en 60s`,
+
+      // 4b. Acelerador 5m: 15m aún no confirmó, pero si hay 2 velas 5m consecutivas
+      //     bajando (SHORT) o subiendo (LONG) → el giro ya arrancó intra-vela 15m → entrar
+      const dec5m = await this.rsiPatternFilter.check5mDecline(
+        symbol,
+        pending.direction,
       );
-      return;
+      if (dec5m.confirmed) {
+        process.stdout.write(
+          `\x1b[32m┌─ ⚡ 5M ACCELERATOR ──────────────────────────────────┐\x1b[0m\n` +
+            `\x1b[32m|\x1b[0m  \x1b[1m${symbol}\x1b[0m  ${pending.direction}  RSI 5m: ${dec5m.rsi3.toFixed(1)} → ${dec5m.rsi2.toFixed(1)} → ${dec5m.rsi1.toFixed(1)} (3 cierres consecutivos)\n` +
+            `\x1b[32m|\x1b[0m  \x1b[2mgiro confirmado en 5m antes del cierre 15m\x1b[0m\n` +
+            `\x1b[32m└───────────────────────────────────────────────────────┘\x1b[0m\n`,
+        );
+        process.stdout.write(
+          `ALERT:COLIBRI:PENDING_5M_ACCEL sym=${symbol} dir=${pending.direction} rsi5m=${dec5m.rsi3.toFixed(1)}-${dec5m.rsi2.toFixed(1)}-${dec5m.rsi1.toFixed(1)}\n`,
+        );
+      } else {
+        // Snapshot para análisis posterior — captura el estado 5m aunque no confirme
+        process.stdout.write(
+          `ALERT:COLIBRI:5M_SNAPSHOT sym=${symbol} dir=${pending.direction} rsi5m=${dec5m.rsi3.toFixed(1)}-${dec5m.rsi2.toFixed(1)}-${dec5m.rsi1.toFixed(1)} confirmed=false drop1=${(dec5m.rsi3 - dec5m.rsi2).toFixed(1)}\n`,
+        );
+        // RSI aún no confirma — mantener en cola, reintentar en 60s
+        return;
+      }
     }
 
-    // 5. RSI confirmó — ejecutar señal completa
+    // 5. RSI confirmó (15m o acelerador 5m) — ejecutar señal completa
     this.pendingSignals.delete(symbol);
     this.logger.log(`[${symbol}] Pending: RSI confirmó — ejecutando señal`);
     process.stdout.write(

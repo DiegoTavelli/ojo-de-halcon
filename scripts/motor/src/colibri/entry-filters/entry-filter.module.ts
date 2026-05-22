@@ -32,6 +32,6 @@ import { ENTRY_FILTERS_TOKEN } from './entry-filter.interface';
     },
     EntryFilterService,
   ],
-  exports: [EntryFilterService],
+  exports: [EntryFilterService, RsiPatternFilter],
 })
 export class EntryFilterModule {}

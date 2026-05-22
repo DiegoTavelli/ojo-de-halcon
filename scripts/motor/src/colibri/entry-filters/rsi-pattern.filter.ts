@@ -333,6 +333,54 @@ export class RsiPatternFilter
     };
   }
 
+  // ─── Check acelerador 5m ─────────────────────────────────────────────────
+  // Usado por evalPending en ColibriService para confirmar giro intra-15m.
+  // Condición: últimas 3 velas 5m CERRADAS con RSI c[-1] < c[-2] < c[-3]
+  // Requiere que el 15m peak ≥65 ya esté confirmado (lo valida el caller).
+
+  async check5mDecline(
+    symbol: string,
+    direction: 'SHORT' | 'LONG',
+  ): Promise<{ confirmed: boolean; rsi3: number; rsi2: number; rsi1: number }> {
+    const closes = await this.fetchCloses5m(symbol, 30); // 14 seed + extras
+    if (closes.length < RSI_PERIOD + 3) {
+      return { confirmed: false, rsi3: 0, rsi2: 0, rsi1: 0 };
+    }
+
+    const rsiSeries = this.computeRsiSeries(closes);
+    // Excluir última vela (puede estar formando) — usar solo cerradas
+    const c1 = rsiSeries[rsiSeries.length - 2]; // última cerrada
+    const c2 = rsiSeries[rsiSeries.length - 3]; // anterior
+    const c3 = rsiSeries[rsiSeries.length - 4]; // la de antes
+
+    const confirmed =
+      direction === 'SHORT'
+        ? c1 < c2 && c2 < c3 // bajando consecutivamente
+        : c1 > c2 && c2 > c3; // subiendo consecutivamente (LONG)
+
+    return { confirmed, rsi3: c3, rsi2: c2, rsi1: c1 };
+  }
+
+  private fetchCloses5m(symbol: string, limit: number): Promise<number[]> {
+    return new Promise((resolve, reject) => {
+      const url = `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=5m&limit=${limit}`;
+      https
+        .get(url, (res) => {
+          let raw = '';
+          res.on('data', (d: Buffer) => (raw += d.toString()));
+          res.on('end', () => {
+            try {
+              const rows = JSON.parse(raw) as (string | number)[][];
+              resolve(rows.map((r) => parseFloat(r[4] as string)));
+            } catch (e) {
+              reject(e instanceof Error ? e : new Error(String(e)));
+            }
+          });
+        })
+        .on('error', reject);
+    });
+  }
+
   // ─── Buffer management ────────────────────────────────────────────────────
 
   private async refreshAll(): Promise<void> {
