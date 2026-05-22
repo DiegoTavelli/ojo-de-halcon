@@ -73,6 +73,7 @@ interface PersistedState {
   beSent: boolean;
   /** ID del TS activo en Binance (último colocado por cascade). 0 = ninguno. */
   tsAlgoId: number;
+  suppressCascadeTs?: boolean;
 }
 
 interface WatcherState {
@@ -146,6 +147,7 @@ export class TpWatcherService implements OnModuleInit {
           ts1Callback: s.ts1Callback,
           ts2Callback: s.ts2Callback,
           ts3Callback: s.ts3Callback,
+          suppressCascadeTs: s.suppressCascadeTs ?? false,
         };
         this.startInternal(cfg, s.cascadeMode, s.ts1CallbackUsed ?? 0, s);
       }
@@ -653,6 +655,7 @@ export class TpWatcherService implements OnModuleInit {
           ts1Callback: s.cfg.ts1Callback,
           ts2Callback: s.cfg.ts2Callback,
           ts3Callback: s.cfg.ts3Callback,
+          suppressCascadeTs: s.cfg.suppressCascadeTs,
           cascadeMode: s.cascadeMode,
           ts1CallbackUsed: s.ts1Callback,
           tpZoneAlertSent: s.tpZoneAlertSent,

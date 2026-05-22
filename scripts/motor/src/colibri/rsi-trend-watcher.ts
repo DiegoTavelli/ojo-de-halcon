@@ -157,12 +157,17 @@ export class RsiTrendWatcher implements OnModuleDestroy {
         `[${symbol}] RSI ok — entry=${rsiEntry.toFixed(1)} actual=${rsiCurrent.toFixed(1)} delta=${delta >= 0 ? '+' : ''}${delta.toFixed(1)}`,
       );
       if (delta < 0) {
-        // RSI moviéndose a favor — log visual positivo
-        process.stdout.write(
-          `${G}┌─ ✅ RSI TREND OK ───────────────────────────────────┐${RST}\n` +
-            `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  rsiEntry=${rsiEntry.toFixed(1)}  rsiNow=${G}${B}${rsiCurrent.toFixed(1)}${RST}  delta=${G}${delta.toFixed(1)}${RST}  ← RSI a favor\n` +
-            `${G}└───────────────────────────────────────────────────┘${RST}\n`,
-        );
+        const changed =
+          state.lastLoggedRsi === null ||
+          Math.abs(rsiCurrent - state.lastLoggedRsi) >= 0.5;
+        if (changed) {
+          state.lastLoggedRsi = rsiCurrent;
+          process.stdout.write(
+            `${G}┌─ ✅ RSI TREND OK ───────────────────────────────────┐${RST}\n` +
+              `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  rsiEntry=${rsiEntry.toFixed(1)}  rsiNow=${G}${B}${rsiCurrent.toFixed(1)}${RST}  delta=${G}${delta.toFixed(1)}${RST}  ← RSI a favor\n` +
+              `${G}└───────────────────────────────────────────────────┘${RST}\n`,
+          );
+        }
       }
     }
   }
@@ -213,4 +218,5 @@ function calcRsi(closes: number[], period: number): number {
     al = (al * (period - 1) + Math.max(-d, 0)) / period;
   }
 
-  return al === 0 ? 100 : 100 - 10
+  return al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+}
