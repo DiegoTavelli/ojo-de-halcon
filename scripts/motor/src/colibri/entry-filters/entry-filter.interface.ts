@@ -14,6 +14,8 @@ export interface EntryFilterContext {
   score?: number;
   /** Threshold mínimo del filtro per-símbolo activo. */
   threshold?: number;
+  /** Precio de la señal BB+SMC original — para veto de stale adverso. */
+  signalPrice?: number;
 }
 
 export interface IEntryFilter {

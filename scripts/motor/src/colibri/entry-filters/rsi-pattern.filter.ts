@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import {
   Injectable,
   Logger,
@@ -6,7 +5,12 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import * as https from 'https';
-import type { IEntryFilter, EntryFilterResult } from './entry-filter.interface';
+import type {
+  IEntryFilter,
+  EntryFilterResult,
+  EntryFilterContext,
+} from './entry-filter.interface';
+import { COLIBRI_SYMBOLS } from '../colibri.config';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -15,22 +19,37 @@ const BASE_FAPI =
     ? 'https://testnet.binancefuture.com'
     : 'https://fapi.binance.com';
 
-// Velas 15m a mantener en buffer (14 RSI warm-up + 6 lookback)
-const BUFFER_SIZE = 22;
-const REFRESH_MS = 60_000; // refrescar cada 60s — velas 15m cambian cada 15min
+// Velas 15m CERRADAS a mantener (14 warm-up RSI + LOOKBACK velas de análisis)
+const CLOSED_SIZE = 20;
+// Cuántas velas cerradas pasadas examinar para encontrar el peak/trough
+const LOOKBACK = 4;
+// Refrescar buffer cada 60s (las velas 15m cambian lento)
+const REFRESH_MS = 60_000;
 const RSI_PERIOD = 14;
 
-// Cuántas velas 15m mirar hacia atrás para buscar el peak/trough
-const LOOKBACK = 4;
+// Stale adverso: si el precio se movió >1% EN CONTRA de la dirección desde signalPrice
+// (SHORT: precio subió >1% desde señal → SL ya comprometido)
+// (LONG:  precio bajó  >1% desde señal → SL ya comprometido)
+const STALE_ADVERSE_PCT = 0.01; // 1% — igual al SL de Colibrí
 
-// Puntaje que agrega al score del filtro per-símbolo (positivo o negativo)
+// Score que suma/resta al score del filtro per-símbolo
 const SCORE_ADJ = 2;
 
 // ─── Tipos internos ───────────────────────────────────────────────────────────
 
-interface RsiSnapshot {
-  rsi: number;
-  // índice 0 = más antiguo, último = más reciente
+interface RsiCandle {
+  close: number; // precio de cierre de esta vela 15m
+  rsi: number; // RSI(14) Wilder computado hasta esta vela
+  fresh: boolean; // true = vela aún formando (no cerrada)
+}
+
+interface PatternResult {
+  signal: 'confirms' | 'contradicts' | 'neutral';
+  peakRsi: number;
+  peakClose: number; // precio cuando RSI fue máximo
+  currentRsi: number;
+  currentClose: number;
+  priceMoveFromPeak: number; // % movido desde el peak RSI (informativo)
 }
 
 // ─── Filtro ───────────────────────────────────────────────────────────────────
@@ -42,11 +61,15 @@ export class RsiPatternFilter
   readonly name = 'RsiPattern15m';
   private readonly logger = new Logger(RsiPatternFilter.name);
 
-  // symbol → últimas BUFFER_SIZE velas 15m (cierre)
-  private buffer = new Map<string, number[]>();
+  // symbol → series de velas con RSI (cerradas + 1 fresca al final)
+  private buffer = new Map<string, RsiCandle[]>();
   private timer: NodeJS.Timeout | null = null;
 
   onModuleInit(): void {
+    // Pre-warm buffer para todos los símbolos configurados — evita latencia en la primera señal
+    void Promise.allSettled(
+      Object.keys(COLIBRI_SYMBOLS).map((s) => this.refreshSymbol(s)),
+    );
     this.timer = setInterval(() => void this.refreshAll(), REFRESH_MS);
   }
 
@@ -59,205 +82,229 @@ export class RsiPatternFilter
   async evaluate(
     symbol: string,
     direction: 'SHORT' | 'LONG',
-    ctx?: { score?: number; threshold?: number },
+    ctx?: EntryFilterContext,
   ): Promise<EntryFilterResult> {
     if (!this.buffer.has(symbol)) {
       await this.refreshSymbol(symbol);
     }
 
-    const closes = this.buffer.get(symbol) ?? [];
+    const series = this.buffer.get(symbol) ?? [];
 
-    // Necesitamos: RSI_PERIOD + 1 para computar RSI + LOOKBACK velas extra
-    const minRequired = RSI_PERIOD + 1 + LOOKBACK;
-    if (closes.length < minRequired) {
+    // Necesitamos al menos LOOKBACK+2 velas computadas (peak + prev + current)
+    if (series.length < LOOKBACK + 2) {
       this.logger.warn(
-        `[${symbol}] Buffer insuficiente (${closes.length}/${minRequired}) — PASS sin filtro`,
+        `[${symbol}] Buffer insuficiente (${series.length} velas) — PASS sin filtro`,
       );
       return { pass: true, tag: 'PASS', reason: 'buffer_insuficiente' };
     }
 
-    // Computar RSI para las últimas (LOOKBACK+1) velas — índice 0 = más antiguo
-    const rsiSeries = this.buildRsiSeries(closes, LOOKBACK + 1);
-    if (rsiSeries.length < LOOKBACK + 1) {
-      return { pass: true, tag: 'PASS', reason: 'rsi_no_calculable' };
-    }
-
-    const pattern = this.detectPattern(direction, rsiSeries);
-    return this.buildResult(symbol, direction, pattern, rsiSeries, ctx);
+    const pattern = this.detectPattern(direction, series);
+    return this.buildResult(symbol, direction, pattern, ctx);
   }
 
-  // ─── Detección de patrón ──────────────────────────────────────────────────
+  // ─── Detección de patrón peaked+declining / troughed+rising ─────────────
 
-  /**
-   * Detecta si el RSI 15m muestra el patrón deseado.
-   *
-   * SHORT: RSI alcanzó peak en la ventana lookback Y ahora está declinando
-   *   → indica agotamiento del momentum alcista → buena señal para corto
-   *
-   * LONG: RSI alcanzó trough en la ventana lookback Y ahora está subiendo
-   *   → indica agotamiento del momentum bajista → buena señal para largo
-   *
-   * Retorna: 'peakedDecline' | 'troughedRising' | 'stillAccelerating' | 'neutral'
-   */
   private detectPattern(
     direction: 'SHORT' | 'LONG',
-    // [oldest ... newest] — todos computados sobre la misma base de closes
-    series: RsiSnapshot[],
-  ): 'confirms' | 'contradicts' | 'neutral' {
-    const last = series[series.length - 1].rsi;
-    const prev = series[series.length - 2].rsi;
+    series: RsiCandle[],
+  ): PatternResult {
+    // La serie tiene velas cerradas + 1 fresca al final
+    // Para el peak solo usamos las velas CERRADAS dentro de la ventana lookback
+    const closed = series.filter((c) => !c.fresh);
+    const fresh = series[series.length - 1]; // la vela fresca (o la última cerrada)
 
-    // Peak = máximo RSI en la ventana (excluye el último)
-    const windowExcludingLast = series.slice(0, -1).map((s) => s.rsi);
-    const peak = Math.max(...windowExcludingLast);
-    const trough = Math.min(...windowExcludingLast);
+    // Ventana de análisis: últimas LOOKBACK velas cerradas (excluye la más reciente cerrada)
+    // La más reciente cerrada es el "prev" para comparar contra la fresca
+    const window = closed.slice(-(LOOKBACK + 1), -1); // LOOKBACK velas de historia
+    const prevClosed = closed[closed.length - 1]; // última vela cerrada
+
+    // RSI y precio actuales (fresca si existe, última cerrada si no)
+    const current = fresh;
+    const currentRsi = current.rsi;
+    const currentClose = current.close;
+
+    // Peak/trough en la ventana histórica de cerradas
+    let peakRsi = -Infinity;
+    let peakClose = currentClose;
+    let troughRsi = Infinity;
+    let troughClose = currentClose;
+
+    for (const c of window) {
+      if (c.rsi > peakRsi) {
+        peakRsi = c.rsi;
+        peakClose = c.close;
+      }
+      if (c.rsi < troughRsi) {
+        troughRsi = c.rsi;
+        troughClose = c.close;
+      }
+    }
+    // También considerar la vela prev cerrada como parte del peak potencial
+    if (prevClosed.rsi > peakRsi) {
+      peakRsi = prevClosed.rsi;
+      peakClose = prevClosed.close;
+    }
+    if (prevClosed.rsi < troughRsi) {
+      troughRsi = prevClosed.rsi;
+      troughClose = prevClosed.close;
+    }
+
+    // priceMoveFromPeak: solo informativo, ya no decide stale
+    const priceMoveFromPeak =
+      direction === 'SHORT'
+        ? (peakClose - currentClose) / peakClose
+        : (currentClose - troughClose) / troughClose;
+
+    let signal: PatternResult['signal'] = 'neutral';
 
     if (direction === 'SHORT') {
-      // "Peaked + declining": hubo un peak en la ventana Y ahora RSI está bajando
-      const peaked = peak >= 60; // peak relevante (zona alta)
-      const declining = last < prev && last < peak; // bajando desde el peak
-      if (peaked && declining) return 'confirms';
+      const peaked = peakRsi >= 60;
+      const declining = currentRsi < prevClosed.rsi && currentRsi < peakRsi;
 
-      // "Still accelerating": RSI sube y está por encima de todo en la ventana
-      if (last > peak && last >= prev) return 'contradicts';
+      if (peaked && declining) {
+        signal = 'confirms';
+      } else if (
+        currentRsi > peakRsi ||
+        (currentRsi >= prevClosed.rsi && currentRsi > 65)
+      ) {
+        signal = 'contradicts';
+      }
     }
 
     if (direction === 'LONG') {
-      // "Troughed + rising": hubo un trough en la ventana Y ahora RSI está subiendo
-      const troughed = trough <= 40; // trough relevante (zona baja)
-      const rising = last > prev && last > trough; // subiendo desde el trough
-      if (troughed && rising) return 'confirms';
+      const troughed = troughRsi <= 40;
+      const rising = currentRsi > prevClosed.rsi && currentRsi > troughRsi;
 
-      // "Still decelerating": RSI baja y está por debajo de todo en la ventana
-      if (last < trough && last <= prev) return 'contradicts';
+      if (troughed && rising) {
+        signal = 'confirms';
+      } else if (
+        currentRsi < troughRsi ||
+        (currentRsi <= prevClosed.rsi && currentRsi < 35)
+      ) {
+        signal = 'contradicts';
+      }
     }
 
-    return 'neutral';
+    return {
+      signal,
+      peakRsi,
+      peakClose,
+      currentRsi,
+      currentClose,
+      priceMoveFromPeak,
+    };
   }
 
-  // ─── Construcción del resultado ───────────────────────────────────────────
+  // ─── Construcción del resultado con log visual ────────────────────────────
 
   private buildResult(
     symbol: string,
     direction: string,
-    pattern: 'confirms' | 'contradicts' | 'neutral',
-    series: RsiSnapshot[],
-    ctx?: { score?: number; threshold?: number },
+    p: PatternResult,
+    ctx?: EntryFilterContext,
   ): EntryFilterResult {
-    const last = series[series.length - 1].rsi;
-    const prev = series[series.length - 2].rsi;
-    const windowRsis = series.slice(0, -1).map((s) => s.rsi);
-    const peak = Math.max(...windowRsis);
-    const trough = Math.min(...windowRsis);
+    const G = '\x1b[32m',
+      Y = '\x1b[33m',
+      R = '\x1b[31m',
+      B = '\x1b[1m',
+      DIM = '\x1b[2m',
+      RST = '\x1b[0m';
 
+    const movePct = (p.priceMoveFromPeak * 100).toFixed(2);
     const adj =
-      pattern === 'confirms'
+      p.signal === 'confirms'
         ? +SCORE_ADJ
-        : pattern === 'contradicts'
+        : p.signal === 'contradicts'
           ? -SCORE_ADJ
           : 0;
 
-    // Modo SCORE: ajustar el score del filtro per-símbolo y verificar threshold
+    // Veto adverso: precio se movió >1% EN CONTRA desde la señal BB+SMC → SL comprometido
+    if (ctx?.signalPrice) {
+      const sp = ctx.signalPrice as number;
+      const adverseMove =
+        direction === 'SHORT'
+          ? (p.currentClose - sp) / sp
+          : (sp - p.currentClose) / sp;
+      if (adverseMove > STALE_ADVERSE_PCT) {
+        const adversePct = (adverseMove * 100).toFixed(2);
+        process.stdout.write(
+          `${Y}┌─ ⏱ RSI PATTERN STALE ADVERSO ──────────────────────┐${RST}\n` +
+            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  precio movió ${adversePct}% en contra — SL comprometido\n` +
+            `${Y}|${RST}  ${DIM}signalPrice=${ctx.signalPrice.toFixed(4)}  now=${p.currentClose.toFixed(4)}  rsiNow=${p.currentRsi.toFixed(1)}${RST}\n` +
+            `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+        );
+        return {
+          pass: false,
+          tag: 'ABORT',
+          reason: `rsiPattern: stale adverso — precio subió ${adversePct}% > ${(STALE_ADVERSE_PCT * 100).toFixed(0)}% desde señal (SL inviable)`,
+          meta: { ...p, adverseMove, adj },
+        };
+      }
+    }
+
+    // Modo SCORE: ajustar score per-símbolo y verificar threshold
     if (ctx?.score !== undefined && ctx.threshold !== undefined) {
       const effectiveScore = ctx.score + adj;
 
-      if (pattern === 'contradicts' && effectiveScore < ctx.threshold) {
-        const G = '\x1b[32m',
-          Y = '\x1b[33m',
-          R = '\x1b[31m',
-          B = '\x1b[1m',
-          DIM = '\x1b[2m',
-          RST = '\x1b[0m';
+      if (p.signal === 'contradicts' && effectiveScore < ctx.threshold) {
         process.stdout.write(
           `${R}┌─ ⚡ RSI PATTERN ABORT ───────────────────────────────┐${RST}\n` +
             `${R}|${RST}  ${B}${symbol}${RST}  ${direction}  RSI aún acelerando — no agotado\n` +
-            `${R}|${RST}  ${DIM}rsiNow=${last.toFixed(1)}  prev=${prev.toFixed(1)}  peak=${peak.toFixed(1)}  trough=${trough.toFixed(1)}${RST}\n` +
+            `${R}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  move=${movePct}%${RST}\n` +
             `${R}|${RST}  ${DIM}score efectivo ${effectiveScore} < threshold ${ctx.threshold}${RST}\n` +
             `${R}└───────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: false,
           tag: 'ABORT',
-          reason: `rsiPattern: acelerando — score efectivo ${effectiveScore} < ${ctx.threshold} (rsi=${last.toFixed(1)} prev=${prev.toFixed(1)})`,
-          meta: { last, prev, peak, trough, pattern, effectiveScore },
+          reason: `rsiPattern: acelerando — efectivo ${effectiveScore} < ${ctx.threshold} (rsi=${p.currentRsi.toFixed(1)} peak=${p.peakRsi.toFixed(1)})`,
+          meta: { ...p, effectiveScore },
         };
       }
 
-      const G = '\x1b[32m',
-        Y = '\x1b[33m',
-        R = '\x1b[31m',
-        B = '\x1b[1m',
-        DIM = '\x1b[2m',
-        RST = '\x1b[0m';
-      const patternLabel =
-        pattern === 'confirms' ? `${G}agotado${RST}` : `${Y}neutral${RST}`;
+      const signalColor =
+        p.signal === 'confirms' ? G : p.signal === 'contradicts' ? R : Y;
+      const signalLabel =
+        p.signal === 'confirms'
+          ? 'agotado ✓'
+          : p.signal === 'contradicts'
+            ? 'acelerando'
+            : 'neutral';
       process.stdout.write(
         `${G}┌─ ✅ RSI PATTERN OK ─────────────────────────────────┐${RST}\n` +
-          `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  RSI ${patternLabel}\n` +
-          `${G}|${RST}  ${DIM}rsiNow=${last.toFixed(1)}  prev=${prev.toFixed(1)}  peak=${peak.toFixed(1)}  trough=${trough.toFixed(1)}  adj=${adj >= 0 ? '+' : ''}${adj}${RST}\n` +
+          `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  ${signalColor}${signalLabel}${RST}\n` +
+          `${G}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  adj=${adj >= 0 ? '+' : ''}${adj}  move=${movePct}%${RST}\n` +
           `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
       );
       return {
         pass: true,
         tag: 'PASS',
-        reason: `rsiPattern: ${pattern} — efectivo ${effectiveScore} OK (rsi=${last.toFixed(1)})`,
-        meta: { last, prev, peak, trough, pattern, effectiveScore, adj },
+        reason: `rsiPattern: ${p.signal} efectivo=${effectiveScore} (rsi=${p.currentRsi.toFixed(1)} peak=${p.peakRsi.toFixed(1)} move=${movePct}%)`,
+        meta: { ...p, effectiveScore, adj },
       };
     }
 
-    // Sin contexto de score — pass-through con metadata
+    // Sin contexto de score — pass-through informativo
+    const signalColor =
+      p.signal === 'confirms' ? G : p.signal === 'contradicts' ? R : Y;
+    const signalLabel =
+      p.signal === 'confirms'
+        ? 'agotado ✓'
+        : p.signal === 'contradicts'
+          ? 'acelerando'
+          : 'neutral';
+    process.stdout.write(
+      `${G}┌─ 🔍 RSI PATTERN ────────────────────────────────────┐${RST}\n` +
+        `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  ${signalColor}${signalLabel}${RST}\n` +
+        `${G}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  move=${movePct}%${RST}\n` +
+        `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
+    );
     return {
       pass: true,
       tag: 'PASS',
-      reason: `rsiPattern: ${pattern} (rsi=${last.toFixed(1)} prev=${prev.toFixed(1)} peak=${peak.toFixed(1)})`,
-      meta: { last, prev, peak, trough, pattern, adj },
+      reason: `rsiPattern: ${p.signal} (rsi=${p.currentRsi.toFixed(1)} peak=${p.peakRsi.toFixed(1)} move=${movePct}%)`,
+      meta: { ...p, adj },
     };
-  }
-
-  // ─── Cómputo de RSI Wilder en serie ──────────────────────────────────────
-
-  /**
-   * Computa RSI(14) Wilder para las últimas `count` velas, devolviendo
-   * `count` snapshots consecutivos del más antiguo al más reciente.
-   * Cada snapshot usa las mismas 14+ velas de warm-up para ser comparable.
-   */
-  private buildRsiSeries(closes: number[], count: number): RsiSnapshot[] {
-    const result: RsiSnapshot[] = [];
-    // Necesitamos al menos RSI_PERIOD+1 cierres para cada punto
-    // El primer punto usa closes[0..RSI_PERIOD], el último usa closes[n-count..n]
-    const neededBase = closes.length - count;
-    if (neededBase < RSI_PERIOD) return result;
-
-    for (let i = 0; i < count; i++) {
-      // Slice que termina en el cierre i+neededBase (inclusive)
-      const slice = closes.slice(0, neededBase + i + 1);
-      const rsi = this.calcRsiWilder(slice);
-      if (rsi !== null) result.push({ rsi });
-    }
-
-    return result;
-  }
-
-  private calcRsiWilder(closes: number[]): number | null {
-    if (closes.length < RSI_PERIOD + 1) return null;
-
-    let ag = 0,
-      al = 0;
-    for (let i = 1; i <= RSI_PERIOD; i++) {
-      const d = closes[i] - closes[i - 1];
-      if (d > 0) ag += d;
-      else al -= d;
-    }
-    ag /= RSI_PERIOD;
-    al /= RSI_PERIOD;
-
-    for (let i = RSI_PERIOD + 1; i < closes.length; i++) {
-      const d = closes[i] - closes[i - 1];
-      ag = (ag * (RSI_PERIOD - 1) + Math.max(d, 0)) / RSI_PERIOD;
-      al = (al * (RSI_PERIOD - 1) + Math.max(-d, 0)) / RSI_PERIOD;
-    }
-
-    return al === 0 ? 100 : 100 - 100 / (1 + ag / al);
   }
 
   // ─── Buffer management ────────────────────────────────────────────────────
@@ -269,8 +316,8 @@ export class RsiPatternFilter
 
   async refreshSymbol(symbol: string): Promise<void> {
     try {
-      const closes = await this.fetchCloses(symbol);
-      this.buffer.set(symbol, closes);
+      const candles = await this.fetchCandles(symbol);
+      this.buffer.set(symbol, candles);
     } catch (err) {
       this.logger.warn(
         `[${symbol}] Error refrescando buffer RSI 15m: ${(err as Error).message}`,
@@ -278,9 +325,19 @@ export class RsiPatternFilter
     }
   }
 
-  private fetchCloses(symbol: string): Promise<number[]> {
+  // ─── Fetch + cómputo RSI integrado ───────────────────────────────────────
+
+  /**
+   * Fetea CLOSED_SIZE+1 velas 15m.
+   * Las primeras CLOSED_SIZE-LOOKBACK son warm-up puro (no se exponen).
+   * Las últimas LOOKBACK+1 cerradas + 1 fresca forman la serie útil.
+   * El RSI de cada vela se computa con Wilder usando todas las anteriores como base.
+   */
+  private fetchCandles(symbol: string): Promise<RsiCandle[]> {
+    // Pedimos CLOSED_SIZE+1: los primeros son warm-up, el último es la vela fresca
+    const limit = CLOSED_SIZE + 1;
     return new Promise((resolve, reject) => {
-      const url = `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=15m&limit=${BUFFER_SIZE}`;
+      const url = `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=15m&limit=${limit}`;
       https
         .get(url, (res) => {
           let raw = '';
@@ -288,8 +345,23 @@ export class RsiPatternFilter
           res.on('end', () => {
             try {
               const rows = JSON.parse(raw) as (string | number)[][];
-              // excluir la última vela (puede estar formando)
-              resolve(rows.slice(0, -1).map((r) => parseFloat(r[4] as string)));
+              const closes = rows.map((r) => parseFloat(r[4] as string));
+
+              // Computar RSI Wilder rolling para todas las posiciones
+              const rsiValues = this.computeRsiSeries(closes);
+
+              // Construir serie de RsiCandle — guardamos solo las últimas LOOKBACK+2
+              // (LOOKBACK de historia + prevClosed + fresca)
+              const keepFrom = Math.max(0, rows.length - (LOOKBACK + 2));
+              const result: RsiCandle[] = [];
+              for (let i = keepFrom; i < rows.length; i++) {
+                result.push({
+                  close: closes[i],
+                  rsi: rsiValues[i] ?? 50,
+                  fresh: i === rows.length - 1, // la última es la vela formando
+                });
+              }
+              resolve(result);
             } catch (e) {
               reject(e instanceof Error ? e : new Error(String(e)));
             }
@@ -297,5 +369,38 @@ export class RsiPatternFilter
         })
         .on('error', reject);
     });
+  }
+
+  /**
+   * RSI Wilder rolling sobre el array completo de closes.
+   * Retorna un array de igual longitud donde rsiValues[i] es el RSI usando
+   * todos los closes hasta el índice i (inclusive).
+   * Los primeros RSI_PERIOD valores retornan 50 (warm-up insuficiente).
+   */
+  private computeRsiSeries(closes: number[]): number[] {
+    const result = new Array<number>(closes.length).fill(50);
+    if (closes.length < RSI_PERIOD + 1) return result;
+
+    // Seed inicial (SMA de los primeros RSI_PERIOD cambios)
+    let ag = 0,
+      al = 0;
+    for (let i = 1; i <= RSI_PERIOD; i++) {
+      const d = closes[i] - closes[i - 1];
+      if (d > 0) ag += d;
+      else al -= d;
+    }
+    ag /= RSI_PERIOD;
+    al /= RSI_PERIOD;
+    result[RSI_PERIOD] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+
+    // Wilder rolling desde RSI_PERIOD+1 en adelante
+    for (let i = RSI_PERIOD + 1; i < closes.length; i++) {
+      const d = closes[i] - closes[i - 1];
+      ag = (ag * (RSI_PERIOD - 1) + Math.max(d, 0)) / RSI_PERIOD;
+      al = (al * (RSI_PERIOD - 1) + Math.max(-d, 0)) / RSI_PERIOD;
+      result[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+    }
+
+    return result;
   }
 }
