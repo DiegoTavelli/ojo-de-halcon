@@ -9,7 +9,7 @@ const BASE_FAPI =
 // Intervalo de check: cada 60s (mismo cadencia que PressureMonitor)
 const TICK_MS = 60_000;
 const RSI_PERIOD = 14;
-const KLINES_LIMIT = 22; // 14 + 8 extra para warm-up del RSI Wilder
+const KLINES_LIMIT = 40; // 14 seed + 14 rolling estabilización + 12 útil
 
 // Delta RSI adverso que dispara salida directa
 const HARD_DELTA = 5; // SHORT: rsi_actual - rsi_entry > +5 → salir

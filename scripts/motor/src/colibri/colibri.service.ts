@@ -5,7 +5,6 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import * as fs from 'fs';
-import * as https from 'https';
 import * as path from 'path';
 import { ExecutorService } from '../executor/executor.service';
 import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
@@ -58,8 +57,8 @@ interface ColibriParamsFile {
 // ─── Pending queue ───────────────────────────────────────────────────────────
 
 const PENDING_RETRY_MS = 60_000; // re-evaluar cada 60s
-const PENDING_MAX_MS = 5 * 60_000; // expirar señal después de 5 min
-const PENDING_DRIFT_PCT = 0.004; // abortar si precio deriva >0.4%
+const PENDING_MAX_MS = 30 * 60_000; // expirar tras 30min (2 ciclos de vela 15m)
+// Sin drift check separado — el stale adverso de RsiPatternFilter (1%) lo cubre
 
 interface PendingSignal {
   signal: ColibriSignal;
@@ -382,17 +381,18 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    // 5.5. Filtros pre-entrada (micro-momentum 1m, RSI direction y cualquier filtro activo)
+    // 5.5. Filtros pre-entrada (RsiPatternFilter y cualquier filtro activo)
     const entryEval = await this.entryFilters.evaluate(symbol, direction, {
       score: Number(filter.score),
       threshold: Number(filter.threshold),
+      signalPrice: signal.entry,
     });
     if (!entryEval.pass) {
-      // MicroMomentum ABORT → encolar para retry hasta 5 min (si no es ya un retry del worker)
-      if (
-        entryEval.filterName === 'MicroMomentum1m' &&
-        !this.pendingSignals.has(symbol)
-      ) {
+      // RsiPattern contradicts/neutral → encolar para retry en el próximo tick (60s)
+      // STALE no encola: precio ya se escapó del peak, la señal está muerta
+      const isRsiPattern = entryEval.filterName === 'RsiPattern15m';
+      const isStale = entryEval.reason?.includes('stale') ?? false;
+      if (isRsiPattern && !isStale && !this.pendingSignals.has(symbol)) {
         const pending: PendingSignal = {
           signal,
           signalPrice: signal.entry,
@@ -402,7 +402,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           filterThreshold: Number(filter.threshold),
         };
         this.pendingSignals.set(symbol, pending);
-        const msg = `MicroMomentum ABORT → señal encolada (pending queue, max 5min)`;
+        const msg = `RsiPattern ABORT → señal encolada (pending queue, max 30min)`;
         this.logger.log(`[${symbol}] ${msg}`);
         process.stdout.write(
           `ALERT:COLIBRI:PENDING_ENQUEUE sym=${symbol} dir=${direction} reason=${entryEval.reason ?? ''}\n`,
@@ -715,105 +715,74 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   private async processPendingQueue(): Promise<void> {
     if (this.pendingSignals.size === 0) return;
 
-    for (const [symbol, pending] of this.pendingSignals.entries()) {
-      // 1. Expiró el tiempo de espera
-      if (Date.now() > pending.expiresAt) {
-        this.pendingSignals.delete(symbol);
-        this.logger.log(`[${symbol}] Pending expirado — señal descartada`);
-        process.stdout.write(
-          `ALERT:COLIBRI:PENDING_EXPIRED sym=${symbol} dir=${pending.direction}\n`,
-        );
-        continue;
-      }
-
-      // 2. Ya hay posición abierta — descartar
-      if (this.state[symbol]?.open) {
-        this.pendingSignals.delete(symbol);
-        continue;
-      }
-
-      // 3. Drift check: si el precio derivó >0.4% desde la señal, la oportunidad pasó
-      let currentPrice: number | null = null;
-      try {
-        currentPrice = await this.fetchMarkPrice(symbol);
-      } catch {
-        /* si falla el fetch de precio, saltear drift check este ciclo */
-      }
-      if (currentPrice !== null) {
-        const drift =
-          Math.abs(currentPrice - pending.signalPrice) / pending.signalPrice;
-        if (drift > PENDING_DRIFT_PCT) {
-          this.pendingSignals.delete(symbol);
-          this.logger.log(
-            `[${symbol}] Pending: drift ${(drift * 100).toFixed(2)}% > 0.4% — señal descartada`,
-          );
-          process.stdout.write(
-            `ALERT:COLIBRI:PENDING_DRIFT sym=${symbol} dir=${pending.direction} drift=${(drift * 100).toFixed(2)}%\n`,
-          );
-          continue;
-        }
-      }
-
-      const currentEval = await this.entryFilters.evaluate(
-        symbol,
-        pending.direction,
-        { score: pending.filterScore, threshold: pending.filterThreshold },
-      );
-
-      if (!currentEval.pass && currentEval.filterName === 'MicroMomentum1m') {
-        // Sigue sin alinear — mantener en cola
-        this.logger.debug(
-          `[${symbol}] Pending: 1m aún no alinea — reintentando`,
-        );
-        continue;
-      }
-
-      if (!currentEval.pass) {
-        // Otro filtro (RsiDirection) bloqueó — descartar
-        this.pendingSignals.delete(symbol);
-        this.logger.log(
-          `[${symbol}] Pending descartado por ${currentEval.filterName}: ${currentEval.reason ?? ''}`,
-        );
-        process.stdout.write(
-          `ALERT:COLIBRI:PENDING_ABORTED sym=${symbol} dir=${pending.direction} filter=${currentEval.filterName}\n`,
-        );
-        continue;
-      }
-
-      // 4. Micro-momentum alineó — ejecutar señal completa
-      this.pendingSignals.delete(symbol);
-      this.logger.log(`[${symbol}] Pending: 1m alineó — ejecutando señal`);
-      process.stdout.write(
-        `ALERT:COLIBRI:PENDING_EXECUTE sym=${symbol} dir=${pending.direction}\n`,
-      );
-      void this.onSignal(pending.signal);
-    }
+    // Evaluar todos los símbolos en paralelo — evita latencia acumulada con N símbolos
+    const entries = Array.from(this.pendingSignals.entries());
+    await Promise.allSettled(
+      entries.map(([symbol, pending]) => this.evalPending(symbol, pending)),
+    );
   }
 
-  // ─── Precio mark actual vía Binance REST (para drift check del pending queue) ──
+  private async evalPending(
+    symbol: string,
+    pending: PendingSignal,
+  ): Promise<void> {
+    // 1. Expiró el tiempo de espera
+    if (Date.now() > pending.expiresAt) {
+      this.pendingSignals.delete(symbol);
+      this.logger.log(`[${symbol}] Pending expirado — señal descartada`);
+      process.stdout.write(
+        `ALERT:COLIBRI:PENDING_EXPIRED sym=${symbol} dir=${pending.direction}\n`,
+      );
+      return;
+    }
 
-  private fetchMarkPrice(symbol: string): Promise<number> {
-    const BASE =
-      process.env.BINANCE_ENV === 'testnet'
-        ? 'https://testnet.binancefuture.com'
-        : 'https://fapi.binance.com';
-    return new Promise((resolve, reject) => {
-      const url = `${BASE}/fapi/v1/ticker/price?symbol=${symbol}`;
-      https
-        .get(url, (res) => {
-          let raw = '';
-          res.on('data', (d: Buffer) => (raw += d.toString()));
-          res.on('end', () => {
-            try {
-              const body = JSON.parse(raw) as { price: string };
-              resolve(parseFloat(body.price));
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          });
-        })
-        .on('error', reject);
-    });
+    // 2. Ya hay posición abierta — descartar
+    if (this.state[symbol]?.open) {
+      this.pendingSignals.delete(symbol);
+      return;
+    }
+
+    // 3. Forzar refresh del buffer RSI antes de re-evaluar (evita datos stale en pending)
+    await this.entryFilters.warmup(symbol);
+
+    // 4. Re-evaluar filtros — stale adverso (precio >1% en contra) lo maneja RsiPatternFilter
+    const currentEval = await this.entryFilters.evaluate(
+      symbol,
+      pending.direction,
+      {
+        score: pending.filterScore,
+        threshold: pending.filterThreshold,
+        signalPrice: pending.signalPrice,
+      },
+    );
+
+    if (!currentEval.pass) {
+      const isStale = currentEval.reason?.includes('stale') ?? false;
+      if (isStale) {
+        // Precio ya se escapó del peak RSI — señal muerta, requiere nueva señal BB+SMC
+        this.pendingSignals.delete(symbol);
+        this.logger.log(
+          `[${symbol}] Pending: señal STALE — requiere nueva señal BB+SMC`,
+        );
+        process.stdout.write(
+          `ALERT:COLIBRI:PENDING_ABORTED sym=${symbol} dir=${pending.direction} filter=${currentEval.filterName} reason=stale\n`,
+        );
+        return;
+      }
+      // RSI aún no confirma (contradicts) — mantener en cola, reintentar en 60s
+      this.logger.debug(
+        `[${symbol}] Pending: RSI contradicts — reintentando en 60s`,
+      );
+      return;
+    }
+
+    // 5. RSI confirmó — ejecutar señal completa
+    this.pendingSignals.delete(symbol);
+    this.logger.log(`[${symbol}] Pending: RSI confirmó — ejecutando señal`);
+    process.stdout.write(
+      `ALERT:COLIBRI:PENDING_EXECUTE sym=${symbol} dir=${pending.direction}\n`,
+    );
+    void this.onSignal(pending.signal);
   }
 
   // ─── Cierre de posición (callback de TpWatcher) ──────────────────────────────
