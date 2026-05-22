@@ -37,6 +37,8 @@ export interface TpWatcherConfig {
   ts3Callback?: number;
   /** Si true, suprime ALERT:TP_ZONE. Útil en scalps con TP pequeño (Colibrí). */
   suppressTpZone?: boolean;
+  /** Si true, no coloca TS en cascade (m40/m65/m85). Deja que SL profit-lock y pressure bars gestionen la salida. */
+  suppressCascadeTs?: boolean;
   /** Callback cuando la posición se cierra (TP, SL o cierre manual). */
   onClose?: (
     exitPrice: number,
@@ -458,7 +460,7 @@ export class TpWatcherService implements OnModuleInit {
     }
 
     // 6. Lógica de modo
-    if (!state.cascadeMode) {
+    if (!state.cascadeMode && !cfg.suppressCascadeTs) {
       // ── Modo 1: vigilar milestone 40% → emitir ALERT:TP_ZONE para Claude ──
       const inZone =
         cfg.side === 'SHORT' ? price <= state.m40 : price >= state.m40;
