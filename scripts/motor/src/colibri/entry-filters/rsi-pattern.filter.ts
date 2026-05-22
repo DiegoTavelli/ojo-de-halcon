@@ -252,18 +252,19 @@ export class RsiPatternFilter
     if (ctx?.score !== undefined && ctx.threshold !== undefined) {
       const effectiveScore = ctx.score + adj;
 
-      if (p.signal === 'contradicts' && effectiveScore < ctx.threshold) {
+      // contradicts → SIEMPRE pending — RSI acelerando nunca entra sin importar el score
+      if (p.signal === 'contradicts') {
         process.stdout.write(
           `${R}┌─ ⚡ RSI PATTERN ABORT ───────────────────────────────┐${RST}\n` +
             `${R}|${RST}  ${B}${symbol}${RST}  ${direction}  RSI aún acelerando — no agotado\n` +
             `${R}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  move=${movePct}%${RST}\n` +
-            `${R}|${RST}  ${DIM}score efectivo ${effectiveScore} < threshold ${ctx.threshold}${RST}\n` +
+            `${R}|${RST}  ${DIM}score efectivo ${effectiveScore} — esperando giro${RST}\n` +
             `${R}└───────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: false,
           tag: 'ABORT',
-          reason: `rsiPattern: acelerando — efectivo ${effectiveScore} < ${ctx.threshold} (rsi=${p.currentRsi.toFixed(1)} peak=${p.peakRsi.toFixed(1)})`,
+          reason: `rsiPattern: acelerando — esperando giro (rsi=${p.currentRsi.toFixed(1)} peak=${p.peakRsi.toFixed(1)})`,
           meta: { ...p, effectiveScore },
         };
       }

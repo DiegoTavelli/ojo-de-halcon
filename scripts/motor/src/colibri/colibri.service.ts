@@ -381,7 +381,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    // 5.5. Filtros pre-entrada (RsiPatternFilter y cualquier filtro activo)
+    // 5.5. Filtros pre-entrada — refresh previo para datos frescos en la evaluación inicial
+    await this.entryFilters.warmup(symbol);
     const entryEval = await this.entryFilters.evaluate(symbol, direction, {
       score: Number(filter.score),
       threshold: Number(filter.threshold),
@@ -392,7 +393,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       // STALE no encola: precio ya se escapó del peak, la señal está muerta
       const isRsiPattern = entryEval.filterName === 'RsiPattern15m';
       const isStale = entryEval.reason?.includes('stale') ?? false;
-      if (isRsiPattern && !isStale && !this.pendingSignals.has(symbol)) {
+      if (isRsiPattern && !isStale) {
+        const replaced = this.pendingSignals.has(symbol);
         const pending: PendingSignal = {
           signal,
           signalPrice: signal.entry,
@@ -402,7 +404,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           filterThreshold: Number(filter.threshold),
         };
         this.pendingSignals.set(symbol, pending);
-        const msg = `RsiPattern ABORT → señal encolada (pending queue, max 30min)`;
+        const msg = replaced
+          ? `RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)`
+          : `RsiPattern ABORT → señal encolada (pending queue, max 30min)`;
         this.logger.log(`[${symbol}] ${msg}`);
         process.stdout.write(
           `ALERT:COLIBRI:PENDING_ENQUEUE sym=${symbol} dir=${direction} reason=${entryEval.reason ?? ''}\n`,
