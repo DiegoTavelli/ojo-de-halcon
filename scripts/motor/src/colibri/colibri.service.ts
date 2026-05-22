@@ -240,7 +240,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         fixedCallback: params.ts_callback,
         suppressTpZone: true,
         suppressCascadeTs: true,
-        beEntryTriggerPct: 3.0,
+        beEntryTriggerPct: 5.0,
         onClose: (exitPrice, outcome) =>
           this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onTpWatcherBeSet(symbol, newSlAlgoId),
@@ -568,7 +568,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         fixedCallback: params.ts_callback,
         suppressTpZone: true,
         suppressCascadeTs: true,
-        beEntryTriggerPct: 3.0,
+        beEntryTriggerPct: 5.0,
         onClose: (exitPrice, outcome) =>
           this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onTpWatcherBeSet(symbol, newSlAlgoId),
@@ -706,7 +706,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               fixedCallback: params.ts_callback,
               suppressTpZone: true,
               suppressCascadeTs: true,
-              beEntryTriggerPct: 3.0,
+              beEntryTriggerPct: 5.0,
               onClose: (exitPrice, outcome) =>
                 this.onClose(symbol, exitPrice, outcome),
               onBeSet: (newSlAlgoId) =>
@@ -1022,11 +1022,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     confirmed: boolean,
   ): void {
     try {
-      if (!fs.existsSync(SNAPSHOTS_5M_DIR)) {
-        fs.mkdirSync(SNAPSHOTS_5M_DIR, { recursive: true });
-      }
       const date = new Date().toISOString().slice(0, 10);
-      const filePath = path.join(SNAPSHOTS_5M_DIR, `${date}.json`);
+      const dayDir = path.join(SNAPSHOTS_5M_DIR, date);
+      if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
+      const filePath = path.join(dayDir, `${symbol}.jsonl`);
       const entry =
         JSON.stringify({
           ts: new Date().toISOString(),
