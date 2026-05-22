@@ -252,18 +252,19 @@ export class RsiPatternFilter
     if (ctx?.score !== undefined && ctx.threshold !== undefined) {
       const effectiveScore = ctx.score + adj;
 
-      if (p.signal === 'contradicts' && effectiveScore < ctx.threshold) {
+      // contradicts → SIEMPRE pending — RSI acelerando nunca entra sin importar el score
+      if (p.signal === 'contradicts') {
         process.stdout.write(
           `${R}┌─ ⚡ RSI PATTERN ABORT ───────────────────────────────┐${RST}\n` +
             `${R}|${RST}  ${B}${symbol}${RST}  ${direction}  RSI aún acelerando — no agotado\n` +
             `${R}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  move=${movePct}%${RST}\n` +
-            `${R}|${RST}  ${DIM}score efectivo ${effectiveScore} < threshold ${ctx.threshold}${RST}\n` +
+            `${R}|${RST}  ${DIM}score efectivo ${effectiveScore} — esperando giro${RST}\n` +
             `${R}└───────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: false,
           tag: 'ABORT',
-          reason: `rsiPattern: acelerando — efectivo ${effectiveScore} < ${ctx.threshold} (rsi=${p.currentRsi.toFixed(1)} peak=${p.peakRsi.toFixed(1)})`,
+          reason: `rsiPattern: acelerando — esperando giro (rsi=${p.currentRsi.toFixed(1)} peak=${p.peakRsi.toFixed(1)})`,
           meta: { ...p, effectiveScore },
         };
       }
@@ -330,6 +331,165 @@ export class RsiPatternFilter
       reason: `rsiPattern: ${p.signal} (rsi=${p.currentRsi.toFixed(1)} peak=${p.peakRsi.toFixed(1)} move=${movePct}%)`,
       meta: { ...p, adj },
     };
+  }
+
+  // ─── Check acelerador 5m ─────────────────────────────────────────────────
+  // Camino A: 3 velas CERRADAS consecutivas bajando (c1 < c2 < c3)
+  // Camino B: 2 velas CERRADAS + vela FRESCA >2pts abajo de la última cerrada
+  //           → entrada anticipada antes del cierre de la vela actual
+  // Requiere que el 15m peak ≥65 ya esté confirmado (lo valida el caller).
+
+  async check5mDecline(
+    symbol: string,
+    direction: 'SHORT' | 'LONG',
+  ): Promise<{
+    confirmed: boolean;
+    path: 'A' | 'B' | null;
+    rsi3: number;
+    rsi2: number;
+    rsi1: number;
+    rsiFresh: number;
+    freshGap: number;
+    volRatio: number;
+    bbPct5m: number;
+    btcRsi5m: number;
+  }> {
+    const empty = {
+      confirmed: false,
+      path: null as null,
+      rsi3: 0, rsi2: 0, rsi1: 0, rsiFresh: 0, freshGap: 0,
+      volRatio: 0, bbPct5m: 0, btcRsi5m: 0,
+    };
+
+    const [klines, btcRsi5m] = await Promise.all([
+      this.fetchKlines5m(symbol, 30),
+      this.fetchBtcRsi5m(),
+    ]);
+
+    if (klines.length < RSI_PERIOD + 4) return empty;
+
+    const closes = klines.map((k) => k.close);
+    const rsiSeries = this.computeRsiSeries(closes);
+
+    // índices: length-1 = fresca, length-2 = última cerrada, etc.
+    const fresh = rsiSeries[rsiSeries.length - 1];
+    const c1 = rsiSeries[rsiSeries.length - 2];
+    const c2 = rsiSeries[rsiSeries.length - 3];
+    const c3 = rsiSeries[rsiSeries.length - 4];
+
+    const freshGap = direction === 'SHORT' ? c1 - fresh : fresh - c1;
+
+    const pathA =
+      direction === 'SHORT' ? c1 < c2 && c2 < c3 : c1 > c2 && c2 > c3;
+    const pathB =
+      direction === 'SHORT'
+        ? fresh < c1 && c1 < c2 && freshGap > 2
+        : fresh > c1 && c1 > c2 && freshGap > 2;
+
+    // continuationVolRatio: mide si las velas de CONTINUACIÓN tienen participación real
+    // Excluye c3 (vela de giro/capitulación) que siempre tiene volumen alto y distorsiona
+    // Solo c2 + c1 para Path A | c1 + fresh para Path B
+    // Baseline: 10 velas cerradas anteriores a la secuencia completa
+    const n = klines.length;
+    const baselineVols = klines.slice(n - 14, n - 4).map((k) => k.volume);
+    const avgBaselineVol =
+      baselineVols.reduce((a, b) => a + b, 0) / (baselineVols.length || 1);
+    const continuationVols = pathA
+      ? [klines[n - 3].volume, klines[n - 2].volume] // c2 + c1
+      : [klines[n - 2].volume, klines[n - 1].volume]; // c1 + fresh
+    const avgContinuationVol = continuationVols.reduce((a, b) => a + b, 0) / 2;
+    const volRatio =
+      avgBaselineVol > 0
+        ? +(avgContinuationVol / avgBaselineVol).toFixed(2)
+        : 0;
+
+    // bbPct5m: posición del último cierre cerrado dentro de la BB de 20 períodos
+    // 0 = banda inferior, 1 = banda superior — LONG quiere cercano a 0, SHORT cercano a 1
+    const bbCloses = closes.slice(-20);
+    const bbMid = bbCloses.reduce((a, b) => a + b, 0) / bbCloses.length;
+    const bbStd = Math.sqrt(
+      bbCloses.reduce((s, v) => s + (v - bbMid) ** 2, 0) / bbCloses.length,
+    );
+    const bbUpper = bbMid + 2 * bbStd;
+    const bbLower = bbMid - 2 * bbStd;
+    const lastClose = closes[closes.length - 2]; // última cerrada (no la fresca)
+    const bbPct5m =
+      bbStd > 0
+        ? +Math.max(
+            0,
+            Math.min(1, (lastClose - bbLower) / (bbUpper - bbLower)),
+          ).toFixed(2)
+        : 0.5;
+
+    // Umbral de volumen: la secuencia de reversión debe tener participación real
+    // Path A (3 cerradas): > 0.7 — señal ya confirmada, barra más baja
+    // Path B (fresca):     > 1.0 — señal menos confirmada, exige más volumen
+    const volThreshold = pathA ? 0.7 : 1.0;
+    const volConfirmed = volRatio >= volThreshold;
+    const confirmed = (pathA || pathB) && volConfirmed;
+
+    return {
+      confirmed,
+      path: pathA ? 'A' : pathB ? 'B' : null,
+      rsi3: +c3.toFixed(1),
+      rsi2: +c2.toFixed(1),
+      rsi1: +c1.toFixed(1),
+      rsiFresh: +fresh.toFixed(1),
+      freshGap: +freshGap.toFixed(1),
+      volRatio,
+      bbPct5m,
+      btcRsi5m,
+    };
+  }
+
+  private fetchKlines5m(
+    symbol: string,
+    limit: number,
+  ): Promise<{ close: number; volume: number }[]> {
+    return new Promise((resolve, reject) => {
+      const url = `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=5m&limit=${limit}`;
+      https
+        .get(url, (res) => {
+          let raw = '';
+          res.on('data', (d: Buffer) => (raw += d.toString()));
+          res.on('end', () => {
+            try {
+              const rows = JSON.parse(raw) as (string | number)[][];
+              resolve(
+                rows.map((r) => ({
+                  close: parseFloat(r[4] as string),
+                  volume: parseFloat(r[5] as string),
+                })),
+              );
+            } catch (e) {
+              reject(e instanceof Error ? e : new Error(String(e)));
+            }
+          });
+        })
+        .on('error', reject);
+    });
+  }
+
+  private fetchBtcRsi5m(): Promise<number> {
+    return new Promise((resolve) => {
+      const url = `${BASE_FAPI}/fapi/v1/klines?symbol=BTCUSDT&interval=5m&limit=20`;
+      https
+        .get(url, (res) => {
+          let raw = '';
+          res.on('data', (d: Buffer) => (raw += d.toString()));
+          res.on('end', () => {
+            try {
+              const rows = JSON.parse(raw) as (string | number)[][];
+              const closes = rows.map((r) => parseFloat(r[4] as string));
+              const rsiSeries = this.computeRsiSeries(closes);
+              resolve(+rsiSeries[rsiSeries.length - 2].toFixed(1)); // última cerrada
+            } catch {
+              resolve(50); // fallback neutral si falla
+            }
+          });
+        })
+        .on('error', () => resolve(50));
+    });
   }
 
   // ─── Buffer management ────────────────────────────────────────────────────

@@ -37,6 +37,14 @@ export interface TpWatcherConfig {
   ts3Callback?: number;
   /** Si true, suprime ALERT:TP_ZONE. Útil en scalps con TP pequeño (Colibrí). */
   suppressTpZone?: boolean;
+  /** Si true, no coloca TS en cascade (m40/m65/m85). Deja que SL profit-lock y pressure bars gestionen la salida. */
+  suppressCascadeTs?: boolean;
+  /**
+   * pnlPct (precio×leverage) en el que mover el SL a entry (break-even 0%).
+   * Colibrí usa 3.0 (= 0.3% precio × 10x). Si no se especifica, el mecanismo está desactivado.
+   * Dispara solo una vez; el profit-lock posterior (pnlPct≥8.0) lo sobreescribe a +0.7%.
+   */
+  beEntryTriggerPct?: number;
   /** Callback cuando la posición se cierra (TP, SL o cierre manual). */
   onClose?: (
     exitPrice: number,
@@ -71,6 +79,9 @@ interface PersistedState {
   beSent: boolean;
   /** ID del TS activo en Binance (último colocado por cascade). 0 = ninguno. */
   tsAlgoId: number;
+  suppressCascadeTs?: boolean;
+  beEntryTriggerPct?: number;
+  beEntrySent: boolean;
 }
 
 interface WatcherState {
@@ -82,6 +93,7 @@ interface WatcherState {
   step2Sent: boolean;
   step3Sent: boolean;
   beSent: boolean;
+  beEntrySent: boolean;
   /** ID del TS activo en Binance (último colocado por cascade). 0 = ninguno. */
   tsAlgoId: number;
   distTotal: number;
@@ -144,6 +156,8 @@ export class TpWatcherService implements OnModuleInit {
           ts1Callback: s.ts1Callback,
           ts2Callback: s.ts2Callback,
           ts3Callback: s.ts3Callback,
+          suppressCascadeTs: s.suppressCascadeTs ?? false,
+          beEntryTriggerPct: s.beEntryTriggerPct,
         };
         this.startInternal(cfg, s.cascadeMode, s.ts1CallbackUsed ?? 0, s);
       }
@@ -280,6 +294,7 @@ export class TpWatcherService implements OnModuleInit {
       step2Sent: flags?.step2Sent ?? false,
       step3Sent: flags?.step3Sent ?? false,
       beSent: flags?.beSent ?? false,
+      beEntrySent: flags?.beEntrySent ?? false,
       tsAlgoId: flags?.tsAlgoId ?? 0,
       distTotal,
       m40: milestone(0.4),
@@ -337,7 +352,7 @@ export class TpWatcherService implements OnModuleInit {
       const outcome: 'TP_HIT' | 'SL_HIT' | 'SL_BE_HIT' | 'PROFIT_LOCK_HIT' =
         tpReached
           ? 'TP_HIT'
-          : !state.beSent
+          : !state.beSent && !state.beEntrySent
             ? 'SL_HIT'
             : cfg.side === 'SHORT'
               ? closePrice <= cfg.entry - beTolerance
@@ -392,10 +407,76 @@ export class TpWatcherService implements OnModuleInit {
       }
     }
 
+    // 3.5. SL → entry (break-even 0%) cuando PnL ≥ beEntryTriggerPct (una sola vez)
+    // Colibrí: 3.0 = 0.3% precio × 10x. Protege la zona media entry→+0.8%.
+    // Guard: si el precio ya volvió past entry en sentido adverso, el SL en entry
+    // dispararía inmediatamente (-2021). En ese caso skipeamos — pressure bars manejan la salida.
+    const priceIsAdverse =
+      cfg.side === 'SHORT' ? price >= cfg.entry : price <= cfg.entry;
+
+    if (
+      cfg.beEntryTriggerPct &&
+      !state.beEntrySent &&
+      pnlPct >= cfg.beEntryTriggerPct &&
+      cfg.slAlgoId > 0 &&
+      !priceIsAdverse
+    ) {
+      try {
+        const entryStr = cfg.entry.toString();
+        const decimals = entryStr.includes('.')
+          ? entryStr.split('.')[1].length
+          : 0;
+        const bePrice = parseFloat(cfg.entry.toFixed(decimals));
+        const newSlId = await this.executor.placeAlgoSL(
+          symbol,
+          cfg.side,
+          cfg.qty,
+          bePrice,
+          cfg.tpAlgoId > 0,
+        );
+        if (newSlId > 0) {
+          const oldSlId = cfg.slAlgoId;
+          cfg.slAlgoId = newSlId;
+          state.beEntrySent = true;
+          this.persistState();
+          cfg.onBeSet?.(newSlId);
+          try {
+            await this.executor.cancelAlgoOrder(symbol, oldSlId);
+          } catch {
+            this.logger.warn(
+              `${symbol} BE-entry: no se pudo cancelar SL viejo algoId=${oldSlId}`,
+            );
+          }
+          const _R = '\x1b[0m',
+            _B = '\x1b[1m',
+            _CYAN = '\x1b[36m',
+            _DIM = '\x1b[2m';
+          process.stdout.write(
+            `${_CYAN}┌─ 🔒 SL → BREAK-EVEN ENTRY ───────────────────────┐${_R}\n` +
+              `${_CYAN}|${_R}  ${_B}${symbol}${_R}  sl_price=${_B}${bePrice.toFixed(decimals)}${_R}  pnl=${_CYAN}${_B}+${pnlPct.toFixed(2)}%${_R}\n` +
+              `${_CYAN}|${_R}  ${_DIM}SL movido a entry — zona media protegida${_R}\n` +
+              `${_CYAN}└──────────────────────────────────────────────────┘${_R}\n` +
+              `${_DIM}  ALERT:TP_WATCHER:SL_MOVED_TO_BE_ENTRY symbol=${symbol} sl_price=${bePrice.toFixed(decimals)} new_sl_algo=${newSlId} old_sl_algo=${oldSlId} pnl=${pnlPct.toFixed(2)}%${_R}\n`,
+          );
+        }
+      } catch (e: unknown) {
+        this.logger.error(
+          `${symbol} SL→BE-entry error: ${(e as Error).message}`,
+        );
+      }
+    }
+
     // 4. SL → 80% del recorrido al TP cuando PnL ≥ 8% (una sola vez)
     // Precio = entry + 80% de la distancia entry→tp → asegura ~0.8% de ganancia real
     // Orden: place new → validate → cancel old (así la posición nunca queda sin SL)
-    if (!state.beSent && pnlPct >= 8.0 && cfg.slAlgoId > 0) {
+    // Guard: si beEntryTriggerPct está activo, esperar que beEntrySent sea true para
+    // no intentar dos movimientos de SL en el mismo tick si el precio saltó directo a +0.8%.
+    if (
+      !state.beSent &&
+      pnlPct >= 8.0 &&
+      cfg.slAlgoId > 0 &&
+      (!cfg.beEntryTriggerPct || state.beEntrySent)
+    ) {
       try {
         // Derivar precisión decimal del entry para evitar -1111 (too many decimals)
         const entryStr = cfg.entry.toString();
@@ -458,7 +539,7 @@ export class TpWatcherService implements OnModuleInit {
     }
 
     // 6. Lógica de modo
-    if (!state.cascadeMode) {
+    if (!state.cascadeMode && !cfg.suppressCascadeTs) {
       // ── Modo 1: vigilar milestone 40% → emitir ALERT:TP_ZONE para Claude ──
       const inZone =
         cfg.side === 'SHORT' ? price <= state.m40 : price >= state.m40;
@@ -651,12 +732,15 @@ export class TpWatcherService implements OnModuleInit {
           ts1Callback: s.cfg.ts1Callback,
           ts2Callback: s.cfg.ts2Callback,
           ts3Callback: s.cfg.ts3Callback,
+          suppressCascadeTs: s.cfg.suppressCascadeTs,
+          beEntryTriggerPct: s.cfg.beEntryTriggerPct,
           cascadeMode: s.cascadeMode,
           ts1CallbackUsed: s.ts1Callback,
           tpZoneAlertSent: s.tpZoneAlertSent,
           step2Sent: s.step2Sent,
           step3Sent: s.step3Sent,
           beSent: s.beSent,
+          beEntrySent: s.beEntrySent,
           tsAlgoId: s.tsAlgoId,
         }),
       );

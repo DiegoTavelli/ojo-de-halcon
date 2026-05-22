@@ -10,6 +10,7 @@ import { ExecutorService } from '../executor/executor.service';
 import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
 import { CapitalStateService } from '../capital/capital-state.service';
 import { EntryFilterService } from './entry-filters/entry-filter.service';
+import { RsiPatternFilter } from './entry-filters/rsi-pattern.filter';
 import { PressureMonitorService } from '../pressure-monitor/pressure-monitor.service';
 import { RsiTrendWatcher } from './rsi-trend-watcher';
 import {
@@ -67,6 +68,7 @@ interface PendingSignal {
   expiresAt: number; // Date.now() + PENDING_MAX_MS
   filterScore: number; // score del filtro per-símbolo (para RSI direction en retry)
   filterThreshold: number; // threshold del filtro per-símbolo
+  pendingId: string; // ID único del pending — agrupa todos los snapshots 5m del mismo ciclo
 }
 
 // ─── Paths ────────────────────────────────────────────────────────────────────
@@ -74,6 +76,11 @@ interface PendingSignal {
 const STATE_PATH = path.resolve(
   __dirname,
   '../../../../scripts/motor/data/colibri-state.json',
+);
+
+const PENDING_STATE_PATH = path.resolve(
+  __dirname,
+  '../../../../scripts/motor/data/colibri-pending.json',
 );
 
 const PARAMS_PATH = path.resolve(
@@ -86,6 +93,7 @@ const LIVE_OPS_DIR = path.resolve(
   '../../../../scripts/motor/data/live-operations',
 );
 const COLIBRI_OPS_DIR = path.resolve(LIVE_OPS_DIR, 'colibri');
+const SNAPSHOTS_5M_DIR = path.resolve(COLIBRI_OPS_DIR, '5m-snapshots');
 
 // ─── Service ──────────────────────────────────────────────────────────────────
 
@@ -100,11 +108,17 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   // Un solo pending por símbolo — si llega otra señal mientras hay una pendiente, se reemplaza
   private pendingSignals = new Map<string, PendingSignal>();
 
+  // Cooldown post-ejecución: bloquea re-enqueue 2min después de PENDING_EXECUTE
+  // Evita el loop execute → re-enqueue → execute mientras el 15m RSI sigue en abort
+  private executionCooldown = new Map<string, number>();
+  private readonly EXECUTION_COOLDOWN_MS = 2 * 60 * 1000;
+
   constructor(
     private readonly executor: ExecutorService,
     private readonly tpWatcher: TpWatcherService,
     private readonly capitalState: CapitalStateService,
     private readonly entryFilters: EntryFilterService,
+    private readonly rsiPatternFilter: RsiPatternFilter,
     private readonly pressureMonitor: PressureMonitorService,
     private readonly rsiTrendWatcher: RsiTrendWatcher,
   ) {
@@ -225,6 +239,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         leverage: params.leverage,
         fixedCallback: params.ts_callback,
         suppressTpZone: true,
+        suppressCascadeTs: true,
+        beEntryTriggerPct: 3.0,
         onClose: (exitPrice, outcome) =>
           this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onTpWatcherBeSet(symbol, newSlAlgoId),
@@ -287,7 +303,40 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     for (const sym of Object.keys(COLIBRI_SYMBOLS)) {
       if (!this.state[sym]) this.state[sym] = { open: false };
     }
+    this.loadPending();
     this.persistState();
+  }
+
+  private loadPending(): void {
+    try {
+      if (!fs.existsSync(PENDING_STATE_PATH)) return;
+      const raw = JSON.parse(
+        fs.readFileSync(PENDING_STATE_PATH, 'utf-8'),
+      ) as Record<string, PendingSignal>;
+      const now = Date.now();
+      let restored = 0;
+      for (const [sym, pending] of Object.entries(raw)) {
+        if (pending.expiresAt > now) {
+          this.pendingSignals.set(sym, pending);
+          restored++;
+        }
+      }
+      if (restored > 0) {
+        this.logger.log(
+          `[pending] Restaurados ${restored} pending(s) desde disco`,
+        );
+      }
+    } catch {
+      // archivo corrupto o inexistente — ignorar
+    }
+  }
+
+  private persistPending(): void {
+    const obj: Record<string, PendingSignal> = {};
+    for (const [sym, pending] of this.pendingSignals.entries()) {
+      obj[sym] = pending;
+    }
+    fs.writeFileSync(PENDING_STATE_PATH, JSON.stringify(obj, null, 2));
   }
 
   private persistState(): void {
@@ -381,7 +430,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    // 5.5. Filtros pre-entrada (RsiPatternFilter y cualquier filtro activo)
+    // 5.5. Filtros pre-entrada — refresh previo para datos frescos en la evaluación inicial
+    await this.entryFilters.warmup(symbol);
     const entryEval = await this.entryFilters.evaluate(symbol, direction, {
       score: Number(filter.score),
       threshold: Number(filter.threshold),
@@ -392,7 +442,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       // STALE no encola: precio ya se escapó del peak, la señal está muerta
       const isRsiPattern = entryEval.filterName === 'RsiPattern15m';
       const isStale = entryEval.reason?.includes('stale') ?? false;
-      if (isRsiPattern && !isStale && !this.pendingSignals.has(symbol)) {
+      const inCooldown = (this.executionCooldown.get(symbol) ?? 0) > Date.now();
+      if (isRsiPattern && !isStale && !inCooldown) {
+        const replaced = this.pendingSignals.has(symbol);
         const pending: PendingSignal = {
           signal,
           signalPrice: signal.entry,
@@ -400,9 +452,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           expiresAt: Date.now() + PENDING_MAX_MS,
           filterScore: Number(filter.score),
           filterThreshold: Number(filter.threshold),
+          pendingId: `${symbol}-${Date.now()}`,
         };
         this.pendingSignals.set(symbol, pending);
-        const msg = `RsiPattern ABORT → señal encolada (pending queue, max 30min)`;
+        this.persistPending();
+        const msg = replaced
+          ? `RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)`
+          : `RsiPattern ABORT → señal encolada (pending queue, max 30min)`;
         this.logger.log(`[${symbol}] ${msg}`);
         process.stdout.write(
           `ALERT:COLIBRI:PENDING_ENQUEUE sym=${symbol} dir=${direction} reason=${entryEval.reason ?? ''}\n`,
@@ -511,6 +567,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         leverage: params.leverage,
         fixedCallback: params.ts_callback,
         suppressTpZone: true,
+        suppressCascadeTs: true,
+        beEntryTriggerPct: 3.0,
         onClose: (exitPrice, outcome) =>
           this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onTpWatcherBeSet(symbol, newSlAlgoId),
@@ -646,6 +704,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               tpAlgoId,
               leverage: params.leverage,
               fixedCallback: params.ts_callback,
+              suppressTpZone: true,
+              suppressCascadeTs: true,
+              beEntryTriggerPct: 3.0,
               onClose: (exitPrice, outcome) =>
                 this.onClose(symbol, exitPrice, outcome),
               onBeSet: (newSlAlgoId) =>
@@ -729,6 +790,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // 1. Expiró el tiempo de espera
     if (Date.now() > pending.expiresAt) {
       this.pendingSignals.delete(symbol);
+      this.persistPending();
       this.logger.log(`[${symbol}] Pending expirado — señal descartada`);
       process.stdout.write(
         `ALERT:COLIBRI:PENDING_EXPIRED sym=${symbol} dir=${pending.direction}\n`,
@@ -739,6 +801,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // 2. Ya hay posición abierta — descartar
     if (this.state[symbol]?.open) {
       this.pendingSignals.delete(symbol);
+      this.persistPending();
       return;
     }
 
@@ -761,6 +824,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       if (isStale) {
         // Precio ya se escapó del peak RSI — señal muerta, requiere nueva señal BB+SMC
         this.pendingSignals.delete(symbol);
+        this.persistPending();
         this.logger.log(
           `[${symbol}] Pending: señal STALE — requiere nueva señal BB+SMC`,
         );
@@ -769,15 +833,50 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         );
         return;
       }
-      // RSI aún no confirma (contradicts) — mantener en cola, reintentar en 60s
-      this.logger.debug(
-        `[${symbol}] Pending: RSI contradicts — reintentando en 60s`,
+
+      // 4b. Acelerador 5m: 15m aún no confirmó, pero si hay 2 velas 5m consecutivas
+      //     bajando (SHORT) o subiendo (LONG) → el giro ya arrancó intra-vela 15m → entrar
+      const dec5m = await this.rsiPatternFilter.check5mDecline(
+        symbol,
+        pending.direction,
       );
-      return;
+      if (dec5m.confirmed) {
+        process.stdout.write(
+          `\x1b[32m┌─ ⚡ 5M ACCELERATOR [${dec5m.path}] ─────────────────────────┐\x1b[0m\n` +
+            `\x1b[32m|\x1b[0m  \x1b[1m${symbol}\x1b[0m  ${pending.direction}  c3=${dec5m.rsi3} c2=${dec5m.rsi2} c1=${dec5m.rsi1} fresh=${dec5m.rsiFresh} gap=${dec5m.freshGap}\n` +
+            `\x1b[32m|\x1b[0m  \x1b[2m${dec5m.path === 'B' ? 'fresca >2pts — entrada anticipada' : '3 cerradas consecutivas'}\x1b[0m\n` +
+            `\x1b[32m└───────────────────────────────────────────────────────┘\x1b[0m\n`,
+        );
+        process.stdout.write(
+          `ALERT:COLIBRI:PENDING_5M_ACCEL sym=${symbol} dir=${pending.direction} rsi5m=${dec5m.rsi3.toFixed(1)}-${dec5m.rsi2.toFixed(1)}-${dec5m.rsi1.toFixed(1)}\n`,
+        );
+        this.append5mSnapshot(
+          symbol,
+          pending.direction,
+          pending.signalPrice,
+          pending.pendingId,
+          dec5m,
+          true,
+        );
+      } else {
+        // Snapshot para análisis posterior — guarda estado 5m aunque no confirme
+        this.append5mSnapshot(
+          symbol,
+          pending.direction,
+          pending.signalPrice,
+          pending.pendingId,
+          dec5m,
+          false,
+        );
+        // RSI aún no confirma — mantener en cola, reintentar en 60s
+        return;
+      }
     }
 
-    // 5. RSI confirmó — ejecutar señal completa
+    // 5. RSI confirmó (15m o acelerador 5m) — ejecutar señal completa
     this.pendingSignals.delete(symbol);
+    this.persistPending();
+    this.executionCooldown.set(symbol, Date.now() + this.EXECUTION_COOLDOWN_MS);
     this.logger.log(`[${symbol}] Pending: RSI confirmó — ejecutando señal`);
     process.stdout.write(
       `ALERT:COLIBRI:PENDING_EXECUTE sym=${symbol} dir=${pending.direction}\n`,
@@ -902,6 +1001,57 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       pnlSource,
       outcome,
     );
+  }
+
+  private append5mSnapshot(
+    symbol: string,
+    direction: 'SHORT' | 'LONG',
+    signalPrice: number,
+    pendingId: string,
+    dec: {
+      path: 'A' | 'B' | null;
+      rsi3: number;
+      rsi2: number;
+      rsi1: number;
+      rsiFresh: number;
+      freshGap: number;
+      volRatio: number;
+      bbPct5m: number;
+      btcRsi5m: number;
+    },
+    confirmed: boolean,
+  ): void {
+    try {
+      if (!fs.existsSync(SNAPSHOTS_5M_DIR)) {
+        fs.mkdirSync(SNAPSHOTS_5M_DIR, { recursive: true });
+      }
+      const date = new Date().toISOString().slice(0, 10);
+      const filePath = path.join(SNAPSHOTS_5M_DIR, `${date}.json`);
+      const entry =
+        JSON.stringify({
+          ts: new Date().toISOString(),
+          pendingId,
+          sym: symbol,
+          dir: direction,
+          signalPrice,
+          path: dec.path,
+          rsi3: dec.rsi3,
+          rsi2: dec.rsi2,
+          rsi1: dec.rsi1,
+          rsiFresh: dec.rsiFresh,
+          peakRsi5m: +Math.max(dec.rsi3, dec.rsi2).toFixed(1),
+          freshGap: dec.freshGap,
+          volRatio: dec.volRatio,
+          bbPct5m: dec.bbPct5m,
+          btcRsi5m: dec.btcRsi5m,
+          confirmed,
+        }) + '\n';
+      fs.appendFileSync(filePath, entry);
+    } catch (e) {
+      this.logger.warn(
+        `[5m-snapshot] Error guardando: ${(e as Error).message}`,
+      );
+    }
   }
 
   private appendLiveOp(
