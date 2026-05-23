@@ -72,6 +72,8 @@ export class RsiPatternFilter
 
   // symbol → series de velas con RSI (cerradas + 1 fresca al final)
   private buffer = new Map<string, RsiCandle[]>();
+  // symbol → ATR(14) como % del precio — calibra umbrales por volatilidad del par
+  private atrPctBySymbol = new Map<string, number>();
   private timer: NodeJS.Timeout | null = null;
 
   onModuleInit(): void {
@@ -107,8 +109,15 @@ export class RsiPatternFilter
       return { pass: true, tag: 'PASS', reason: 'buffer_insuficiente' };
     }
 
-    const pattern = this.detectPattern(direction, series, ctx?.score);
-    return this.buildResult(symbol, direction, pattern, ctx);
+    const atrFactor = this.getAtrFactor(symbol);
+    const minRsiDecline = MIN_RSI_DECLINE * atrFactor;
+    const pattern = this.detectPattern(
+      direction,
+      series,
+      ctx?.score,
+      minRsiDecline,
+    );
+    return this.buildResult(symbol, direction, pattern, ctx, atrFactor);
   }
 
   // ─── Detección de patrón peaked+declining / troughed+rising ─────────────
@@ -117,7 +126,9 @@ export class RsiPatternFilter
     direction: 'SHORT' | 'LONG',
     series: RsiCandle[],
     score?: number,
+    minRsiDeclineOverride?: number,
   ): PatternResult {
+    const minDecline = minRsiDeclineOverride ?? MIN_RSI_DECLINE;
     // La serie tiene velas cerradas + 1 fresca al final
     // Para el peak solo usamos las velas CERRADAS dentro de la ventana lookback
     const closed = series.filter((c) => !c.fresh);
@@ -165,7 +176,7 @@ export class RsiPatternFilter
       const declining =
         prevInWindow !== undefined &&
         currentRsi < prevInWindow.rsi &&
-        peakRsi - currentRsi >= MIN_RSI_DECLINE;
+        peakRsi - currentRsi >= minDecline;
 
       if (peaked && declining) {
         signal = 'confirms';
@@ -186,7 +197,7 @@ export class RsiPatternFilter
       const rising =
         prevInWindow !== undefined &&
         currentRsi > prevInWindow.rsi &&
-        currentRsi - troughRsi >= MIN_RSI_DECLINE;
+        currentRsi - troughRsi >= minDecline;
 
       if (troughed && rising) {
         signal = 'confirms';
@@ -217,7 +228,14 @@ export class RsiPatternFilter
     direction: string,
     p: PatternResult,
     ctx?: EntryFilterContext,
+    atrFactor = 1.0,
   ): EntryFilterResult {
+    // Umbrales dinámicos calibrados por volatilidad del par (ATR% relativo a SOL)
+    const adversePct = STALE_ADVERSE_PCT * atrFactor;
+    const staleFavorablePct =
+      (direction === 'SHORT'
+        ? STALE_FAVORABLE_PCT_SHORT
+        : STALE_FAVORABLE_PCT_LONG) * atrFactor;
     const G = '\x1b[32m',
       Y = '\x1b[33m',
       R = '\x1b[31m',
@@ -240,18 +258,18 @@ export class RsiPatternFilter
         direction === 'SHORT'
           ? (p.currentClose - sp) / sp
           : (sp - p.currentClose) / sp;
-      if (adverseMove > STALE_ADVERSE_PCT) {
-        const adversePct = (adverseMove * 100).toFixed(2);
+      if (adverseMove > adversePct) {
+        const adverseMovePct = (adverseMove * 100).toFixed(2);
         process.stdout.write(
           `${Y}┌─ ⏱ RSI PATTERN STALE ADVERSO ──────────────────────┐${RST}\n` +
-            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  precio movió ${adversePct}% en contra — SL comprometido\n` +
-            `${Y}|${RST}  ${DIM}signalPrice=${ctx.signalPrice.toFixed(4)}  now=${p.currentClose.toFixed(4)}  rsiNow=${p.currentRsi.toFixed(1)}${RST}\n` +
+            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  precio movió ${adverseMovePct}% en contra — SL comprometido\n` +
+            `${Y}|${RST}  ${DIM}signalPrice=${ctx.signalPrice.toFixed(4)}  now=${p.currentClose.toFixed(4)}  rsiNow=${p.currentRsi.toFixed(1)}  threshold=${(adversePct * 100).toFixed(1)}%${RST}\n` +
             `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: false,
           tag: 'ABORT',
-          reason: `rsiPattern: stale adverso — precio subió ${adversePct}% > ${(STALE_ADVERSE_PCT * 100).toFixed(0)}% desde señal (SL inviable)`,
+          reason: `rsiPattern: stale adverso — precio subió ${adverseMovePct}% > ${(adversePct * 100).toFixed(1)}% desde señal (SL inviable)`,
           meta: { ...p, adverseMove, adj },
         };
       }
@@ -265,22 +283,18 @@ export class RsiPatternFilter
         direction === 'SHORT'
           ? (osp - p.currentClose) / osp
           : (p.currentClose - osp) / osp;
-      const staleFavorablePct =
-        direction === 'SHORT'
-          ? STALE_FAVORABLE_PCT_SHORT
-          : STALE_FAVORABLE_PCT_LONG;
       if (favorableMove > staleFavorablePct) {
-        const favorablePct = (favorableMove * 100).toFixed(2);
+        const favorableMovePct = (favorableMove * 100).toFixed(2);
         process.stdout.write(
           `${Y}┌─ ⏱ RSI PATTERN STALE FAVORABLE ────────────────────┐${RST}\n` +
-            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  precio derivó ${favorablePct}% desde toque BB — fuera de zona\n` +
-            `${Y}|${RST}  ${DIM}originalSignal=${osp.toFixed(4)}  now=${p.currentClose.toFixed(4)}  rsiNow=${p.currentRsi.toFixed(1)}${RST}\n` +
+            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  precio derivó ${favorableMovePct}% desde toque BB — fuera de zona\n` +
+            `${Y}|${RST}  ${DIM}originalSignal=${osp.toFixed(4)}  now=${p.currentClose.toFixed(4)}  rsiNow=${p.currentRsi.toFixed(1)}  threshold=${(staleFavorablePct * 100).toFixed(1)}%${RST}\n` +
             `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: false,
           tag: 'ABORT',
-          reason: `rsiPattern: stale favorable — precio derivó ${favorablePct}% > ${(staleFavorablePct * 100).toFixed(1)}% desde BB original (setup caducado)`,
+          reason: `rsiPattern: stale favorable — precio derivó ${favorableMovePct}% > ${(staleFavorablePct * 100).toFixed(1)}% desde BB original (setup caducado)`,
           meta: { ...p, favorableMove, adj },
         };
       }
@@ -536,6 +550,42 @@ export class RsiPatternFilter
     });
   }
 
+  // ─── ATR% dinámico por símbolo ────────────────────────────────────────────
+
+  /**
+   * Factor de escala relativo a SOL (referencia base).
+   * NEAR ~doble de volátil que SOL → factor ≈ 1.8 → umbrales más amplios.
+   * Clampeado a [0.5, 2.0] para evitar extremos en símbolos exóticos.
+   */
+  getAtrFactor(symbol: string): number {
+    const solAtr = this.atrPctBySymbol.get('SOLUSDT') ?? 0;
+    const symAtr = this.atrPctBySymbol.get(symbol) ?? 0;
+    if (solAtr <= 0 || symAtr <= 0) return 1.0;
+    const factor = symAtr / solAtr;
+    return Math.max(0.5, Math.min(2.0, factor));
+  }
+
+  private computeAtrPct(
+    rows: { high: number; low: number; close: number }[],
+  ): number {
+    if (rows.length < RSI_PERIOD + 1) return 0;
+    const trs: number[] = [];
+    for (let i = 1; i < rows.length; i++) {
+      const hl = rows[i].high - rows[i].low;
+      const hc = Math.abs(rows[i].high - rows[i - 1].close);
+      const lc = Math.abs(rows[i].low - rows[i - 1].close);
+      trs.push(Math.max(hl, hc, lc));
+    }
+    // Seed: SMA de los primeros RSI_PERIOD TRs
+    let atr = trs.slice(0, RSI_PERIOD).reduce((a, b) => a + b, 0) / RSI_PERIOD;
+    // Wilder smoothing para el resto
+    for (let i = RSI_PERIOD; i < trs.length; i++) {
+      atr = (atr * (RSI_PERIOD - 1) + trs[i]) / RSI_PERIOD;
+    }
+    const lastClose = rows[rows.length - 1].close;
+    return lastClose > 0 ? (atr / lastClose) * 100 : 0;
+  }
+
   // ─── Buffer management ────────────────────────────────────────────────────
 
   private async refreshAll(): Promise<void> {
@@ -574,7 +624,15 @@ export class RsiPatternFilter
           res.on('end', () => {
             try {
               const rows = JSON.parse(raw) as (string | number)[][];
-              const closes = rows.map((r) => parseFloat(r[4] as string));
+              const ohlc = rows.map((r) => ({
+                high: parseFloat(r[2] as string),
+                low: parseFloat(r[3] as string),
+                close: parseFloat(r[4] as string),
+              }));
+              const closes = ohlc.map((r) => r.close);
+
+              // ATR% — calibra umbrales dinámicos por símbolo
+              this.atrPctBySymbol.set(symbol, this.computeAtrPct(ohlc));
 
               // Computar RSI Wilder rolling para todas las posiciones
               const rsiValues = this.computeRsiSeries(closes);
