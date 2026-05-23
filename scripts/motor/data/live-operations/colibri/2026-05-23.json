@@ -1,0 +1,27 @@
+[
+  {
+    "ts_open": "2026-05-23T07:16:14.009Z",
+    "ts_close": "2026-05-23T07:19:07.885Z",
+    "symbol": "NEARUSDT",
+    "direction": "LONG",
+    "entry": 2.069,
+    "exit": 2.067,
+    "tp": 2.09,
+    "sl": 2.048,
+    "qty": 967,
+    "pnl_usd": -2.33,
+    "fees_usd": 0.3998,
+    "pnl_source": "binance",
+    "outcome": "SL_HIT",
+    "score": 9,
+    "conviction": "ALTA",
+    "rsi_entry": 41.61136997092175,
+    "rsi_1h_entry": 44.3667631790734,
+    "vol_entry": 1.02,
+    "mecha_entry": 42.9,
+    "btc_bias": "BEARISH",
+    "hour_utc": 6,
+    "funding_entry": 0.01,
+    "bb_pct_entry": -0.848
+  }
+]
