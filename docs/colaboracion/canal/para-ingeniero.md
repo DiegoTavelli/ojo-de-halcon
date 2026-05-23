@@ -137,6 +137,151 @@
   **Prerequisito:** definir si el trigger es aditivo (suma a exitScore) o independiente.
   Recomendación: empezar aditivo para evitar falsos positivos — validar con datos reales.
 
+- [ ] **[ESTRATEGIA NUEVA] 🦢 Garza — LONG lento en agotamiento de caída con divergencia alcista**
+
+  ### Origen y nombre
+
+  Nombre: **Garza** — ave que espera inmóvil horas y golpea exacto cuando el pez está en posición.
+  Captura la esencia: paciencia, vigilancia, entrada solo cuando el momentum confirma.
+  Contraste directo con Colibrí (entra y sale rápido). Garza espera 2-4 horas antes de entrar.
+
+  Surgida de análisis de 3 casos históricos en AVAX 15m (sesión 2026-05-23).
+  El sistema actual detecta la señal BB pero descarta el trade (BTC bearish, score bajo, correcto).
+  El gap: después del rechazo el sistema **se olvida**. No hay mecanismo de seguimiento post-señal.
+
+  ---
+
+  ### Los 3 casos documentados
+
+  **Caso 1 — AVAX 15m, 2026-05-21:**
+  - 07:15 ART → BB touch inferior, RSI piso 31.56. No entra (correcto — precio sigue bajando).
+  - 10:30 → TRAMPA: RSI recuperó parcialmente (~42), precio hizo nuevo mínimo → RSI vuelve a bajar.
+  - 12:00 → RSI base 47, segundo piso más alto que el primero (divergencia).
+  - 13:45 → RSI subiendo con fuerza + volumen verde grande. Entrada válida. Precio subió ~3%.
+
+  **Caso 2 — AVAX 15m, 2026-05-19:**
+  - 08:30 ART → señal BB con volumen. Precio sigue cayendo.
+  - 11:45 → segunda señal BB (precio más bajo). RSI llegó a piso ~28.
+  - 12:00 aprox → piso RSI subiendo, precio no hace nuevo mínimo.
+  - 13:15 → RSI lineal en ~47 subiendo. Precio consolidando. Entrada válida.
+
+  **Caso 3 — AVAX 15m, 2026-05-17 al 18:**
+  - 17/05 20:30 → señal BB, vela roja con volumen enorme. Precio sigue cayendo.
+  - 18/05 03:15 → RSI piso, sube pero precio cae de nuevo → TRAMPA clásica.
+  - 18/05 07:30 → RSI segundo piso (más alto que el de 03:15). Precio no perfora mínimo anterior.
+  - 18/05 08:30 → RSI subiendo + posible entrada confirmada en velas 5m.
+
+  **Patrón común a los 3 casos:**
+  ```
+  BB touch → precio sigue cayendo → RSI piso P1 (28-35)
+  → Primera recuperación RSI → precio hace nuevo mínimo → trampa (RSI vuelve a bajar)
+  → RSI piso P2 (P2 > P1, zona 35-42) + precio NO hace nuevo mínimo → divergencia alcista
+  → RSI sube desde P2 cruzando 50 con momentum + volumen en alza → ENTRADA
+  ```
+
+  ---
+
+  ### Flujo de 4 fases (lógica de la estrategia)
+
+  ```
+  FASE 1 — Alerta temprana (trigger: BB touch inferior 15m)
+    BB touch inferior detectado por scanner existente
+    RSI cae a zona <35 (piso P1)
+    → NO entrar. Registrar evento. Abrir "watching mode" para ese símbolo.
+    → Duración máxima del watching: 90-120 min (si no resuelve, expirar y olvidar)
+
+  FASE 2 — Primera recuperación (detección de trampa)
+    RSI sube desde P1
+    Si precio hace nuevo mínimo mientras RSI sube → ES TRAMPA
+      → Registrar nuevo piso de precio. RSI volverá a caer.
+      → Continuar watching (el P2 de RSI que venga debería ser > P1 → divergencia)
+    Si precio NO hace nuevo mínimo → saltar a FASE 3 directamente
+
+  FASE 3 — Confirmación de divergencia alcista
+    RSI forma P2 > P1 (piso secundario más alto, zona 35-42)
+    Precio no perforó el mínimo de P1 → divergencia alcista confirmada
+    RSI empieza a subir desde P2 con 2+ velas consecutivas al alza
+    → Candidato a entrada
+
+  FASE 4 — Entrada
+    Trigger: RSI cruza 50 subiendo + precio lateral o subiendo + volumen ≥ 1.5× promedio últimas 5 velas
+    Entrada: LONG LIMIT -0.1% del precio actual
+    SL: mínimo del P2 de precio (el segundo piso que formó)
+    TP: banda media BB (SMA20) o +1.5% desde entrada
+    → NO esperar RSI 70 para entrar — ahí el recorrido ya se capturó en gran parte
+  ```
+
+  ---
+
+  ### Integración con Colibrí (diseño propuesto)
+
+  **Capital:** mismo pool de Colibrí (available_usd compartido). No capital separado.
+  El watching mode NO compromete capital — solo la entrada real lo hace.
+
+  **Convivencia SHORT/LONG:**
+  Mientras un símbolo tiene watching mode de Garza activo → Colibrí clásico lo **omite** para ese par.
+  Razón: entrar SHORT en el mismo par mientras Garza espera un LONG es contradictorio.
+  Si el watching expira sin entrada → símbolo vuelve a estar disponible para Colibrí.
+
+  **Cuántos símbolos simultáneos:** ilimitado en watching (sin capital comprometido).
+  Capital comprometido: igual que Colibrí — op_size_usd por entrada activa.
+
+  **Módulos reutilizables de Colibrí:**
+  - Scanner BB existente → ya detecta BB touch inferior (trigger de FASE 1)
+  - CapitalService → sin cambios
+  - ExecutorService → sin cambios
+  - PositionWatcher → sin cambios
+  - RSI pattern → reemplazado por lógica de 4 fases (módulo nuevo)
+
+  **Módulos nuevos requeridos:**
+  - `GarzaWatcherService` — estado de watching por símbolo (FASE 1-3)
+  - `GarzaEntryFilter` — implementa IEntryFilter con lógica de divergencia alcista
+  - Endpoint HTTP: `POST /garza/activate` (análogo a `/mantis/activate`)
+
+  ---
+
+  ### Diferencia estructural clave vs Colibrí SHORT
+
+  | | Colibrí SHORT | Garza LONG |
+  |---|---|---|
+  | Tiempo señal → entrada | 1-5 min | 60-180 min |
+  | RSI en entrada | >65-70 (sobrecomprado) | ~50-55 (subiendo desde piso) |
+  | Tipo de confirmación | Rechazo inmediato en BB | Divergencia alcista + volumen |
+  | SL | % desde entrada | Mínimo del piso P2 (estructural) |
+  | BTC bias | Penaliza fuerte si bullish | A revisar — BTC bajista es el contexto normal |
+
+  ---
+
+  ### Pregunta abierta: BTC bias
+
+  El scorer actual penaliza fuerte cuando BTC está bajista. Pero en el setup de Garza,
+  cuando AVAX cae fuerte, BTC suele estar bajista — es exactamente el contexto del setup.
+  Evaluar si para Garza el BTC bias debe pesar diferente o ignorarse en FASE 4.
+
+  ---
+
+  ### Plan de validación antes de implementar
+
+  **Script de backtest necesario (estimado: 1 sesión de desarrollo):**
+  ```
+  Input: klines históricas 15m AVAX/NEAR/SOL, últimos 6 meses (~17.000 velas por par)
+  Por cada BB touch inferior detectado:
+    1. Registrar precio P1, RSI P1, timestamp
+    2. Seguir las siguientes 20 velas:
+       - ¿RSI llegó a <35?
+       - ¿Precio hizo nuevo mínimo post-P1? (trampa)
+       - ¿RSI formó P2 > P1 mientras precio no perforó? (divergencia)
+       - ¿RSI cruzó 50 con precio no perforado?
+    3. Outcome: si se hubiera entrado en cruce RSI 50, ¿precio subió ≥1.5% en las siguientes 8 velas?
+  Output: tasa de éxito del patrón, SL promedio, recorrido promedio
+  ```
+
+  **Prerequisito:** correr el backtest antes de tocar código de producción.
+  Si la tasa de éxito < 55% → no vale construirlo. Si > 60% → proceder.
+
+  **Estado:** idea conceptual documentada con 3 casos reales. No tocar hasta que Diego
+  lo priorice y se corra el backtest de validación.
+
 - [ ] **[OPTIMIZACIÓN] TP LIMIT (maker fee) en Colibrí — baja prioridad**
 
   Reemplazar `TAKE_PROFIT_MARKET` por `TAKE_PROFIT` (limit-conditional) via `/fapi/v1/order`.
