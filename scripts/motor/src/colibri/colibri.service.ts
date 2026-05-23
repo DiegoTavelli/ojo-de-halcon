@@ -352,6 +352,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
   async onSignal(
     signal: ColibriSignal,
+    skipEntryFilters = false,
   ): Promise<{ accepted: boolean; reason: string }> {
     const { symbol, direction } = signal;
 
@@ -433,12 +434,19 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     }
 
     // 5.5. Filtros pre-entrada — refresh previo para datos frescos en la evaluación inicial
+    // Si viene de PENDING_EXECUTE vía 5m, saltear: la confirmación 5m ya reemplazó al filtro 15m
     await this.entryFilters.warmup(symbol);
-    const entryEval = await this.entryFilters.evaluate(symbol, direction, {
-      score: Number(filter.score),
-      threshold: Number(filter.threshold),
-      signalPrice: signal.entry,
-    });
+    const entryEval = skipEntryFilters
+      ? {
+          pass: true as const,
+          filterName: 'skipped',
+          reason: 'bypassed by 5m confirmation',
+        }
+      : await this.entryFilters.evaluate(symbol, direction, {
+          score: Number(filter.score),
+          threshold: Number(filter.threshold),
+          signalPrice: signal.entry,
+        });
     if (!entryEval.pass) {
       // RsiPattern contradicts/neutral → encolar para retry en el próximo tick (60s)
       // STALE no encola: precio ya se escapó del peak, la señal está muerta
@@ -887,7 +895,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     process.stdout.write(
       `ALERT:COLIBRI:PENDING_EXECUTE sym=${symbol} dir=${pending.direction}\n`,
     );
-    void this.onSignal(pending.signal);
+    void this.onSignal(pending.signal, true); // true = skip entry filters (5m ya confirmó)
   }
 
   // ─── Cierre de posición (callback de TpWatcher) ──────────────────────────────

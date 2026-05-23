@@ -30,7 +30,7 @@ const RSI_PERIOD = 14;
 // Stale adverso: si el precio se movió >1% EN CONTRA de la dirección desde signalPrice
 // (SHORT: precio subió >1% desde señal → SL ya comprometido)
 // (LONG:  precio bajó  >1% desde señal → SL ya comprometido)
-const STALE_ADVERSE_PCT = 0.003; // 0.3% — precio rompió el nivel BB original → tesis inválida
+const STALE_ADVERSE_PCT = 0.005; // 0.5% — precio rompió el nivel BB original → tesis inválida
 // Stale favorable: si el precio se movió demasiado A FAVOR desde el PRIMER toque BB
 // → ya no estamos en la zona de la banda, el setup original caducó
 // SHORT: margen amplio (precio baja gradual, TP tiene recorrido)
