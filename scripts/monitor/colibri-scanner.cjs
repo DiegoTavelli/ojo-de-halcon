@@ -61,8 +61,8 @@ function getKlines(symbol, interval, limit) {
 }
 
 function getFunding(symbol) {
-  return fetchJSON(`/fapi/v1/fundingRate?symbol=${symbol}&limit=1`)
-    .then(d => (d.length ? parseFloat(d[0].fundingRate) * 100 : 0))
+  return fetchJSON(`/fapi/v1/premiumIndex?symbol=${symbol}`)
+    .then(d => (d && d.lastFundingRate != null ? parseFloat(d.lastFundingRate) * 100 : 0))
     .catch(() => 0);
 }
 
