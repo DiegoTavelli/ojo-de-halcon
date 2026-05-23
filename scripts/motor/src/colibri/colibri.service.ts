@@ -400,7 +400,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // el hecho de que el scanner haya POSTeado la señal (solo lo hace con direction set)
     const filter: FilterResult = cfg.filter(signal);
     process.stdout.write(
-      this.formatSignalBox(symbol, direction, signal.score, filter) + '\n',
+      this.formatSignalBox(symbol, direction, signal.score, filter, signal) +
+        '\n',
     );
 
     if (!filter.approved) {
@@ -604,7 +605,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const entryBox = [
         `${GREEN}┌─ ✅ ENTRADA EJECUTADA ${'─'.repeat(W - 20)}┐${R}`,
         `${GREEN}|${R}  ${B}${symbol}${R}  ${GREEN}${dirIcon} ${direction}${R}  entry=${B}${pos.entry?.toFixed(4)}${R}  tp=${GREEN}${pos.tp?.toFixed(4)}${R}  sl=\x1b[31m${pos.sl?.toFixed(4)}${R}`,
-        `${GREEN}|${R}  ${DIM}score=${filter.score} conviction=${filter.conviction}${R}`,
+        `${GREEN}|${R}  ${DIM}RSI15m ${signal.rsi15m.toFixed(1)}  RSI1h ${signal.rsi1h.toFixed(1)}  fund ${(signal.funding * 100).toFixed(4)}%  score=${filter.score} conviction=${filter.conviction}${R}`,
         `${GREEN}└${sep}┘${R}`,
         `${DIM}  ALERT:COLIBRI:ENTRY sym=${symbol} dir=${direction} entry=${pos.entry?.toFixed(4)} tp=${pos.tp?.toFixed(4)} sl=${pos.sl?.toFixed(4)} score=${filter.score} conviction=${filter.conviction}${R}`,
       ].join('\n');
@@ -1142,6 +1143,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     direction: string,
     scannerScore: number,
     filter: FilterResult,
+    signal?: import('./colibri.config').ColibriSignal,
   ): string {
     const R = '\x1b[0m';
     const B = '\x1b[1m';
@@ -1195,6 +1197,16 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         `  ${B}${symbol}${R}  ${decColor}${dirIcon} ${direction}${R}` +
         `  ${bar}  ${ptsLabel}  ${decColor}${filter.conviction}${R}`,
     );
+    if (signal) {
+      const entryStr = signal.entry.toFixed(4);
+      const slStr = signal.sl.toFixed(4);
+      const tpStr = signal.tp.toFixed(4);
+      const fundingStr = (signal.funding * 100).toFixed(4) + '%';
+      const rsiStr = `RSI15m ${signal.rsi15m.toFixed(1)}  RSI1h ${signal.rsi1h.toFixed(1)}`;
+      lines.push(
+        `${CYAN}|${R}  ${DIM}entry ${B}${entryStr}${R}${DIM}  SL ${slStr}  TP ${tpStr}  fund ${fundingStr}  ${rsiStr}${R}`,
+      );
+    }
     if (pos) lines.push(`${CYAN}|${R}  ${GREEN}${pos}${R}`);
     if (neg) {
       const faltanPts = Math.max(0, THRESHOLD - fs);
