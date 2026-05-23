@@ -16,6 +16,8 @@ export interface EntryFilterContext {
   threshold?: number;
   /** Precio de la señal BB+SMC original — para veto de stale adverso. */
   signalPrice?: number;
+  /** Precio del PRIMER toque BB de este ciclo — para veto de stale favorable (drift >1.5% en dirección). */
+  originalSignalPrice?: number;
 }
 
 export interface IEntryFilter {
