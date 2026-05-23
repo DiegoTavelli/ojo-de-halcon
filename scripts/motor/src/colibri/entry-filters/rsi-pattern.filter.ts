@@ -31,9 +31,12 @@ const RSI_PERIOD = 14;
 // (SHORT: precio subió >1% desde señal → SL ya comprometido)
 // (LONG:  precio bajó  >1% desde señal → SL ya comprometido)
 const STALE_ADVERSE_PCT = 0.01; // 1%   — igual al SL de Colibrí
-// Stale favorable: si el precio se movió >1.5% A FAVOR desde el PRIMER toque BB
+// Stale favorable: si el precio se movió demasiado A FAVOR desde el PRIMER toque BB
 // → ya no estamos en la zona de la banda, el setup original caducó
-const STALE_FAVORABLE_PCT = 0.015; // 1.5%
+// SHORT: margen amplio (precio baja gradual, TP tiene recorrido)
+// LONG:  margen estricto (rebote del piso es rápido, TP es chico ~1%)
+const STALE_FAVORABLE_PCT_SHORT = 0.015; // 1.5%
+const STALE_FAVORABLE_PCT_LONG = 0.007; // 0.7%
 
 // Caída mínima desde el peak para confirmar agotamiento real (3pts = ruido, 5pts = giro real)
 const MIN_RSI_DECLINE = 5;
@@ -104,7 +107,7 @@ export class RsiPatternFilter
       return { pass: true, tag: 'PASS', reason: 'buffer_insuficiente' };
     }
 
-    const pattern = this.detectPattern(direction, series);
+    const pattern = this.detectPattern(direction, series, ctx?.score);
     return this.buildResult(symbol, direction, pattern, ctx);
   }
 
@@ -113,6 +116,7 @@ export class RsiPatternFilter
   private detectPattern(
     direction: 'SHORT' | 'LONG',
     series: RsiCandle[],
+    score?: number,
   ): PatternResult {
     // La serie tiene velas cerradas + 1 fresca al final
     // Para el peak solo usamos las velas CERRADAS dentro de la ventana lookback
@@ -176,7 +180,9 @@ export class RsiPatternFilter
     }
 
     if (direction === 'LONG') {
-      const troughed = troughRsi <= 35;
+      const troughThreshold =
+        (score ?? 0) >= 8 ? 40 : (score ?? 0) >= 5 ? 37 : 35;
+      const troughed = troughRsi <= troughThreshold;
       const rising =
         prevInWindow !== undefined &&
         currentRsi > prevInWindow.rsi &&
@@ -259,7 +265,11 @@ export class RsiPatternFilter
         direction === 'SHORT'
           ? (osp - p.currentClose) / osp
           : (p.currentClose - osp) / osp;
-      if (favorableMove > STALE_FAVORABLE_PCT) {
+      const staleFavorablePct =
+        direction === 'SHORT'
+          ? STALE_FAVORABLE_PCT_SHORT
+          : STALE_FAVORABLE_PCT_LONG;
+      if (favorableMove > staleFavorablePct) {
         const favorablePct = (favorableMove * 100).toFixed(2);
         process.stdout.write(
           `${Y}┌─ ⏱ RSI PATTERN STALE FAVORABLE ────────────────────┐${RST}\n` +
@@ -270,7 +280,7 @@ export class RsiPatternFilter
         return {
           pass: false,
           tag: 'ABORT',
-          reason: `rsiPattern: stale favorable — precio derivó ${favorablePct}% > ${(STALE_FAVORABLE_PCT * 100).toFixed(0)}% desde BB original (setup caducado)`,
+          reason: `rsiPattern: stale favorable — precio derivó ${favorablePct}% > ${(staleFavorablePct * 100).toFixed(1)}% desde BB original (setup caducado)`,
           meta: { ...p, favorableMove, adj },
         };
       }
@@ -284,7 +294,7 @@ export class RsiPatternFilter
       if (p.signal === 'contradicts') {
         process.stdout.write(
           `${R}┌─ ⚡ RSI PATTERN ABORT ───────────────────────────────┐${RST}\n` +
-            `${R}|${RST}  ${B}${symbol}${RST}  ${direction}  RSI aún acelerando — no agotado\n` +
+            `${R}|${RST}  ${B}${symbol}${RST}  ${direction}  ${direction === 'SHORT' ? 'RSI aún acelerando — no agotado' : 'RSI aún cayendo - no hizo piso'}\n` +
             `${R}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  move=${movePct}%${RST}\n` +
             `${R}|${RST}  ${DIM}score efectivo ${effectiveScore} — esperando giro${RST}\n` +
             `${R}└───────────────────────────────────────────────────────┘${RST}\n`,
