@@ -5,6 +5,58 @@
 
 ---
 
+## 2026-05-22 — Sesión Colibrí — break-even + LONG fix
+
+### Cambios aplicados en producción hoy
+
+**TpWatcher — break-even en +0.5%:**
+- Nueva etapa (step 3.5): cuando `pnlPct >= 5.0` (equivale a +0.5% de precio con leverage 10x),
+  el SL se mueve automáticamente al precio de entrada (break-even).
+- Si el precio revierte hasta entry → cierra flat en vez de -0.3% (SL anterior).
+- Si el precio continúa a +0.8% → profit lock actúa normalmente y sube el SL a +0.7%.
+- Guard anti -2021: si el precio ya pasó entry adversamente (SHORT: price >= entry, LONG: price <= entry) → se saltea el paso.
+- `beEntrySent` persiste en `tp-watcher-state.json` — sobrevive reinicios del motor.
+- `profitLock` ahora espera a que `beEntrySent` sea true primero (evita double-fire en el mismo tick).
+- Colibrí activa con `beEntryTriggerPct: 5.0`. Mantis y Halcón sin cambios (campo no definido = desactivado).
+
+**TpWatcher — fix suppressCascadeTs persistence:**
+- `suppressCascadeTs` no estaba en `PersistedState` → en restart del motor, el flag se perdía y el cascade TS se disparaba para Colibrí.
+- Fix: agregado a `PersistedState`, `persistState()` y restore loop.
+- Esta era la causa de que DOT cerrara en $1.330 en vez de llegar al TP $1.323.
+
+**Colibrí — LIMIT_NO_FILL path:**
+- La tercera llamada a `tpWatcher.start()` (path cuando LIMIT no llena en 15s) no tenía `suppressTpZone`, `suppressCascadeTs` ni `beEntryTriggerPct`. Corregido.
+
+**Pressure monitor + 5m snapshots — directorios por día:**
+- Ambos servicios ahora crean subcarpeta `{date}/` dentro del directorio base.
+- Dentro de `pressure/`: `{date}/` → los archivos `.jsonl` por operación.
+- Dentro de `5m-snapshots/`: `{date}/` → un `.jsonl` por símbolo (ej. `SOLUSDT.jsonl`).
+- Las carpetas existentes al 22-05 quedan tal cual — solo las nuevas usan la estructura nueva.
+
+**colibri-scanner.cjs — fix LONG detection (timeframe 5m):**
+- `bbLongSignal` ahora usa velas 5m en lugar de 15m.
+- Problema raíz: cuando precio toca lower BB en 15m, esa vela cierra roja (aún cayendo). Para que cierre verde, el rebote necesita ocurrir dentro de la misma vela — lo cual solo es posible en 5m.
+- `buildSnap()` ahora fetchea también `5m` (120 velas) en el `Promise.all`.
+- BB fast/slow calculadas sobre 5m para detección LONG. SHORT sigue en 15m (funcionaba bien).
+- `volRatio`, `mechaPct`, `entryPrice` y `bb_pct` para LONG usan datos 5m; SHORT sin cambios.
+
+### Estado al cierre
+
+```
+Motor:            online (con nuevos mecanismos de BE y fix cascade)
+Colibrí-scanner:  online (LONG ahora simétrico a SHORT)
+Posiciones:       todas cerradas — colibri-state.json todos open:false
+Capital:          $919.58 disponible (discrepancia $9.02 con Binance — pnl_today no actualizado correctamente)
+```
+
+### Pendientes para próxima sesión
+
+- Capital discrepancia $9.02: `onClose` en ColibriService no actualiza `available_usd` con el PnL real de los trades. Binance muestra $928.60, sistema dice $919.58.
+- HalconService error -1102 SOLUSDC: `capital_usd: 0` así que no hay riesgo, pero loguea error cada 5min. Requiere cleanup de estado.
+- Validar en live-ops si LONG signals aumentan con el fix 5m (venían siendo escasos).
+
+---
+
 ## 2026-05-19 — Sesión Halcón + fixes reconciler + calibración NEAR
 
 ### Cambios aplicados en producción hoy

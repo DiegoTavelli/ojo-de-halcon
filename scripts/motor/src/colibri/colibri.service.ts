@@ -63,7 +63,8 @@ const PENDING_MAX_MS = 30 * 60_000; // expirar tras 30min (2 ciclos de vela 15m)
 
 interface PendingSignal {
   signal: ColibriSignal;
-  signalPrice: number; // precio del momento de la señal (para drift check)
+  signalPrice: number; // precio del tick más reciente (para stale adverso)
+  originalSignalPrice: number; // precio del PRIMER toque BB — nunca se actualiza (para stale favorable)
   direction: 'SHORT' | 'LONG';
   expiresAt: number; // Date.now() + PENDING_MAX_MS
   filterScore: number; // score del filtro per-símbolo (para RSI direction en retry)
@@ -444,10 +445,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const isStale = entryEval.reason?.includes('stale') ?? false;
       const inCooldown = (this.executionCooldown.get(symbol) ?? 0) > Date.now();
       if (isRsiPattern && !isStale && !inCooldown) {
-        const replaced = this.pendingSignals.has(symbol);
+        const existing = this.pendingSignals.get(symbol);
+        const replaced = existing !== undefined;
         const pending: PendingSignal = {
           signal,
           signalPrice: signal.entry,
+          // Preservar el precio del primer toque BB si ya había pending — es un nuevo tick de la misma vela
+          originalSignalPrice: existing?.originalSignalPrice ?? signal.entry,
           direction,
           expiresAt: Date.now() + PENDING_MAX_MS,
           filterScore: Number(filter.score),
@@ -816,6 +820,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         score: pending.filterScore,
         threshold: pending.filterThreshold,
         signalPrice: pending.signalPrice,
+        originalSignalPrice: pending.originalSignalPrice,
       },
     );
 

@@ -30,7 +30,10 @@ const RSI_PERIOD = 14;
 // Stale adverso: si el precio se movió >1% EN CONTRA de la dirección desde signalPrice
 // (SHORT: precio subió >1% desde señal → SL ya comprometido)
 // (LONG:  precio bajó  >1% desde señal → SL ya comprometido)
-const STALE_ADVERSE_PCT = 0.01; // 1% — igual al SL de Colibrí
+const STALE_ADVERSE_PCT = 0.01; // 1%   — igual al SL de Colibrí
+// Stale favorable: si el precio se movió >1.5% A FAVOR desde el PRIMER toque BB
+// → ya no estamos en la zona de la banda, el setup original caducó
+const STALE_FAVORABLE_PCT = 0.015; // 1.5%
 
 // Caída mínima desde el peak para confirmar agotamiento real (3pts = ruido, 5pts = giro real)
 const MIN_RSI_DECLINE = 5;
@@ -248,6 +251,31 @@ export class RsiPatternFilter
       }
     }
 
+    // Veto favorable: precio se movió >1.5% A FAVOR desde el PRIMER toque de BB
+    // → ya no estamos en la zona de la banda, el setup original caducó
+    if (ctx?.originalSignalPrice) {
+      const osp = ctx.originalSignalPrice as number;
+      const favorableMove =
+        direction === 'SHORT'
+          ? (osp - p.currentClose) / osp
+          : (p.currentClose - osp) / osp;
+      if (favorableMove > STALE_FAVORABLE_PCT) {
+        const favorablePct = (favorableMove * 100).toFixed(2);
+        process.stdout.write(
+          `${Y}┌─ ⏱ RSI PATTERN STALE FAVORABLE ────────────────────┐${RST}\n` +
+            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  precio derivó ${favorablePct}% desde toque BB — fuera de zona\n` +
+            `${Y}|${RST}  ${DIM}originalSignal=${osp.toFixed(4)}  now=${p.currentClose.toFixed(4)}  rsiNow=${p.currentRsi.toFixed(1)}${RST}\n` +
+            `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+        );
+        return {
+          pass: false,
+          tag: 'ABORT',
+          reason: `rsiPattern: stale favorable — precio derivó ${favorablePct}% > ${(STALE_FAVORABLE_PCT * 100).toFixed(0)}% desde BB original (setup caducado)`,
+          meta: { ...p, favorableMove, adj },
+        };
+      }
+    }
+
     // Modo SCORE: ajustar score per-símbolo y verificar threshold
     if (ctx?.score !== undefined && ctx.threshold !== undefined) {
       const effectiveScore = ctx.score + adj;
@@ -357,8 +385,14 @@ export class RsiPatternFilter
     const empty = {
       confirmed: false,
       path: null as null,
-      rsi3: 0, rsi2: 0, rsi1: 0, rsiFresh: 0, freshGap: 0,
-      volRatio: 0, bbPct5m: 0, btcRsi5m: 0,
+      rsi3: 0,
+      rsi2: 0,
+      rsi1: 0,
+      rsiFresh: 0,
+      freshGap: 0,
+      volRatio: 0,
+      bbPct5m: 0,
+      btcRsi5m: 0,
     };
 
     const [klines, btcRsi5m] = await Promise.all([
