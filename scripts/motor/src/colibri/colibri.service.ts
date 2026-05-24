@@ -58,13 +58,14 @@ interface ColibriParamsFile {
 // ─── Pending queue ───────────────────────────────────────────────────────────
 
 const PENDING_RETRY_MS = 60_000; // re-evaluar cada 60s
-const PENDING_MAX_MS = 30 * 60_000; // expirar tras 30min (2 ciclos de vela 15m)
+const PENDING_MAX_MS = 45 * 60_000; // expirar tras 45min (3 ciclos de vela 15m)
 // Sin drift check separado — el stale adverso de RsiPatternFilter (1%) lo cubre
 
 interface PendingSignal {
   signal: ColibriSignal;
-  signalPrice: number; // precio del tick más reciente (para stale adverso)
-  originalSignalPrice: number; // precio del PRIMER toque BB — nunca se actualiza (para stale favorable)
+  signalPrice: number; // precio del BB touch original (referencia histórica)
+  originalSignalPrice: number; // precio del PRIMER toque BB — para stale favorable (drift >1.5% en dirección)
+  runningExtreme: number; // HH para SHORT, LL para LONG — se actualiza cada ciclo, referencia stale adverso
   direction: 'SHORT' | 'LONG';
   expiresAt: number; // Date.now() + PENDING_MAX_MS
   filterScore: number; // score del filtro per-símbolo (para RSI direction en retry)
@@ -461,6 +462,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           signalPrice: signal.entry,
           // Preservar el precio del primer toque BB si ya había pending — es un nuevo tick de la misma vela
           originalSignalPrice: existing?.originalSignalPrice ?? signal.entry,
+          // HH para SHORT, LL para LONG — arranca en el precio de señal, se actualiza cada ciclo
+          runningExtreme: existing?.runningExtreme ?? signal.entry,
           direction,
           expiresAt: Date.now() + PENDING_MAX_MS,
           filterScore: Number(filter.score),
@@ -821,14 +824,32 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // 3. Forzar refresh del buffer RSI antes de re-evaluar (evita datos stale en pending)
     await this.entryFilters.warmup(symbol);
 
-    // 4. Re-evaluar filtros — stale adverso (precio >1% en contra) lo maneja RsiPatternFilter
+    // 4. Actualizar HH (SHORT) o LL (LONG) con el precio actual del buffer RSI
+    //    runningExtreme es la referencia real para STALE_ADVERSE — si el precio supera
+    //    el pico de la vela de pump, el impulso sigue activo y la tesis es inválida.
+    const currentClose = this.rsiPatternFilter.getCurrentClose(symbol);
+    if (currentClose !== null) {
+      if (
+        pending.direction === 'SHORT' &&
+        currentClose > pending.runningExtreme
+      ) {
+        pending.runningExtreme = currentClose;
+      } else if (
+        pending.direction === 'LONG' &&
+        currentClose < pending.runningExtreme
+      ) {
+        pending.runningExtreme = currentClose;
+      }
+    }
+
+    // 5. Re-evaluar filtros — stale adverso usa runningExtreme (HH/LL dinámico)
     const currentEval = await this.entryFilters.evaluate(
       symbol,
       pending.direction,
       {
         score: pending.filterScore,
         threshold: pending.filterThreshold,
-        signalPrice: pending.signalPrice,
+        signalPrice: pending.runningExtreme,
         originalSignalPrice: pending.originalSignalPrice,
       },
     );

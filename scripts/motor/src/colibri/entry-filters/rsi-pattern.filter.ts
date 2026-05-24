@@ -550,6 +550,17 @@ export class RsiPatternFilter
     });
   }
 
+  // ─── Precio actual del buffer ────────────────────────────────────────────
+  // Retorna el último close CERRADO del buffer 15m — usado por evalPending
+  // para actualizar runningExtreme (HH/LL dinámico para stale adverso).
+  getCurrentClose(symbol: string): number | null {
+    const series = this.buffer.get(symbol);
+    if (!series || series.length < 2) return null;
+    // La última vela es fresca (formando) — tomamos la penúltima (última cerrada)
+    const closed = series.filter((c) => !c.fresh);
+    return closed.length > 0 ? closed[closed.length - 1].close : null;
+  }
+
   // ─── ATR% dinámico por símbolo ────────────────────────────────────────────
 
   /**
