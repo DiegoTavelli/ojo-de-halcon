@@ -3,10 +3,10 @@
  *
  * Módulo compartido entre ab-test.ts y populate.ts.
  * Recibe una señal + un params object → devuelve FilterResult idéntico
- * al que produce el filter de producción (sol.filter.ts, etc.)
+ * al que produce el filter de producción (sol.filter.ts, avax.filter.ts, etc.)
  *
- * Para agregar un símbolo nuevo: agregar su params JSON y extender
- * loadParams() con el tipo correspondiente.
+ * Para agregar un símbolo nuevo: agregar su params JSON, definir sus tipos
+ * y agregar su scoreShort/scoreLong + case en applyParamsFilter().
  */
 
 import * as fs   from 'fs';
@@ -16,7 +16,7 @@ import type { ColibriSignal, FilterResult } from '../../../../motor/src/colibri/
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// ─── Tipos de params por símbolo ─────────────────────────────────────────────
+// ─── Tipos SOL ────────────────────────────────────────────────────────────────
 
 export interface VolParams {
   optimal_min: number; optimal_max: number; optimal_score: number;
@@ -50,18 +50,49 @@ export interface SolParams {
   long:  SolLongParams;
 }
 
+// ─── Tipos AVAX ───────────────────────────────────────────────────────────────
+
+export interface AvaxShortParams {
+  vetos: { mecha_gte_60: boolean };
+  vol: { strong_min: number; strong_score: number; good_min: number; good_score: number; moderate_min: number; moderate_score: number; low_score: number };
+  mecha: { clean_max: number; clean_score: number; moderate_max: number; moderate_score: number; spike_score: number };
+  hour: { optimal_min: number; optimal_max: number; optimal_score: number; other_score: number };
+  btc_bias: { bearish_score: number; other_score: number };
+  rsi: { zone_min: number; zone_max: number; zone_score: number; other_score: number };
+  threshold_media: number; threshold_alta: number;
+}
+
+export interface AvaxLongParams {
+  vetos: { btc_bearish?: boolean; btc_neutral?: boolean };
+  vol: { premium_min: number; premium_score: number; moderate_min: number; moderate_score: number; low_min: number; low_score: number; very_low_score: number };
+  mecha: { clean_max: number; clean_score: number; moderate_max: number; moderate_score: number; spike_max: number; spike_score: number; extreme_score: number };
+  hour: { excellent: number[]; excellent_score: number; weak_min: number; weak_max: number; weak_score: number; eu_min: number; eu_max: number; eu_score: number; other_score: number };
+  btc_bias: { bullish_score: number; bearish_score: number; neutral_score: number };
+  rsi: { premium_min: number; premium_max: number; premium_score: number; optimal_min: number; optimal_max: number; optimal_score: number; extreme_max: number; extreme_score: number; other_score: number };
+  threshold_media: number; threshold_alta: number;
+}
+
+export interface AvaxParams {
+  short: AvaxShortParams;
+  long:  AvaxLongParams;
+}
+
+// ─── Tipo unión ───────────────────────────────────────────────────────────────
+
+export type SymbolParams = SolParams | AvaxParams;
+
 // ─── Loaders ─────────────────────────────────────────────────────────────────
 
-export function loadParams(symbol: string): SolParams {
+export function loadParams(symbol: string): SymbolParams {
   const slug = symbol.toLowerCase().replace('usdt', '');
   const p    = path.resolve(__dirname, `${slug}-params.json`);
   if (!fs.existsSync(p)) throw new Error(`Params no encontrado: ${p}`);
-  return JSON.parse(fs.readFileSync(p, 'utf-8')) as SolParams;
+  return JSON.parse(fs.readFileSync(p, 'utf-8')) as SymbolParams;
 }
 
 // ─── Scoring SOL SHORT ───────────────────────────────────────────────────────
 
-function scoreShort(s: ColibriSignal, cfg: SolShortParams): FilterResult {
+function scoreSolShort(s: ColibriSignal, cfg: SolShortParams): FilterResult {
   const { hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
 
   if (cfg.vetos.hour_gte_21 && hourUTC >= 21)
@@ -94,7 +125,7 @@ function scoreShort(s: ColibriSignal, cfg: SolShortParams): FilterResult {
 
 // ─── Scoring SOL LONG ────────────────────────────────────────────────────────
 
-function scoreLong(s: ColibriSignal, cfg: SolLongParams): FilterResult {
+function scoreSolLong(s: ColibriSignal, cfg: SolLongParams): FilterResult {
   const { hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
 
   if (cfg.vetos.hours_7_8 && (hourUTC === 7 || hourUTC === 8))
@@ -131,6 +162,79 @@ function scoreLong(s: ColibriSignal, cfg: SolLongParams): FilterResult {
   return buildResult(score, cfg.threshold_media, cfg.threshold_alta);
 }
 
+// ─── Scoring AVAX SHORT ──────────────────────────────────────────────────────
+
+function scoreAvaxShort(s: ColibriSignal, cfg: AvaxShortParams): FilterResult {
+  const { hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
+
+  if (cfg.vetos.mecha_gte_60 && mechaPct >= 60)
+    return { approved: false, decision: 'SKIP', conviction: 'VETO', score: 0, threshold: cfg.threshold_media, reason: 'VETO AVAX mecha≥60%' };
+
+  let score = 0;
+
+  if      (volRatio >= cfg.vol.strong_min)   score += cfg.vol.strong_score;
+  else if (volRatio >= cfg.vol.good_min)     score += cfg.vol.good_score;
+  else if (volRatio >= cfg.vol.moderate_min) score += cfg.vol.moderate_score;
+  else                                       score += cfg.vol.low_score;
+
+  if      (mechaPct < cfg.mecha.clean_max)    score += cfg.mecha.clean_score;
+  else if (mechaPct < cfg.mecha.moderate_max) score += cfg.mecha.moderate_score;
+  else                                        score += cfg.mecha.spike_score;
+
+  if (hourUTC >= cfg.hour.optimal_min && hourUTC < cfg.hour.optimal_max)
+    score += cfg.hour.optimal_score;
+  else
+    score += cfg.hour.other_score;
+
+  score += btcBias === 'BEARISH' ? cfg.btc_bias.bearish_score : cfg.btc_bias.other_score;
+
+  if (rsi15m >= cfg.rsi.zone_min && rsi15m <= cfg.rsi.zone_max)
+    score += cfg.rsi.zone_score;
+  else
+    score += cfg.rsi.other_score;
+
+  return buildResult(score, cfg.threshold_media, cfg.threshold_alta);
+}
+
+// ─── Scoring AVAX LONG ───────────────────────────────────────────────────────
+
+function scoreAvaxLong(s: ColibriSignal, cfg: AvaxLongParams): FilterResult {
+  const { hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
+
+  if (cfg.vetos.btc_bearish && btcBias === 'BEARISH')
+    return { approved: false, decision: 'SKIP', conviction: 'VETO', score: 0, threshold: cfg.threshold_media, reason: 'VETO LONG AVAX BTC BEARISH' };
+  if (cfg.vetos.btc_neutral && btcBias === 'NEUTRAL')
+    return { approved: false, decision: 'SKIP', conviction: 'VETO', score: 0, threshold: cfg.threshold_media, reason: 'VETO LONG AVAX BTC NEUTRAL' };
+
+  let score = 0;
+
+  if      (volRatio >= cfg.vol.premium_min)  score += cfg.vol.premium_score;
+  else if (volRatio >= cfg.vol.moderate_min) score += cfg.vol.moderate_score;
+  else if (volRatio >= cfg.vol.low_min)      score += cfg.vol.low_score;
+  else                                       score += cfg.vol.very_low_score;
+
+  if      (mechaPct < cfg.mecha.clean_max)    score += cfg.mecha.clean_score;
+  else if (mechaPct < cfg.mecha.moderate_max) score += cfg.mecha.moderate_score;
+  else if (mechaPct < cfg.mecha.spike_max)    score += cfg.mecha.spike_score;
+  else                                        score += cfg.mecha.extreme_score;
+
+  if      (cfg.hour.excellent.includes(hourUTC))                              score += cfg.hour.excellent_score;
+  else if (hourUTC >= cfg.hour.weak_min && hourUTC < cfg.hour.weak_max)       score += cfg.hour.weak_score;
+  else if (hourUTC >= cfg.hour.eu_min   && hourUTC < cfg.hour.eu_max)         score += cfg.hour.eu_score;
+  else                                                                        score += cfg.hour.other_score;
+
+  if      (btcBias === 'BULLISH') score += cfg.btc_bias.bullish_score;
+  else if (btcBias === 'BEARISH') score += cfg.btc_bias.bearish_score;
+  else                            score += cfg.btc_bias.neutral_score;
+
+  if      (rsi15m >= cfg.rsi.premium_min && rsi15m <= cfg.rsi.premium_max) score += cfg.rsi.premium_score;
+  else if (rsi15m >= cfg.rsi.optimal_min && rsi15m <  cfg.rsi.optimal_max) score += cfg.rsi.optimal_score;
+  else if (rsi15m <  cfg.rsi.extreme_max)                                   score += cfg.rsi.extreme_score;
+  else                                                                       score += cfg.rsi.other_score;
+
+  return buildResult(score, cfg.threshold_media, cfg.threshold_alta);
+}
+
 // ─── Helper ───────────────────────────────────────────────────────────────────
 
 function buildResult(score: number, thMedia: number, thAlta: number): FilterResult {
@@ -142,6 +246,18 @@ function buildResult(score: number, thMedia: number, thAlta: number): FilterResu
 
 // ─── Entry point público ─────────────────────────────────────────────────────
 
-export function applyParamsFilter(s: ColibriSignal, params: SolParams): FilterResult {
-  return s.direction === 'SHORT' ? scoreShort(s, params.short) : scoreLong(s, params.long);
+function isSolParams(p: SymbolParams): p is SolParams {
+  return 'vetos' in (p as SolParams).short && 'hour_gte_21' in (p as SolParams).short.vetos;
+}
+
+export function applyParamsFilter(s: ColibriSignal, params: SymbolParams): FilterResult {
+  if (isSolParams(params)) {
+    return s.direction === 'SHORT'
+      ? scoreSolShort(s, params.short)
+      : scoreSolLong(s, params.long);
+  }
+  // AVAX
+  return s.direction === 'SHORT'
+    ? scoreAvaxShort(s, (params as AvaxParams).short)
+    : scoreAvaxLong(s, (params as AvaxParams).long);
 }

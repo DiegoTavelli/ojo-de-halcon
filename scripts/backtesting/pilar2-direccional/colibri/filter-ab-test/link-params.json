@@ -1,0 +1,80 @@
+{
+  "_comment": "Parámetros LINK — emula link.filter.ts productivo v3. Baseline para A/B test.",
+
+  "short": {
+    "vetos": {},
+    "mecha": {
+      "premium_max": 20,  "premium_score": 3,
+      "moderate_max": 30, "moderate_score": 1,
+      "spike_min": 50,    "spike_score": -1,
+      "weak_score": 0
+    },
+    "vol": {
+      "very_low_max": 0.5,  "very_low_score": -3,
+      "optimal_min": 0.75, "optimal_max": 2.0, "optimal_score": 2,
+      "low_min": 0.5, "low_max": 0.75, "low_score": 1,
+      "high_score": 1
+    },
+    "hour": {
+      "asia_min": 1, "asia_max": 4, "asia_score": 3,
+      "eu_open": [9, 10], "eu_open_score": 2,
+      "us_min": 13, "us_max": 17, "us_score": 2,
+      "weak": [7, 8, 12, 21, 22], "weak_score": -1,
+      "other_score": 0
+    },
+    "btc_bias": {
+      "bullish_score": -2,
+      "bearish_score": 1,
+      "neutral_score": 0
+    },
+    "rsi": {
+      "zone1_min": 45, "zone1_max": 55, "zone1_score": 2,
+      "zone2_min": 55, "zone2_max": 80, "zone2_score": 1,
+      "other_score": 0
+    },
+    "month": {
+      "excellent": [6, 7], "excellent_score": 1,
+      "other_score": 0
+    },
+    "threshold_media": 3,
+    "threshold_alta": 6
+  },
+
+  "long": {
+    "vetos": {
+      "mecha_20_40": true,
+      "btc_bearish": false
+    },
+    "mecha": {
+      "clean_max": 20,   "clean_score": 3,
+      "mid_max": 60,     "mid_score": 2,
+      "high_score": 2
+    },
+    "vol": {
+      "premium_min": 0.5, "premium_max": 1.0, "premium_score": 3,
+      "good_min": 1.0,    "good_max": 2.0,    "good_score": 1,
+      "high_min": 2.0,    "high_score": -1,
+      "very_low_score": -2
+    },
+    "hour": {
+      "excellent": [2, 15], "excellent_score": 2,
+      "weak1": [14],        "weak1_score": -1,
+      "weak2": [22, 4],     "weak2_score": -2,
+      "other_score": 0
+    },
+    "btc_bias": {
+      "neutral_score": 3,
+      "bullish_score": 1,
+      "bearish_score": -2
+    },
+    "rsi": {
+      "oversold_max": 30,  "oversold_score": 3,
+      "momentum_min": 50,  "momentum_max": 60, "momentum_score": 2,
+      "optimal_min": 40,   "optimal_max": 50,  "optimal_score": 1,
+      "mediocre_min": 30,  "mediocre_max": 40, "mediocre_score": 0,
+      "overbought_score": -1
+    },
+    "threshold_media": 4,
+    "threshold_alta": 7
+  }
+}
