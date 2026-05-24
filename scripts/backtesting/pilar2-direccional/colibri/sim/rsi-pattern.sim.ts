@@ -23,6 +23,35 @@ const STALE_ADVERSE_PCT           = 0.005;
 const STALE_FAVORABLE_PCT_SHORT   = 0.015;
 const STALE_FAVORABLE_PCT_LONG    = 0.007;
 
+// ─── Parámetros experimentales — todos numéricos, sin booleans ───────────────
+//
+// Patrón: el valor DEFAULT replica producción exacta.
+// Para "desactivar" un check → poner un número que nunca se cumpla (ej: staleAdversoPct=999).
+// Para "ablandar" un umbral  → bajar el número (ej: minRsiDeclineLong=2).
+// Para "ampliar" un threshold → subir el número (ej: troughOffset=+10).
+
+export interface SimParams {
+  // ── RSI Pattern 15m ────────────────────────────────────────────────────────
+  troughOffset:      number;  // delta sobre base 35/37/40 — +10 → 45/47/50 (más LONGs)
+  minRsiDeclineLong: number;  // mínimo rise RSI desde trough para LONG (prod=5, menos=más fácil)
+  staleAdversoPct:   number;  // umbral stale adverso ambas dirs (prod=0.005; 999=desactivado)
+
+  // ── 5m decline ─────────────────────────────────────────────────────────────
+  minFreshGap:       number;  // gap RSI fresca vs c1 para Path B (prod=2; menos=más fácil)
+  volRatioA:         number;  // volRatio mínimo Path A (prod=0.7; menos=más fácil)
+  volRatioB:         number;  // volRatio mínimo Path B (prod=1.0; menos=más fácil)
+}
+
+export const DEFAULT_SIM_PARAMS: SimParams = {
+  troughOffset:      0,
+  minRsiDeclineLong: MIN_RSI_DECLINE,  // 5
+  staleAdversoPct:   STALE_ADVERSE_PCT, // 0.005
+
+  minFreshGap:       2,
+  volRatioA:         0.7,
+  volRatioB:         1.0,
+};
+
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
 export type RsiPatternSignal = 'confirms' | 'contradicts' | 'neutral';
@@ -72,6 +101,7 @@ export function evaluateRsiPattern(
   originalSignalPrice: number,
   filterScore: number,
   atrFactor: number,
+  sim: SimParams = DEFAULT_SIM_PARAMS,
 ): RsiPatternDecision {
   // Velas 15m CERRADAS disponibles hasta este tick
   const closed = klines15m.filter((k) => k.closeTime <= nowMs);
@@ -107,11 +137,10 @@ export function evaluateRsiPattern(
   const currentClose    = prevClosedClose;
 
   // ── Stale adverso ──────────────────────────────────────────────────────────
-  const adversePct = STALE_ADVERSE_PCT * atrFactor;
+  const adversePct  = sim.staleAdversoPct * atrFactor;
   const adverseMove = direction === 'SHORT'
     ? (currentClose - signalPrice) / signalPrice
     : (signalPrice  - currentClose) / signalPrice;
-
   if (adverseMove > adversePct) {
     return { tag: 'ABORT', reason: 'stale_adverso', currentRsi, peakRsi, troughRsi };
   }
@@ -148,12 +177,14 @@ export function evaluateRsiPattern(
   }
 
   if (direction === 'LONG') {
-    const troughThreshold = filterScore >= 8 ? 40 : filterScore >= 5 ? 37 : 35;
+    const base = filterScore >= 8 ? 40 : filterScore >= 5 ? 37 : 35;
+    const troughThreshold = base + sim.troughOffset;
+    const longDecline = sim.minRsiDeclineLong * atrFactor;
     const troughed = troughRsi <= troughThreshold;
     const rising =
       prevInWindow !== undefined &&
       currentRsi > prevInWindow &&
-      currentRsi - troughRsi >= minDecline;
+      currentRsi - troughRsi >= longDecline;
 
     if (troughed && rising) {
       signal = 'confirms';
