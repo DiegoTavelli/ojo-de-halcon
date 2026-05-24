@@ -23,6 +23,7 @@ import * as path    from 'path';
 import { fileURLToPath } from 'url';
 import { COLIBRI_SYMBOLS } from '../../../motor/src/colibri/colibri.config';
 import type { ColibriSignal, FilterResult } from '../../../motor/src/colibri/colibri.config';
+import { loadParams, applyParamsFilter } from './filter-ab-test/params-filter';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
@@ -114,8 +115,9 @@ async function applyMicroMomentum(
 // ─── Args ─────────────────────────────────────────────────────────────────────
 
 const args     = Object.fromEntries(process.argv.slice(2).map(a => { const [k, ...v] = a.replace('--', '').split('='); return [k, v.join('=')]; }));
-const SYMBOL   = (args.symbol || 'SOLUSDT').toUpperCase();
-const SIMULATE = 'simulate' in args;
+const SYMBOL      = (args.symbol || 'SOLUSDT').toUpperCase();
+const SIMULATE    = 'simulate' in args;
+const USE_PARAMS  = 'params' in args; // --params → usa filter-ab-test/SYMBOL-params.json en vez del filter de prod
 
 // ─── Validar símbolo ──────────────────────────────────────────────────────────
 
@@ -176,8 +178,14 @@ interface TradeResult extends Record<string, unknown> {
   claudeResponse: string;
 }
 
+const paramsFilter = USE_PARAMS ? loadParams(SYMBOL) : null;
+if (USE_PARAMS) console.log(`\n🧪 Modo params: usando filter-ab-test/${SYMBOL.toLowerCase().replace('usdt', '')}-params.json\n`);
+
 const results: TradeResult[] = trades.map(t => {
-  const filter: FilterResult = cfg.filter(toSignal(t));
+  const signal = toSignal(t);
+  const filter: FilterResult = paramsFilter
+    ? applyParamsFilter(signal, paramsFilter)
+    : cfg.filter(signal);
   return {
     ...t,
     claudeDecision:   filter.decision,
@@ -305,7 +313,11 @@ function pnlStr(group: TradeResult[]): string {
   });
 
   const output = Array.isArray(raw) ? finalResults : { ...raw, trades: finalResults };
-  fs.writeFileSync(tradesPath, JSON.stringify(output, null, 2));
+  // --params → escribe en trades-sim.json para no pisar el baseline de producción
+  const outPath = USE_PARAMS
+    ? tradesPath.replace('.json', '-sim.json')
+    : tradesPath;
+  fs.writeFileSync(outPath, JSON.stringify(output, null, 2));
 
   const csvSrc  = path.resolve(__dirname, '../experiments', `colibri-smcbb-${SYMBOL}-15m-candles.csv`);
   const csvDest = path.resolve(__dirname, '../../../../../../binance bot/binance-front/public/pilar2', `colibri-smcbb-${SYMBOL}-15m-candles.csv`);
@@ -314,5 +326,5 @@ function pnlStr(group: TradeResult[]): string {
     console.log(`✅ Candles CSV copiado → ${csvDest}`);
   }
 
-  console.log(`✅ Escrito: ${tradesPath}\n`);
+  console.log(`✅ Escrito: ${outPath}${USE_PARAMS ? '  (modo params — baseline intacto)' : ''}\n`);
 })();

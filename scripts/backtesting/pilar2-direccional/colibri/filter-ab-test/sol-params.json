@@ -1,0 +1,74 @@
+{
+  "_comment": "Parámetros del filtro SOL — modificar aquí para A/B test. No tocar sol.filter.ts hasta validar.",
+
+  "short": {
+    "vetos": {
+      "hour_gte_21": true,
+      "btc_bearish_hour_lt_6": true
+    },
+    "vol": {
+      "optimal_min": 0.5, "optimal_max": 1.0, "optimal_score": 3,
+      "low_max": 0.5,     "low_score": -1,
+      "moderate_max": 1.5,"moderate_score": 1,
+      "high_score": 0
+    },
+    "mecha": {
+      "clean_max": 20,    "clean_score": 3,
+      "moderate_max": 40, "moderate_score": 1,
+      "spike_score": 0
+    },
+    "hour": {
+      "asian_late_min": 3, "asian_late_max": 6, "asian_late_score": 2,
+      "eu_us_min": 12,     "eu_us_max": 21,     "eu_us_score": 1,
+      "other_score": 0
+    },
+    "btc_bias": {
+      "bearish_score": 1,
+      "neutral_score": 0
+    },
+    "rsi": {
+      "optimal_min": 40, "optimal_max": 70, "optimal_score": 1,
+      "weak_min": 30,    "weak_max": 40,    "weak_score": -1
+    },
+    "threshold_media": 3,
+    "threshold_alta": 6
+  },
+
+  "long": {
+    "vetos": {
+      "hours_7_8": true,
+      "btc_neutral": true,
+      "btc_bearish": true
+    },
+    "vol": {
+      "optimal_min": 0.5, "optimal_max": 1.0, "optimal_score": 2,
+      "low_max": 0.5,     "low_score": -1,
+      "moderate_max": 2.5,"moderate_score": 1,
+      "high_score": 1
+    },
+    "mecha": {
+      "optimal_min": 20,  "optimal_max": 40, "optimal_score": 2,
+      "low_max": 20,      "low_score": 1,
+      "high_max": 60,     "high_score": 1,
+      "extreme_score": 1
+    },
+    "hour": {
+      "excellent": [10, 6],  "excellent_score": 3,
+      "good": [12, 13],      "good_score": 2,
+      "weak": [5, 11, 14],   "weak_score": -1,
+      "other_score": 0
+    },
+    "btc_bias": {
+      "bullish_score": 3,
+      "bearish_score": -2
+    },
+    "rsi": {
+      "momentum_min": 50, "momentum_max": 60, "momentum_score": 3,
+      "optimal_min": 40,  "optimal_max": 50,  "optimal_score": 2,
+      "oversold_min": 30, "oversold_max": 40, "oversold_score": 0,
+      "extreme_score": -1
+    },
+    "threshold_media": 3,
+    "threshold_alta": 6
+  }
+}

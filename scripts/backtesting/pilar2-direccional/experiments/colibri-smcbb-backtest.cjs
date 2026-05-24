@@ -44,7 +44,8 @@ const DAYS      = parseInt(args.days      || 365);
 const CAPITAL   = parseFloat(args.capital || 20);
 const LEVERAGE  = parseInt(args.leverage  || 10);
 const DIRECTION = (args.direction || 'BOTH').toUpperCase();
-const EXPORT    = 'export' in args;
+const EXPORT      = 'export' in args;
+const RAW_EXPORT  = 'raw-export' in args; // guarda TODAS las señales BB antes del threshold
 const END_TS    = args.to ? new Date(args.to).getTime() : Date.now();
 
 // Parámetros de señal BB (idénticos al scanner)
@@ -518,6 +519,7 @@ async function main() {
   const WARMUP = 120;
   const trades = [];
   let rejBB = 0, rejScore = 0, rejPartial = 0, rejFilter = 0;
+  const rawSignals = []; // --raw-export: todas las señales BB detectadas antes del threshold
   // Micro-momentum stats
   let mmImmediate = 0, mmDelayed = 0, mmAbortTimeout = 0, mmAbortDrift = 0;
   let mmTotalDelay = 0;
@@ -650,6 +652,40 @@ async function main() {
 
     // Score efectivo (base + ajuste RSI dirección si modo score activo)
     let effectiveScore = score + rsiDirAdj;
+
+    // ── Raw signal: capturar ANTES del threshold (--raw-export) ─────────────
+    // Nota: er4h, sol4hBias y bbPct se calculan más abajo en el loop.
+    // Para raw-export necesitamos calcularlos aquí anticipadamente.
+    if (RAW_EXPORT) {
+      const bbRange_ = bbSlow ? bbSlow.upper - bbSlow.lower : 0;
+      const bbPct_   = bbRange_ > 0 ? (cur.c - bbSlow.lower) / bbRange_ : 0.5;
+      const closes4hWin_ = closes4h.slice(Math.max(0, sol4hIdx - 21), sol4hIdx + 1);
+      const { er: er4h_, direction: erDir4h_ } = calcER(closes4hWin_, 20);
+      const sol4hWin_    = sol4hAll.slice(Math.max(0, sol4hIdx - 59), sol4hIdx + 1);
+      const sol4hBias_   = smcBias(smcDetectPivots(sol4hWin_));
+      const rsi15raw_    = calcRSI(closes15);
+      const mechaTop_    = range > 0 ? (wickTop / range) * 100 : 0;
+      const mechaBot_    = range > 0 ? (wickBot / range) * 100 : 0;
+      rawSignals.push({
+        ts,
+        entryTime:  Math.floor(ts / 1000),
+        direction,
+        hourUTC:    new Date(ts).getUTCHours(),
+        monthUTC:   new Date(ts).getUTCMonth() + 1,
+        btcBias:    btcBias    ?? 'NEUTRAL',
+        symBias:    symBias    ?? 'NEUTRAL',
+        smc4hBias:  sol4hBias_ ?? 'NEUTRAL',
+        volRatio:   parseFloat(volRatio.toFixed(2)),
+        mechaPct:   parseFloat((direction === 'SHORT' ? mechaTop_ : mechaBot_).toFixed(1)),
+        rsi15m:     parseFloat((rsi15raw_ ?? 0).toFixed(1)),
+        rsi1h:      parseFloat((rsi1h ?? 0).toFixed(1)),
+        bbPct:      parseFloat(bbPct_.toFixed(3)),
+        er4h:       parseFloat(er4h_.toFixed(3)),
+        erDir4h:    erDir4h_,
+        hasConfluence,
+        detectorScore: score,
+      });
+    }
 
     if (score < THRESHOLD_PARTIAL) {
       rejBB++; // BB tocó pero score muy bajo
@@ -1036,6 +1072,24 @@ ${'═'.repeat(65)}
       );
     });
     console.log('─'.repeat(65));
+  }
+
+  // ─── Raw signals export (--raw-export) ─────────────────────────────────────
+  if (RAW_EXPORT) {
+    const rawDir = path.resolve(__dirname, '../colibri/raw-signals');
+    fs.mkdirSync(rawDir, { recursive: true });
+    const rawFile = path.join(rawDir, `${SYMBOL}-signals.json`);
+    fs.writeFileSync(rawFile, JSON.stringify({
+      symbol: SYMBOL, days: DAYS, generatedAt: Date.now(),
+      total: rawSignals.length,
+      signals: rawSignals,
+    }, null, 2));
+    console.log(`✅ Raw signals: ${rawSignals.length} señales BB → ${rawFile}`);
+    const longs  = rawSignals.filter(s => s.direction === 'LONG').length;
+    const shorts = rawSignals.filter(s => s.direction === 'SHORT').length;
+    const bearLong  = rawSignals.filter(s => s.direction === 'LONG'  && s.btcBias === 'BEARISH').length;
+    const bullShort = rawSignals.filter(s => s.direction === 'SHORT' && s.btcBias === 'BULLISH').length;
+    console.log(`   LONG: ${longs} (${bearLong} con BTC BEARISH) | SHORT: ${shorts} (${bullShort} con BTC BULLISH)`);
   }
 
   if (!EXPORT) return;
