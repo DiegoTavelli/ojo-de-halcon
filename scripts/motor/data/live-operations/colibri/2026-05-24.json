@@ -1,0 +1,32 @@
+[
+  {
+    "trade_id": "COL-20260524-SOLUSDT-SHORT-4929",
+    "entry_trigger": "5M_A",
+    "exit_source": "pressure_monitor",
+    "exit_class": "loss",
+    "ts_open": "2026-05-24T06:11:02.999Z",
+    "ts_close": "2026-05-24T06:52:06.401Z",
+    "symbol": "SOLUSDT",
+    "direction": "SHORT",
+    "entry": 86.08,
+    "exit": 86.4,
+    "tp": 85.22,
+    "sl": 86.94,
+    "qty": 23.23,
+    "pnl_usd": -8.44,
+    "pnl_net_usd": -9.44,
+    "fees_usd": 1.0035,
+    "pnl_source": "binance",
+    "outcome": "PRESSURE_EXIT",
+    "score": 6,
+    "conviction": "ALTA",
+    "rsi_entry": 58.690550065288235,
+    "rsi_1h_entry": 60.401081716976215,
+    "vol_entry": 0.57,
+    "mecha_entry": 37.5,
+    "btc_bias": "BEARISH",
+    "hour_utc": 6,
+    "funding_entry": 0.0012,
+    "bb_pct_entry": 0.784
+  }
+]

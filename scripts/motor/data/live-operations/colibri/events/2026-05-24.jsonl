@@ -1,0 +1,2 @@
+{"ts":"2026-05-24T06:11:03.000Z","trade_id":"COL-20260524-SOLUSDT-SHORT-4929","event":"ENTRY_EXECUTED","symbol":"SOLUSDT","direction":"SHORT","entry":86.08,"tp":85.22,"sl":86.94,"trigger":"5M_A","score":6,"conviction":"ALTA"}
+{"ts":"2026-05-24T06:52:06.401Z","trade_id":"COL-20260524-SOLUSDT-SHORT-4929","event":"TRADE_CLOSED","symbol":"SOLUSDT","direction":"SHORT","outcome":"PRESSURE_EXIT","exit_source":"pressure_monitor","exit_class":"loss","pnl_net_usd":-9.44,"pnl_source":"binance"}
