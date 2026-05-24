@@ -1,0 +1,72 @@
+{
+  "_comment": "Parámetros AVAX — emula avax.filter.ts productivo v1. Baseline para A/B test.",
+
+  "short": {
+    "vetos": {
+      "mecha_gte_60": true
+    },
+    "vol": {
+      "strong_min": 2.5,  "strong_score": 3,
+      "good_min":   1.5,  "good_score":   2,
+      "moderate_min": 1.0,"moderate_score": 1,
+      "low_score": 0
+    },
+    "mecha": {
+      "clean_max": 20,    "clean_score": 3,
+      "moderate_max": 40, "moderate_score": 1,
+      "spike_score": 0
+    },
+    "hour": {
+      "optimal_min": 9, "optimal_max": 18, "optimal_score": 2,
+      "other_score": 1
+    },
+    "btc_bias": {
+      "bearish_score": 2,
+      "other_score": 0
+    },
+    "rsi": {
+      "zone_min": 60, "zone_max": 80, "zone_score": 1,
+      "other_score": 0
+    },
+    "threshold_media": 3,
+    "threshold_alta": 6
+  },
+
+  "long": {
+    "vetos": {
+      "btc_bearish": false,
+      "btc_neutral": false
+    },
+    "vol": {
+      "premium_min": 2.0,  "premium_score": 3,
+      "moderate_min": 1.0, "moderate_score": 1,
+      "low_min": 0.5,      "low_score": -1,
+      "very_low_score": -2
+    },
+    "mecha": {
+      "clean_max": 20,    "clean_score": 3,
+      "moderate_max": 40, "moderate_score": -1,
+      "spike_max": 60,    "spike_score": -1,
+      "extreme_score": -2
+    },
+    "hour": {
+      "excellent": [14, 0, 1, 2], "excellent_score": 2,
+      "weak_min": 9, "weak_max": 12, "weak_score": -2,
+      "eu_min": 12,  "eu_max": 18,   "eu_score": -1,
+      "other_score": 0
+    },
+    "btc_bias": {
+      "bullish_score": 2,
+      "bearish_score": -2,
+      "neutral_score": 0
+    },
+    "rsi": {
+      "premium_min": 50, "premium_max": 60, "premium_score": 3,
+      "optimal_min": 40, "optimal_max": 50, "optimal_score": 1,
+      "extreme_max": 30, "extreme_score": -1,
+      "other_score": 0
+    },
+    "threshold_media": 3,
+    "threshold_alta": 6
+  }
+}

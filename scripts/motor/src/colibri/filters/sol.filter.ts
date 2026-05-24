@@ -1,7 +1,6 @@
 /**
- * SOLUSDT — Filtro Colibrí calibrado v2
- * 413 trades 365d | WR 68.6% | PnL +$169 con filtro
- * Vol óptimo: 0.5-1x. Veto SHORT 21h+, SHORT+BTC combinado, LONG 6-9h.
+ * SOLUSDT — Filtro Colibrí calibrado v3
+ * Veto SHORT 21h+, SHORT+BTC_BEARISH 0-6h, LONG 07-08h, LONG BTC NEUTRAL, LONG BTC BEARISH (WR 33%, N=24).
  *
  * Arquitectura separada SHORT/LONG:
  *   filterSOL_short — lógica validada, no tocar
@@ -108,6 +107,8 @@ function filterSOL_long(s: ColibriSignal): FilterResult {
     return veto(`LONG SOL 07-08h UTC — WR 42-45%, N=42`);
   if (btcBias === 'NEUTRAL')
     return veto(`LONG SOL BTC NEUTRAL — WR 38%, -$8/365d (N=16)`);
+  if (btcBias === 'BEARISH')
+    return veto(`LONG SOL BTC BEARISH — WR 33%, -$16/365d (N=24)`);
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;

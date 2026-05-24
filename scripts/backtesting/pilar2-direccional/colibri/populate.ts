@@ -312,7 +312,22 @@ function pnlStr(group: TradeResult[]): string {
     return micro ? { ...r, microPass: micro.microPass, microPending: micro.microPending } : r;
   });
 
-  const output = Array.isArray(raw) ? finalResults : { ...raw, trades: finalResults };
+  // ─── Inyectar params productivos desde colibri-params.json ────────────────
+  const colibriParamsPath = path.resolve(__dirname, '../../../motor/data/colibri-params.json');
+  const colibriParamsFile = fs.existsSync(colibriParamsPath)
+    ? JSON.parse(fs.readFileSync(colibriParamsPath, 'utf-8'))
+    : { symbols: {} };
+  const symProd = colibriParamsFile.symbols?.[SYMBOL] ?? {};
+
+  const prodParams = {
+    ...(raw as any)?.params,
+    tp:       symProd.tp_pct  ?? (raw as any)?.params?.tp,
+    sl:       symProd.sl_pct  ?? (raw as any)?.params?.sl,
+    leverage: symProd.leverage ?? (raw as any)?.params?.leverage,
+    capital:  symProd.capital  ?? (raw as any)?.params?.capital,
+  };
+
+  const output = Array.isArray(raw) ? finalResults : { ...raw, params: prodParams, trades: finalResults };
   // --params → escribe en trades-sim.json para no pisar el baseline de producción
   const outPath = USE_PARAMS
     ? tradesPath.replace('.json', '-sim.json')

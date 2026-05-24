@@ -41,12 +41,23 @@ const args = Object.fromEntries(
 
 const SYMBOL    = args.symbol    || 'SOLUSDT';
 const DAYS      = parseInt(args.days      || 365);
-const CAPITAL   = parseFloat(args.capital || 20);
-const LEVERAGE  = parseInt(args.leverage  || 10);
 const DIRECTION = (args.direction || 'BOTH').toUpperCase();
 const EXPORT      = 'export' in args;
 const RAW_EXPORT  = 'raw-export' in args; // guarda TODAS las señales BB antes del threshold
 const END_TS    = args.to ? new Date(args.to).getTime() : Date.now();
+
+// ─── Leer colibri-params.json por símbolo (fuente de verdad productiva) ──────
+const COLIBRI_PARAMS_PATH = path.resolve(__dirname, '../../../motor/data/colibri-params.json');
+const colibriParamsFile   = fs.existsSync(COLIBRI_PARAMS_PATH)
+  ? JSON.parse(fs.readFileSync(COLIBRI_PARAMS_PATH, 'utf-8'))
+  : { symbols: {} };
+const symParams = colibriParamsFile.symbols?.[SYMBOL] ?? {};
+
+// CLI override → colibri-params.json → fallback hardcodeado
+const CAPITAL   = parseFloat(args.capital   ?? symParams.capital   ?? 20);
+const LEVERAGE  = parseInt(  args.leverage  ?? symParams.leverage  ?? 10);
+const TP_PCT_PROD = symParams.tp_pct ?? 1.0;
+const SL_PCT_PROD = symParams.sl_pct ?? 1.0;
 
 // Parámetros de señal BB (idénticos al scanner)
 const BB_FAST_PER = 4;  const BB_FAST_STD = 4;
@@ -54,8 +65,8 @@ const BB_SLOW_PER = 20; const BB_SLOW_STD = 2;
 const WICK_MIN_PCT = 0.002; // 0.2% del rango
 
 // Salida de trades
-const TP_PCT       = parseFloat(args.tp  || 0);    // 0 = sin TP fijo (modo TS)
-const SL_PCT       = parseFloat(args.sl  || 1.0);
+const TP_PCT       = parseFloat(args.tp  ?? TP_PCT_PROD);
+const SL_PCT       = parseFloat(args.sl  ?? SL_PCT_PROD);
 const TS_ACTIVATE  = parseFloat(args['ts-activate'] || 1.0);  // % ganancia para activar TS
 const TS_CALLBACK  = parseFloat(args['ts-callback']  || 0.8); // % callback desde el pico
 const MAX_CANDLES  = parseInt(args['max-candles'] || 96); // 24h en 15m como fallback
