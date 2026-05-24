@@ -15,6 +15,8 @@
 
 import { computeRsiSeries } from './rsi-wilder.ts';
 import type { Kline } from './klines-cache.ts';
+import { DEFAULT_SIM_PARAMS } from './rsi-pattern.sim.ts';
+import type { SimParams } from './rsi-pattern.sim.ts';
 
 export interface Decline5mResult {
   confirmed:    boolean;
@@ -44,6 +46,7 @@ export function evaluateDecline5m(
   klines5mBtc: Kline[],
   nowMs: number,
   direction: 'SHORT' | 'LONG',
+  sim: SimParams = DEFAULT_SIM_PARAMS,
 ): Decline5mResult {
   const empty: Decline5mResult = {
     confirmed: false, path: null,
@@ -81,8 +84,8 @@ export function evaluateDecline5m(
   const pathA = direction === 'SHORT' ? c1 < c2 && c2 < c3 : c1 > c2 && c2 > c3;
   const pathB = fresh !== null && (
     direction === 'SHORT'
-      ? fresh < c1 && c1 < c2 && freshGap > 2
-      : fresh > c1 && c1 > c2 && freshGap > 2
+      ? fresh < c1 && c1 < c2 && freshGap > sim.minFreshGap
+      : fresh > c1 && c1 > c2 && freshGap > sim.minFreshGap
   );
 
   // volRatio: idéntico a producción
@@ -117,7 +120,7 @@ export function evaluateDecline5m(
     btcRsi5m = +btcRsiSeries[btcRsiSeries.length - 1].toFixed(1);
   }
 
-  const volThreshold = pathA ? 0.7 : 1.0;
+  const volThreshold = pathA ? sim.volRatioA : sim.volRatioB;
   const volConfirmed = volRatio >= volThreshold;
   const confirmed = (pathA || pathB) && volConfirmed;
 

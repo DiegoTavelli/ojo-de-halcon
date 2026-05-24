@@ -28,7 +28,8 @@ import { COLIBRI_SYMBOLS } from '../../../../motor/src/colibri/colibri.config.ts
 import type { ColibriSignal } from '../../../../motor/src/colibri/colibri.config.ts';
 
 import { buildKlinesCache, getClosedKlinesBefore } from './klines-cache.ts';
-import { evaluateRsiPattern, computeAtrFactor }    from './rsi-pattern.sim.ts';
+import { evaluateRsiPattern, computeAtrFactor, DEFAULT_SIM_PARAMS } from './rsi-pattern.sim.ts';
+import type { SimParams } from './rsi-pattern.sim.ts';
 import { evaluateDecline5m }                        from './decline-5m.sim.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -53,6 +54,19 @@ const TO     = args.to   ?? '2026-05-31';
 
 const fromMs = new Date(FROM + 'T00:00:00Z').getTime();
 const toMs   = new Date(TO   + 'T23:59:59Z').getTime();
+
+// ─── Parámetros de simulación (CLI overrides) ──────────────────────────────────
+const simParams: SimParams = {
+  ...DEFAULT_SIM_PARAMS,
+  troughOffset:      args.troughOffset      ? parseInt(args.troughOffset)        : DEFAULT_SIM_PARAMS.troughOffset,
+  minRsiDeclineLong: args.minRsiDeclineLong ? parseFloat(args.minRsiDeclineLong) : DEFAULT_SIM_PARAMS.minRsiDeclineLong,
+  staleAdversoPct:   args.staleAdversoPct   ? parseFloat(args.staleAdversoPct)   : DEFAULT_SIM_PARAMS.staleAdversoPct,
+  staleAtrWeight:    args.staleAtrWeight    ? parseFloat(args.staleAtrWeight)    : DEFAULT_SIM_PARAMS.staleAtrWeight,
+  bypass5m:          args.bypass5m === 'true' || args.bypass5m === '1',
+  minFreshGap:       args.minFreshGap       ? parseFloat(args.minFreshGap)       : DEFAULT_SIM_PARAMS.minFreshGap,
+  volRatioA:         args.volRatioA         ? parseFloat(args.volRatioA)         : DEFAULT_SIM_PARAMS.volRatioA,
+  volRatioB:         args.volRatioB         ? parseFloat(args.volRatioB)         : DEFAULT_SIM_PARAMS.volRatioB,
+};
 
 // ─── Tipos ─────────────────────────────────────────────────────────────────────
 
@@ -126,6 +140,7 @@ function simulatePending(
   klines5m: import('./klines-cache.js').Kline[],
   klines5mBtc: import('./klines-cache.js').Kline[],
   filterScore: number,
+  sim: SimParams,
 ): TradeResult {
   const { direction } = signal;
   const signalPrice          = signal.entry;
@@ -147,6 +162,7 @@ function simulatePending(
       originalSignalPrice,
       filterScore,
       atrFactor,
+      sim,
     );
 
     lastRsiResult = {
@@ -167,14 +183,16 @@ function simulatePending(
       };
     }
 
-    // ── RsiPattern confirmó → evaluar 5m ────────────────────────────────────
+    // ── RsiPattern confirmó → evaluar 5m (o bypass directo) ────────────────
     if (rsiEval.tag === 'PASS' && rsiEval.signal === 'confirms') {
-      const decline = evaluateDecline5m(klines5m, klines5mBtc, nowMs, direction);
+      const decline = sim.bypass5m
+        ? { confirmed: true, path: null, rsi1: 0, rsi2: 0, rsi3: 0, volRatio: 0, bbPct5m: 0, btcRsi5m: 0 }
+        : evaluateDecline5m(klines5m, klines5mBtc, nowMs, direction, sim);
       const minutesSinceSignal = Math.floor((nowMs - signalTs) / 60_000);
 
       if (decline.confirmed) {
         const trigger: EntryTrigger =
-          isFirstTick ? '15M' : (decline.path === 'A' ? '5M_A' : '5M_B');
+          isFirstTick ? '15M' : (sim.bypass5m ? '5M_A' : decline.path === 'A' ? '5M_A' : '5M_B');
 
         return {
           entry_trigger:    trigger,
@@ -244,9 +262,21 @@ function simulatePending(
     return ts >= fromMs && ts <= toMs;
   });
 
+  const simLabel = [
+    simParams.troughOffset      !== DEFAULT_SIM_PARAMS.troughOffset      ? `trough+${simParams.troughOffset}`           : '',
+    simParams.minRsiDeclineLong !== DEFAULT_SIM_PARAMS.minRsiDeclineLong ? `rsiDecline=${simParams.minRsiDeclineLong}`  : '',
+    simParams.staleAdversoPct   !== DEFAULT_SIM_PARAMS.staleAdversoPct   ? `stalePct=${simParams.staleAdversoPct}`      : '',
+    simParams.staleAtrWeight    !== DEFAULT_SIM_PARAMS.staleAtrWeight    ? `staleAtr=${simParams.staleAtrWeight}`       : '',
+    simParams.bypass5m                                                   ? 'bypass5m'                                  : '',
+    simParams.volRatioA         !== DEFAULT_SIM_PARAMS.volRatioA         ? `volA=${simParams.volRatioA}`               : '',
+    simParams.volRatioB         !== DEFAULT_SIM_PARAMS.volRatioB         ? `volB=${simParams.volRatioB}`               : '',
+    simParams.minFreshGap       !== DEFAULT_SIM_PARAMS.minFreshGap       ? `gap=${simParams.minFreshGap}`              : '',
+  ].filter(Boolean).join(' ');
+
   console.log(`\n${'═'.repeat(60)}`);
   console.log(` Colibrí Backtest — Pipeline productivo | ${SYMBOL}`);
   console.log(` Período: ${FROM} → ${TO} | ${trades.length} señales`);
+  if (simLabel) console.log(` Params: ${simLabel}`);
   console.log(`${'═'.repeat(60)}\n`);
 
   // Pre-cargar klines del año
@@ -298,6 +328,7 @@ function simulatePending(
       klines5m,
       klines5mBtc,
       filterResult.score,
+      simParams,
     );
 
     switch (result.entry_trigger) {

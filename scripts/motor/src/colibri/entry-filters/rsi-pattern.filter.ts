@@ -194,7 +194,7 @@ export class RsiPatternFilter
 
     if (direction === 'LONG') {
       const troughThreshold =
-        (score ?? 0) >= 8 ? 40 : (score ?? 0) >= 5 ? 37 : 35;
+        (score ?? 0) >= 8 ? 50 : (score ?? 0) >= 5 ? 47 : 45;
       const troughed = troughRsi <= troughThreshold;
       const rising =
         prevInWindow !== undefined &&
@@ -257,10 +257,10 @@ export class RsiPatternFilter
     const troughThresholdVal =
       direction === 'LONG'
         ? (ctx?.score ?? 0) >= 8
-          ? 40
+          ? 50
           : (ctx?.score ?? 0) >= 5
-            ? 37
-            : 35
+            ? 47
+            : 45
         : null;
     const declineFromPeak = +(p.peakRsi - p.troughRsi).toFixed(1);
     const longExtra =
@@ -503,9 +503,9 @@ export class RsiPatternFilter
         : 0.5;
 
     // Umbral de volumen: la secuencia de reversión debe tener participación real
-    // Path A (3 cerradas): > 0.7 — señal ya confirmada, barra más baja
-    // Path B (fresca):     > 1.0 — señal menos confirmada, exige más volumen
-    const volThreshold = pathA ? 0.7 : 1.0;
+    // Path A (3 cerradas): > 0.4 — señal ya confirmada, barra más baja
+    // Path B (fresca):     > 0.6 — señal menos confirmada, exige más volumen
+    const volThreshold = pathA ? 0.4 : 0.6;
     const volConfirmed = volRatio >= volThreshold;
     const confirmed = (pathA || pathB) && volConfirmed;
 

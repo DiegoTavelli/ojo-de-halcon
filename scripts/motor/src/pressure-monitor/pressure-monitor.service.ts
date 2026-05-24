@@ -26,10 +26,14 @@ export interface PressureConfig {
   onExit?: (reason: string) => void;
   /** Si se provee, se llama una vez cuando el precio alcanza triggerPct% de ganancia. floorPrice = precio al que mover el SL. */
   onProfitLock?: (floorPrice: number) => void;
-  /** % de ganancia que activa el lock (ej. 0.9). Requiere onProfitLock. */
+  /** Step 1 — % de ganancia que activa el primer lock (ej. 0.4). */
   profitLockTriggerPct?: number;
-  /** % de ganancia al que se mueve el SL al activar (ej. 0.8). */
+  /** Step 1 — % de ganancia al que se mueve el SL en el primer lock (ej. 0.1). */
   profitLockFloorPct?: number;
+  /** Step 2 — % de ganancia que activa el segundo lock (ej. 0.8). */
+  profitLockTriggerPct2?: number;
+  /** Step 2 — % de ganancia al que se mueve el SL en el segundo lock (ej. 0.7). */
+  profitLockFloorPct2?: number;
 }
 
 interface Kline1m {
@@ -65,7 +69,8 @@ interface PressureState {
   window: PressureCandle[]; // últimas 5 velas para cálculo de exitScore
   favorableVols: number[]; // últimas 5 velas favorables — para vol divergencia
   exitFired: boolean; // guard: evita disparar onExit más de una vez por trade
-  profitLockFired: boolean; // guard: evita disparar onProfitLock más de una vez por trade
+  profitLockFired: boolean;  // guard step 1
+  profitLockFired2: boolean; // guard step 2
 }
 
 // ─── Umbral de salida activa ──────────────────────────────────────────────────
@@ -127,6 +132,7 @@ export class PressureMonitorService implements OnModuleDestroy {
       favorableVols: [],
       exitFired: false,
       profitLockFired: false,
+      profitLockFired2: false,
     };
 
     // Escribir cabecera del archivo
@@ -239,34 +245,73 @@ export class PressureMonitorService implements OnModuleDestroy {
       }
     }
 
-    // Profit lock: mover SL al floor cuando el precio alcanza triggerPct% de ganancia
-    if (
-      state.cfg.onProfitLock &&
-      !state.profitLockFired &&
-      state.cfg.profitLockTriggerPct !== undefined &&
-      state.cfg.profitLockFloorPct !== undefined
-    ) {
+    // Profit lock: dos steps — step 1 (ej. 0.4%→0.1%) y step 2 (ej. 0.8%→0.7%)
+    if (state.cfg.onProfitLock) {
       const { entryPrice, direction } = state.cfg;
-      const triggerMult = state.cfg.profitLockTriggerPct / 100;
-      const floorMult = state.cfg.profitLockFloorPct / 100;
-      const hitTrigger =
-        direction === 'LONG'
-          ? raw.close >= entryPrice * (1 + triggerMult)
-          : raw.close <= entryPrice * (1 - triggerMult);
 
-      if (hitTrigger) {
-        state.profitLockFired = true;
-        const floorPrice =
+      // Step 1
+      if (
+        !state.profitLockFired &&
+        state.cfg.profitLockTriggerPct !== undefined &&
+        state.cfg.profitLockFloorPct !== undefined
+      ) {
+        const triggerMult = state.cfg.profitLockTriggerPct / 100;
+        const floorMult = state.cfg.profitLockFloorPct / 100;
+        const hitTrigger =
           direction === 'LONG'
-            ? parseFloat((entryPrice * (1 + floorMult)).toFixed(4))
-            : parseFloat((entryPrice * (1 - floorMult)).toFixed(4));
-        this.logger.log(
-          `[${symbol}] PROFIT LOCK — precio=${raw.close} trigger=${state.cfg.profitLockTriggerPct}% floor=${floorPrice}`,
-        );
-        process.stdout.write(
-          `ALERT:PRESSURE:PROFIT_LOCK sym=${symbol} t=${candle.t} price=${raw.close} floorSL=${floorPrice}\n`,
-        );
-        state.cfg.onProfitLock(floorPrice);
+            ? raw.close >= entryPrice * (1 + triggerMult)
+            : raw.close <= entryPrice * (1 - triggerMult);
+
+        if (hitTrigger) {
+          state.profitLockFired = true;
+          const floorPrice =
+            direction === 'LONG'
+              ? parseFloat((entryPrice * (1 + floorMult)).toFixed(4))
+              : parseFloat((entryPrice * (1 - floorMult)).toFixed(4));
+          const G = '\x1b[32m', B = '\x1b[1m', R = '\x1b[0m', DIM = '\x1b[2m';
+          process.stdout.write(
+            `${G}┌─ 🔒 PROFIT LOCK step 1 ────────────────────────────┐${R}\n` +
+            `${G}|${R}  ${B}${symbol}${R}  ${direction}  price=${G}${B}${raw.close}${R}  trigger=${state.cfg.profitLockTriggerPct}%\n` +
+            `${G}|${R}  ${DIM}SL movido a ${floorPrice} (+${state.cfg.profitLockFloorPct}% favor)${R}\n` +
+            `${G}└───────────────────────────────────────────────────┘${R}\n` +
+            `${DIM}  ALERT:PRESSURE:PROFIT_LOCK sym=${symbol} step=1 t=${candle.t} price=${raw.close} floorSL=${floorPrice}${R}\n`,
+          );
+          state.cfg.onProfitLock(floorPrice);
+        }
+      }
+
+      // Step 2
+      if (
+        !state.profitLockFired2 &&
+        state.cfg.profitLockTriggerPct2 !== undefined &&
+        state.cfg.profitLockFloorPct2 !== undefined
+      ) {
+        const triggerMult2 = state.cfg.profitLockTriggerPct2 / 100;
+        const floorMult2 = state.cfg.profitLockFloorPct2 / 100;
+        const hitTrigger2 =
+          direction === 'LONG'
+            ? raw.close >= entryPrice * (1 + triggerMult2)
+            : raw.close <= entryPrice * (1 - triggerMult2);
+
+        if (hitTrigger2) {
+          state.profitLockFired2 = true;
+          const floorPrice2 =
+            direction === 'LONG'
+              ? parseFloat((entryPrice * (1 + floorMult2)).toFixed(4))
+              : parseFloat((entryPrice * (1 - floorMult2)).toFixed(4));
+          const G = '\x1b[32m', B = '\x1b[1m', R = '\x1b[0m', DIM = '\x1b[2m';
+          process.stdout.write(
+            `${G}┌─ 🔒 PROFIT LOCK step 2 ────────────────────────────┐${R}\n` +
+            `${G}|${R}  ${B}${symbol}${R}  ${direction}  price=${G}${B}${floorPrice2}${R}  trigger=${state.cfg.profitLockTriggerPct2}%\n` +
+            `${G}|${R}  ${DIM}SL movido a ${floorPrice2} (+${state.cfg.profitLockFloorPct2}% favor)${R}\n` +
+            `${G}└───────────────────────────────────────────────────┘${R}\n` +
+            `${DIM}  ALERT:PRESSURE:PROFIT_LOCK sym=${symbol} step=2 t=${candle.t} price=${raw.close} floorSL=${floorPrice2}${R}\n`,
+          );
+          process.stdout.write(
+            `ALERT:PRESSURE:PROFIT_LOCK sym=${symbol} step=2 t=${candle.t} price=${raw.close} floorSL=${floorPrice2}\n`,
+          );
+          state.cfg.onProfitLock(floorPrice2);
+        }
       }
     }
   }
