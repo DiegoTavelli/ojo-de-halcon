@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ColibriService } from './colibri.service';
+import { ColibriAnalyticsService } from './colibri-analytics.service';
 import { ColibriController } from './colibri.controller';
 import { ExecutorModule } from '../executor/executor.module';
 import { TpWatcherModule } from '../tp-watcher/tp-watcher.module';
@@ -17,7 +18,7 @@ import { RsiTrendWatcher } from './rsi-trend-watcher';
     PressureMonitorModule,
   ],
   controllers: [ColibriController],
-  providers: [ColibriService, RsiTrendWatcher],
+  providers: [ColibriService, ColibriAnalyticsService, RsiTrendWatcher],
   exports: [ColibriService],
 })
 export class ColibriModule {}

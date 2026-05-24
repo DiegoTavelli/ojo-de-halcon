@@ -21,6 +21,7 @@ export interface PressureConfig {
   symbol: string;
   direction: 'LONG' | 'SHORT';
   entryPrice: number;
+  tradeId?: string;
   /** Si se provee, se llama cuando el exitScore supera el umbral activo. */
   onExit?: (reason: string) => void;
   /** Si se provee, se llama una vez cuando el precio alcanza triggerPct% de ganancia. floorPrice = precio al que mover el SL. */
@@ -110,7 +111,9 @@ export class PressureMonitorService implements OnModuleDestroy {
     const date = new Date().toISOString().slice(0, 10);
     const dayDir = path.join(PRESSURE_DIR, date);
     if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
-    const fileName = `${date}-${cfg.symbol}-${cfg.direction}-${cfg.entryPrice}.jsonl`;
+    const fileName = cfg.tradeId
+      ? `${cfg.tradeId}.jsonl`
+      : `${date}-${cfg.symbol}-${cfg.direction}-${cfg.entryPrice}.jsonl`;
     const filePath = path.join(dayDir, fileName);
 
     const state: PressureState = {

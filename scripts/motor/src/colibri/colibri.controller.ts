@@ -1,12 +1,24 @@
-import { Controller, Post, Get, Body, Param, Logger } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Param,
+  Query,
+  Logger,
+} from '@nestjs/common';
 import { ColibriService } from './colibri.service';
+import { ColibriAnalyticsService } from './colibri-analytics.service';
 import type { ColibriSignal } from './colibri.config';
 
 @Controller('colibri')
 export class ColibriController {
   private readonly logger = new Logger(ColibriController.name);
 
-  constructor(private readonly colibri: ColibriService) {}
+  constructor(
+    private readonly colibri: ColibriService,
+    private readonly analyticsService: ColibriAnalyticsService,
+  ) {}
 
   /**
    * POST /colibri/signal
@@ -14,7 +26,9 @@ export class ColibriController {
    */
   @Post('signal')
   async signal(@Body() body: ColibriSignal) {
-    this.logger.log(`Signal recibida: ${body.symbol} ${body.direction} score=${body.score}`);
+    this.logger.log(
+      `Signal recibida: ${body.symbol} ${body.direction} score=${body.score}`,
+    );
     return this.colibri.onSignal(body);
   }
 
@@ -38,6 +52,20 @@ export class ColibriController {
   }
 
   /**
+   * GET /colibri/analytics
+   * Trades históricos de producción en el mismo schema que SmartChart.
+   * Query params: symbol (opcional), from (YYYY-MM-DD), to (YYYY-MM-DD)
+   */
+  @Get('analytics')
+  analytics(
+    @Query('symbol') symbol?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.analyticsService.getAnalytics({ symbol, from, to });
+  }
+
+  /**
    * POST /colibri/tp-watcher/upgrade/:symbol
    * El Operador llama este endpoint cuando recibe ALERT:TP_ZONE.
    * El motor cancela el TP fijo y coloca el Trailing Stop (callback 0.3%).
@@ -49,6 +77,9 @@ export class ColibriController {
     // TpWatcherService emite ALERT:TP_ZONE automáticamente cuando corresponde.
     // Este endpoint es el ACK del Operador para que el motor proceda con el upgrade.
     // El upgrade real ocurre en TpWatcherService.onTpZone() vía el ciclo interno.
-    return { ok: true, message: `${symbol}: TpWatcher procesará el upgrade en el próximo tick` };
+    return {
+      ok: true,
+      message: `${symbol}: TpWatcher procesará el upgrade en el próximo tick`,
+    };
   }
 }
