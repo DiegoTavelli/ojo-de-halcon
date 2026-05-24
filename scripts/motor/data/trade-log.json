@@ -348,6 +348,20 @@
       "outcome": "RECONCILER",
       "pnl": 17.3316,
       "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
+    },
+    {
+      "date": "2026-05-24",
+      "symbol": "LINKUSDT",
+      "model": "COLIBRI",
+      "direction": "LONG",
+      "entry": 9.277,
+      "exit_price": 0,
+      "qty": 215.58,
+      "margin": 199.99,
+      "leverage": 10,
+      "outcome": "RECONCILER",
+      "pnl": 2.4642,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
     }
   ]
 }

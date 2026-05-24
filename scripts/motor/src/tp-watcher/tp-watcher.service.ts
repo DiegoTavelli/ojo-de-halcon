@@ -595,12 +595,26 @@ export class TpWatcherService implements OnModuleInit {
 
       const ts3Callback = cfg.ts3Callback ?? 2;
       if (!state.step3Sent && inStep3) {
-        await this.placeCascadeTs(symbol, cfg, ts3Callback, price, 'STEP3');
+        await this.placeCascadeTs(
+          symbol,
+          cfg,
+          ts3Callback,
+          price,
+          'STEP3',
+          cfg.tpAlgoId,
+        );
         state.step2Sent = true;
         state.step3Sent = true;
         this.persistState();
       } else if (!state.step2Sent && inStep2) {
-        await this.placeCascadeTs(symbol, cfg, ts2Callback, price, `STEP2`);
+        await this.placeCascadeTs(
+          symbol,
+          cfg,
+          ts2Callback,
+          price,
+          `STEP2`,
+          cfg.tpAlgoId,
+        );
         state.step2Sent = true;
         this.persistState();
       }

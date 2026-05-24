@@ -117,3 +117,6 @@
 [2026-05-24T13:55:46.672Z] [TS_ALGO AVAXUSDT SHORT callback=2%] ERROR: Binance error -4136: Target strategy invalid for orderType TRAILING_STOP_MARKET,closePosition true
 [2026-05-24T15:08:53.354Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -4130: An open stop or take profit order with GTE and closePosition in the direction is existing.
 [2026-05-24T15:13:54.309Z] [TS_ALGO NEARUSDT SHORT callback=1%] ERROR: Binance error -4136: Target strategy invalid for orderType TRAILING_STOP_MARKET,closePosition true
+[2026-05-24T22:02:17.860Z] [SL_ALGO_ABS LINKUSDT LONG] ERROR: Binance error -1111: Precision is over the maximum defined for this asset.
+[2026-05-24T22:02:18.131Z] [TS_ALGO LINKUSDT LONG callback=1%] ERROR: Binance error -4136: Target strategy invalid for orderType TRAILING_STOP_MARKET,closePosition true
+[2026-05-24T22:03:18.701Z] [SL_ALGO_ABS LINKUSDT LONG] ERROR: Binance error -2021: Order would immediately trigger.

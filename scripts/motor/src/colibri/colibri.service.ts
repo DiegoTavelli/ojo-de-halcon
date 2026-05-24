@@ -1468,13 +1468,16 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           return;
         }
 
+        const tickSize = await this.executor.getTickSize(symbol);
+        const decimals = tickSize < 1 ? Math.round(-Math.log10(tickSize)) : 0;
+        const roundedFloor = parseFloat(floorPrice.toFixed(decimals));
         const newSlAlgoId = await this.executor.placeAlgoSL(
           symbol,
           pos.direction!,
           pos.qty!,
-          floorPrice,
+          roundedFloor,
         );
-        this.state[symbol] = { ...pos, slAlgoId: newSlAlgoId, sl: floorPrice };
+        this.state[symbol] = { ...pos, slAlgoId: newSlAlgoId, sl: roundedFloor };
         this.persistState();
 
         const G = '\x1b[32m',
@@ -1483,7 +1486,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           DIM = '\x1b[2m';
         process.stdout.write(
           `${G}┌─ 🔒 PROFIT LOCK ─────────────────────────────────┐${R}\n` +
-            `${G}|${R}  ${B}${symbol}${R}  ${pos.direction}  entry=${pos.entry?.toFixed(4)}  floorSL=${G}${floorPrice}${R}\n` +
+            `${G}|${R}  ${B}${symbol}${R}  ${pos.direction}  entry=${pos.entry?.toFixed(4)}  floorSL=${G}${roundedFloor}${R}\n` +
             `${G}|${R}  ${DIM}oldSlAlgoId=${oldSlAlgoId} → newSlAlgoId=${newSlAlgoId}${R}\n` +
             `${G}└───────────────────────────────────────────────────┘${R}\n`,
         );
