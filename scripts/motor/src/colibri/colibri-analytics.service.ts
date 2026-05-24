@@ -92,16 +92,21 @@ export interface AnalyticsResponse {
   };
 }
 
-function outcomeToResult(outcome: string): AnalyticsTrade['result'] {
-  if (outcome === 'TP_HIT') return 'TP';
-  if (outcome === 'SL_HIT' || outcome === 'SL_BE_HIT') return 'SL';
+function outcomeToResult(
+  outcome: string,
+  pnl_usd: number,
+): AnalyticsTrade['result'] {
+  if (outcome === 'TP_HIT') return pnl_usd >= 0 ? 'TP' : 'SL';
+  // SL_HIT con PnL positivo = TpWatcher movió el SL a zona de ganancia (PROFIT_LOCK real)
+  if (outcome === 'SL_HIT' || outcome === 'SL_BE_HIT')
+    return pnl_usd > 0 ? 'TS' : 'SL';
   if (outcome === 'PROFIT_LOCK_HIT') return 'TS';
   if (outcome === 'PRESSURE_EXIT') return 'PRESSURE';
   return 'MAX_TIME';
 }
 
 function mapTrade(raw: LiveTrade, idx: number): AnalyticsTrade {
-  const result = outcomeToResult(raw.outcome);
+  const result = outcomeToResult(raw.outcome, raw.pnl_usd);
   const pnlNet =
     raw.pnl_net_usd ?? parseFloat((raw.pnl_usd - raw.fees_usd).toFixed(2));
   return {
@@ -236,8 +241,10 @@ export class ColibriAnalyticsService {
         winRate: trades.length
           ? parseFloat(((wins / trades.length) * 100).toFixed(1))
           : 0,
-        totalPnl: parseFloat(totalPnl.toFixed(2)),
-        totalPnlNet: parseFloat(totalPnlNet.toFixed(2)),
+        totalPnl: isFinite(totalPnl) ? parseFloat(totalPnl.toFixed(2)) : 0,
+        totalPnlNet: isFinite(totalPnlNet)
+          ? parseFloat(totalPnlNet.toFixed(2))
+          : 0,
         bySymbol,
         byOutcome,
         byEntryTrigger,
