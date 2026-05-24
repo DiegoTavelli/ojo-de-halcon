@@ -61,6 +61,8 @@ const simParams: SimParams = {
   troughOffset:      args.troughOffset      ? parseInt(args.troughOffset)        : DEFAULT_SIM_PARAMS.troughOffset,
   minRsiDeclineLong: args.minRsiDeclineLong ? parseFloat(args.minRsiDeclineLong) : DEFAULT_SIM_PARAMS.minRsiDeclineLong,
   staleAdversoPct:   args.staleAdversoPct   ? parseFloat(args.staleAdversoPct)   : DEFAULT_SIM_PARAMS.staleAdversoPct,
+  staleAtrWeight:    args.staleAtrWeight    ? parseFloat(args.staleAtrWeight)    : DEFAULT_SIM_PARAMS.staleAtrWeight,
+  bypass5m:          args.bypass5m === 'true' || args.bypass5m === '1',
   minFreshGap:       args.minFreshGap       ? parseFloat(args.minFreshGap)       : DEFAULT_SIM_PARAMS.minFreshGap,
   volRatioA:         args.volRatioA         ? parseFloat(args.volRatioA)         : DEFAULT_SIM_PARAMS.volRatioA,
   volRatioB:         args.volRatioB         ? parseFloat(args.volRatioB)         : DEFAULT_SIM_PARAMS.volRatioB,
@@ -181,14 +183,16 @@ function simulatePending(
       };
     }
 
-    // ── RsiPattern confirmó → evaluar 5m ────────────────────────────────────
+    // ── RsiPattern confirmó → evaluar 5m (o bypass directo) ────────────────
     if (rsiEval.tag === 'PASS' && rsiEval.signal === 'confirms') {
-      const decline = evaluateDecline5m(klines5m, klines5mBtc, nowMs, direction, sim);
+      const decline = sim.bypass5m
+        ? { confirmed: true, path: null, rsi1: 0, rsi2: 0, rsi3: 0, volRatio: 0, bbPct5m: 0, btcRsi5m: 0 }
+        : evaluateDecline5m(klines5m, klines5mBtc, nowMs, direction, sim);
       const minutesSinceSignal = Math.floor((nowMs - signalTs) / 60_000);
 
       if (decline.confirmed) {
         const trigger: EntryTrigger =
-          isFirstTick ? '15M' : (decline.path === 'A' ? '5M_A' : '5M_B');
+          isFirstTick ? '15M' : (sim.bypass5m ? '5M_A' : decline.path === 'A' ? '5M_A' : '5M_B');
 
         return {
           entry_trigger:    trigger,
@@ -259,10 +263,14 @@ function simulatePending(
   });
 
   const simLabel = [
-    simParams.troughOffset       ? `trough+${simParams.troughOffset}` : '',
-    simParams.noStaleAdversoLong ? 'noStale'                          : '',
-    simParams.minRsiDeclineLong !== DEFAULT_SIM_PARAMS.minRsiDeclineLong
-      ? `rsiDecline=${simParams.minRsiDeclineLong}` : '',
+    simParams.troughOffset      !== DEFAULT_SIM_PARAMS.troughOffset      ? `trough+${simParams.troughOffset}`           : '',
+    simParams.minRsiDeclineLong !== DEFAULT_SIM_PARAMS.minRsiDeclineLong ? `rsiDecline=${simParams.minRsiDeclineLong}`  : '',
+    simParams.staleAdversoPct   !== DEFAULT_SIM_PARAMS.staleAdversoPct   ? `stalePct=${simParams.staleAdversoPct}`      : '',
+    simParams.staleAtrWeight    !== DEFAULT_SIM_PARAMS.staleAtrWeight    ? `staleAtr=${simParams.staleAtrWeight}`       : '',
+    simParams.bypass5m                                                   ? 'bypass5m'                                  : '',
+    simParams.volRatioA         !== DEFAULT_SIM_PARAMS.volRatioA         ? `volA=${simParams.volRatioA}`               : '',
+    simParams.volRatioB         !== DEFAULT_SIM_PARAMS.volRatioB         ? `volB=${simParams.volRatioB}`               : '',
+    simParams.minFreshGap       !== DEFAULT_SIM_PARAMS.minFreshGap       ? `gap=${simParams.minFreshGap}`              : '',
   ].filter(Boolean).join(' ');
 
   console.log(`\n${'═'.repeat(60)}`);

@@ -35,8 +35,10 @@ export interface SimParams {
   troughOffset:      number;  // delta sobre base 35/37/40 — +10 → 45/47/50 (más LONGs)
   minRsiDeclineLong: number;  // mínimo rise RSI desde trough para LONG (prod=5, menos=más fácil)
   staleAdversoPct:   number;  // umbral stale adverso ambas dirs (prod=0.005; 999=desactivado)
+  staleAtrWeight:    number;  // cuánto pesa atrFactor en stale (prod=1.0; 0=ignorar atrFactor)
 
   // ── 5m decline ─────────────────────────────────────────────────────────────
+  bypass5m:          boolean; // true → cuando 15m confirma entra directo, sin evaluar 5m
   minFreshGap:       number;  // gap RSI fresca vs c1 para Path B (prod=2; menos=más fácil)
   volRatioA:         number;  // volRatio mínimo Path A (prod=0.7; menos=más fácil)
   volRatioB:         number;  // volRatio mínimo Path B (prod=1.0; menos=más fácil)
@@ -44,9 +46,11 @@ export interface SimParams {
 
 export const DEFAULT_SIM_PARAMS: SimParams = {
   troughOffset:      0,
-  minRsiDeclineLong: MIN_RSI_DECLINE,  // 5
+  minRsiDeclineLong: MIN_RSI_DECLINE,   // 5
   staleAdversoPct:   STALE_ADVERSE_PCT, // 0.005
+  staleAtrWeight:    1.0,               // producción: atrFactor completo
 
+  bypass5m:          false,
   minFreshGap:       2,
   volRatioA:         0.7,
   volRatioB:         1.0,
@@ -137,7 +141,8 @@ export function evaluateRsiPattern(
   const currentClose    = prevClosedClose;
 
   // ── Stale adverso ──────────────────────────────────────────────────────────
-  const adversePct  = sim.staleAdversoPct * atrFactor;
+  const effectiveAtr = 1 + (atrFactor - 1) * sim.staleAtrWeight;
+  const adversePct   = sim.staleAdversoPct * effectiveAtr;
   const adverseMove = direction === 'SHORT'
     ? (currentClose - signalPrice) / signalPrice
     : (signalPrice  - currentClose) / signalPrice;
