@@ -1178,7 +1178,7 @@ export class ExecutorService implements OnModuleInit {
 
   /**
    * Cancela todos los trailing stops activos para un símbolo.
-   * Usado por TpWatcherService al escalar el cascade (TS2 → TS3).
+   * Usado por ColibriGuardService al escalar el cascade (TS2 → TS3).
    */
   async cancelAllTrailingStops(symbol: string): Promise<void> {
     const orders = await this.getAlgoOrders(symbol);

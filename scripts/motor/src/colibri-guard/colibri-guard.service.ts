@@ -6,7 +6,7 @@ import { ExecutorService } from '../executor/executor.service';
 
 // ─── Interfaces públicas ──────────────────────────────────────────────────────
 
-export interface TpWatcherConfig {
+export interface ColibriGuardConfig {
   symbol: string;
   /** Siempre SHORT para Mantis; LONG para Ojo de Halcón */
   side: 'SHORT' | 'LONG';
@@ -16,8 +16,6 @@ export interface TpWatcherConfig {
   slAlgoId: number;
   /** ID del TP fijo (Modo 1). Pasa a 0 cuando el cascade lo cancela. */
   tpAlgoId: number;
-  /** Funding mínimo. Si cae por debajo → cierre de mercado. 0 = desactivado. */
-  minFunding?: number;
   /** Leverage de la posición — necesario para calcular pnlPct real (ROI). Si se omite, se usa 1x. */
   leverage?: number;
   /**
@@ -65,7 +63,6 @@ interface PersistedState {
   qty: number;
   slAlgoId: number;
   tpAlgoId: number;
-  minFunding: number;
   leverage: number;
   fixedCallback?: number;
   ts1Callback?: number;
@@ -85,7 +82,7 @@ interface PersistedState {
 }
 
 interface WatcherState {
-  cfg: TpWatcherConfig;
+  cfg: ColibriGuardConfig;
   cascadeMode: boolean;
   /** Callback real usado en TS1 (guardado para derivar ts2 si no hay override). */
   ts1Callback: number;
@@ -109,7 +106,7 @@ interface WatcherState {
 
 const STATE_PATH = path.resolve(
   __dirname,
-  '../../../../data/tp-watcher-state.json',
+  '../../../../data/colibri-guard-state.json',
 );
 
 const TICK_INTERVAL_MS = 60_000; // 1 minuto
@@ -117,8 +114,8 @@ const TICK_INTERVAL_MS = 60_000; // 1 minuto
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Injectable()
-export class TpWatcherService implements OnModuleInit {
-  private readonly logger = new Logger(TpWatcherService.name);
+export class ColibriGuardService implements OnModuleInit {
+  readonly logger = new Logger('ColibriGuard');
 
   private readonly watchers = new Map<string, WatcherState>();
   private readonly handles = new Map<string, ReturnType<typeof setInterval>>();
@@ -142,7 +139,7 @@ export class TpWatcherService implements OnModuleInit {
       ) as PersistedState[];
 
       for (const s of states) {
-        const cfg: TpWatcherConfig = {
+        const cfg: ColibriGuardConfig = {
           symbol: s.symbol,
           side: s.side,
           entry: s.entry,
@@ -150,7 +147,6 @@ export class TpWatcherService implements OnModuleInit {
           qty: s.qty,
           slAlgoId: s.slAlgoId,
           tpAlgoId: s.tpAlgoId,
-          minFunding: s.minFunding,
           leverage: s.leverage ?? 1,
           fixedCallback: s.fixedCallback,
           ts1Callback: s.ts1Callback,
@@ -163,11 +159,11 @@ export class TpWatcherService implements OnModuleInit {
       }
 
       this.logger.log(
-        `Restaurados ${states.length} tp-watcher(s) desde estado persistido`,
+        `Restaurados ${states.length} colibri-guard(s) desde estado persistido`,
       );
     } catch (e: unknown) {
       this.logger.error(
-        `Error restaurando tp-watcher-state.json: ${(e as Error).message}`,
+        `Error restaurando colibri-guard-state.json: ${(e as Error).message}`,
       );
     }
   }
@@ -178,7 +174,7 @@ export class TpWatcherService implements OnModuleInit {
    * Inicia (o actualiza el callback de) un watcher.
    * Llamado por MantisService después de enter() y en el recovery de onModuleInit.
    */
-  start(cfg: TpWatcherConfig): void {
+  start(cfg: ColibriGuardConfig): void {
     const sym = cfg.symbol.toUpperCase();
 
     const existing = this.watchers.get(sym);
@@ -191,14 +187,14 @@ export class TpWatcherService implements OnModuleInit {
 
     this.startInternal({ ...cfg, symbol: sym }, false, 0);
     this.logger.log(
-      `${sym}: tp-watcher iniciado | entry=${cfg.entry} tp=${cfg.tp} side=${cfg.side}`,
+      `${sym}: colibri-guard iniciado | entry=${cfg.entry} tp=${cfg.tp} side=${cfg.side}`,
     );
   }
 
   /**
    * Activa el modo cascade (Modo 2).
    * Claude llama este endpoint después de colocar el TS1 manualmente.
-   * POST /tp-watcher/cascade/:symbol  { ts1Callback: number }
+   * POST /colibri-guard/cascade/:symbol  { ts1Callback: number }
    */
   activateCascade(
     symbol: string,
@@ -274,7 +270,7 @@ export class TpWatcherService implements OnModuleInit {
   // ─── Implementación interna ────────────────────────────────────────────────
 
   private startInternal(
-    cfg: TpWatcherConfig,
+    cfg: ColibriGuardConfig,
     cascadeMode: boolean,
     ts1Callback: number,
     flags?: Partial<PersistedState>,
@@ -320,8 +316,8 @@ export class TpWatcherService implements OnModuleInit {
     if (!state) return;
     const { cfg } = state;
 
-    // 1. Precio actual + funding (un solo call)
-    const { markPrice: price, fundingRate: funding } =
+    // 1. Precio actual
+    const { markPrice: price } =
       await this.fetcher.symMarkPriceAndFunding(symbol);
 
     // 2. POSITION_CLOSED — verificar vía positionRisk (más fiable que AlgoOrders en cascade)
@@ -389,25 +385,7 @@ export class TpWatcherService implements OnModuleInit {
         ? (Math.abs(cfg.entry - price) / state.distTotal) * 100
         : 0;
 
-    // 3. Funding auto-close
-    const minFunding = cfg.minFunding ?? 0;
-    if (minFunding > 0 && funding < minFunding && cfg.qty > 0) {
-      process.stdout.write(
-        `ALERT:TP_WATCHER:FUNDING_CLOSE symbol=${symbol} funding=${funding.toFixed(4)} min=${minFunding} pnl=${pnlPct.toFixed(2)}%\n`,
-      );
-      try {
-        await this.executor.closeMarket(symbol, cfg.side, cfg.qty);
-        cfg.onClose?.(price, 'MANUAL');
-        this.stop(symbol);
-        return;
-      } catch (e: unknown) {
-        this.logger.error(
-          `${symbol} funding_close error: ${(e as Error).message}`,
-        );
-      }
-    }
-
-    // 3.5. SL → entry (break-even 0%) cuando PnL ≥ beEntryTriggerPct (una sola vez)
+    // 3. SL → entry (break-even 0%) cuando PnL ≥ beEntryTriggerPct (una sola vez)
     // Colibrí: 3.0 = 0.3% precio × 10x. Protege la zona media entry→+0.8%.
     // Guard: si el precio ya volvió past entry en sentido adverso, el SL en entry
     // dispararía inmediatamente (-2021). En ese caso skipeamos — pressure bars manejan la salida.
@@ -538,193 +516,11 @@ export class TpWatcherService implements OnModuleInit {
       return;
     }
 
-    // 6. Lógica de modo
-    if (!state.cascadeMode && !cfg.suppressCascadeTs) {
-      // ── Modo 1: vigilar milestone 40% → emitir ALERT:TP_ZONE para Claude ──
-      const inZone =
-        cfg.side === 'SHORT' ? price <= state.m40 : price >= state.m40;
-
-      if (!state.tpZoneAlertSent && inZone && !cfg.suppressTpZone) {
-        const klines1h = await this.fetcher.symKlines(symbol, '1h', 22);
-        const closes1h = klines1h.slice(0, -1).map((k) => k.c);
-        const rsi1h = this.calcRSI(closes1h, 14);
-        // Prioridad: ts1Callback (CallbackStrategy) > fixedCallback > RSI dinámico
-        const callbackRate =
-          cfg.ts1Callback ?? cfg.fixedCallback ?? this.suggestCallback(rsi1h);
-
-        // place TS primero → si OK, placeCascadeTs cancela el TP fijo (place-first cancel-after)
-        // tpZoneAlertSent se marca DESPUÉS de éxito — si falla, el próximo tick reintenta
-        await this.placeCascadeTs(
-          symbol,
-          cfg,
-          callbackRate,
-          price,
-          'TP_ZONE',
-          cfg.tpAlgoId,
-        );
-        state.tpZoneAlertSent = true;
-        state.cascadeMode = true;
-        state.ts1Callback = callbackRate;
-        this.persistState();
-
-        const _R = '\x1b[0m',
-          _B = '\x1b[1m',
-          _GREEN = '\x1b[32m',
-          _DIM = '\x1b[2m';
-        process.stdout.write(
-          `${_GREEN}┌─ 🎯 TP ZONE → TRAILING STOP ─────────────────────┐${_R}\n` +
-            `${_GREEN}|${_R}  ${_B}${symbol}${_R}  price=${_B}${price}${_R}  traveled=${_GREEN}${pctTraveled.toFixed(1)}%${_R}\n` +
-            `${_GREEN}|${_R}  pnl=${_GREEN}${_B}${pnlPct.toFixed(2)}%${_R}  rsi_1h=${rsi1h.toFixed(1)}  callback=${_B}${callbackRate}%${_R}\n` +
-            `${_GREEN}└──────────────────────────────────────────────────┘${_R}\n` +
-            `${_DIM}  ALERT:TP_WATCHER:TP_ZONE_AUTO symbol=${symbol} price=${price} pct_traveled=${pctTraveled.toFixed(1)}% rsi_1h=${rsi1h.toFixed(1)} callback=${callbackRate} pnl=${pnlPct.toFixed(2)}%${_R}\n`,
-        );
-        this.logger.warn(
-          `${symbol}: TP_ZONE_AUTO @ ${price} | rsi_1h=${rsi1h.toFixed(1)} callback=${callbackRate}%`,
-        );
-      }
-    } else {
-      // ── Modo 2: cascade autónomo ──────────────────────────────────────────
-      // Prioridad: ts2Callback/ts3Callback explícitos (CallbackStrategy) > derivado de ts1
-      const ts2Callback =
-        cfg.ts2Callback ?? Math.max(1, Math.floor(state.ts1Callback * 0.67));
-
-      const inStep3 =
-        cfg.side === 'SHORT' ? price <= state.m85 : price >= state.m85;
-      const inStep2 =
-        cfg.side === 'SHORT' ? price <= state.m65 : price >= state.m65;
-
-      const ts3Callback = cfg.ts3Callback ?? 2;
-      if (!state.step3Sent && inStep3) {
-        await this.placeCascadeTs(
-          symbol,
-          cfg,
-          ts3Callback,
-          price,
-          'STEP3',
-          cfg.tpAlgoId,
-        );
-        state.step2Sent = true;
-        state.step3Sent = true;
-        this.persistState();
-      } else if (!state.step2Sent && inStep2) {
-        await this.placeCascadeTs(
-          symbol,
-          cfg,
-          ts2Callback,
-          price,
-          `STEP2`,
-          cfg.tpAlgoId,
-        );
-        state.step2Sent = true;
-        this.persistState();
-      }
-    }
+    // 6. Cascade TS — desactivado. El TP fijo y el profit-lock (step 2) gestionan la salida.
 
     this.logger.debug(
-      `${symbol}: price=${price} pnl=${pnlPct.toFixed(2)}% traveled=${pctTraveled.toFixed(1)}% [${state.cascadeMode ? 'CASCADE' : 'GUARD'}]`,
+      `${symbol}: price=${price} pnl=${pnlPct.toFixed(2)}% traveled=${pctTraveled.toFixed(1)}%`,
     );
-  }
-
-  // ─── Helpers ──────────────────────────────────────────────────────────────
-
-  private async placeCascadeTs(
-    symbol: string,
-    cfg: TpWatcherConfig,
-    callbackRate: number,
-    price: number,
-    step: string,
-    tpAlgoIdToCancel = 0,
-  ): Promise<void> {
-    if (cfg.qty <= 0) return;
-    try {
-      await this.executor.cancelAllTrailingStops(symbol);
-      // useQty=true cuando hay TP activo — Hedge Mode rechaza dos closePosition=true simultáneos
-      const useQty = tpAlgoIdToCancel > 0;
-      const newTsId = await this.executor.placeAlgoTS(
-        symbol,
-        cfg.side,
-        cfg.qty,
-        callbackRate,
-        price,
-        useQty,
-      );
-      // TS confirmado → ahora sí cancelar el TP fijo (place-first, cancel-after)
-      if (tpAlgoIdToCancel > 0) {
-        try {
-          await this.executor.cancelAlgoOrder(symbol, tpAlgoIdToCancel);
-          cfg.tpAlgoId = 0;
-        } catch (e: unknown) {
-          const msg = e instanceof Error ? e.message : String(e);
-          this.logger.warn(
-            `${symbol} cascade ${step}: TS colocado pero TP fijo no cancelado algoId=${tpAlgoIdToCancel} — ${msg}`,
-          );
-        }
-      }
-      // Persistir el ID del TS activo para tracking en caso de reinicio
-      const state = this.watchers.get(symbol);
-      if (state) state.tsAlgoId = newTsId;
-      this.persistState();
-      const _R = '\x1b[0m',
-        _B = '\x1b[1m',
-        _CYAN = '\x1b[36m',
-        _DIM = '\x1b[2m';
-      process.stdout.write(
-        `${_CYAN}┌─ 📉 TS CASCADE ${step} ${'─'.repeat(32 - step.length)}┐${_R}\n` +
-          `${_CYAN}|${_R}  ${_B}${symbol}${_R}  price=${price}  callback=${_CYAN}${_B}${callbackRate}%${_R}\n` +
-          `${_CYAN}|${_R}  ${_DIM}algo_id=${newTsId}${_R}\n` +
-          `${_CYAN}└──────────────────────────────────────────────────┘${_R}\n` +
-          `${_DIM}  ALERT:TP_WATCHER:TS_CASCADE:${step}:EXECUTED symbol=${symbol} callback=${callbackRate}% price=${price} algo_id=${newTsId}${_R}\n`,
-      );
-      this.logger.log(
-        `${symbol} cascade ${step}: TS ${callbackRate}% @ ${price} algoId=${newTsId}`,
-      );
-    } catch (e: unknown) {
-      process.stdout.write(
-        `ALERT:TP_WATCHER:TS_CASCADE:${step}:ERROR symbol=${symbol} error=${(e as Error).message}\n`,
-      );
-      this.logger.error(
-        `${symbol} cascade ${step} error: ${(e as Error).message}`,
-      );
-    }
-  }
-
-  /**
-   * Callback sugerido basado en RSI 1h.
-   * Calibrado en tp-watcher.cjs v3:
-   *   RSI < 30 → 12%  (momentum muy fuerte, precio puede rebotar lejos)
-   *   30–40   → 10%
-   *   40–50   →  8%
-   *   ≥ 50    →  6%  (momentum moderado)
-   */
-  private suggestCallback(rsi1h: number): number {
-    if (rsi1h < 30) return 12;
-    if (rsi1h < 40) return 10;
-    if (rsi1h < 50) return 8;
-    return 6;
-  }
-
-  /** RSI Wilder de N períodos sobre array de cierres. */
-  private calcRSI(closes: number[], period = 14): number {
-    if (closes.length < period + 1) return 50;
-
-    let avgGain = 0;
-    let avgLoss = 0;
-
-    for (let i = 1; i <= period; i++) {
-      const delta = closes[i] - closes[i - 1];
-      if (delta > 0) avgGain += delta;
-      else avgLoss += Math.abs(delta);
-    }
-    avgGain /= period;
-    avgLoss /= period;
-
-    for (let i = period + 1; i < closes.length; i++) {
-      const delta = closes[i] - closes[i - 1];
-      avgGain = (avgGain * (period - 1) + Math.max(delta, 0)) / period;
-      avgLoss = (avgLoss * (period - 1) + Math.max(-delta, 0)) / period;
-    }
-
-    return avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
   }
 
   // ─── Persistencia ─────────────────────────────────────────────────────────
@@ -740,7 +536,6 @@ export class TpWatcherService implements OnModuleInit {
           qty: s.cfg.qty,
           slAlgoId: s.cfg.slAlgoId,
           tpAlgoId: s.cfg.tpAlgoId,
-          minFunding: s.cfg.minFunding ?? 0,
           leverage: s.cfg.leverage ?? 1,
           fixedCallback: s.cfg.fixedCallback,
           ts1Callback: s.cfg.ts1Callback,

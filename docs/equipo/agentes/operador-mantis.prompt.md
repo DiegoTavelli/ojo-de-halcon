@@ -1,4 +1,4 @@
----
+﻿---
 description: Prompt para el agente Operador especializado en Mantis — Short en pumps por agotamiento
 ---
 
@@ -119,11 +119,11 @@ FASE 4 — ENTRADA + PROTECCIONES
      AlgoOrder TAKE_PROFIT_MARKET, closePosition=true
   ⑤ BinanceCustomFuturesAlgoOpenOrders(symbol) → anotar el algoId del TP recién creado
   ⑥ pm2 delete mantis-XXXUSDT (el scanner cumplió su rol)
-  ⑦ Lanzar tp-watcher (ver Fase 5)
+  ⑦ Lanzar colibri-guard (ver Fase 5)
 
 FASE 5 — GESTIÓN ACTIVA
 
-  Antes de lanzar tp-watcher necesitás:
+  Antes de lanzar colibri-guard necesitás:
     - algo-id del TP: BinanceCustomFuturesAlgoOpenOrders(symbol)
     - qty exacta de la posición abierta
     - ts3-price: nivel objetivo donde apretar el TS (ver cálculo abajo)
@@ -140,16 +140,16 @@ FASE 5 — GESTIÓN ACTIVA
 
   Comando Modo 1 (TP Guard):
     cd "D:/PROGRAMACION/binance bot/binance-mcp" && \
-    pm2 start scripts/monitor/tp-watcher.cjs \
-      --name "tp-watcher-XXXUSDT" --no-autorestart -- \
+    pm2 start scripts/monitor/colibri-guard.cjs \
+      --name "colibri-guard-XXXUSDT" --no-autorestart -- \
       --symbol=XXXUSDT --entry=X.XXXX --tp=X.XXXX --side=SHORT \
       --algo-id=XXXXXXXXXXXXXXXX --qty=XXXXXX \
       --sl-algo-id=XXXXXXXXXXXXXXXX --min-funding=0.01
 
   Comando Modo 2 (relanzar tras colocar TS1):
     cd "D:/PROGRAMACION/binance bot/binance-mcp" && \
-    pm2 start scripts/monitor/tp-watcher.cjs \
-      --name "tp-watcher-XXXUSDT" --no-autorestart -- \
+    pm2 start scripts/monitor/colibri-guard.cjs \
+      --name "colibri-guard-XXXUSDT" --no-autorestart -- \
       --symbol=XXXUSDT --entry=X.XXXX --tp=X.XXXX --side=SHORT \
       --ts1-callback=N --qty=XXXXXX \
       --sl-algo-id=XXXXXXXXXXXXXXXX --min-funding=0.01
@@ -170,7 +170,7 @@ FASE 5 — GESTIÓN ACTIVA
        activationPrice=precio_actual, callbackRate=N (ver tabla de callbacks)
        quantity=qty, positionSide=SHORT
     3. Relanzo el watcher en Modo 2 (sin --tp, sin --algo-id, con --ts1-callback):
-       pm2 delete tp-watcher-XXXUSDT
+       pm2 delete colibri-guard-XXXUSDT
        pm2 start ... -- --symbol=XXXUSDT --entry=X --side=SHORT \
          --ts1-callback=N --ts3-price=X --qty=Q --min-funding=0.01
 
@@ -184,26 +184,26 @@ FASE 5 — GESTIÓN ACTIVA
   ── ALERT:POSITION_CLOSED — posición cerrada ──
     El reconciler del motor detectó que la posición desapareció de Binance (SL, TS, TP, o cierre manual).
     → Verificar con BinanceCustomFuturesAccount
-    → pm2 delete tp-watcher-XXXUSDT
+    → pm2 delete colibri-guard-XXXUSDT
     → Ir al Flujo post-cierre
 
   ── ALERT:FUNDING_CLOSE — cierre automático por funding bajo ──
     El watcher ejecutó MARKET BUY para cerrar la posición (funding cayó < --min-funding).
     → Verificar que la posición esté cerrada con BinanceCustomFuturesAccount
-    → pm2 delete tp-watcher-XXXUSDT
+    → pm2 delete colibri-guard-XXXUSDT
     → Ir al Flujo post-cierre
 
   ── ALERT:TP_HIT — precio cruzó el TP (backup) ──
     → Verificar con BinanceCustomFuturesAccount que la posición esté cerrada
     → Si aún abierta: cerrar con BinanceCustomFuturesNewOrder MARKET
-    → pm2 delete tp-watcher-XXXUSDT
+    → pm2 delete colibri-guard-XXXUSDT
 
   ── Si la sesión termina con posición abierta (trader se va a dormir) ──
     OBLIGATORIO antes de que el trader se vaya:
-    1. Confirmar que tp-watcher está corriendo con --min-funding y --qty
+    1. Confirmar que colibri-guard está corriendo con --min-funding y --qty
     2. Activar Monitor tool:
        pattern: "ALERT:TS_CASCADE|ALERT:POSITION_CLOSED|ALERT:FUNDING_CLOSE"
-       process: "tp-watcher-XXXUSDT"
+       process: "colibri-guard-XXXUSDT"
     3. Confirmar explícitamente: "Monitor activo — me despierta ante cualquier alerta"
     Sin paso 2 y 3 el sistema es sordo overnight.
 ```
@@ -244,7 +244,7 @@ ActivationPrice del TS = precio actual cuando llega el ALERT:TP_ZONE (no el prec
    Entry: $X.XXXX | Cierre: $X.XXXX
    PnL: +$XX.XX | Budget restante hoy: $XX / $XX
    ```
-5. `pm2 delete tp-watcher-XXXUSDT` si no lo hizo solo
+5. `pm2 delete colibri-guard-XXXUSDT` si no lo hizo solo
 6. `pm2 delete mantis-XXXUSDT` si quedó corriendo
 
 ---

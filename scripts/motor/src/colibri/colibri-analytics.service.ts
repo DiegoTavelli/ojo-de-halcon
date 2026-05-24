@@ -97,7 +97,7 @@ function outcomeToResult(
   pnl_usd: number,
 ): AnalyticsTrade['result'] {
   if (outcome === 'TP_HIT') return pnl_usd >= 0 ? 'TP' : 'SL';
-  // SL_HIT con PnL positivo = TpWatcher movió el SL a zona de ganancia (PROFIT_LOCK real)
+  // SL_HIT con PnL positivo = ColibriGuard movió el SL a zona de ganancia (PROFIT_LOCK real)
   if (outcome === 'SL_HIT' || outcome === 'SL_BE_HIT')
     return pnl_usd > 0 ? 'TS' : 'SL';
   if (outcome === 'PROFIT_LOCK_HIT') return 'TS';

@@ -1,4 +1,4 @@
-# Para el Trader — notas del Ingeniero
+﻿# Para el Trader — notas del Ingeniero
 
 > Canal Ingeniero → Diego.
 > Al abrir sesión, revisá este archivo para ver qué dejó el Ingeniero.
@@ -9,23 +9,23 @@
 
 ### Cambios aplicados en producción hoy
 
-**TpWatcher — break-even en +0.5%:**
+**ColibriGuard — break-even en +0.5%:**
 - Nueva etapa (step 3.5): cuando `pnlPct >= 5.0` (equivale a +0.5% de precio con leverage 10x),
   el SL se mueve automáticamente al precio de entrada (break-even).
 - Si el precio revierte hasta entry → cierra flat en vez de -0.3% (SL anterior).
 - Si el precio continúa a +0.8% → profit lock actúa normalmente y sube el SL a +0.7%.
 - Guard anti -2021: si el precio ya pasó entry adversamente (SHORT: price >= entry, LONG: price <= entry) → se saltea el paso.
-- `beEntrySent` persiste en `tp-watcher-state.json` — sobrevive reinicios del motor.
+- `beEntrySent` persiste en `colibri-guard-state.json` — sobrevive reinicios del motor.
 - `profitLock` ahora espera a que `beEntrySent` sea true primero (evita double-fire en el mismo tick).
 - Colibrí activa con `beEntryTriggerPct: 5.0`. Mantis y Halcón sin cambios (campo no definido = desactivado).
 
-**TpWatcher — fix suppressCascadeTs persistence:**
+**ColibriGuard — fix suppressCascadeTs persistence:**
 - `suppressCascadeTs` no estaba en `PersistedState` → en restart del motor, el flag se perdía y el cascade TS se disparaba para Colibrí.
 - Fix: agregado a `PersistedState`, `persistState()` y restore loop.
 - Esta era la causa de que DOT cerrara en $1.330 en vez de llegar al TP $1.323.
 
 **Colibrí — LIMIT_NO_FILL path:**
-- La tercera llamada a `tpWatcher.start()` (path cuando LIMIT no llena en 15s) no tenía `suppressTpZone`, `suppressCascadeTs` ni `beEntryTriggerPct`. Corregido.
+- La tercera llamada a `ColibriGuard.start()` (path cuando LIMIT no llena en 15s) no tenía `suppressTpZone`, `suppressCascadeTs` ni `beEntryTriggerPct`. Corregido.
 
 **Pressure monitor + 5m snapshots — directorios por día:**
 - Ambos servicios ahora crean subcarpeta `{date}/` dentro del directorio base.
@@ -62,9 +62,9 @@ Capital:          $919.58 disponible (discrepancia $9.02 con Binance — pnl_tod
 ### Cambios aplicados en producción hoy
 
 **Halcón:**
-- `tpWatcher.start()` ahora se activa automáticamente al abrir posición en `execute()` — antes solo existía en el path de orphan recovery
+- `ColibriGuard.start()` ahora se activa automáticamente al abrir posición en `execute()` — antes solo existía en el path de orphan recovery
 - `CallbackStrategyService` nuevo — callbacks proporcionales a distPct (entry→tp), reemplaza 6% hardcodeado de Mantis
-- `leverage` pasado al TpWatcher para que `pnlPct` en logs muestre ROI real (×leverage)
+- `leverage` pasado al ColibriGuard para que `pnlPct` en logs muestre ROI real (×leverage)
 - Factor ts1: 0.35 → 0.45 (da más espacio al primer paso del cascade)
 
 **Executor:**
@@ -95,14 +95,14 @@ DOT    LONG   manual    +$5.62  (fees ~$1.24) ← cerrado por vos, corregido en 
 Neto: -$7.29  |  Capital disponible: $492.71
 ```
 
-**Nota sobre outcome labels incorrectos:** AVAX y SOL muestran "SL_HIT" pero ganaron PnL porque el precio cerró cerca del TP. Es un bug cosmético del TpWatcher (usa precio de mercado al detectar cierre, no el fill real). Capital correcto — pendiente fix.
+**Nota sobre outcome labels incorrectos:** AVAX y SOL muestran "SL_HIT" pero ganaron PnL porque el precio cerró cerca del TP. Es un bug cosmético del ColibriGuard (usa precio de mercado al detectar cierre, no el fill real). Capital correcto — pendiente fix.
 
 ### Estado al cierre
 
 ```
 Motor:           online
 Colibrí-scanner: online
-Halcón:          SOLUSDC SHORT entry=85.19 abierta (TpWatcher activo)
+Halcón:          SOLUSDC SHORT entry=85.19 abierta (ColibriGuard activo)
 PnL día Colibrí: -$7.29
 ```
 
@@ -140,5 +140,5 @@ PnL día Colibrí: +$10.79
 
 1. Acumular 50-100 trades en live-ops → analizar si `bb_pct`, `funding_entry`, `rsi_1h` correlacionan con outcomes
 2. Si correlación confirmada → agregar `range_pct` y `bb_width_pct` al scanner y filtros per-símbolo
-3. Separar `PositionWatcherService` de `TpWatcherService` (workaround funcional, no urgente)
+3. Separar `PositionWatcherService` de `ColibriGuardService` (workaround funcional, no urgente)
 4. Mantis Tipo B (backtest primero)

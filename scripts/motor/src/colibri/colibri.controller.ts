@@ -66,20 +66,20 @@ export class ColibriController {
   }
 
   /**
-   * POST /colibri/tp-watcher/upgrade/:symbol
+   * POST /colibri/colibri-guard/upgrade/:symbol
    * El Operador llama este endpoint cuando recibe ALERT:TP_ZONE.
    * El motor cancela el TP fijo y coloca el Trailing Stop (callback 0.3%).
-   * TpWatcherService ya tiene el estado — solo necesita la señal de upgrade.
+   * ColibriGuardService ya tiene el estado — solo necesita la señal de upgrade.
    */
-  @Post('tp-watcher/upgrade/:symbol')
-  async tpWatcherUpgrade(@Param('symbol') symbol: string) {
+  @Post('colibri-guard/upgrade/:symbol')
+  colibriGuardUpgrade(@Param('symbol') symbol: string) {
     this.logger.log(`TP→TS upgrade solicitado para ${symbol}`);
-    // TpWatcherService emite ALERT:TP_ZONE automáticamente cuando corresponde.
+    // ColibriGuardService emite ALERT:TP_ZONE automáticamente cuando corresponde.
     // Este endpoint es el ACK del Operador para que el motor proceda con el upgrade.
-    // El upgrade real ocurre en TpWatcherService.onTpZone() vía el ciclo interno.
+    // El upgrade real ocurre en ColibriGuardService.onTpZone() vía el ciclo interno.
     return {
       ok: true,
-      message: `${symbol}: TpWatcher procesará el upgrade en el próximo tick`,
+      message: `${symbol}: ColibriGuard procesará el upgrade en el próximo tick`,
     };
   }
 }

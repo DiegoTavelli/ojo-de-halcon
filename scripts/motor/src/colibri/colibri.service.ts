@@ -7,7 +7,7 @@ import {
 import * as fs from 'fs';
 import * as path from 'path';
 import { ExecutorService } from '../executor/executor.service';
-import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
+import { ColibriGuardService } from '../colibri-guard/colibri-guard.service';
 import { CapitalStateService } from '../capital/capital-state.service';
 import { EntryFilterService } from './entry-filters/entry-filter.service';
 import { RsiPatternFilter } from './entry-filters/rsi-pattern.filter';
@@ -159,7 +159,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly executor: ExecutorService,
-    private readonly tpWatcher: TpWatcherService,
+    private readonly colibriGuard: ColibriGuardService,
     private readonly capitalState: CapitalStateService,
     private readonly entryFilters: EntryFilterService,
     private readonly rsiPatternFilter: RsiPatternFilter,
@@ -170,7 +170,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit(): void {
-    this.recoverActiveTpWatchers();
+    this.recoverActiveColibriGuards();
     void this.validateStateVsBinance();
     this.syncTimer = setInterval(
       () => void this.validateStateVsBinance(),
@@ -260,9 +260,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // ─── Recovery al arrancar — re-activa TpWatcher para posiciones abiertas ─────
+  // ─── Recovery al arrancar — re-activa ColibriGuard para posiciones abiertas ─────
 
-  private recoverActiveTpWatchers(): void {
+  private recoverActiveColibriGuards(): void {
     const paramsFile = this.loadParams();
     if (!paramsFile) return;
 
@@ -272,7 +272,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const params = paramsFile.symbols[symbol];
       if (!params) continue;
 
-      this.tpWatcher.start({
+      this.colibriGuard.start({
         symbol,
         side: pos.direction!,
         entry: pos.entry!,
@@ -286,8 +286,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         suppressCascadeTs: true,
         beEntryTriggerPct: 5.0,
         onClose: (exitPrice, outcome) =>
-          this.onClose(symbol, exitPrice, outcome),
-        onBeSet: (newSlAlgoId) => this.onTpWatcherBeSet(symbol, newSlAlgoId),
+          void this.onClose(symbol, exitPrice, outcome),
+        onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
       });
       void this.pressureMonitor.start({
         symbol,
@@ -633,8 +633,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         tp_algo_id: result.tpAlgoId,
       });
 
-      // 7. Activar TpWatcher + PressureMonitor
-      this.tpWatcher.start({
+      // 7. Activar ColibriGuard + PressureMonitor
+      this.colibriGuard.start({
         symbol,
         side: direction,
         entry: pos.entry!,
@@ -648,8 +648,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         suppressCascadeTs: true,
         beEntryTriggerPct: 5.0,
         onClose: (exitPrice, outcome) =>
-          this.onClose(symbol, exitPrice, outcome),
-        onBeSet: (newSlAlgoId) => this.onTpWatcherBeSet(symbol, newSlAlgoId),
+          void this.onClose(symbol, exitPrice, outcome),
+        onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
       });
       void this.pressureMonitor.start({
         symbol,
@@ -775,7 +775,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
             };
             this.state[symbol] = pos;
             this.persistState();
-            this.tpWatcher.start({
+            this.colibriGuard.start({
               symbol,
               side,
               entry: entryPrice,
@@ -791,7 +791,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               onClose: (exitPrice, outcome) =>
                 this.onClose(symbol, exitPrice, outcome),
               onBeSet: (newSlAlgoId) =>
-                this.onTpWatcherBeSet(symbol, newSlAlgoId),
+                this.onColibriGuardBeSet(symbol, newSlAlgoId),
             });
             void this.pressureMonitor.start({
               symbol,
@@ -1054,7 +1054,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  // ─── Cierre de posición (callback de TpWatcher) ──────────────────────────────
+  // ─── Cierre de posición (callback de ColibriGuard) ──────────────────────────────
 
   private async onClose(
     symbol: string,
@@ -1095,7 +1095,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     this.pressureMonitor.stop(symbol, outcome);
     this.rsiTrendWatcher.stop(symbol);
 
-    // PnL estimado como fallback (sin fees, usa precio recibido del tp-watcher)
+    // PnL estimado como fallback (sin fees, usa precio recibido del colibri-guard)
     let realExitPrice = exitPrice;
     let pnl =
       pos.direction === 'SHORT'
@@ -1442,7 +1442,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
   // ─── Salida por presión adversa (callback de PressureMonitor) ───────────────
 
-  private onTpWatcherBeSet(symbol: string, newSlAlgoId: number): void {
+  private onColibriGuardBeSet(symbol: string, newSlAlgoId: number): void {
     const pos = this.state[symbol];
     if (!pos?.open) return;
     this.state[symbol] = { ...pos, slAlgoId: newSlAlgoId };

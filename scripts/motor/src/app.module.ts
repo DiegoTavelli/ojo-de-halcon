@@ -11,7 +11,7 @@ import { MantisModule } from './mantis/mantis.module';
 import { CapitalModule } from './capital/capital-state.module';
 import { AlertModule } from './alert/alert.module';
 import { BinanceGatewayModule } from './binance-gateway/binance-gateway.module';
-import { TpWatcherModule } from './tp-watcher/tp-watcher.module';
+import { ColibriGuardModule } from './colibri-guard/colibri-guard.module';
 import { ColibriModule } from './colibri/colibri.module';
 import { HalconModule } from './halcon/halcon.module';
 import { PriceModule } from './price/price.module';
@@ -30,7 +30,7 @@ import { PriceModule } from './price/price.module';
     CapitalModule,
     AlertModule,
     BinanceGatewayModule,
-    TpWatcherModule,
+    ColibriGuardModule,
     ColibriModule,
     HalconModule,
   ],

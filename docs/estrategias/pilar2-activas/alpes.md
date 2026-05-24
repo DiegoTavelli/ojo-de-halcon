@@ -276,7 +276,7 @@ alejar la liq, o cerrar con pÃ©rdida limitada.
 - Concepto de SL estructural sobre el pump_high
 - Score de seÃ±ales como referencia (no espera â‰¥7 automÃ¡tico)
 
-Lo que NO usa: el scanner autÃ³nomo, el motor NestJS, el tp-watcher.
+Lo que NO usa: el scanner autÃ³nomo, el motor NestJS, el colibri-guard.
 Alpes es manual y pasivo por diseÃ±o.
 
 ---

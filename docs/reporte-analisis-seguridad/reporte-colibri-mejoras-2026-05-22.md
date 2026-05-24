@@ -1,4 +1,4 @@
-# Reporte tecnico de mejora - Estrategia Colibri
+﻿# Reporte tecnico de mejora - Estrategia Colibri
 
 Fecha: 2026-05-22
 Alcance: solo estrategia Colibri. No analiza Ojo de Halcon ni Mantis.
@@ -43,7 +43,7 @@ Fuentes locales revisadas:
 - `scripts/motor/data/live-operations/colibri/pressure/**`
 - `scripts/motor/src/colibri/**`
 - `scripts/motor/src/pressure-monitor/pressure-monitor.service.ts`
-- `scripts/motor/src/tp-watcher/tp-watcher.service.ts`
+- `scripts/motor/src/colibri-guard/colibri-guard.service.ts`
 
 Nota: el analisis deduplica trades por `source_file|symbol|direction|ts_open|entry`, porque se encontro al menos un trade repetido con mismo `ts_open` y cierre practicamente igual.
 
@@ -73,7 +73,7 @@ Comportamiento relevante en codigo:
   - Path A: tres velas 5m cerradas consecutivas en direccion esperada.
   - Path B: dos cerradas + vela fresca moviendose mas de 2 puntos RSI.
   - Volumen minimo: Path A >= 0.7x, Path B >= 1.0x.
-- Break-even por `TpWatcher`: `beEntryTriggerPct: 5.0`, que equivale a +0.5% precio con 10x.
+- Break-even por `ColibriGuard`: `beEntryTriggerPct: 5.0`, que equivale a +0.5% precio con 10x.
 - Profit lock por `PressureMonitor`: +0.8% precio mueve SL a +0.7% precio.
 - Pressure exit: solo puede disparar si el precio ya esta 0.3% contra la entrada y `exitScore >= 5` o hay divergencia de volumen.
 
@@ -252,7 +252,7 @@ Separar dos campos:
 
 ```json
 {
-  "exit_source": "binance|tp_watcher|pressure|rsi_trend|reconciler|manual",
+  "exit_source": "binance|colibri_guard|pressure|rsi_trend|reconciler|manual",
   "exit_class": "tp|sl|breakeven|profit_lock|early_loss_cut|manual|unknown"
 }
 ```
@@ -266,7 +266,7 @@ Hoy el analisis tiene que deduplicar por combinacion de campos. Eso es fragil. U
 3. Snapshots 5m.
 4. Ejecucion de orden.
 5. Pressure log.
-6. TpWatcher.
+6. ColibriGuard.
 7. Cierre final.
 
 Formato sugerido:
@@ -449,7 +449,7 @@ Campos recomendados:
 {
   "trade_id": "...",
   "entry_trigger": "RSI_15M|5M_A|5M_B",
-  "exit_source": "tp_watcher|pressure|rsi_trend|reconciler|binance",
+  "exit_source": "colibri_guard|pressure|rsi_trend|reconciler|binance",
   "exit_class": "tp|sl|be|profit_lock|early_exit|unknown",
   "mfe_pct": 0.82,
   "mae_pct": -0.21,

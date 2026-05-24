@@ -1,4 +1,4 @@
-# Operador — Gestión autónoma de posiciones abiertas
+﻿# Operador — Gestión autónoma de posiciones abiertas
 
 El Operador es la capa post-entrada del sistema. Mientras Ojo de Halcón cubre
 la detección y entrada, el Operador monitorea la posición desde que está abierta
@@ -12,26 +12,26 @@ se hacían "a ojo" en cada sesión.
 ## Arquitectura — el Operador vive dentro del motor
 
 A partir de mayo 2026, el Operador no es un proceso PM2 separado. Todo el
-monitoreo corre dentro del motor NestJS (`TpWatcherService`) en el mismo
+monitoreo corre dentro del motor NestJS (`ColibriGuardService`) en el mismo
 proceso que mantis y el resto del sistema.
 
 ```
 ANTES (proceso PM2 efímero por posición):
-  pm2 start tp-watcher.cjs --name "tp-watcher-TAGUSDT" -- [args]
-  pm2 logs tp-watcher-TAGUSDT
-  pm2 delete tp-watcher-TAGUSDT
+  pm2 start colibri-guard.cjs --name "colibri-guard-TAGUSDT" -- [args]
+  pm2 logs colibri-guard-TAGUSDT
+  pm2 delete colibri-guard-TAGUSDT
 
 AHORA (HTTP al motor, estado persistido):
-  POST http://localhost:7331/tp-watcher/start  ← registrar watcher
-  GET  http://localhost:7331/tp-watcher/status ← ver watchers activos
-  POST http://localhost:7331/tp-watcher/cascade/:symbol ← activar cascade
-  DELETE http://localhost:7331/tp-watcher/:symbol ← detener watcher
+  POST http://localhost:7331/colibri-guard/start  ← registrar watcher
+  GET  http://localhost:7331/colibri-guard/status ← ver watchers activos
+  POST http://localhost:7331/colibri-guard/cascade/:symbol ← activar cascade
+  DELETE http://localhost:7331/colibri-guard/:symbol ← detener watcher
 ```
 
 **Ventajas del motor unificado:**
-- Un solo `pm2 logs motor` para ver todo — mantis + tp-watcher + capital
+- Un solo `pm2 logs motor` para ver todo — mantis + colibri-guard + capital
 - Si el motor se reinicia, los watchers se recuperan automáticamente desde
-  `data/tp-watcher-state.json` (persistencia automática)
+  `data/colibri-guard-state.json` (persistencia automática)
 - Sin procesos huérfanos — el watcher vive mientras dure el motor
 - El Operador puede activarse desde Claude sin necesidad de terminal
 
@@ -48,10 +48,10 @@ rutas directamente con `Invoke-RestMethod` o cualquier cliente HTTP.
 
 | Acción | Herramienta |
 |--------|-------------|
-| Registrar watcher nuevo | `POST /tp-watcher/start` |
-| Ver watchers activos | `GET /tp-watcher/status` |
-| Activar cascade (TS1 colocado) | `POST /tp-watcher/cascade/:symbol` |
-| Detener watcher | `DELETE /tp-watcher/:symbol` |
+| Registrar watcher nuevo | `POST /colibri-guard/start` |
+| Ver watchers activos | `GET /colibri-guard/status` |
+| Activar cascade (TS1 colocado) | `POST /colibri-guard/cascade/:symbol` |
+| Detener watcher | `DELETE /colibri-guard/:symbol` |
 | Ver mantis activos | `GET /mantis/status` |
 | Activar scanner mantis | `POST /mantis/activate` |
 | Desactivar scanner mantis | `DELETE /mantis/deactivate/:symbol` |
@@ -107,7 +107,7 @@ concreto que decidir.
 2. Claude llama BinanceCustomFuturesAlgoOpenOrders  [MCP]
    → obtiene tpAlgoId + slAlgoId activos y sus precios
 
-3. Claude POST /tp-watcher/start  [Motor HTTP]
+3. Claude POST /colibri-guard/start  [Motor HTTP]
    {
      "symbol":   "TAGUSDT",
      "side":     "SHORT",
@@ -119,7 +119,7 @@ concreto que decidir.
    }
 
 4. Claude configura Claude Code Monitor sobre "pm2 logs motor --raw"
-   Patrón: ALERT:TP_WATCHER:TP_ZONE|ALERT:TP_WATCHER:TP_HIT
+   Patrón: ALERT:colibri_guard:TP_ZONE|ALERT:colibri_guard:TP_HIT
 
 5. Claude reporta al usuario:
    "✅ Operador activo en TAGUSDT. Motor monitoreando.
@@ -130,7 +130,7 @@ concreto que decidir.
 
 ## Módulo 1 — TP Guard + Cascade
 
-**Implementación:** `TpWatcherService` dentro del motor NestJS.
+**Implementación:** `ColibriGuardService` dentro del motor NestJS.
 
 **Propósito:** Detectar cuando el precio se acerca al TP fijo y, en ese momento
 preciso, reemplazarlo por un Trailing Stop con callback calibrado al momentum real.
@@ -148,14 +148,14 @@ preciso, reemplazarlo por un Trailing Stop con callback calibrado al momentum re
 [TICK] <ts> <SYMBOL> price=X pnl=+X% dist_tp=X% rsi=X fund=X%
 → Chequeo normal. Claude no actúa.
 
-ALERT:TP_WATCHER:TP_ZONE <SYMBOL> <SIDE> <ts>
+ALERT:colibri_guard:TP_ZONE <SYMBOL> <SIDE> <ts>
 price=X tp=X dist_to_tp=X% pnl=+X%
 rsi_15m=X descent_3c=X% vol=Xx fund=X%
 callback_sugerido=X%
 accion: cancelar tpAlgoId=XXX → colocar TS activacion=X callback=X%
 → Claude actúa: evalúa snapshot y ejecuta el swap.
 
-ALERT:TP_WATCHER:TP_HIT <SYMBOL> <SIDE> <ts>
+ALERT:colibri_guard:TP_HIT <SYMBOL> <SIDE> <ts>
 price=X tp=X pnl=+X%
 → Backup: el TP fijo se ejecutó. Motor detiene el watcher solo.
 
@@ -163,7 +163,7 @@ ALERT:MANTIS:POSITION_CLOSED <SYMBOL> outcome=TP_HIT|SL_HIT|MANUAL
 → Posición cerrada (si fue abierta por Mantis). Log final.
 ```
 
-### Acción de Claude al recibir ALERT:TP_WATCHER:TP_ZONE
+### Acción de Claude al recibir ALERT:colibri_guard:TP_ZONE
 
 ```
 1. Leer snapshot del alert:
@@ -188,7 +188,7 @@ ALERT:MANTIS:POSITION_CLOSED <SYMBOL> outcome=TP_HIT|SL_HIT|MANUAL
    )
 
 5. Notificar al motor que el cascade está activo:  [Motor HTTP]
-   POST /tp-watcher/cascade/SYMBOL  { "ts1Callback": N }
+   POST /colibri-guard/cascade/SYMBOL  { "ts1Callback": N }
    → El motor pasa a cascade mode: monitorea si el TS fue barrido por spike
      y puede colocar TS2 si hay momentum adicional
 
@@ -218,21 +218,21 @@ barrer el TS por un micro-rebote y dejarte afuera antes del objetivo real.
 1. Claude (MCP):  BinanceCustomFuturesAccount + AlgoOpenOrders
    → confirma posición, obtiene slAlgoId + tpAlgoId
 
-2. Claude (HTTP): POST /tp-watcher/start
-   → motor persiste en data/tp-watcher-state.json, tick cada 60s
+2. Claude (HTTP): POST /colibri-guard/start
+   → motor persiste en data/colibri-guard-state.json, tick cada 60s
 
 3. Claude: configura Claude Code Monitor sobre "pm2 logs motor --raw"
-   Patrón: ALERT:TP_WATCHER:TP_ZONE|ALERT:TP_WATCHER:TP_HIT
+   Patrón: ALERT:colibri_guard:TP_ZONE|ALERT:colibri_guard:TP_HIT
 
 4. Motor chequea precio cada 60s en silencio
 
-5a. ALERT:TP_WATCHER:TP_ZONE →
+5a. ALERT:colibri_guard:TP_ZONE →
       Claude (MCP):  CancelAlgoOrder(tpAlgoId)
       Claude (MCP):  AlgoOrder con TRAILING_STOP_MARKET + callback elegido
-      Claude (HTTP): POST /tp-watcher/cascade/:symbol { ts1Callback: N }
+      Claude (HTTP): POST /colibri-guard/cascade/:symbol { ts1Callback: N }
       Posición continúa con TS activo. Cascade monitorea acción extra.
 
-5b. ALERT:TP_WATCHER:TP_HIT →
+5b. ALERT:colibri_guard:TP_HIT →
       TP fijo se ejecutó en Binance. Motor detiene watcher solo.
       Posición cerrada con ganancia asegurada.
 
@@ -248,13 +248,13 @@ Cuando Mantis entra en una posición, **activa el Operador automáticamente**:
 
 ```typescript
 // MantisService.enter() llama directamente (sin pasar por HTTP):
-this.tpWatcher.start({ symbol, side, entry, tp, qty, slAlgoId, tpAlgoId, onClose: ... });
+this.ColibriGuard.start({ symbol, side, entry, tp, qty, slAlgoId, tpAlgoId, onClose: ... });
 ```
 
 No se necesita activación manual cuando la entrada viene de Mantis. Solo activar
 manualmente si:
 - La posición fue abierta manualmente en Binance (sin Mantis)
-- El motor fue reiniciado: verificar primero con `GET /tp-watcher/status` —
+- El motor fue reiniciado: verificar primero con `GET /colibri-guard/status` —
   la persistencia lo recupera automáticamente si el state file existe
 
 ---
@@ -263,23 +263,23 @@ manualmente si:
 
 ```powershell
 # Registrar watcher (posición abierta manualmente fuera de Mantis)
-Invoke-RestMethod -Method POST "http://localhost:7331/tp-watcher/start" `
+Invoke-RestMethod -Method POST "http://localhost:7331/colibri-guard/start" `
   -ContentType "application/json" `
   -Body '{"symbol":"TAGUSDT","side":"SHORT","entry":0.0009496,"tp":0.00075,"qty":50000,"slAlgoId":123,"tpAlgoId":456}'
 
 # Ver watchers activos
-Invoke-RestMethod "http://localhost:7331/tp-watcher/status"
+Invoke-RestMethod "http://localhost:7331/colibri-guard/status"
 
 # Activar cascade manualmente (TS1 ya colocado por Claude vía MCP)
-Invoke-RestMethod -Method POST "http://localhost:7331/tp-watcher/cascade/TAGUSDT" `
+Invoke-RestMethod -Method POST "http://localhost:7331/colibri-guard/cascade/TAGUSDT" `
   -ContentType "application/json" `
   -Body '{"ts1Callback":4}'
 
 # Detener watcher (posición cerrada manualmente)
-Invoke-RestMethod -Method DELETE "http://localhost:7331/tp-watcher/TAGUSDT"
+Invoke-RestMethod -Method DELETE "http://localhost:7331/colibri-guard/TAGUSDT"
 
 # Alternativa CLI thin launcher (registra en motor y sale inmediatamente)
-node scripts/monitor/tp-watcher.cjs `
+node scripts/monitor/colibri-guard.cjs `
   --symbol=TAGUSDT --side=SHORT `
   --entry=0.0009496 --tp=0.00075 --qty=50000 `
   --sl-algo-id=123 --tp-algo-id=456
@@ -294,7 +294,7 @@ node scripts/monitor/tp-watcher.cjs `
 Cuando la posición está en ganancia significativa (>8%), mover el SL al
 break-even o a un nivel de ganancia mínima garantizada.
 
-Señal: `ALERT:TP_WATCHER:SL_MOVE` cuando pnl > umbral configurable.
+Señal: `ALERT:colibri_guard:SL_MOVE` cuando pnl > umbral configurable.
 Acción: Claude usa `BinanceCustomFuturesCancelAlgoOrder` + `AlgoOrder` para reubicar SL.
 
 ### Módulo 3 — Split de cierre parcial (pendiente)
