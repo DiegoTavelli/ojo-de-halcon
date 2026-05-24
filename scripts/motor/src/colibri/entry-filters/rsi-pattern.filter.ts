@@ -30,7 +30,7 @@ const RSI_PERIOD = 14;
 // Stale adverso: si el precio se movió >1% EN CONTRA de la dirección desde signalPrice
 // (SHORT: precio subió >1% desde señal → SL ya comprometido)
 // (LONG:  precio bajó  >1% desde señal → SL ya comprometido)
-const STALE_ADVERSE_PCT = 0.01; // 1%   — igual al SL de Colibrí
+const STALE_ADVERSE_PCT = 0.005; // 0.5% — precio rompió el nivel BB original → tesis inválida
 // Stale favorable: si el precio se movió demasiado A FAVOR desde el PRIMER toque BB
 // → ya no estamos en la zona de la banda, el setup original caducó
 // SHORT: margen amplio (precio baja gradual, TP tiene recorrido)
@@ -56,9 +56,11 @@ interface PatternResult {
   signal: 'confirms' | 'contradicts' | 'neutral';
   peakRsi: number;
   peakClose: number; // precio cuando RSI fue máximo
+  troughRsi: number;
+  troughClose: number; // precio cuando RSI fue mínimo
   currentRsi: number;
   currentClose: number;
-  priceMoveFromPeak: number; // % movido desde el peak RSI (informativo)
+  priceMoveFromRef: number; // % movido desde peak (SHORT) o trough (LONG)
 }
 
 // ─── Filtro ───────────────────────────────────────────────────────────────────
@@ -72,6 +74,8 @@ export class RsiPatternFilter
 
   // symbol → series de velas con RSI (cerradas + 1 fresca al final)
   private buffer = new Map<string, RsiCandle[]>();
+  // symbol → ATR(14) como % del precio — calibra umbrales por volatilidad del par
+  private atrPctBySymbol = new Map<string, number>();
   private timer: NodeJS.Timeout | null = null;
 
   onModuleInit(): void {
@@ -107,8 +111,15 @@ export class RsiPatternFilter
       return { pass: true, tag: 'PASS', reason: 'buffer_insuficiente' };
     }
 
-    const pattern = this.detectPattern(direction, series, ctx?.score);
-    return this.buildResult(symbol, direction, pattern, ctx);
+    const atrFactor = this.getAtrFactor(symbol);
+    const minRsiDecline = MIN_RSI_DECLINE * atrFactor;
+    const pattern = this.detectPattern(
+      direction,
+      series,
+      ctx?.score,
+      minRsiDecline,
+    );
+    return this.buildResult(symbol, direction, pattern, ctx, atrFactor);
   }
 
   // ─── Detección de patrón peaked+declining / troughed+rising ─────────────
@@ -117,7 +128,9 @@ export class RsiPatternFilter
     direction: 'SHORT' | 'LONG',
     series: RsiCandle[],
     score?: number,
+    minRsiDeclineOverride?: number,
   ): PatternResult {
+    const minDecline = minRsiDeclineOverride ?? MIN_RSI_DECLINE;
     // La serie tiene velas cerradas + 1 fresca al final
     // Para el peak solo usamos las velas CERRADAS dentro de la ventana lookback
     const closed = series.filter((c) => !c.fresh);
@@ -148,8 +161,8 @@ export class RsiPatternFilter
         troughClose = c.close;
       }
     }
-    // priceMoveFromPeak: solo informativo, ya no decide stale
-    const priceMoveFromPeak =
+    // priceMoveFromRef: solo informativo — desde peak para SHORT, desde trough para LONG
+    const priceMoveFromRef =
       direction === 'SHORT'
         ? (peakClose - currentClose) / peakClose
         : (currentClose - troughClose) / troughClose;
@@ -165,7 +178,7 @@ export class RsiPatternFilter
       const declining =
         prevInWindow !== undefined &&
         currentRsi < prevInWindow.rsi &&
-        peakRsi - currentRsi >= MIN_RSI_DECLINE;
+        peakRsi - currentRsi >= minDecline;
 
       if (peaked && declining) {
         signal = 'confirms';
@@ -186,7 +199,7 @@ export class RsiPatternFilter
       const rising =
         prevInWindow !== undefined &&
         currentRsi > prevInWindow.rsi &&
-        currentRsi - troughRsi >= MIN_RSI_DECLINE;
+        currentRsi - troughRsi >= minDecline;
 
       if (troughed && rising) {
         signal = 'confirms';
@@ -204,9 +217,11 @@ export class RsiPatternFilter
       signal,
       peakRsi,
       peakClose,
+      troughRsi,
+      troughClose,
       currentRsi,
       currentClose,
-      priceMoveFromPeak,
+      priceMoveFromRef,
     };
   }
 
@@ -217,7 +232,14 @@ export class RsiPatternFilter
     direction: string,
     p: PatternResult,
     ctx?: EntryFilterContext,
+    atrFactor = 1.0,
   ): EntryFilterResult {
+    // Umbrales dinámicos calibrados por volatilidad del par (ATR% relativo a SOL)
+    const adversePct = STALE_ADVERSE_PCT * atrFactor;
+    const staleFavorablePct =
+      (direction === 'SHORT'
+        ? STALE_FAVORABLE_PCT_SHORT
+        : STALE_FAVORABLE_PCT_LONG) * atrFactor;
     const G = '\x1b[32m',
       Y = '\x1b[33m',
       R = '\x1b[31m',
@@ -225,7 +247,26 @@ export class RsiPatternFilter
       DIM = '\x1b[2m',
       RST = '\x1b[0m';
 
-    const movePct = (p.priceMoveFromPeak * 100).toFixed(2);
+    const refLabel =
+      direction === 'SHORT'
+        ? `peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}`
+        : `trough=${p.troughRsi.toFixed(1)}@${p.troughClose.toFixed(4)}`;
+    const movePct = (p.priceMoveFromRef * 100).toFixed(2);
+
+    // Para LONG: mostrar cuánto cayó el RSI desde el pico y qué threshold necesita
+    const troughThresholdVal =
+      direction === 'LONG'
+        ? (ctx?.score ?? 0) >= 8
+          ? 40
+          : (ctx?.score ?? 0) >= 5
+            ? 37
+            : 35
+        : null;
+    const declineFromPeak = +(p.peakRsi - p.troughRsi).toFixed(1);
+    const longExtra =
+      direction === 'LONG'
+        ? `  peak=${p.peakRsi.toFixed(1)}  decline=${declineFromPeak}pts  needsTrough≤${troughThresholdVal}`
+        : '';
     const adj =
       p.signal === 'confirms'
         ? +SCORE_ADJ
@@ -240,18 +281,18 @@ export class RsiPatternFilter
         direction === 'SHORT'
           ? (p.currentClose - sp) / sp
           : (sp - p.currentClose) / sp;
-      if (adverseMove > STALE_ADVERSE_PCT) {
-        const adversePct = (adverseMove * 100).toFixed(2);
+      if (adverseMove > adversePct) {
+        const adverseMovePct = (adverseMove * 100).toFixed(2);
         process.stdout.write(
           `${Y}┌─ ⏱ RSI PATTERN STALE ADVERSO ──────────────────────┐${RST}\n` +
-            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  precio movió ${adversePct}% en contra — SL comprometido\n` +
-            `${Y}|${RST}  ${DIM}signalPrice=${ctx.signalPrice.toFixed(4)}  now=${p.currentClose.toFixed(4)}  rsiNow=${p.currentRsi.toFixed(1)}${RST}\n` +
+            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  precio movió ${adverseMovePct}% en contra — SL comprometido\n` +
+            `${Y}|${RST}  ${DIM}signalPrice=${ctx.signalPrice.toFixed(4)}  now=${p.currentClose.toFixed(4)}  rsiNow=${p.currentRsi.toFixed(1)}  threshold=${(adversePct * 100).toFixed(1)}%${RST}\n` +
             `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: false,
           tag: 'ABORT',
-          reason: `rsiPattern: stale adverso — precio subió ${adversePct}% > ${(STALE_ADVERSE_PCT * 100).toFixed(0)}% desde señal (SL inviable)`,
+          reason: `rsiPattern: stale adverso — precio subió ${adverseMovePct}% > ${(adversePct * 100).toFixed(1)}% desde señal (SL inviable)`,
           meta: { ...p, adverseMove, adj },
         };
       }
@@ -265,22 +306,18 @@ export class RsiPatternFilter
         direction === 'SHORT'
           ? (osp - p.currentClose) / osp
           : (p.currentClose - osp) / osp;
-      const staleFavorablePct =
-        direction === 'SHORT'
-          ? STALE_FAVORABLE_PCT_SHORT
-          : STALE_FAVORABLE_PCT_LONG;
       if (favorableMove > staleFavorablePct) {
-        const favorablePct = (favorableMove * 100).toFixed(2);
+        const favorableMovePct = (favorableMove * 100).toFixed(2);
         process.stdout.write(
           `${Y}┌─ ⏱ RSI PATTERN STALE FAVORABLE ────────────────────┐${RST}\n` +
-            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  precio derivó ${favorablePct}% desde toque BB — fuera de zona\n` +
-            `${Y}|${RST}  ${DIM}originalSignal=${osp.toFixed(4)}  now=${p.currentClose.toFixed(4)}  rsiNow=${p.currentRsi.toFixed(1)}${RST}\n` +
+            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  precio derivó ${favorableMovePct}% desde toque BB — fuera de zona\n` +
+            `${Y}|${RST}  ${DIM}originalSignal=${osp.toFixed(4)}  now=${p.currentClose.toFixed(4)}  rsiNow=${p.currentRsi.toFixed(1)}  threshold=${(staleFavorablePct * 100).toFixed(1)}%${RST}\n` +
             `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: false,
           tag: 'ABORT',
-          reason: `rsiPattern: stale favorable — precio derivó ${favorablePct}% > ${(staleFavorablePct * 100).toFixed(1)}% desde BB original (setup caducado)`,
+          reason: `rsiPattern: stale favorable — precio derivó ${favorableMovePct}% > ${(staleFavorablePct * 100).toFixed(1)}% desde BB original (setup caducado)`,
           meta: { ...p, favorableMove, adj },
         };
       }
@@ -293,16 +330,16 @@ export class RsiPatternFilter
       // contradicts → SIEMPRE pending — RSI acelerando nunca entra sin importar el score
       if (p.signal === 'contradicts') {
         process.stdout.write(
-          `${R}┌─ ⚡ RSI PATTERN ABORT ───────────────────────────────┐${RST}\n` +
-            `${R}|${RST}  ${B}${symbol}${RST}  ${direction}  ${direction === 'SHORT' ? 'RSI aún acelerando — no agotado' : 'RSI aún cayendo - no hizo piso'}\n` +
-            `${R}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  move=${movePct}%${RST}\n` +
+          `${R}┌─ ⚡ RSI PATTERN [15m] ABORT ────────────────────────┐${RST}\n` +
+            `${R}|${RST}  ${B}${symbol}${RST}  ${direction}  ${direction === 'SHORT' ? 'RSI aún acelerando — no agotado' : 'RSI aún cayendo — no hizo piso'}\n` +
+            `${R}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  ${refLabel}  move=${movePct}%${longExtra}${RST}\n` +
             `${R}|${RST}  ${DIM}score efectivo ${effectiveScore} — esperando giro${RST}\n` +
             `${R}└───────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: false,
           tag: 'ABORT',
-          reason: `rsiPattern: acelerando — esperando giro (rsi=${p.currentRsi.toFixed(1)} peak=${p.peakRsi.toFixed(1)})`,
+          reason: `rsiPattern[15m]: acelerando — esperando giro (rsi=${p.currentRsi.toFixed(1)} ${refLabel}${longExtra})`,
           meta: { ...p, effectiveScore },
         };
       }
@@ -310,31 +347,31 @@ export class RsiPatternFilter
       // neutral → pending: no entra hasta que RSI tome rumbo claro
       if (p.signal === 'neutral') {
         process.stdout.write(
-          `${Y}┌─ ⏳ RSI PATTERN PENDING ────────────────────────────┐${RST}\n` +
-            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  sin peak claro — esperando rumbo\n` +
-            `${Y}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  move=${movePct}%${RST}\n` +
+          `${Y}┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐${RST}\n` +
+            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  ${direction === 'SHORT' ? 'sin peak claro — esperando agotamiento' : 'sin trough claro — esperando piso'}\n` +
+            `${Y}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  ${refLabel}  move=${movePct}%${longExtra}${RST}\n` +
             `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: false,
           tag: 'ABORT',
-          reason: `rsiPattern: neutral — sin peak claro, esperando rumbo (rsi=${p.currentRsi.toFixed(1)})`,
+          reason: `rsiPattern[15m]: neutral — sin ${direction === 'SHORT' ? 'peak' : 'trough'} claro (rsi=${p.currentRsi.toFixed(1)}${longExtra})`,
           meta: { ...p, effectiveScore, adj },
         };
       }
 
       const signalColor = p.signal === 'confirms' ? G : R;
-      const signalLabel = p.signal === 'confirms' ? 'agotado ✓' : 'acelerando';
+      const signalLabel = p.signal === 'confirms' ? (direction === 'SHORT' ? 'agotado ✓' : 'piso confirmado ✓') : 'acelerando';
       process.stdout.write(
-        `${G}┌─ ✅ RSI PATTERN OK ─────────────────────────────────┐${RST}\n` +
+        `${G}┌─ ✅ RSI PATTERN [15m] OK ───────────────────────────┐${RST}\n` +
           `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  ${signalColor}${signalLabel}${RST}\n` +
-          `${G}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  adj=${adj >= 0 ? '+' : ''}${adj}  move=${movePct}%${RST}\n` +
+          `${G}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  ${refLabel}  adj=${adj >= 0 ? '+' : ''}${adj}  move=${movePct}%${longExtra}${RST}\n` +
           `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
       );
       return {
         pass: true,
         tag: 'PASS',
-        reason: `rsiPattern: ${p.signal} efectivo=${effectiveScore} (rsi=${p.currentRsi.toFixed(1)} peak=${p.peakRsi.toFixed(1)} move=${movePct}%)`,
+        reason: `rsiPattern[15m]: ${p.signal} efectivo=${effectiveScore} (rsi=${p.currentRsi.toFixed(1)} ${refLabel} move=${movePct}%${longExtra})`,
         meta: { ...p, effectiveScore, adj },
       };
     }
@@ -342,31 +379,31 @@ export class RsiPatternFilter
     // Sin contexto de score — neutral también queda en pending
     if (p.signal === 'neutral') {
       process.stdout.write(
-        `${Y}┌─ ⏳ RSI PATTERN PENDING ────────────────────────────┐${RST}\n` +
-          `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  sin peak claro — esperando rumbo\n` +
-          `${Y}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  move=${movePct}%${RST}\n` +
+        `${Y}┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  ${direction === 'SHORT' ? 'sin peak claro — esperando agotamiento' : 'sin trough claro — esperando piso'}\n` +
+          `${Y}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  ${refLabel}  move=${movePct}%${longExtra}${RST}\n` +
           `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
       );
       return {
         pass: false,
         tag: 'ABORT',
-        reason: `rsiPattern: neutral — sin peak claro, esperando rumbo (rsi=${p.currentRsi.toFixed(1)})`,
+        reason: `rsiPattern[15m]: neutral — sin ${direction === 'SHORT' ? 'peak' : 'trough'} claro (rsi=${p.currentRsi.toFixed(1)}${longExtra})`,
         meta: { ...p, adj },
       };
     }
 
     const signalColor = p.signal === 'confirms' ? G : R;
-    const signalLabel = p.signal === 'confirms' ? 'agotado ✓' : 'acelerando';
+    const signalLabel = p.signal === 'confirms' ? (direction === 'SHORT' ? 'agotado ✓' : 'piso confirmado ✓') : 'acelerando';
     process.stdout.write(
       `${G}┌─ 🔍 RSI PATTERN ────────────────────────────────────┐${RST}\n` +
         `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  ${signalColor}${signalLabel}${RST}\n` +
-        `${G}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  peak=${p.peakRsi.toFixed(1)}@${p.peakClose.toFixed(4)}  move=${movePct}%${RST}\n` +
+        `${G}|${RST}  ${DIM}rsiNow=${p.currentRsi.toFixed(1)}  ${refLabel}  move=${movePct}%${RST}\n` +
         `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
     );
     return {
       pass: true,
       tag: 'PASS',
-      reason: `rsiPattern: ${p.signal} (rsi=${p.currentRsi.toFixed(1)} peak=${p.peakRsi.toFixed(1)} move=${movePct}%)`,
+      reason: `rsiPattern: ${p.signal} (rsi=${p.currentRsi.toFixed(1)} ${refLabel} move=${movePct}%)`,
       meta: { ...p, adj },
     };
   }
@@ -536,6 +573,53 @@ export class RsiPatternFilter
     });
   }
 
+  // ─── Precio actual del buffer ────────────────────────────────────────────
+  // Retorna el último close CERRADO del buffer 15m — usado por evalPending
+  // para actualizar runningExtreme (HH/LL dinámico para stale adverso).
+  getCurrentClose(symbol: string): number | null {
+    const series = this.buffer.get(symbol);
+    if (!series || series.length < 2) return null;
+    // La última vela es fresca (formando) — tomamos la penúltima (última cerrada)
+    const closed = series.filter((c) => !c.fresh);
+    return closed.length > 0 ? closed[closed.length - 1].close : null;
+  }
+
+  // ─── ATR% dinámico por símbolo ────────────────────────────────────────────
+
+  /**
+   * Factor de escala relativo a SOL (referencia base).
+   * NEAR ~doble de volátil que SOL → factor ≈ 1.8 → umbrales más amplios.
+   * Clampeado a [0.5, 2.0] para evitar extremos en símbolos exóticos.
+   */
+  getAtrFactor(symbol: string): number {
+    const solAtr = this.atrPctBySymbol.get('SOLUSDT') ?? 0;
+    const symAtr = this.atrPctBySymbol.get(symbol) ?? 0;
+    if (solAtr <= 0 || symAtr <= 0) return 1.0;
+    const factor = symAtr / solAtr;
+    return Math.max(0.5, Math.min(2.0, factor));
+  }
+
+  private computeAtrPct(
+    rows: { high: number; low: number; close: number }[],
+  ): number {
+    if (rows.length < RSI_PERIOD + 1) return 0;
+    const trs: number[] = [];
+    for (let i = 1; i < rows.length; i++) {
+      const hl = rows[i].high - rows[i].low;
+      const hc = Math.abs(rows[i].high - rows[i - 1].close);
+      const lc = Math.abs(rows[i].low - rows[i - 1].close);
+      trs.push(Math.max(hl, hc, lc));
+    }
+    // Seed: SMA de los primeros RSI_PERIOD TRs
+    let atr = trs.slice(0, RSI_PERIOD).reduce((a, b) => a + b, 0) / RSI_PERIOD;
+    // Wilder smoothing para el resto
+    for (let i = RSI_PERIOD; i < trs.length; i++) {
+      atr = (atr * (RSI_PERIOD - 1) + trs[i]) / RSI_PERIOD;
+    }
+    const lastClose = rows[rows.length - 1].close;
+    return lastClose > 0 ? (atr / lastClose) * 100 : 0;
+  }
+
   // ─── Buffer management ────────────────────────────────────────────────────
 
   private async refreshAll(): Promise<void> {
@@ -574,7 +658,15 @@ export class RsiPatternFilter
           res.on('end', () => {
             try {
               const rows = JSON.parse(raw) as (string | number)[][];
-              const closes = rows.map((r) => parseFloat(r[4] as string));
+              const ohlc = rows.map((r) => ({
+                high: parseFloat(r[2] as string),
+                low: parseFloat(r[3] as string),
+                close: parseFloat(r[4] as string),
+              }));
+              const closes = ohlc.map((r) => r.close);
+
+              // ATR% — calibra umbrales dinámicos por símbolo
+              this.atrPctBySymbol.set(symbol, this.computeAtrPct(ohlc));
 
               // Computar RSI Wilder rolling para todas las posiciones
               const rsiValues = this.computeRsiSeries(closes);

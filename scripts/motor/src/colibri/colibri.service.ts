@@ -20,6 +20,42 @@ import {
   type FilterResult,
 } from './colibri.config';
 
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/** COL-20260523-NEARUSDT-LONG-8174 — único por operación, fluye a todos los registros */
+function generateTradeId(symbol: string, direction: 'SHORT' | 'LONG'): string {
+  const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const suffix = String(Date.now()).slice(-4);
+  return `COL-${date}-${symbol}-${direction}-${suffix}`;
+}
+
+function outcomeToExitMeta(
+  outcome: string,
+  exitSourceOverride?: string,
+): { exit_source: string; exit_class: string } {
+  switch (outcome) {
+    case 'TP_HIT':
+      return { exit_source: 'binance_tp', exit_class: 'profit' };
+    case 'SL_HIT':
+      return { exit_source: 'binance_sl', exit_class: 'loss' };
+    case 'SL_BE_HIT':
+      return { exit_source: 'binance_sl', exit_class: 'breakeven' };
+    case 'PROFIT_LOCK_HIT':
+      return { exit_source: 'binance_sl', exit_class: 'profit' };
+    case 'PRESSURE_EXIT':
+      return {
+        exit_source: exitSourceOverride ?? 'pressure_monitor',
+        exit_class: 'loss',
+      };
+    case 'RECONCILER':
+      return { exit_source: 'reconciler', exit_class: 'unknown' };
+    case 'MANUAL':
+      return { exit_source: 'manual', exit_class: 'unknown' };
+    default:
+      return { exit_source: outcome.toLowerCase(), exit_class: 'unknown' };
+  }
+}
+
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
 export interface ColibriPosition {
@@ -36,6 +72,11 @@ export interface ColibriPosition {
   score?: number;
   conviction?: string;
   reason?: string;
+  // Trazabilidad — Bloque 1 y 2
+  trade_id?: string;
+  entry_trigger?: '15M' | '5M_A' | '5M_B';
+  // Fuente de cierre — para distinguir pressure_monitor vs rsi_trend_watcher (Bloque 3)
+  _exit_source_override?: string;
   // Snapshot de momentum al momento de entrada
   rsi_entry?: number;
   rsi_1h_entry?: number;
@@ -58,18 +99,20 @@ interface ColibriParamsFile {
 // ─── Pending queue ───────────────────────────────────────────────────────────
 
 const PENDING_RETRY_MS = 60_000; // re-evaluar cada 60s
-const PENDING_MAX_MS = 30 * 60_000; // expirar tras 30min (2 ciclos de vela 15m)
+const PENDING_MAX_MS = 45 * 60_000; // expirar tras 45min (3 ciclos de vela 15m)
 // Sin drift check separado — el stale adverso de RsiPatternFilter (1%) lo cubre
 
 interface PendingSignal {
   signal: ColibriSignal;
-  signalPrice: number; // precio del tick más reciente (para stale adverso)
-  originalSignalPrice: number; // precio del PRIMER toque BB — nunca se actualiza (para stale favorable)
+  signalPrice: number; // precio del BB touch original (referencia histórica)
+  originalSignalPrice: number; // precio del PRIMER toque BB — para stale favorable (drift >1.5% en dirección)
+  runningExtreme: number; // HH para SHORT, LL para LONG — se actualiza cada ciclo, referencia stale adverso
   direction: 'SHORT' | 'LONG';
   expiresAt: number; // Date.now() + PENDING_MAX_MS
   filterScore: number; // score del filtro per-símbolo (para RSI direction en retry)
   filterThreshold: number; // threshold del filtro per-símbolo
   pendingId: string; // ID único del pending — agrupa todos los snapshots 5m del mismo ciclo
+  tradeId: string; // ID de trazabilidad — fluye a position, live-op JSON, pressure JSONL y events log
 }
 
 // ─── Paths ────────────────────────────────────────────────────────────────────
@@ -250,6 +293,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         symbol,
         direction: pos.direction!,
         entryPrice: pos.entry!,
+        tradeId: pos.trade_id,
         onExit: (reason) => this.onPressureExit(symbol, reason),
         onProfitLock: (floorPrice) =>
           this.onPressureProfitLock(symbol, floorPrice),
@@ -352,6 +396,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
   async onSignal(
     signal: ColibriSignal,
+    skipEntryFilters = false,
+    entryMeta?: { tradeId?: string; trigger?: '15M' | '5M_A' | '5M_B' },
   ): Promise<{ accepted: boolean; reason: string }> {
     const { symbol, direction } = signal;
 
@@ -433,12 +479,19 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     }
 
     // 5.5. Filtros pre-entrada — refresh previo para datos frescos en la evaluación inicial
+    // Si viene de PENDING_EXECUTE vía 5m, saltear: la confirmación 5m ya reemplazó al filtro 15m
     await this.entryFilters.warmup(symbol);
-    const entryEval = await this.entryFilters.evaluate(symbol, direction, {
-      score: Number(filter.score),
-      threshold: Number(filter.threshold),
-      signalPrice: signal.entry,
-    });
+    const entryEval = skipEntryFilters
+      ? {
+          pass: true as const,
+          filterName: 'skipped',
+          reason: 'bypassed by 5m confirmation',
+        }
+      : await this.entryFilters.evaluate(symbol, direction, {
+          score: Number(filter.score),
+          threshold: Number(filter.threshold),
+          signalPrice: signal.entry,
+        });
     if (!entryEval.pass) {
       // RsiPattern contradicts/neutral → encolar para retry en el próximo tick (60s)
       // STALE no encola: precio ya se escapó del peak, la señal está muerta
@@ -453,11 +506,15 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           signalPrice: signal.entry,
           // Preservar el precio del primer toque BB si ya había pending — es un nuevo tick de la misma vela
           originalSignalPrice: existing?.originalSignalPrice ?? signal.entry,
+          // HH para SHORT, LL para LONG — arranca en el precio de señal, se actualiza cada ciclo
+          runningExtreme: existing?.runningExtreme ?? signal.entry,
           direction,
           expiresAt: Date.now() + PENDING_MAX_MS,
           filterScore: Number(filter.score),
           filterThreshold: Number(filter.threshold),
           pendingId: `${symbol}-${Date.now()}`,
+          // Preservar tradeId si ya había pending (misma operación, nuevo tick BB)
+          tradeId: existing?.tradeId ?? generateTradeId(symbol, direction),
         };
         this.pendingSignals.set(symbol, pending);
         this.persistPending();
@@ -493,6 +550,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // Si execute() lanza (ej. entryPrice=0 → SL/TP fallan), el estado queda `open: true`
     // para evitar que una segunda señal entre antes de que el reconciler confirme.
     // El reconciler actualizará capital-state.json; acá dejamos el lock hasta confirmar.
+    const tradeId = entryMeta?.tradeId ?? generateTradeId(symbol, direction);
+    const entryTrigger = entryMeta?.trigger ?? '15M';
     this.state[symbol] = { open: true, direction, pendingLimit: true };
     this.persistState();
 
@@ -534,6 +593,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         score: filter.score,
         conviction: filter.conviction,
         reason: filter.reason,
+        trade_id: tradeId,
+        entry_trigger: entryTrigger,
         rsi_entry: signal.rsi15m,
         rsi_1h_entry: signal.rsi1h,
         vol_entry: signal.volRatio,
@@ -547,6 +608,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       };
       this.state[symbol] = pos;
       this.persistState();
+      this.appendEvent(tradeId, 'ENTRY_EXECUTED', {
+        symbol, direction, entry: entryPrice, tp: result.tpPrice,
+        sl: result.slPrice, trigger: entryTrigger, score: filter.score,
+        conviction: filter.conviction,
+      });
 
       // Registrar en capital central
       this.capitalState.onOpen('colibri', {
@@ -582,6 +648,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         symbol,
         direction,
         entryPrice: pos.entry!,
+        tradeId: pos.trade_id,
         onExit: (reason) => this.onPressureExit(symbol, reason),
         onProfitLock: (floorPrice) =>
           this.onPressureProfitLock(symbol, floorPrice),
@@ -721,6 +788,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               symbol,
               direction: side,
               entryPrice,
+              tradeId: pos.trade_id,
               onExit: (reason) => this.onPressureExit(symbol, reason),
               onProfitLock: (floorPrice) =>
                 this.onPressureProfitLock(symbol, floorPrice),
@@ -813,14 +881,32 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // 3. Forzar refresh del buffer RSI antes de re-evaluar (evita datos stale en pending)
     await this.entryFilters.warmup(symbol);
 
-    // 4. Re-evaluar filtros — stale adverso (precio >1% en contra) lo maneja RsiPatternFilter
+    // 4. Actualizar HH (SHORT) o LL (LONG) con el precio actual del buffer RSI
+    //    runningExtreme es la referencia real para STALE_ADVERSE — si el precio supera
+    //    el pico de la vela de pump, el impulso sigue activo y la tesis es inválida.
+    const currentClose = this.rsiPatternFilter.getCurrentClose(symbol);
+    if (currentClose !== null) {
+      if (
+        pending.direction === 'SHORT' &&
+        currentClose > pending.runningExtreme
+      ) {
+        pending.runningExtreme = currentClose;
+      } else if (
+        pending.direction === 'LONG' &&
+        currentClose < pending.runningExtreme
+      ) {
+        pending.runningExtreme = currentClose;
+      }
+    }
+
+    // 5. Re-evaluar filtros — stale adverso usa runningExtreme (HH/LL dinámico)
     const currentEval = await this.entryFilters.evaluate(
       symbol,
       pending.direction,
       {
         score: pending.filterScore,
         threshold: pending.filterThreshold,
-        signalPrice: pending.signalPrice,
+        signalPrice: pending.runningExtreme,
         originalSignalPrice: pending.originalSignalPrice,
       },
     );
@@ -840,22 +926,64 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         return;
       }
 
-      // 4b. Acelerador 5m: 15m aún no confirmó, pero si hay 2 velas 5m consecutivas
-      //     bajando (SHORT) o subiendo (LONG) → el giro ya arrancó intra-vela 15m → entrar
+      // 4b. Acelerador 5m: 15m aún no confirmó, pero si RSI 5m gira → entrar anticipado
       const dec5m = await this.rsiPatternFilter.check5mDecline(
         symbol,
         pending.direction,
       );
-      if (dec5m.confirmed) {
+
+      // Timestamp ART para los logs de pending
+      const tsArt = new Date(Date.now() - 3 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 16)
+        .replace('T', ' ');
+
+      // Vol adaptativo: si la señal 15m fue débil en volumen (<0.7x), exigir
+      // mayor confirmación en 5m (1.0x en lugar de 0.7x) — señal floja necesita
+      // presión real de vendedores/compradores en la continuación
+      const vol15m = pending.signal.volRatio;
+      const minVol5m = vol15m < 0.7 ? 1.0 : vol15m < 1.0 ? 0.85 : 0.7;
+      const volOk5m = dec5m.volRatio >= minVol5m;
+
+      const G = '\x1b[32m',
+        Y = '\x1b[33m',
+        R = '\x1b[0m',
+        B = '\x1b[1m',
+        DIM = '\x1b[2m',
+        RED = '\x1b[31m';
+
+      const dirLbl = pending.direction === 'SHORT' ? '▼ SHORT' : '▲ LONG';
+
+      if (dec5m.confirmed && volOk5m) {
+        // ✅ RSI 5m confirmó Y volumen suficiente → ejecutar
+        const pathDesc =
+          dec5m.path === 'B'
+            ? 'fresca >2pts — anticipado'
+            : '3 cerradas consecutivas';
+        const rsiCheck =
+          pending.direction === 'SHORT'
+            ? `${dec5m.rsi3}→${dec5m.rsi2}→${dec5m.rsi1} (↓ giro ✓)`
+            : `${dec5m.rsi3}→${dec5m.rsi2}→${dec5m.rsi1} (↑ giro ✓)`;
         process.stdout.write(
-          `\x1b[32m┌─ ⚡ 5M ACCELERATOR [${dec5m.path}] ─────────────────────────┐\x1b[0m\n` +
-            `\x1b[32m|\x1b[0m  \x1b[1m${symbol}\x1b[0m  ${pending.direction}  c3=${dec5m.rsi3} c2=${dec5m.rsi2} c1=${dec5m.rsi1} fresh=${dec5m.rsiFresh} gap=${dec5m.freshGap}\n` +
-            `\x1b[32m|\x1b[0m  \x1b[2m${dec5m.path === 'B' ? 'fresca >2pts — entrada anticipada' : '3 cerradas consecutivas'}\x1b[0m\n` +
-            `\x1b[32m└───────────────────────────────────────────────────────┘\x1b[0m\n`,
+          `${G}┌─ ⚡ 5M CONFIRMADO [${dec5m.path}] ── ${tsArt} ART ─────────────────┐${R}\n` +
+            `${G}|${R}  ${B}${symbol}${R}  ${dirLbl}  ${DIM}señalPrice=${pending.signalPrice.toFixed(4)}${R}\n` +
+            `${G}|${R}  RSI 5m:  ${G}${rsiCheck}${R}  gap=${dec5m.freshGap}\n` +
+            `${G}|${R}  Vol 5m:  ${G}${dec5m.volRatio.toFixed(2)}x ✓${R}${DIM} (umbral ${minVol5m.toFixed(1)}x | vol15m=${vol15m.toFixed(2)}x)${R}\n` +
+            `${G}|${R}  BB5m: ${dec5m.bbPct5m.toFixed(2)}  BTC RSI5m: ${dec5m.btcRsi5m.toFixed(1)}  ${DIM}path=${pathDesc}${R}\n` +
+            `${G}|${R}  ${G}${B}✅ Giro confirmado — ejecutando señal${R}\n` +
+            `${G}└───────────────────────────────────────────────────────────┘${R}\n`,
         );
         process.stdout.write(
-          `ALERT:COLIBRI:PENDING_5M_ACCEL sym=${symbol} dir=${pending.direction} rsi5m=${dec5m.rsi3.toFixed(1)}-${dec5m.rsi2.toFixed(1)}-${dec5m.rsi1.toFixed(1)}\n`,
+          `ALERT:COLIBRI:PENDING_5M_ACCEL sym=${symbol} dir=${pending.direction} rsi5m=${dec5m.rsi3.toFixed(1)}-${dec5m.rsi2.toFixed(1)}-${dec5m.rsi1.toFixed(1)} vol5m=${dec5m.volRatio.toFixed(2)}x\n`,
         );
+        // Ejecutar con trigger 5M_A o 5M_B según el camino confirmado
+        this.pendingSignals.delete(symbol);
+        this.persistPending();
+        this.executionCooldown.set(symbol, Date.now() + this.EXECUTION_COOLDOWN_MS);
+        void this.onSignal(pending.signal, true, {
+          tradeId: pending.tradeId,
+          trigger: dec5m.path === 'B' ? '5M_B' : '5M_A',
+        });
         this.append5mSnapshot(
           symbol,
           pending.direction,
@@ -864,8 +992,21 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           dec5m,
           true,
         );
-      } else {
-        // Snapshot para análisis posterior — guarda estado 5m aunque no confirme
+        return; // ya ejecutado — no caer al section 5 del final
+      } else if (dec5m.confirmed && !volOk5m) {
+        // ⚠️ RSI 5m confirmó pero vol 5m insuficiente para señal 15m débil → no ejecutar
+        process.stdout.write(
+          `${Y}┌─ ⏳ 5M PENDIENTE — vol insuficiente ── ${tsArt} ART ──────────────┐${R}\n` +
+            `${Y}|${R}  ${B}${symbol}${R}  ${dirLbl}  ${DIM}señalPrice=${pending.signalPrice.toFixed(4)}${R}\n` +
+            `${Y}|${R}  RSI 5m:  ${G}✓ giro confirmado${R}  (${dec5m.rsi3}→${dec5m.rsi2}→${dec5m.rsi1})\n` +
+            `${Y}|${R}  Vol 5m:  ${RED}${dec5m.volRatio.toFixed(2)}x ✗${R}${DIM} necesita ${minVol5m.toFixed(1)}x (vol15m=${vol15m.toFixed(2)}x < 0.70x → umbral elevado)${R}\n` +
+            `${Y}|${R}  BB5m: ${dec5m.bbPct5m.toFixed(2)}  BTC RSI5m: ${dec5m.btcRsi5m.toFixed(1)}\n` +
+            `${Y}|${R}  ${Y}⏳ Esperando volumen real de continuación — reintento en 60s${R}\n` +
+            `${Y}└───────────────────────────────────────────────────────────┘${R}\n`,
+        );
+        process.stdout.write(
+          `ALERT:COLIBRI:PENDING sym=${symbol} dir=${pending.direction} reason=vol5m_insuficiente vol5m=${dec5m.volRatio.toFixed(2)}x umbral=${minVol5m.toFixed(1)}x vol15m=${vol15m.toFixed(2)}x\n`,
+        );
         this.append5mSnapshot(
           symbol,
           pending.direction,
@@ -874,7 +1015,36 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           dec5m,
           false,
         );
-        // RSI aún no confirma — mantener en cola, reintentar en 60s
+        return;
+      } else {
+        // ⏳ RSI 5m aún no confirma — mostrar estado y mantener en cola
+        const rsiState =
+          pending.direction === 'SHORT'
+            ? `${dec5m.rsi3}→${dec5m.rsi2}→${dec5m.rsi1} (sin giro)`
+            : `${dec5m.rsi3}→${dec5m.rsi2}→${dec5m.rsi1} (sin giro)`;
+        const volMark = volOk5m
+          ? `${G}${dec5m.volRatio.toFixed(2)}x ✓${R}`
+          : `${RED}${dec5m.volRatio.toFixed(2)}x ✗${R}`;
+        process.stdout.write(
+          `${Y}┌─ ⏳ 5M PENDIENTE ── ${tsArt} ART ─────────────────────────────────┐${R}\n` +
+            `${Y}|${R}  ${B}${symbol}${R}  ${dirLbl}  ${DIM}señalPrice=${pending.signalPrice.toFixed(4)}${R}\n` +
+            `${Y}|${R}  RSI 5m:  ${RED}✗ sin giro claro${R}  ${DIM}${rsiState}  gap=${dec5m.freshGap}${R}\n` +
+            `${Y}|${R}  Vol 5m:  ${volMark}${DIM} (umbral ${minVol5m.toFixed(1)}x | vol15m=${vol15m.toFixed(2)}x)${R}\n` +
+            `${Y}|${R}  BB5m: ${dec5m.bbPct5m.toFixed(2)}  BTC RSI5m: ${dec5m.btcRsi5m.toFixed(1)}\n` +
+            `${Y}|${R}  ${Y}⏳ Esperando confirmación — reintento en 60s${R}\n` +
+            `${Y}└───────────────────────────────────────────────────────────┘${R}\n`,
+        );
+        process.stdout.write(
+          `ALERT:COLIBRI:PENDING sym=${symbol} dir=${pending.direction} reason=rsi5m_sin_giro rsi5m=${dec5m.rsi3.toFixed(1)}-${dec5m.rsi2.toFixed(1)}-${dec5m.rsi1.toFixed(1)} vol5m=${dec5m.volRatio.toFixed(2)}x\n`,
+        );
+        this.append5mSnapshot(
+          symbol,
+          pending.direction,
+          pending.signalPrice,
+          pending.pendingId,
+          dec5m,
+          false,
+        );
         return;
       }
     }
@@ -887,7 +1057,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     process.stdout.write(
       `ALERT:COLIBRI:PENDING_EXECUTE sym=${symbol} dir=${pending.direction}\n`,
     );
-    void this.onSignal(pending.signal);
+    // Pasar tradeId preservado del pending y el trigger real (15M si confirmó por RSI pattern)
+    void this.onSignal(pending.signal, true, {
+      tradeId: pending.tradeId,
+      trigger: '15M',
+    });
   }
 
   // ─── Cierre de posición (callback de TpWatcher) ──────────────────────────────
@@ -1083,7 +1257,15 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const trades = fs.existsSync(filePath)
         ? (JSON.parse(fs.readFileSync(filePath, 'utf-8')) as object[])
         : [];
+      const exitMeta = outcomeToExitMeta(outcome, pos._exit_source_override);
+      const netPnl = parseFloat((pnl - fees).toFixed(2));
       trades.push({
+        // ── Trazabilidad (Bloques 1-3) ──────────────────────────────
+        trade_id: pos.trade_id,
+        entry_trigger: pos.entry_trigger,
+        exit_source: exitMeta.exit_source,
+        exit_class: exitMeta.exit_class,
+        // ── Ciclo de vida ────────────────────────────────────────────
         ts_open: pos.openTs,
         ts_close: new Date().toISOString(),
         symbol,
@@ -1094,13 +1276,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         sl: pos.sl,
         qty: pos.qty,
         pnl_usd: parseFloat(pnl.toFixed(2)),
+        pnl_net_usd: netPnl,
         fees_usd: fees > 0 ? parseFloat(fees.toFixed(4)) : undefined,
         pnl_source: pnlSource,
         outcome,
-        // Scoring y filtro
+        // ── Scoring ──────────────────────────────────────────────────
         score: pos.score,
         conviction: pos.conviction,
-        // Momentum al momento de entrada
+        // ── Momentum al momento de entrada ───────────────────────────
         rsi_entry: pos.rsi_entry,
         rsi_1h_entry: pos.rsi_1h_entry ?? null,
         vol_entry: pos.vol_entry ? parseFloat(pos.vol_entry.toFixed(2)) : null,
@@ -1119,6 +1302,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
             : null,
       });
       fs.writeFileSync(filePath, JSON.stringify(trades, null, 2));
+      // Evento de cierre en events log (Bloque 5)
+      if (pos.trade_id) {
+        this.appendEvent(pos.trade_id, 'TRADE_CLOSED', {
+          symbol, direction: pos.direction, outcome,
+          exit_source: exitMeta.exit_source, exit_class: exitMeta.exit_class,
+          pnl_net_usd: netPnl, pnl_source: pnlSource,
+        });
+      }
     } catch (e: unknown) {
       this.logger.error(`appendLiveOp error: ${(e as Error).message}`);
     }
@@ -1133,6 +1324,30 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       fs.appendFileSync(filePath, `${ts} | ${line}\n`);
     } catch (e: unknown) {
       this.logger.error(`appendSignalLog error: ${(e as Error).message}`);
+    }
+  }
+
+  // ─── Bloque 5: events log por trade ──────────────────────────────────────────
+  // Un JSONL diario con todos los eventos del ciclo de vida de cada operación.
+  // Permite reconstruir cualquier trade sin cruzar archivos manualmente.
+
+  private appendEvent(
+    tradeId: string,
+    event: string,
+    data: Record<string, unknown>,
+  ): void {
+    try {
+      const eventsDir = path.join(COLIBRI_OPS_DIR, 'events');
+      if (!fs.existsSync(eventsDir))
+        fs.mkdirSync(eventsDir, { recursive: true });
+      const date = new Date().toISOString().slice(0, 10);
+      const filePath = path.join(eventsDir, `${date}.jsonl`);
+      const line =
+        JSON.stringify({ ts: new Date().toISOString(), trade_id: tradeId, event, ...data }) +
+        '\n';
+      fs.appendFileSync(filePath, line);
+    } catch (e: unknown) {
+      this.logger.warn(`appendEvent error: ${(e as Error).message}`);
     }
   }
 
@@ -1288,6 +1503,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   private onPressureExit(symbol: string, reason: string): void {
     const pos = this.state[symbol];
     if (!pos?.open) return;
+    // Guardar fuente antes de cerrar — distingue pressure_monitor vs rsi_trend_watcher (Bloque 3)
+    const exitSource = reason.includes('rsi_trend') ? 'rsi_trend_watcher' : 'pressure_monitor';
+    this.state[symbol] = { ...pos, _exit_source_override: exitSource };
     process.stdout.write(
       `ALERT:COLIBRI:PRESSURE_EXIT sym=${symbol} ${reason}\n`,
     );
