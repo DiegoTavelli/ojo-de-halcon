@@ -299,6 +299,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           this.onPressureProfitLock(symbol, floorPrice),
         profitLockTriggerPct: params.profit_lock_trigger_pct,
         profitLockFloorPct: params.profit_lock_floor_pct,
+        profitLockTriggerPct2: params.profit_lock_trigger_pct_2,
+        profitLockFloorPct2: params.profit_lock_floor_pct_2,
       });
       this.rsiTrendWatcher.start({
         symbol,
@@ -659,6 +661,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           this.onPressureProfitLock(symbol, floorPrice),
         profitLockTriggerPct: params.profit_lock_trigger_pct,
         profitLockFloorPct: params.profit_lock_floor_pct,
+        profitLockTriggerPct2: params.profit_lock_trigger_pct_2,
+        profitLockFloorPct2: params.profit_lock_floor_pct_2,
       });
       this.rsiTrendWatcher.start({
         symbol,

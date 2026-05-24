@@ -46,10 +46,14 @@ export interface ColibriSymbolParams {
   tp_pct: number;
   sl_pct: number;
   ts_callback: number;
-  /** Si el precio llega a este % de ganancia, mover SL al floor. Default: sin lock. */
+  /** Step 1 — si el precio llega a este % de ganancia, mover SL al floor. */
   profit_lock_trigger_pct?: number;
-  /** SL se mueve a este % de ganancia cuando se activa el lock. */
+  /** Step 1 — SL se mueve a este % de ganancia. */
   profit_lock_floor_pct?: number;
+  /** Step 2 — segundo lock a mayor % de ganancia. */
+  profit_lock_trigger_pct_2?: number;
+  /** Step 2 — SL se mueve a este % de ganancia. */
+  profit_lock_floor_pct_2?: number;
 }
 
 export interface SymbolConfig {

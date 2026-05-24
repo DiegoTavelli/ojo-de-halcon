@@ -111,3 +111,9 @@
 [2026-05-20T16:16:55.844Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -2021: Order would immediately trigger.
 [2026-05-21T10:34:05.166Z] [LIMIT_ENTRY SOLUSDT LONG] ERROR: LIMIT_NO_FILL SOLUSDT LONG @ 85.94 — cancelada tras 15s
 [2026-05-22T13:34:09.817Z] [TS_ALGO DOTUSDT SHORT callback=1%] ERROR: Binance error -4136: Target strategy invalid for orderType TRAILING_STOP_MARKET,closePosition true
+[2026-05-24T12:20:45.070Z] [SL_ALGO_ABS AVAXUSDT SHORT] ERROR: Binance error -4130: An open stop or take profit order with GTE and closePosition in the direction is existing.
+[2026-05-24T13:54:45.795Z] [TS_ALGO AVAXUSDT SHORT callback=1%] ERROR: Binance error -4136: Target strategy invalid for orderType TRAILING_STOP_MARKET,closePosition true
+[2026-05-24T13:55:45.468Z] [SL_ALGO_ABS AVAXUSDT SHORT] ERROR: Binance error -4130: An open stop or take profit order with GTE and closePosition in the direction is existing.
+[2026-05-24T13:55:46.672Z] [TS_ALGO AVAXUSDT SHORT callback=2%] ERROR: Binance error -4136: Target strategy invalid for orderType TRAILING_STOP_MARKET,closePosition true
+[2026-05-24T15:08:53.354Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -4130: An open stop or take profit order with GTE and closePosition in the direction is existing.
+[2026-05-24T15:13:54.309Z] [TS_ALGO NEARUSDT SHORT callback=1%] ERROR: Binance error -4136: Target strategy invalid for orderType TRAILING_STOP_MARKET,closePosition true
