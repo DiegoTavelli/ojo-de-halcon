@@ -87,7 +87,7 @@ export class BinanceGatewayController {
   /**
    * GET /binance/mark-price/:symbol
    * Devuelve el mark price y funding actual de un símbolo.
-   * Reemplaza la llamada directa a /fapi/v1/premiumIndex en tp-watcher.
+   * Reemplaza la llamada directa a /fapi/v1/premiumIndex en colibri-guard.
    */
   @Get('mark-price/:symbol')
   async getMarkPrice(@Param('symbol') symbol: string) {
@@ -120,7 +120,7 @@ export class BinanceGatewayController {
   /**
    * GET /binance/position/:symbol
    * Posición abierta en ese símbolo (positionAmt != 0).
-   * Reemplaza la llamada directa a /fapi/v2/positionRisk en tp-watcher.
+   * Reemplaza la llamada directa a /fapi/v2/positionRisk en colibri-guard.
    */
   @Get('position/:symbol')
   async getPosition(@Param('symbol') symbol: string) {
@@ -144,7 +144,7 @@ export class BinanceGatewayController {
   /**
    * GET /binance/algo-orders/:symbol
    * Órdenes condicionales activas (SL/TP/TS) de un símbolo.
-   * Reemplaza la llamada directa a /fapi/v1/algo/openOrders en tp-watcher.
+   * Reemplaza la llamada directa a /fapi/v1/algo/openOrders en colibri-guard.
    */
   @Get('algo-orders/:symbol')
   async getAlgoOrders(@Param('symbol') symbol: string) {

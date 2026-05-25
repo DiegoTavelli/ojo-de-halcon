@@ -1,4 +1,4 @@
----
+﻿---
 description: Prompt para el agente Operador especializado en Mantis — Short en pumps por agotamiento
 ---
 
@@ -125,39 +125,39 @@ FASE 4 — ENTRADA + PROTECCIONES
 FASE 5 — GESTIÓN ACTIVA (vía motor)
 
   Si la entrada vino del scanner Mantis (Fase 3 → Fase 4):
-    → TpWatcherService se activa automáticamente dentro del motor al entrar.
+    → ColibriGuardService se activa automáticamente dentro del motor al entrar.
     → No se necesita ningún paso manual de registro.
-    → Verificar: GET http://localhost:7331/tp-watcher/status
+    → Verificar: GET http://localhost:7331/colibri-guard/status
 
   Si la entrada fue directa (Fase 2 → Fase 4, sin scanner):
     → BinanceCustomFuturesAlgoOpenOrders(symbol)  ← obtener tpAlgoId + slAlgoId
-    → POST http://localhost:7331/tp-watcher/start
+    → POST http://localhost:7331/colibri-guard/start
        { "symbol":"XXXUSDT", "side":"SHORT", "entry":X.XXXX, "tp":X.XXXX,
          "qty":XXXXXX, "slAlgoId":XXXXXXXXXXXXXXXX, "tpAlgoId":XXXXXXXXXXXXXXXX }
 
   En ambos casos — configurar Claude Code Monitor:
     pm2 logs motor --raw
-    Patrón: ALERT:TP_WATCHER:TP_ZONE|ALERT:TP_WATCHER:TP_HIT|ALERT:MANTIS:POSITION_CLOSED
+    Patrón: ALERT:colibri_guard:TP_ZONE|ALERT:colibri_guard:TP_HIT|ALERT:MANTIS:POSITION_CLOSED
 
   Milestones del cascade (calculados por el motor desde entry y TP):
     dist_total = |entry - TP|
-    40% del camino → ALERT:TP_WATCHER:TP_ZONE  (Claude coloca TS1 + activa cascade)
+    40% del camino → ALERT:colibri_guard:TP_ZONE  (Claude coloca TS1 + activa cascade)
     65% del camino → TS2 autónomo (motor, sin Claude)
     85% del camino → TS3 autónomo (motor, sin Claude)
     Ejemplo: entry $0.007712, TP $0.0072 (dist 6.63%)
       TP_ZONE en $0.007507  (40%)
       cascade autónomo → TS2 en $0.007281, TS3 en $0.007148
 
-  ── ALERT:TP_WATCHER:TP_ZONE — precio en zona del TP ──
+  ── ALERT:colibri_guard:TP_ZONE — precio en zona del TP ──
     El motor emite snapshot: rsi_15m, descent_3c, vol_ratio, funding, callback_sugerido
     1. BinanceCustomFuturesCancelAlgoOrder(tpAlgoId)   ← cancela el TP fijo  [MCP]
     2. BinanceCustomFuturesAlgoOrder TRAILING_STOP_MARKET                     [MCP]
        activationPrice=precio_actual, callbackRate=N (ver tabla de callbacks)
        quantity=qty, positionSide=SHORT
-    3. POST http://localhost:7331/tp-watcher/cascade/XXXUSDT { "ts1Callback": N }  [HTTP]
+    3. POST http://localhost:7331/colibri-guard/cascade/XXXUSDT { "ts1Callback": N }  [HTTP]
        → Motor activa cascade mode: TS2 y TS3 autónomos, Claude no interviene más
 
-  ── ALERT:TP_WATCHER:TP_HIT — TP fijo ejecutado (backup) ──
+  ── ALERT:colibri_guard:TP_HIT — TP fijo ejecutado (backup) ──
     Binance ejecutó el TP fijo antes de llegar la TP_ZONE.
     → Verificar con BinanceCustomFuturesAccount que posición = 0
     → Motor detiene el watcher automáticamente.
@@ -171,7 +171,7 @@ FASE 5 — GESTIÓN ACTIVA (vía motor)
 
   ── Si el trader se va con posición abierta ──
     OBLIGATORIO: Claude Code Monitor activo sobre "pm2 logs motor --raw"
-    Patrón: ALERT:TP_WATCHER:TP_ZONE|ALERT:TP_WATCHER:TP_HIT|ALERT:MANTIS:POSITION_CLOSED
+    Patrón: ALERT:colibri_guard:TP_ZONE|ALERT:colibri_guard:TP_HIT|ALERT:MANTIS:POSITION_CLOSED
     El motor sigue corriendo solo — Claude solo se despierta ante una alerta.
     Sin Monitor el sistema es sordo overnight.
 ```
@@ -180,15 +180,15 @@ FASE 5 — GESTIÓN ACTIVA (vía motor)
 
 ## Callback del Trailing Stop — tabla de decisión
 
-Al recibir `ALERT:TP_WATCHER:TP_ZONE` el flujo es siempre:
+Al recibir `ALERT:colibri_guard:TP_ZONE` el flujo es siempre:
 1. `BinanceCustomFuturesCancelAlgoOrder(tpAlgoId)` — cancela el TP fijo  [MCP]
 2. `BinanceCustomFuturesAlgoOrder` TRAILING_STOP_MARKET — activationPrice=precio_actual, callbackRate=N  [MCP]
-3. `POST /tp-watcher/cascade/:symbol { ts1Callback: N }` — activa cascade en el motor  [HTTP]
+3. `POST /colibri-guard/cascade/:symbol { ts1Callback: N }` — activa cascade en el motor  [HTTP]
 **TP y TS nunca coexisten. El TS reemplaza completamente al TP.**
 
 El snapshot incluye `rsi_15m`. Callback calibrado con backtest TAGUSDT + LABUSDT:
 
-| RSI 15m al momento de ALERT:TP_WATCHER:TP_ZONE | Descent 3 velas | Volumen | Callback |
+| RSI 15m al momento de ALERT:colibri_guard:TP_ZONE | Descent 3 velas | Volumen | Callback |
 |---|---|---|---|
 | < 35 (oversold) | cualquiera | cualquiera | **5%** |
 | 35–50 | < 1% | cualquiera | **5%** |
@@ -199,7 +199,7 @@ El snapshot incluye `rsi_15m`. Callback calibrado con backtest TAGUSDT + LABUSDT
 Regla base: ante la duda, 5%. Un callback de 4% en una coin volátil puede
 barrer el TS por un micro-rebote y dejarte afuera antes del objetivo real.
 
-ActivationPrice del TS = precio actual cuando llega el `ALERT:TP_WATCHER:TP_ZONE` (no el precio del TP fijo).
+ActivationPrice del TS = precio actual cuando llega el `ALERT:colibri_guard:TP_ZONE` (no el precio del TP fijo).
 
 ---
 
@@ -216,7 +216,7 @@ ActivationPrice del TS = precio actual cuando llega el `ALERT:TP_WATCHER:TP_ZONE
    Entry: $X.XXXX | Cierre: $X.XXXX
    PnL: +$XX.XX | Budget restante hoy: $XX / $XX
    ```
-5. Verificar que el motor limpió el watcher: `GET http://localhost:7331/tp-watcher/status`
+5. Verificar que el motor limpió el watcher: `GET http://localhost:7331/colibri-guard/status`
    (El motor detiene el watcher automáticamente al detectar POSITION_CLOSED)
 
 ---

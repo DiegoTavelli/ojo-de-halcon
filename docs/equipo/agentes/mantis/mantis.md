@@ -1,4 +1,4 @@
-# Mantis — Short autónomo en pumps por agotamiento
+﻿# Mantis — Short autónomo en pumps por agotamiento
 
 > "La mantis es absolutamente inmóvil hasta que la presa llega al punto exacto."
 
@@ -39,10 +39,10 @@ FASE 4 — ENTRADA + PROTECCIONES
   pm2 delete mantis-XXXUSDT (scanner cumplió su rol)
 
 FASE 5 — GESTIÓN ACTIVA
-  tp-watcher.cjs corre cada 1min
+  colibri-guard.cjs corre cada 1min
   Al entrar en zona ≤8% del TP → ALERT:TP_ZONE → Claude reemplaza TP por TS
-  ALERT:TP_HIT → tp-watcher termina, posición cerrada
-  pm2 delete tp-watcher-XXXUSDT
+  ALERT:TP_HIT → colibri-guard termina, posición cerrada
+  pm2 delete colibri-guard-XXXUSDT
 ```
 
 ---
@@ -125,23 +125,23 @@ module.exports = { apps: [{ name: 'mantis-XXXUSDT',
 $cfg | Out-File "$env:TEMP\mantis-xxx.config.cjs" -Encoding ascii
 pm2 start "$env:TEMP\mantis-xxx.config.cjs"
 
-# Fase 5: lanzar tp-watcher
+# Fase 5: lanzar colibri-guard
 $cfg = @"
-module.exports = { apps: [{ name: 'tp-watcher-XXXUSDT',
-  script: 'D:/PROGRAMACION/binance bot/binance-mcp/scripts/monitor/tp-watcher.cjs',
+module.exports = { apps: [{ name: 'colibri-guard-XXXUSDT',
+  script: 'D:/PROGRAMACION/binance bot/binance-mcp/scripts/monitor/colibri-guard.cjs',
   args: '--symbol=XXXUSDT --tp=X.XXXX --entry=X.XXXX --algo-id=XXXXXXXXXXXXXXXX --side=SHORT',
   cwd: 'D:/PROGRAMACION/binance bot/binance-mcp/scripts/monitor'
 }] };
 "@
-$cfg | Out-File "$env:TEMP\tp-watcher-xxx.config.cjs" -Encoding ascii
-pm2 start "$env:TEMP\tp-watcher-xxx.config.cjs"
+$cfg | Out-File "$env:TEMP\colibri-guard-xxx.config.cjs" -Encoding ascii
+pm2 start "$env:TEMP\colibri-guard-xxx.config.cjs"
 ```
 
 ```bash
 # Ver estado, cerrar procesos
 pm2 status
 pm2 delete mantis-XXXUSDT
-pm2 delete tp-watcher-XXXUSDT
+pm2 delete colibri-guard-XXXUSDT
 ```
 
 **Estado PM2 con dos operaciones Mantis activas en paralelo:**
@@ -154,7 +154,7 @@ pm2 delete tp-watcher-XXXUSDT
 │ 1  │ detector-SOLUSDT      │ fork     │ 1    │ online    │  ← Pilar 2 SMC+BB
 │ 2  │ mantis-XXXUSDT        │ fork     │ 0    │ online    │  ← esperando techo
 │ 3  │ mantis-JJJUSDT        │ fork     │ 0    │ online    │  ← esperando techo
-│ 4  │ tp-watcher-TAGUSDT    │ fork     │ 0    │ online    │  ← posición abierta
+│ 4  │ colibri-guard-TAGUSDT    │ fork     │ 0    │ online    │  ← posición abierta
 └────┴───────────────────────┴──────────┴──────┴───────────┘
 ```
 
@@ -203,23 +203,23 @@ Patrón Monitor: ALERT:MANTIS:ENTRY_SIGNAL|ALERT:MANTIS:PARTIAL_SIGNAL
       Alta confianza (pump >100%): TP = entry × 0.88  (−12%)
       Media confianza (pump 30-100%): TP = entry × 0.90  (−10%)
       BinanceCustomFuturesAlgoOrder(TAKE_PROFIT_MARKET, triggerPrice=TP, closePosition=true)
-      El TS que activa tp-watcher captura la cola cuando reemplaza al TP.
+      El TS que activa colibri-guard captura la cola cuando reemplaza al TP.
    f. pm2 delete mantis-XXXUSDT
-   g. pm2 start tp-watcher en Modo 1 (TP Guard):
+   g. pm2 start colibri-guard en Modo 1 (TP Guard):
       args: '--symbol=X --tp=X --entry=X --algo-id=X --side=SHORT'
    h. Configurar Monitor: ALERT:TP_ZONE|ALERT:TP_HIT|ALERT:POSITION_CLOSED
 
-5. Al recibir ALERT:TP_ZONE (tp-watcher Modo 1):
+5. Al recibir ALERT:TP_ZONE (colibri-guard Modo 1):
    a. Evaluar callback_sugerido del snapshot (rsi_1h, descent3c_1h, volRatio_1h)
    b. Cancelar TP fijo: BinanceCustomFuturesCancelAlgoOrder(algo_id)
    c. Colocar TS1: BinanceCustomFuturesAlgoOrder(TRAILING_STOP_MARKET, activation=price, callback=N)
    d. Guardar ts1_algo_id
-   e. pm2 delete tp-watcher-XXXUSDT
-   f. pm2 start tp-watcher en Modo 2 (Cascade):
+   e. pm2 delete colibri-guard-XXXUSDT
+   f. pm2 start colibri-guard en Modo 2 (Cascade):
       args: '--symbol=X --entry=X --side=SHORT --ts1-callback=N'
    g. Monitor sigue con: ALERT:TS_CASCADE:STEP2|ALERT:POSITION_CLOSED
 
-6. Al recibir ALERT:TS_CASCADE:STEP2 (tp-watcher Modo 2):
+6. Al recibir ALERT:TS_CASCADE:STEP2 (colibri-guard Modo 2):
    a. Colocar TS2: BinanceCustomFuturesAlgoOrder(TRAILING_STOP_MARKET, activation=price, callback=4%)
    b. Esperar 2s
    c. Cancelar TS1: BinanceCustomFuturesCancelAlgoOrder(ts1_algo_id)
@@ -267,7 +267,7 @@ Patrón Monitor: ALERT:MANTIS:ENTRY_SIGNAL|ALERT:MANTIS:PARTIAL_SIGNAL
 | Script | Fase | Propósito |
 |---|---|---|
 | `scripts/monitor/mantis-scanner.cjs` | 3 — Pre-entrada | Score ponderado 0-10 con buffer 30s. Alerta ENTRY/PARTIAL |
-| `scripts/monitor/tp-watcher.cjs` | 5 — Post-entrada | Vigila proximidad al TP, swap TP→TS en zona |
+| `scripts/monitor/colibri-guard.cjs` | 5 — Post-entrada | Vigila proximidad al TP, swap TP→TS en zona |
 | `scripts/backtesting/mantis/mantis-backtest.cjs` | Análisis | Backtest histórico del scanner sobre datos reales de Binance |
 
 ---
@@ -481,7 +481,7 @@ independiente) o consultas del trader fuera del flujo automatizado.
 v3 está documentada y lista para construir. El orden de implementación:
 1. Capa 1m en `mantis-scanner.cjs` (capa 1 + capa 2)
 2. Backtest 1m sobre LABUSDT para validar umbrales
-3. Capa 3 en `tp-watcher.cjs` (TS cascade + breakeven estructural + salida emergencia)
+3. Capa 3 en `colibri-guard.cjs` (TS cascade + breakeven estructural + salida emergencia)
 
 ---
 
@@ -489,16 +489,16 @@ v3 está documentada y lista para construir. El orden de implementación:
 
 - [x] **Fase 3 (scanner v1)** — `mantis-scanner.cjs` — semáforo 4/4
 - [x] **Fase 3 (scanner v2)** — score ponderado 0-10, buffer 30s, divergencia bajista real
-- [x] **Fase 5 (TP Guard)** — `tp-watcher.cjs` operativo
+- [x] **Fase 5 (TP Guard)** — `colibri-guard.cjs` operativo
 - [x] **Regla SL estructural** — documentada. TAGUSDT: validada. BUSDT: SL removido manualmente → −$21.47. Motor NestJS previene esto.
 - [x] **Backtest histórico** — `scripts/backtesting/mantis/mantis-backtest.cjs` — valida señales contra datos reales Binance
 - [x] **Mantis v3 diseñado** — arquitectura 4 capas documentada arriba. TS cascade + breakeven estructural + trigger 1m.
-- [x] **tp-watcher v2** — TS Cascade (ALERT:TS_CASCADE:STEP2) + detección cierre via capital-state + snapshot 1h + PARTIAL_SIGNAL one-shot
-- [x] **tp-watcher: POSITION_CLOSED** — detecta SL/TS/TP/cierre manual via capital-state.json. Reemplaza --sl y auto-shutdown.
-- [x] **tp-watcher: funding endpoint** — `/fapi/v1/premiumIndex` + `lastFundingRate` (ya implementado en v1)
+- [x] **colibri-guard v2** — TS Cascade (ALERT:TS_CASCADE:STEP2) + detección cierre via capital-state + snapshot 1h + PARTIAL_SIGNAL one-shot
+- [x] **colibri-guard: POSITION_CLOSED** — detecta SL/TS/TP/cierre manual via capital-state.json. Reemplaza --sl y auto-shutdown.
+- [x] **colibri-guard: funding endpoint** — `/fapi/v1/premiumIndex` + `lastFundingRate` (ya implementado en v1)
 - [x] **mantis-scanner: PARTIAL_SIGNAL one-shot** — emite solo al entrar en zona 3/4, resetea al salir
 - [ ] **Fase 1 automatizada** — `mantis-market-scan.cjs` escanea pares por pump% >30% en 4h y filtra candidatos. Hoy: manual.
 - [ ] **Scanner v3 — capa 1m** — capa 1 (distribución) + capa 2 (trigger A/B/C + martillo/MACD/funding) en `mantis-scanner.cjs`
 - [ ] **Backtest 1m** — validar umbrales de capas 1 y 2 sobre datos históricos antes de construir scanner v3
-- [ ] **tp-watcher v2 — breakeven estructural** — lower_high confirmado en 1m → SL a entry
-- [ ] **tp-watcher v2 — salida emergencia** — vol compra > 2× avg → MARKET out
+- [ ] **colibri-guard v2 — breakeven estructural** — lower_high confirmado en 1m → SL a entry
+- [ ] **colibri-guard v2 — salida emergencia** — vol compra > 2× avg → MARKET out

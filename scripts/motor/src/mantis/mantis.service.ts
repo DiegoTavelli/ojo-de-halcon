@@ -17,7 +17,7 @@ import { FetcherService } from '../fetcher/fetcher.service';
 import { ExecutorService } from '../executor/executor.service';
 import { NotifyService } from '../notify/notify.service';
 import { CapitalStateService } from '../capital/capital-state.service';
-import { TpWatcherService } from '../tp-watcher/tp-watcher.service';
+import { ColibriGuardService } from '../colibri-guard/colibri-guard.service';
 
 const CONFIG_PATH = path.resolve(
   __dirname,
@@ -69,7 +69,7 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     private readonly executor: ExecutorService,
     private readonly notify: NotifyService,
     private readonly capitalState: CapitalStateService,
-    private readonly tpWatcher: TpWatcherService,
+    private readonly colibriGuard: ColibriGuardService,
   ) {}
 
   onModuleInit(): void {
@@ -79,12 +79,12 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     // Reanudar monitor de TP para posiciones que sobrevivieron un reinicio del motor
     for (const [symbol, pos] of this.positions) {
       const cfg = this.configs.find((c) => c.symbol === symbol);
-      this.tpWatcher.start({
-        ...this.buildTpWatcherConfig(pos, cfg),
+      this.colibriGuard.start({
+        ...this.buildGuardConfig(pos, cfg),
         onClose: this.buildCloseCallback(symbol, pos),
       });
       this.logger.log(
-        `Posición recuperada: ${symbol} SHORT @ ${pos.entry_price} — tp-watcher reanudado`,
+        `Posición recuperada: ${symbol} SHORT @ ${pos.entry_price} — colibri-guard iniciado`,
       );
     }
 
@@ -733,9 +733,9 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
         note: `SL estructural $${slPrice} | TP $${tpPrice}`,
       });
 
-      // 9. Iniciar tp-watcher
-      this.tpWatcher.start({
-        ...this.buildTpWatcherConfig(position, cfg),
+      // 9. Iniciar colibri-guard
+      this.colibriGuard.start({
+        ...this.buildGuardConfig(position, cfg),
         onClose: this.buildCloseCallback(symbol, position),
       });
     } catch (e: unknown) {
@@ -1025,9 +1025,9 @@ export class MantisService implements OnModuleInit, OnModuleDestroy {
     return macdSeries[macdSeries.length - 1] - sigEma;
   }
 
-  // ─── Helpers para TpWatcherService ───────────────────────────────────────
+  // ─── Helpers para ColibriGuardService ───────────────────────────────────────
 
-  private buildTpWatcherConfig(pos: MantisPosition, cfg?: MantisConfig) {
+  private buildGuardConfig(pos: MantisPosition, cfg?: MantisConfig) {
     return {
       symbol: pos.symbol,
       side: pos.side as 'SHORT' | 'LONG',

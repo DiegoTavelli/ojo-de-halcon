@@ -1,4 +1,4 @@
-# Arquitectura de Capital y Estado — Pilar 2
+﻿# Arquitectura de Capital y Estado — Pilar 2
 
 > Documento de referencia para entender el flujo completo del capital, cómo interactúa
 > con cada estrategia, y qué mecanismos cubren cada tipo de error.
@@ -12,7 +12,7 @@
 scripts/motor/data/
 ├── capital-state.json      ← capital, PnL, operaciones activas por estrategia
 ├── colibri-state.json      ← lock por símbolo (open: true/false) de Colibrí
-└── tp-watcher-state.json   ← watchers activos de TpWatcher (persiste entre reinicios)
+└── colibri-guard-state.json   ← watchers activos de ColibriGuard (persiste entre reinicios)
 ```
 
 Ningún estado vive en memoria sin respaldo en disco. Si el motor se reinicia, todo
@@ -217,7 +217,7 @@ CapitalReconcilerService (cada 120s)
 ```
 ColibriService.onModuleInit()
     │
-    ├─ recoverActiveTpWatchers()       ← restaura TpWatchers desde tp-watcher-state.json
+    ├─ recoverActiveColibriGuards()       ← restaura ColibriGuards desde colibri-guard-state.json
     ├─ validateStateVsBinance()        ← sincronización inicial (ver sección 7)
     └─ setInterval(validateStateVsBinance, 2min)   ← validación periódica
 ```
@@ -290,18 +290,18 @@ HalconService — por símbolo (e.g. SOLUSDT)
 
 ---
 
-## 9. TpWatcher — estado persistido
+## 9. ColibriGuard — estado persistido
 
 ```
-tp-watcher-state.json  ←  persiste entre reinicios del motor
+colibri-guard-state.json  ←  persiste entre reinicios del motor
 
-TpWatcherService.onModuleInit()
+ColibriGuardService.onModuleInit()
     └─ restaura watchers activos desde el JSON
            → evita quedar con posición abierta sin TP guard después de reinicio
 ```
 
 **Integración con Colibrí:**
-- Colibrí activa TpWatcher con `suppressTpZone: true`
+- Colibrí activa ColibriGuard con `suppressTpZone: true`
 - Con este flag: el watcher monitorea pero **NO convierte el TP fijo a trailing stop**
 - Solo registra el evento para logging; la salida real la gestiona el TP fijo clásico
 
@@ -317,8 +317,8 @@ TpWatcherService.onModuleInit()
 | Pérdida no registrada en JSON | Reconciler detecta diff + pnl_net cambió pero gap persiste | `ALERT:CAPITAL:DISCREPANCY` | Inmediato (throttle 6h) |
 | Posición en Binance sin estrategia que la reclame | Reconciler cruza posiciones vs operations[] | `ALERT:CAPITAL:ORPHAN` + registro en `orphaned_operations` | 2 min |
 | Halcón detecta posición del lado equivocado (Hedge Mode) | `monitorPosition()` filtra por `positionSide === pos.side` | N/A — filtro correcto | Inmediato |
-| Motor reiniciado con TpWatcher activo | `onModuleInit` restaura desde `tp-watcher-state.json` | Restauración automática | Al inicio |
-| Motor reiniciado con Colibrí `open: true` legítimo | `recoverActiveTpWatchers()` + `validateStateVsBinance()` | Si hay posición en Binance: mantiene lock. Si no: resetea | Al inicio |
+| Motor reiniciado con ColibriGuard activo | `onModuleInit` restaura desde `colibri-guard-state.json` | Restauración automática | Al inicio |
+| Motor reiniciado con Colibrí `open: true` legítimo | `recoverActiveColibriGuards()` + `validateStateVsBinance()` | Si hay posición en Binance: mantiene lock. Si no: resetea | Al inicio |
 
 ---
 

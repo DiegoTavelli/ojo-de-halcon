@@ -1,4 +1,4 @@
-0|motor            | [HALCON] 05:14 SOLUSDC $84.66 rsi=62.3 btc=BULLISH fund=+1.000% — SHORT: NO_BB(0) | LONG: NO_BB(0)
+﻿0|motor            | [HALCON] 05:14 SOLUSDC $84.66 rsi=62.3 btc=BULLISH fund=+1.000% — SHORT: NO_BB(0) | LONG: NO_BB(0)
 0|motor            | [Nest] 33676  - 20/05/2026, 2:15:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
 0|motor            | ┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐
 0|motor            | |  ✅ ENTRAR  AVAXUSDT  ▼ SHORT  [███████░]  7/8 ok  ALTA
@@ -13,7 +13,7 @@
 0|motor            | [Nest] 33676  - 20/05/2026, 2:15:45     LOG [ExecutorService] LIMIT filled: AVAXUSDT SHORT qty=130 price=9.174
 0|motor            | [Nest] 33676  - 20/05/2026, 2:15:47     LOG [ExecutorService] [algo] SL algoId=3000001593684005 @ 9.266 | TP algoId=3000001593684040 @ 9.082
 0|motor            | [Nest] 33676  - 20/05/2026, 2:15:47     LOG [CapitalStateService] [colibri] onOpen: AVAXUSDT SHORT margin=$99.38 | available=$303.91
-0|motor            | [Nest] 33676  - 20/05/2026, 2:15:47     LOG [TpWatcherService] AVAXUSDT: tp-watcher iniciado | entry=9.174 tp=9.082 side=SHORT
+0|motor            | [Nest] 33676  - 20/05/2026, 2:15:47     LOG [ColibriGuardService] AVAXUSDT: tp-watcher iniciado | entry=9.174 tp=9.082 side=SHORT
 0|motor            | ┌─ ✅ ENTRADA EJECUTADA ──────────────────────────────────────────┐
 0|motor            | |  AVAXUSDT  ▼ SHORT  entry=9.1740  tp=9.0820  sl=9.2660
 0|motor            | |  score=7 conviction=ALTA
@@ -31,9 +31,9 @@
 0|motor            | [Nest] 33676  - 20/05/2026, 2:16:49    WARN [CapitalReconcilerService] Reconciler: SOLUSDT [colibri] cerrada en Binance pero seguía en JSON — removida
 0|motor            | [Nest] 33676  - 20/05/2026, 2:16:50    WARN [ColibriService] [reconciler] SOLUSDT cerrado externamente — pnl_real=$7.8212 closePrice=84.59
 0|motor            | [Nest] 33676  - 20/05/2026, 2:16:50    WARN [CapitalStateService] [colibri] onClose: SOLUSDT no encontrado en operations — posición manual o ya removida
-0|motor            | ALERT:TP_WATCHER:POSITION_CLOSED symbol=SOLUSDT closePrice=84.5405 outcome=SL_HIT
-0|motor            | [Nest] 33676  - 20/05/2026, 2:16:57     LOG [TpWatcherService] SOLUSDT: posición cerrada — SL_HIT @ 84.5405
-0|motor            | [Nest] 33676  - 20/05/2026, 2:16:57     LOG [TpWatcherService] SOLUSDT: watcher detenido
+0|motor            | ALERT:colibri_guard:POSITION_CLOSED symbol=SOLUSDT closePrice=84.5405 outcome=SL_HIT
+0|motor            | [Nest] 33676  - 20/05/2026, 2:16:57     LOG [ColibriGuardService] SOLUSDT: posición cerrada — SL_HIT @ 84.5405
+0|motor            | [Nest] 33676  - 20/05/2026, 2:16:57     LOG [ColibriGuardService] SOLUSDT: watcher detenido
 0|motor            | [Nest] 33676  - 20/05/2026, 2:17:40     LOG [ColibriController] Signal recibida: AVAXUSDT SHORT score=0
 1|colibri-scanner  | [POST] 2026-05-20T05:17 AVAXUSDT SHORT vol=0.45x mecha=12.5% → motor:rejected — AVAXUSDT ya tiene posición abierta — señal ignorada
 1|colibri-scanner  | [TICK] 2026-05-20T05:17 btc=BEAR | SOLUSDT:59.7rsi|BEAR | NEARUSDT:61.8rsi|BEAR | DOTUSDT:65.1rsi|BEAR
@@ -144,7 +144,7 @@ PM2                | App [motor:0] online
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] AppModule dependencies initialized +2ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] CapitalModule dependencies initialized +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] TradesModule dependencies initialized +0ms
-0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] TpWatcherModule dependencies initialized +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] ColibriGuardModule dependencies initialized +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] HalconModule dependencies initialized +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] MantisModule dependencies initialized +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [InstanceLoader] ColibriModule dependencies initialized +1ms
@@ -174,11 +174,11 @@ PM2                | App [motor:0] online
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] CapitalStateController {/capital}: +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/capital/state, GET} route +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/capital/withdraw, POST} route +0ms
-0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] TpWatcherController {/tp-watcher}: +0ms
-0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/tp-watcher/status, GET} route +0ms
-0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/tp-watcher/start, POST} route +1ms
-0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/tp-watcher/cascade/:symbol, POST} route +0ms
-0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/tp-watcher/:symbol, DELETE} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] ColibriGuardController {/tp-watcher}: +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri-guard/status, GET} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri-guard/start, POST} route +1ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri-guard/cascade/:symbol, POST} route +0ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri-guard/:symbol, DELETE} route +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] BinanceGatewayController {/binance}: +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/binance/mark-price/:symbol, GET} route +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/binance/position/:symbol, GET} route +0ms
@@ -189,7 +189,7 @@ PM2                | App [motor:0] online
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri/signal, POST} route +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri/state, GET} route +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri/close/:symbol, POST} route +1ms
-0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri/tp-watcher/upgrade/:symbol, POST} route +2ms
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/colibri/colibri-guard/upgrade/:symbol, POST} route +2ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RoutesResolver] HalconController {/halcon}: +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/halcon/enable/:symbol, POST} route +0ms
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [RouterExplorer] Mapped {/halcon/disable/:symbol, POST} route +0ms
@@ -198,10 +198,10 @@ PM2                | App [motor:0] online
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [ExecutorService] Watcher trade-error.log activo
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [TradesService] No hay trades.json previo — iniciando vacío
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [CapitalReconcilerService] CapitalReconciler activo — sincronización cada 120s
-0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [TpWatcherService] Restaurados 1 tp-watcher(s) desde estado persistido
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [ColibriGuardService] Restaurados 1 tp-watcher(s) desde estado persistido
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [MantisService] Config cargada: 1 símbolo(s), 1 activo(s)
 0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [MantisService] Scanner iniciado: TSTUSDT
-0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [TpWatcherService] AVAXUSDT: watcher ya activo — callback actualizado
+0|motor            | [Nest] 4868  - 20/05/2026, 2:25:14     LOG [ColibriGuardService] AVAXUSDT: watcher ya activo — callback actualizado
 0|motor            | ┌─ ♻ RECOVERY ─────────────────────────────────┐
 0|motor            | |  AVAXUSDT  ▼ SHORT  entry=9.174  tp=9.082  sl=9.266
 0|motor            | |  slAlgoId=3000001593684005 tpAlgoId=3000001593684040
@@ -411,7 +411,7 @@ PM2                | App [motor:0] online
 0|motor            | [Nest] 4868  - 20/05/2026, 3:13:47     LOG [ExecutorService] LIMIT filled: NEARUSDT SHORT qty=722 price=1.661
 0|motor            | [Nest] 4868  - 20/05/2026, 3:13:49     LOG [ExecutorService] [algo] SL algoId=3000001594078198 @ 1.678 | TP algoId=3000001594078232 @ 1.644
 0|motor            | [Nest] 4868  - 20/05/2026, 3:13:49     LOG [CapitalStateService] [colibri] onOpen: NEARUSDT SHORT margin=$99.94 | available=$311.51
-0|motor            | [Nest] 4868  - 20/05/2026, 3:13:49     LOG [TpWatcherService] NEARUSDT: tp-watcher iniciado | entry=1.661 tp=1.644 side=SHORT
+0|motor            | [Nest] 4868  - 20/05/2026, 3:13:49     LOG [ColibriGuardService] NEARUSDT: tp-watcher iniciado | entry=1.661 tp=1.644 side=SHORT
 0|motor            | ┌─ ✅ ENTRADA EJECUTADA ──────────────────────────────────────────┐
 0|motor            | |  NEARUSDT  ▼ SHORT  entry=1.6610  tp=1.6440  sl=1.6780
 0|motor            | |  score=3 conviction=MEDIA
@@ -434,7 +434,7 @@ PM2                | App [motor:0] online
 1|colibri-scanner  | [TICK] 2026-05-20T06:17 btc=BEAR | SOLUSDT:63.6rsi|BEAR | NEARUSDT:76.4rsi|BEAR | AVAXUSDT:67.9rsi|BEAR | DOTUSDT:68.1rsi|BEAR
 1|colibri-scanner  | [TICK] 2026-05-20T06:18 btc=BEAR | SOLUSDT:63.2rsi|BEAR | NEARUSDT:72.2rsi|BEAR | AVAXUSDT:67.7rsi|BEAR | DOTUSDT:64.2rsi|BEAR
 1|colibri-scanner  | [TICK] 2026-05-20T06:19 btc=BEAR | SOLUSDT:64.3rsi|BEAR | NEARUSDT:72.2rsi|BEAR | AVAXUSDT:67.9rsi|BEAR | DOTUSDT:64.2rsi|BEAR
-0|motor            | [Nest] 4868  - 20/05/2026, 3:19:51   ERROR [TpWatcherService] NEARUSDT SL→BE error: Binance error -2021: Order would immediately trigger.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:19:51   ERROR [ColibriGuardService] NEARUSDT SL→BE error: Binance error -2021: Order would immediately trigger.
 0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
 0|motor            | ║  [2026-05-20T06:19:51.254Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -2021: Order would immediately trigger.
 0|motor            | ╚══════════════════════════════════════════════════╝
@@ -446,7 +446,7 @@ PM2                | App [motor:0] online
 0|motor            | ╚══════════════════════════════════════════════════╝
 0|motor            |   ALERT:TRADE_ERROR: [2026-05-20T06:20:16.348Z] [SL_ALGO_ABS SOLUSDC SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
 1|colibri-scanner  | [TICK] 2026-05-20T06:20 btc=BEAR | SOLUSDT:64.5rsi|BEAR | NEARUSDT:69.1rsi|BEAR | AVAXUSDT:68.5rsi|BEAR | DOTUSDT:64.2rsi|BEAR
-0|motor            | [Nest] 4868  - 20/05/2026, 3:20:51   ERROR [TpWatcherService] NEARUSDT SL→BE error: Binance error -2021: Order would immediately trigger.
+0|motor            | [Nest] 4868  - 20/05/2026, 3:20:51   ERROR [ColibriGuardService] NEARUSDT SL→BE error: Binance error -2021: Order would immediately trigger.
 0|motor            | ╔═ 🔴 TRADE ERROR ═════════════════════════════════╗
 0|motor            | ║  [2026-05-20T06:20:51.275Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -2021: Order would immediately trigger.
 0|motor            | ╚══════════════════════════════════════════════════╝
@@ -457,11 +457,11 @@ PM2                | App [motor:0] online
 0|motor            | |  NEARUSDT  sl_price=1.6474  pnl=10.11%
 0|motor            | |  new_sl=3000001594132583  old_sl=3000001594078198
 0|motor            | └──────────────────────────────────────────────────┘
-0|motor            |   ALERT:TP_WATCHER:SL_MOVED_TO_BE symbol=NEARUSDT sl_price=1.6474 new_sl_algo=3000001594132583 old_sl_algo=3000001594078198 pnl=10.11%
+0|motor            |   ALERT:colibri_guard:SL_MOVED_TO_BE symbol=NEARUSDT sl_price=1.6474 new_sl_algo=3000001594132583 old_sl_algo=3000001594078198 pnl=10.11%
 1|colibri-scanner  | [TICK] 2026-05-20T06:22 btc=BEAR | SOLUSDT:64.5rsi|BEAR | NEARUSDT:70.6rsi|BEAR | AVAXUSDT:68.0rsi|BEAR | DOTUSDT:64.2rsi|BEAR
-0|motor            | ALERT:TP_WATCHER:POSITION_CLOSED symbol=NEARUSDT closePrice=1.6520 outcome=SL_HIT
-0|motor            | [Nest] 4868  - 20/05/2026, 3:22:51     LOG [TpWatcherService] NEARUSDT: posición cerrada — SL_HIT @ 1.6520
-0|motor            | [Nest] 4868  - 20/05/2026, 3:22:51     LOG [TpWatcherService] NEARUSDT: watcher detenido
+0|motor            | ALERT:colibri_guard:POSITION_CLOSED symbol=NEARUSDT closePrice=1.6520 outcome=SL_HIT
+0|motor            | [Nest] 4868  - 20/05/2026, 3:22:51     LOG [ColibriGuardService] NEARUSDT: posición cerrada — SL_HIT @ 1.6520
+0|motor            | [Nest] 4868  - 20/05/2026, 3:22:51     LOG [ColibriGuardService] NEARUSDT: watcher detenido
 0|motor            | [Nest] 4868  - 20/05/2026, 3:22:51     LOG [PressureMonitorService] [NEARUSDT] PressureMonitor detenido — 9 velas registradas
 0|motor            | ALERT:COLIBRI:SL_HIT sym=NEARUSDT dir=SHORT entry=1.6610 exit=1.6480 pnl=8.79 fees=0.5949 src=binance
 0|motor            | [Nest] 4868  - 20/05/2026, 3:22:53     LOG [CapitalStateService] [colibri] onClose: NEARUSDT SL_HIT pnl=+$8.20 | available=$419.65 | pnl_net=$19.03
@@ -488,7 +488,7 @@ PM2                | App [motor:0] online
 0|motor            | [Nest] 4868  - 20/05/2026, 3:26:44     LOG [ExecutorService] LIMIT filled: SOLUSDT SHORT qty=14.15 price=84.79
 0|motor            | [Nest] 4868  - 20/05/2026, 3:26:46     LOG [ExecutorService] [algo] SL algoId=3000001594166507 @ 85.64 | TP algoId=3000001594166542 @ 83.94
 0|motor            | [Nest] 4868  - 20/05/2026, 3:26:46     LOG [CapitalStateService] [colibri] onOpen: SOLUSDT SHORT margin=$99.98 | available=$319.67
-0|motor            | [Nest] 4868  - 20/05/2026, 3:26:46     LOG [TpWatcherService] SOLUSDT: tp-watcher iniciado | entry=84.79 tp=83.94 side=SHORT
+0|motor            | [Nest] 4868  - 20/05/2026, 3:26:46     LOG [ColibriGuardService] SOLUSDT: tp-watcher iniciado | entry=84.79 tp=83.94 side=SHORT
 0|motor            | ┌─ ✅ ENTRADA EJECUTADA ──────────────────────────────────────────┐
 0|motor            | |  SOLUSDT  ▼ SHORT  entry=84.7900  tp=83.9400  sl=85.6400
 0|motor            | |  score=5 conviction=MEDIA
@@ -562,9 +562,9 @@ PM2                | App [motor:0] online
 0|motor            | ALERT:COLIBRI:PRESSURE_EXIT sym=AVAXUSDT dir=SHORT entry=9.1740 exit=9.2300 pnl=-7.88 fees=0.5999 src=binance
 0|motor            | [Nest] 4868  - 20/05/2026, 3:51:17     LOG [CapitalStateService] [colibri] onClose: AVAXUSDT PRESSURE_EXIT pnl=$-8.48 | available=$410.57 | pnl_net=$10.55
 1|colibri-scanner  | [TICK] 2026-05-20T06:51 btc=BEAR | SOLUSDT:65.3rsi|BEAR | NEARUSDT:72.2rsi|BEAR | AVAXUSDT:72.6rsi|BEAR | DOTUSDT:65.7rsi|BEAR
-0|motor            | ALERT:TP_WATCHER:POSITION_CLOSED symbol=AVAXUSDT closePrice=9.1961 outcome=SL_HIT
-0|motor            | [Nest] 4868  - 20/05/2026, 3:52:16     LOG [TpWatcherService] AVAXUSDT: posición cerrada — SL_HIT @ 9.1961
-0|motor            | [Nest] 4868  - 20/05/2026, 3:52:16     LOG [TpWatcherService] AVAXUSDT: watcher detenido
+0|motor            | ALERT:colibri_guard:POSITION_CLOSED symbol=AVAXUSDT closePrice=9.1961 outcome=SL_HIT
+0|motor            | [Nest] 4868  - 20/05/2026, 3:52:16     LOG [ColibriGuardService] AVAXUSDT: posición cerrada — SL_HIT @ 9.1961
+0|motor            | [Nest] 4868  - 20/05/2026, 3:52:16     LOG [ColibriGuardService] AVAXUSDT: watcher detenido
 1|colibri-scanner  | [TICK] 2026-05-20T06:52 btc=BEAR | SOLUSDT:65.7rsi|BEAR | NEARUSDT:74.1rsi|BEAR | AVAXUSDT:73.0rsi|BEAR | DOTUSDT:65.7rsi|BEAR
 0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15     LOG [CapitalStateService] [colibri] onClose: SOLUSDT RECONCILER_CLOSE pnl=+$3.97 | available=$514.52 | pnl_net=$14.52
 0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15     LOG [TradeLogService] trade-log: SOLUSDT SHORT RECONCILER pnl=+3.97
@@ -589,9 +589,9 @@ PM2                | App [motor:0] online
 0|motor            |   ALERT:CAPITAL:BALANCE_DROP balance_binance=$557.25 expected=$564.94 diff=-$7.69
 0|motor            | [Nest] 4868  - 20/05/2026, 3:53:15    WARN [CapitalStateService] Balance drop: Binance=$557.25 expected=$564.94 diff=-$7.69
 1|colibri-scanner  | [TICK] 2026-05-20T06:53 btc=BEAR | SOLUSDT:65.3rsi|BEAR | NEARUSDT:74.1rsi|BEAR | AVAXUSDT:73.5rsi|BEAR | DOTUSDT:66.7rsi|BEAR
-0|motor            | ALERT:TP_WATCHER:POSITION_CLOSED symbol=SOLUSDT closePrice=84.7079 outcome=SL_HIT
-0|motor            | [Nest] 4868  - 20/05/2026, 3:53:47     LOG [TpWatcherService] SOLUSDT: posición cerrada — SL_HIT @ 84.7079
-0|motor            | [Nest] 4868  - 20/05/2026, 3:53:47     LOG [TpWatcherService] SOLUSDT: watcher detenido
+0|motor            | ALERT:colibri_guard:POSITION_CLOSED symbol=SOLUSDT closePrice=84.7079 outcome=SL_HIT
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:47     LOG [ColibriGuardService] SOLUSDT: posición cerrada — SL_HIT @ 84.7079
+0|motor            | [Nest] 4868  - 20/05/2026, 3:53:47     LOG [ColibriGuardService] SOLUSDT: watcher detenido
 1|colibri-scanner  | [TICK] 2026-05-20T06:54 btc=BEAR | SOLUSDT:64.7rsi|BEAR | NEARUSDT:73.2rsi|BEAR | AVAXUSDT:72.6rsi|BEAR | DOTUSDT:66.7rsi|BEAR
 0|motor            | [HALCON] 06:55 SOLUSDC $84.87 rsi=65.3 btc=BULLISH fund=+1.000% — SHORT: NO_BB(0) | LONG: NO_BB(0)
 1|colibri-scanner  | [TICK] 2026-05-20T06:55 btc=BEAR | SOLUSDT:65.5rsi|BEAR | NEARUSDT:73.2rsi|BEAR | AVAXUSDT:72.7rsi|BEAR | DOTUSDT:64.6rsi|BEAR

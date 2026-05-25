@@ -7,7 +7,7 @@ export interface CallbackRates {
 }
 
 /**
- * Calcula los callback rates para el cascade de TS del TpWatcher.
+ * Calcula los callback rates para el cascade de TS del ColibriGuard.
  *
  * La lógica es proporcional a la distancia entry→TP (distPct), con ajuste
  * fino por RSI 1h. Así un trade de 4% (Halcón) recibe callbacks de ~1.4/1/0.5%

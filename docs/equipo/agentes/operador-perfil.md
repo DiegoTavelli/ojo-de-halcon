@@ -1,8 +1,8 @@
-# 🎯 Operador
+﻿# 🎯 Operador
 
 **Rol:** Gestión post-entrada — TP Guard + Cascade  
 **Capa:** Pilar 2 — activo sobre cualquier posición abierta  
-**Vive en:** Motor NestJS (`TpWatcherService`)
+**Vive en:** Motor NestJS (`ColibriGuardService`)
 
 ---
 
@@ -26,7 +26,7 @@ que nadie monitoreara. Eso no vuelve a pasar con el Operador activo.
 2. **Alerta** cuando el precio está a ≤8% del TP: emite snapshot de momentum
 3. **Espera** que Claude evalúe el snapshot y elija el callback (4% o 5%)
 4. **Activa cascade** después del swap TP→TS: monitorea si hay más movimiento aprovechable
-5. **Persiste** estado en `data/tp-watcher-state.json` — sobrevive reinicios del motor
+5. **Persiste** estado en `data/colibri-guard-state.json` — sobrevive reinicios del motor
 
 ---
 
@@ -47,8 +47,8 @@ que el usuario diga "Activá el Operador en [SÍMBOLO]" o cuando Mantis haya ent
 Claude ejecuta:
 1. `BinanceCustomFuturesAccount` → confirma posición (qty, entry, side)
 2. `BinanceCustomFuturesAlgoOpenOrders` → obtiene tpAlgoId + slAlgoId
-3. `POST /tp-watcher/start` con todos los datos
-4. Configura Claude Code Monitor: patrón `ALERT:TP_WATCHER:TP_ZONE|ALERT:TP_WATCHER:TP_HIT`
+3. `POST /colibri-guard/start` con todos los datos
+4. Configura Claude Code Monitor: patrón `ALERT:colibri_guard:TP_ZONE|ALERT:colibri_guard:TP_HIT`
 
 ---
 
@@ -56,8 +56,8 @@ Claude ejecuta:
 
 | Alert | Condición | Acción de Claude |
 |-------|-----------|-----------------|
-| `ALERT:TP_WATCHER:TP_ZONE` | dist al TP ≤8% | Evaluar snapshot → cancelar TP → colocar TS → activar cascade |
-| `ALERT:TP_WATCHER:TP_HIT` | TP fijo ejecutado | Posición cerrada. Operador se detiene solo. |
+| `ALERT:colibri_guard:TP_ZONE` | dist al TP ≤8% | Evaluar snapshot → cancelar TP → colocar TS → activar cascade |
+| `ALERT:colibri_guard:TP_HIT` | TP fijo ejecutado | Posición cerrada. Operador se detiene solo. |
 
 ---
 
@@ -74,7 +74,7 @@ Claude ejecuta:
 
 ## Jerarquía de herramientas
 
-1. **Motor HTTP** (monitoreo): `GET/POST /tp-watcher/*` — el motor vigila solo
+1. **Motor HTTP** (monitoreo): `GET/POST /colibri-guard/*` — el motor vigila solo
 2. **MCP** (acción puntual): cancelar TP fijo + colocar TS cuando llega el alert
 3. **Emergencia** (motor caído): usar MCP directo → levantar motor → re-registrar
 

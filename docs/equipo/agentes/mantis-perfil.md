@@ -25,7 +25,7 @@ El score â‰¥7 con divergencia bajista confirmada existe exactamente para fil
 1. **Escanea** cada 60 segundos: RSI 1h, velas 15m, volumen, funding
 2. **Califica** con score 0-12 basado en seÃ±ales de agotamiento
 3. **Entra** solo si score â‰¥7 (ENTRY_SIGNAL) â€” nunca antes
-4. **Delega** la posiciÃ³n abierta al Operador (TpWatcherService) automÃ¡ticamente
+4. **Delega** la posiciÃ³n abierta al Operador (ColibriGuardService) automÃ¡ticamente
 5. **Reporta** cierre con outcome en `ALERT:MANTIS:POSITION_CLOSED`
 
 ---

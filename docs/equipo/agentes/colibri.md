@@ -1,4 +1,4 @@
-# Colibrí — Scalping Autónomo SMC+BB
+﻿# Colibrí — Scalping Autónomo SMC+BB
 
 > "El colibrí no persigue flores — detecta el punto exacto donde el precio toca el extremo y revierte."
 
@@ -61,7 +61,7 @@ Referencia mecánico puro SOLUSDT (sin vela virtual, cierre 15m): 51.8% / +$21 �
 │    4. Registra en colibri-state.json                        │
 │    5. Emite ALERT:COLIBRI:ENTRY por stdout (PM2)            │
 │                                                             │
-│  TpWatcherService (interno, cada 60s):                      │
+│  ColibriGuardService (interno, cada 60s):                      │
 │    Monitorea posición → cuando precio a ≤40% del TP         │
 │    Emite ALERT:COLIBRI:TP_ZONE por stdout                   │
 │                                                             │
@@ -231,15 +231,15 @@ POST /colibri/close/:symbol
 GET  /colibri/state
   Retorna: estado de cada símbolo (open/closed, entry, direction, pnl unrealized)
 
-POST /colibri/tp-watcher/start
+POST /colibri/colibri-guard/start
   Body: { symbol, tpAlgoId, slAlgoId, tpPrice, entry }
-  Acción: activa TpWatcherService interno para ese símbolo
+  Acción: activa ColibriGuardService interno para ese símbolo
 
-POST /colibri/tp-watcher/upgrade/:symbol
+POST /colibri/colibri-guard/upgrade/:symbol
   Acción: cancela TP fijo → coloca TS con callback calculado
   Emite: ALERT:COLIBRI:TS_ACTIVE
 
-POST /colibri/tp-watcher/cascade/:symbol
+POST /colibri/colibri-guard/cascade/:symbol
   Acción: activa cascade mode (ajuste progresivo de callback)
 ```
 
@@ -255,7 +255,7 @@ El Operador es Claude Code ejecutando un Monitor sobre `pm2 logs motor --raw`.
 ```
 ALERT:COLIBRI:ENTRY
   → Reportar en chat: dirección, precio, TP, SL, score, vetos pasados
-  → POST /colibri/tp-watcher/start (activar monitoreo interno)
+  → POST /colibri/colibri-guard/start (activar monitoreo interno)
   → Actualizar colibri-state.json local si el motor no lo hace
 
 ALERT:COLIBRI:PARTIAL_SIGNAL
@@ -264,14 +264,14 @@ ALERT:COLIBRI:PARTIAL_SIGNAL
 
 ALERT:COLIBRI:TP_ZONE (precio a ≤40% del TP)
   → Leer snapshot del log: rsi_15m, volRatio, momentum
-  → POST /colibri/tp-watcher/upgrade/:symbol
+  → POST /colibri/colibri-guard/upgrade/:symbol
   → Motor cancela TP fijo, coloca TS (callback 0.3% por default en Colibrí)
-  → POST /colibri/tp-watcher/cascade/:symbol
+  → POST /colibri/colibri-guard/cascade/:symbol
   → Reportar en chat: "TP→TS activado en $X.XX, callback 0.3%"
 
 ALERT:COLIBRI:TP_HIT
   → Reportar cierre exitoso en chat: PnL, duración, motivo
-  → TpWatcherService ya limpió el estado internamente
+  → ColibriGuardService ya limpió el estado internamente
 
 ALERT:COLIBRI:SL_HIT
   → Reportar SL en chat: pérdida, contexto (hora, btcBias)
@@ -451,7 +451,7 @@ Claude:
 ⏳ Pendiente de implementar en motor:
    - ColibriService (receptor de señales, ejecutor de órdenes)
    - Endpoints HTTP /colibri/*
-   - Integración TpWatcherService con parámetros Colibrí (callback 0.3%)
+   - Integración ColibriGuardService con parámetros Colibrí (callback 0.3%)
    - colibri-scanner.cjs con loop 1m + vela virtual + POST al motor
 
 ⏳ Pendiente de validar (en orden de prioridad):
