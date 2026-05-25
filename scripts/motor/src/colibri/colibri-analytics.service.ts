@@ -7,6 +7,7 @@ const LIVE_OPS_DIR = path.resolve(
   '../../../../scripts/motor/data/live-operations',
 );
 const COLIBRI_OPS_DIR = path.resolve(LIVE_OPS_DIR, 'colibri');
+const TRADES_DIR = path.resolve(COLIBRI_OPS_DIR, 'trades');
 
 // Schema de cada trade tal como lo guarda appendLiveOp
 interface LiveTrade {
@@ -156,7 +157,7 @@ export class ColibriAnalyticsService {
     }
 
     const files = fs
-      .readdirSync(COLIBRI_OPS_DIR)
+      .readdirSync(TRADES_DIR)
       .filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f))
       .sort();
 
@@ -169,7 +170,7 @@ export class ColibriAnalyticsService {
 
       try {
         const raw = JSON.parse(
-          fs.readFileSync(path.join(COLIBRI_OPS_DIR, file), 'utf-8'),
+          fs.readFileSync(path.join(TRADES_DIR, file), 'utf-8'),
         ) as LiveTrade[];
 
         for (const [i, t] of raw.entries()) {
