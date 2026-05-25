@@ -8,7 +8,19 @@
  *   Cero cambios en colibri.service.ts ni en el controller.
  */
 
+import type { SmcResponse } from '../smc/smc.service';
+
 // ─── Tipos ────────────────────────────────────────────────────────────────────
+
+/**
+ * Contexto SMC enriquecido por ColibriService antes de pasar la señal a los filtros.
+ * Cada filtro consume solo lo que necesita — swingBias, internalBias, recentStructure, etc.
+ * Agregar nuevos intervalos acá sin tocar ColibriSignal ni los filtros que no los usen.
+ */
+export interface SmcContext {
+  smc1h?: SmcResponse;
+  smc4h?: SmcResponse;
+}
 
 export interface ColibriSignal {
   symbol: string;
@@ -27,6 +39,8 @@ export interface ColibriSignal {
   funding: number; // % funding rate del par al momento del trigger
   bb_pct: number; // profundidad del toque BB: (price - bbMid) / (bbUpper - bbMid), negativo para LONG
   obRatio?: number; // bid_vol / ask_vol al momento de la señal — <1 más vendedores, >1 más compradores
+  /** Contexto SMC enriquecido — disponible para todos los filtros, cada uno consume lo que necesita */
+  smcContext?: SmcContext;
 }
 
 export interface FilterResult {

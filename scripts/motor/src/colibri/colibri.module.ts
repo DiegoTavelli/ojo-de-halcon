@@ -6,6 +6,7 @@ import { ExecutorModule } from '../executor/executor.module';
 import { ColibriGuardModule } from '../colibri-guard/colibri-guard.module';
 import { CapitalModule } from '../capital/capital-state.module';
 import { EntryFilterModule } from './entry-filters/entry-filter.module';
+import { SmcModule } from '../smc/smc.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { EntryFilterModule } from './entry-filters/entry-filter.module';
     ColibriGuardModule,
     CapitalModule,
     EntryFilterModule,
+    SmcModule,
   ],
   controllers: [ColibriController],
   providers: [ColibriService, ColibriAnalyticsService],

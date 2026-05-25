@@ -11,6 +11,7 @@ import { ColibriGuardService } from '../colibri-guard/colibri-guard.service';
 import { CapitalStateService } from '../capital/capital-state.service';
 import { EntryFilterService } from './entry-filters/entry-filter.service';
 import { RsiPatternFilter } from './entry-filters/rsi-pattern.filter';
+import { SmcService } from '../smc/smc.service';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -164,6 +165,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly capitalState: CapitalStateService,
     private readonly entryFilters: EntryFilterService,
     private readonly rsiPatternFilter: RsiPatternFilter,
+    private readonly smcService: SmcService,
   ) {
     this.loadState();
   }
@@ -468,6 +470,22 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       process.stdout.write(
         `ALERT:COLIBRI:SL_GATE_CLEARED sym=${symbol} dir=${direction} bb_pct=${bbPct.toFixed(3)}\n`,
       );
+    }
+
+    // 3.6. Enriquecer señal con contexto SMC — fetch paralelo 1h + 4h
+    // Los filtros consumen smcContext?.smc1h / smcContext?.smc4h y leen lo que necesitan.
+    // Si SmcService falla el smcContext queda vacío — el filtro opera sin penalización SMC.
+    try {
+      const [smc1h, smc4h] = await Promise.allSettled([
+        this.smcService.getSmc({ symbol, interval: '1h' }),
+        this.smcService.getSmc({ symbol, interval: '4h' }),
+      ]);
+      signal.smcContext = {
+        smc1h: smc1h.status === 'fulfilled' ? smc1h.value : undefined,
+        smc4h: smc4h.status === 'fulfilled' ? smc4h.value : undefined,
+      };
+    } catch {
+      // Promise.allSettled no lanza — este catch es defensa extra
     }
 
     // 4. Filtro determinístico per-símbolo
