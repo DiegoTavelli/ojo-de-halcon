@@ -7,7 +7,10 @@ import {
   Param,
   Post,
 } from '@nestjs/common';
-import { ColibriGuardService, ColibriGuardConfig } from './colibri-guard.service';
+import {
+  ColibriGuardService,
+  ColibriGuardConfig,
+} from './colibri-guard.service';
 
 @Controller('colibri-guard')
 export class ColibriGuardController {

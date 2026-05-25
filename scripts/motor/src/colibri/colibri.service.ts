@@ -11,8 +11,6 @@ import { ColibriGuardService } from '../colibri-guard/colibri-guard.service';
 import { CapitalStateService } from '../capital/capital-state.service';
 import { EntryFilterService } from './entry-filters/entry-filter.service';
 import { RsiPatternFilter } from './entry-filters/rsi-pattern.filter';
-import { PressureMonitorService } from '../pressure-monitor/pressure-monitor.service';
-import { RsiTrendWatcher } from './rsi-trend-watcher';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -137,7 +135,7 @@ const LIVE_OPS_DIR = path.resolve(
   '../../../../scripts/motor/data/live-operations',
 );
 const COLIBRI_OPS_DIR = path.resolve(LIVE_OPS_DIR, 'colibri');
-const SNAPSHOTS_5M_DIR = path.resolve(COLIBRI_OPS_DIR, '5m-snapshots');
+const TRADES_DIR = path.resolve(COLIBRI_OPS_DIR, 'trades');
 
 // ─── Service ──────────────────────────────────────────────────────────────────
 
@@ -163,8 +161,6 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly capitalState: CapitalStateService,
     private readonly entryFilters: EntryFilterService,
     private readonly rsiPatternFilter: RsiPatternFilter,
-    private readonly pressureMonitor: PressureMonitorService,
-    private readonly rsiTrendWatcher: RsiTrendWatcher,
   ) {
     this.loadState();
   }
@@ -247,8 +243,6 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
             'RECONCILER',
           );
           this.state[symbol] = { open: false };
-          this.pressureMonitor.stop(symbol, 'RECONCILER');
-          this.rsiTrendWatcher.stop(symbol);
           changed = true;
         }
       }
@@ -281,30 +275,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         slAlgoId: pos.slAlgoId,
         tpAlgoId: pos.tpAlgoId,
         leverage: params.leverage,
+        tradeId: pos.trade_id,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
       });
-      void this.pressureMonitor.start({
-        symbol,
-        direction: pos.direction!,
-        entryPrice: pos.entry!,
-        tradeId: pos.trade_id,
-        onExit: (reason) => this.onPressureExit(symbol, reason),
-        onProfitLock: (floorPrice) =>
-          this.onPressureProfitLock(symbol, floorPrice),
-        profitLockTriggerPct: params.profit_lock_trigger_pct,
-        profitLockFloorPct: params.profit_lock_floor_pct,
-        profitLockTriggerPct2: params.profit_lock_trigger_pct_2,
-        profitLockFloorPct2: params.profit_lock_floor_pct_2,
-      });
-      this.rsiTrendWatcher.start({
-        symbol,
-        direction: pos.direction!,
-        rsiEntry: pos.rsi_entry!,
-        onExit: (reason) => this.onPressureExit(symbol, reason),
-      });
-
       const DIM = '\x1b[2m',
         Y = '\x1b[33m',
         R = '\x1b[0m',
@@ -601,7 +576,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         hour_utc: signal.hourUTC,
         funding_entry: signal.funding,
         bb_pct_entry: signal.bb_pct,
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+
         ob_ratio_entry: signal.obRatio,
       };
       this.state[symbol] = pos;
@@ -639,30 +614,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         slAlgoId: pos.slAlgoId!,
         tpAlgoId: pos.tpAlgoId!,
         leverage: params.leverage,
+        tradeId,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
       });
-      void this.pressureMonitor.start({
-        symbol,
-        direction,
-        entryPrice: pos.entry!,
-        tradeId: pos.trade_id,
-        onExit: (reason) => this.onPressureExit(symbol, reason),
-        onProfitLock: (floorPrice) =>
-          this.onPressureProfitLock(symbol, floorPrice),
-        profitLockTriggerPct: params.profit_lock_trigger_pct,
-        profitLockFloorPct: params.profit_lock_floor_pct,
-        profitLockTriggerPct2: params.profit_lock_trigger_pct_2,
-        profitLockFloorPct2: params.profit_lock_floor_pct_2,
-      });
-      this.rsiTrendWatcher.start({
-        symbol,
-        direction,
-        rsiEntry: pos.rsi_entry!,
-        onExit: (reason) => this.onPressureExit(symbol, reason),
-      });
-
       const R = '\x1b[0m',
         B = '\x1b[1m',
         GREEN = '\x1b[32m',
@@ -762,7 +718,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               hour_utc: signal.hourUTC,
               funding_entry: signal.funding,
               bb_pct_entry: signal.bb_pct,
-              // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+
               ob_ratio_entry: signal.obRatio,
             };
             this.state[symbol] = pos;
@@ -780,23 +736,6 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
                 void this.onClose(symbol, exitPrice, outcome),
               onBeSet: (newSlAlgoId) =>
                 this.onColibriGuardBeSet(symbol, newSlAlgoId),
-            });
-            void this.pressureMonitor.start({
-              symbol,
-              direction: side,
-              entryPrice,
-              tradeId: pos.trade_id,
-              onExit: (reason) => this.onPressureExit(symbol, reason),
-              onProfitLock: (floorPrice) =>
-                this.onPressureProfitLock(symbol, floorPrice),
-              profitLockTriggerPct: params.profit_lock_trigger_pct,
-              profitLockFloorPct: params.profit_lock_floor_pct,
-            });
-            this.rsiTrendWatcher.start({
-              symbol,
-              direction: side,
-              rsiEntry: signal.rsi15m,
-              onExit: (reason) => this.onPressureExit(symbol, reason),
             });
             process.stdout.write(
               `ALERT:COLIBRI:ORPHAN_RECOVERED sym=${symbol} dir=${side} entry=${entryPrice} sl=${slPrice} tp=${tpPrice}\n`,
@@ -1080,8 +1019,6 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // Limpiar estado inmediatamente para evitar re-entradas mientras el fetch corre
     this.state[symbol] = { open: false };
     this.persistState();
-    this.pressureMonitor.stop(symbol, outcome);
-    this.rsiTrendWatcher.stop(symbol);
 
     // PnL estimado como fallback (sin fees, usa precio recibido del colibri-guard)
     let realExitPrice = exitPrice;
@@ -1181,7 +1118,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   ): void {
     try {
       const date = new Date().toISOString().slice(0, 10);
-      const dayDir = path.join(SNAPSHOTS_5M_DIR, date);
+      const dayDir = path.join(
+        COLIBRI_OPS_DIR,
+        'archives',
+        '5m-snapshots',
+        date,
+      );
       if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
       const filePath = path.join(dayDir, `${symbol}.jsonl`);
       const entry =
@@ -1228,10 +1170,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       | 'PRESSURE_EXIT',
   ): void {
     try {
-      if (!fs.existsSync(COLIBRI_OPS_DIR))
-        fs.mkdirSync(COLIBRI_OPS_DIR, { recursive: true });
+      if (!fs.existsSync(TRADES_DIR))
+        fs.mkdirSync(TRADES_DIR, { recursive: true });
       const date = new Date().toISOString().slice(0, 10);
-      const filePath = path.join(COLIBRI_OPS_DIR, `${date}.json`);
+      const filePath = path.join(TRADES_DIR, `${date}.json`);
       const trades = fs.existsSync(filePath)
         ? (JSON.parse(fs.readFileSync(filePath, 'utf-8')) as object[])
         : [];
@@ -1435,91 +1377,6 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     if (!pos?.open) return;
     this.state[symbol] = { ...pos, slAlgoId: newSlAlgoId };
     this.persistState();
-  }
-
-  private onPressureProfitLock(symbol: string, floorPrice: number): void {
-    const pos = this.state[symbol];
-    if (!pos?.open || !pos.slAlgoId) return;
-
-    const oldSlAlgoId = pos.slAlgoId;
-    void (async () => {
-      try {
-        await this.executor.cancelAlgoOrder(symbol, oldSlAlgoId);
-
-        // Re-verificar que la posición sigue abierta después del cancel.
-        // El reconciler puede haberla marcado cerrada mientras esperábamos,
-        // y colocar el SL en ese caso dispararía -2021 (no position).
-        if (!this.state[symbol]?.open) {
-          this.logger.debug(
-            `[${symbol}] profit_lock: posición ya cerrada antes de colocar floor SL — abortando`,
-          );
-          return;
-        }
-
-        const tickSize = await this.executor.getTickSize(symbol);
-        const decimals = tickSize < 1 ? Math.round(-Math.log10(tickSize)) : 0;
-        const roundedFloor = parseFloat(floorPrice.toFixed(decimals));
-        const newSlAlgoId = await this.executor.placeAlgoSL(
-          symbol,
-          pos.direction!,
-          pos.qty!,
-          roundedFloor,
-        );
-        this.state[symbol] = {
-          ...pos,
-          slAlgoId: newSlAlgoId,
-          sl: roundedFloor,
-        };
-        this.persistState();
-
-        const G = '\x1b[32m',
-          B = '\x1b[1m',
-          R = '\x1b[0m',
-          DIM = '\x1b[2m';
-        process.stdout.write(
-          `${G}┌─ 🔒 PROFIT LOCK ─────────────────────────────────┐${R}\n` +
-            `${G}|${R}  ${B}${symbol}${R}  ${pos.direction}  entry=${pos.entry?.toFixed(4)}  floorSL=${G}${roundedFloor}${R}\n` +
-            `${G}|${R}  ${DIM}oldSlAlgoId=${oldSlAlgoId} → newSlAlgoId=${newSlAlgoId}${R}\n` +
-            `${G}└───────────────────────────────────────────────────┘${R}\n`,
-        );
-      } catch (err: unknown) {
-        this.logger.warn(
-          `[${symbol}] profit_lock falló: ${(err as Error).message}`,
-        );
-        process.stdout.write(
-          `ALERT:COLIBRI:PROFIT_LOCK_ERROR sym=${symbol} error=${(err as Error).message}\n`,
-        );
-      }
-    })();
-  }
-
-  private onPressureExit(symbol: string, reason: string): void {
-    const pos = this.state[symbol];
-    if (!pos?.open) return;
-    // Guardar fuente antes de cerrar — distingue pressure_monitor vs rsi_trend_watcher (Bloque 3)
-    const exitSource = reason.includes('rsi_trend')
-      ? 'rsi_trend_watcher'
-      : 'pressure_monitor';
-    this.state[symbol] = { ...pos, _exit_source_override: exitSource };
-    process.stdout.write(
-      `ALERT:COLIBRI:PRESSURE_EXIT sym=${symbol} ${reason}\n`,
-    );
-    void this.executor
-      .closeMarket(symbol, pos.direction!, pos.qty!)
-      .then(
-        (exitPrice) => void this.onClose(symbol, exitPrice, 'PRESSURE_EXIT'),
-      )
-      .catch((err: unknown) => {
-        // closeMarket puede fallar si Binance ya cerró la posición (race con SL/TP)
-        // En ese caso el reconciler (cada 2 min) detectará y registrará el cierre real.
-        // No emitir TRADE_ERROR para no disparar alertas falsas en este escenario esperado.
-        this.logger.warn(
-          `[${symbol}] pressure_exit closeMarket falló (posible race con SL/TP): ${(err as Error).message}`,
-        );
-        process.stdout.write(
-          `ALERT:COLIBRI:PRESSURE_EXIT_RACE sym=${symbol} — reconciler lo resolverá\n`,
-        );
-      });
   }
 
   // ─── Cierre de emergencia ─────────────────────────────────────────────────────

@@ -3,12 +3,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { FetcherService } from '../fetcher/fetcher.service';
 import { ExecutorService } from '../executor/executor.service';
+import { BeEntryMechanism } from './mechanisms/be-entry.mechanism';
+import { MomentumCheckMechanism } from './mechanisms/momentum-check.mechanism';
+import { DangerCheckMechanism } from './mechanisms/danger-check.mechanism';
+import { Pressure1mService } from './services/pressure-1m.service';
 
 // ─── Interfaces públicas ──────────────────────────────────────────────────────
 
 export interface ColibriGuardConfig {
   symbol: string;
-  /** Siempre SHORT para Mantis; LONG para Ojo de Halcón */
   side: 'SHORT' | 'LONG';
   entry: number;
   tp: number;
@@ -18,6 +21,8 @@ export interface ColibriGuardConfig {
   tpAlgoId: number;
   /** Leverage de la posición — necesario para calcular pnlPct real (ROI). Si se omite, se usa 1x. */
   leverage?: number;
+  /** ID de trazabilidad — fluye a guard-events JSONL para análisis posterior. */
+  tradeId?: string;
   /** Callback cuando la posición se cierra (TP, SL o cierre manual). */
   onClose?: (
     exitPrice: number,
@@ -41,12 +46,24 @@ interface PersistedState {
   leverage: number;
   beSent: boolean;
   beEntrySent: boolean;
+  momentumChecked: boolean;
+  dangerChecked: boolean;
+  pressureActive: boolean;
 }
 
-interface WatcherState {
+/** Estado completo del watcher — exportado para que los mecanismos puedan tiparlo */
+export interface WatcherState {
   cfg: ColibriGuardConfig;
+  /** profit-lock backstop (mantenemos nombre por compatibilidad con persistencia) */
   beSent: boolean;
+  /** be-entry 0.5% ya enviado */
   beEntrySent: boolean;
+  /** momentum-check 0.8% ya evaluado */
+  momentumChecked: boolean;
+  /** danger-check -0.3% ya evaluado */
+  dangerChecked: boolean;
+  /** pressure-1m corriendo */
+  pressureActive: boolean;
   distTotal: number;
 }
 
@@ -57,11 +74,14 @@ const STATE_PATH = path.resolve(
   '../../../../data/colibri-guard-state.json',
 );
 
+const EVENTS_DIR = path.resolve(
+  __dirname,
+  '../../../../data/live-operations/colibri/events',
+);
+
 const TICK_INTERVAL_MS = 60_000; // 1 minuto
 
-/** Ganancia de precio (%) que activa el SL → BE+offset (independiente del leverage) */
 const BE_ENTRY_TRIGGER_PCT = 0.5;
-/** Offset sobre entry hacia donde se mueve el SL — cubre spread + fees */
 const BE_ENTRY_SL_OFFSET_PCT = 0.1;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -76,14 +96,15 @@ export class ColibriGuardService implements OnModuleInit {
   constructor(
     private readonly fetcher: FetcherService,
     private readonly executor: ExecutorService,
+    private readonly beEntry: BeEntryMechanism,
+    private readonly momentumCheck: MomentumCheckMechanism,
+    private readonly dangerCheck: DangerCheckMechanism,
+    private readonly pressure1m: Pressure1mService,
   ) {}
 
   // ─── Ciclo de vida ─────────────────────────────────────────────────────────
 
   onModuleInit(): void {
-    // Restaura watchers que sobrevivieron un reinicio del motor.
-    // Los callbacks onClose serán re-registrados por MantisService/ColibriService
-    // cuando restauren sus posiciones (start() con onClose actualiza el callback).
     try {
       if (!fs.existsSync(STATE_PATH)) return;
 
@@ -105,6 +126,9 @@ export class ColibriGuardService implements OnModuleInit {
         this.startInternal(cfg, {
           beSent: s.beSent,
           beEntrySent: s.beEntrySent,
+          momentumChecked: s.momentumChecked ?? false,
+          dangerChecked: s.dangerChecked ?? false,
+          pressureActive: s.pressureActive ?? false,
         });
       }
 
@@ -120,16 +144,11 @@ export class ColibriGuardService implements OnModuleInit {
 
   // ─── API pública ───────────────────────────────────────────────────────────
 
-  /**
-   * Inicia (o actualiza el callback de) un watcher.
-   * Llamado por MantisService / ColibriService después de enter() y en el recovery de onModuleInit.
-   */
   start(cfg: ColibriGuardConfig): void {
     const sym = cfg.symbol.toUpperCase();
 
     const existing = this.watchers.get(sym);
     if (existing) {
-      // Posición ya monitoreada — solo actualizar el callback (caso recovery)
       if (cfg.onClose) existing.cfg.onClose = cfg.onClose;
       this.logger.log(`${sym}: watcher ya activo — callback actualizado`);
       return;
@@ -150,9 +169,6 @@ export class ColibriGuardService implements OnModuleInit {
     );
   }
 
-  /**
-   * Detiene el watcher y limpia el estado persistido.
-   */
   stop(symbol: string): void {
     const sym = symbol.toUpperCase();
     const h = this.handles.get(sym);
@@ -160,6 +176,7 @@ export class ColibriGuardService implements OnModuleInit {
       clearInterval(h);
       this.handles.delete(sym);
     }
+    this.pressure1m.stop(sym);
     this.watchers.delete(sym);
     this.persistState();
     this.logger.log(`${sym}: watcher detenido`);
@@ -172,6 +189,9 @@ export class ColibriGuardService implements OnModuleInit {
     tp: number;
     beSent: boolean;
     beEntrySent: boolean;
+    momentumChecked: boolean;
+    dangerChecked: boolean;
+    pressureActive: boolean;
   }[] {
     return Array.from(this.watchers.values()).map((s) => ({
       symbol: s.cfg.symbol,
@@ -180,10 +200,12 @@ export class ColibriGuardService implements OnModuleInit {
       tp: s.cfg.tp,
       beSent: s.beSent,
       beEntrySent: s.beEntrySent,
+      momentumChecked: s.momentumChecked,
+      dangerChecked: s.dangerChecked,
+      pressureActive: s.pressureActive,
     }));
   }
 
-  /** Devuelve true si el SL ya fue movido a Break Even. */
   isBeSent(symbol: string): boolean {
     return this.watchers.get(symbol.toUpperCase())?.beSent ?? false;
   }
@@ -192,7 +214,16 @@ export class ColibriGuardService implements OnModuleInit {
 
   private startInternal(
     cfg: ColibriGuardConfig,
-    flags?: Partial<Pick<WatcherState, 'beSent' | 'beEntrySent'>>,
+    flags?: Partial<
+      Pick<
+        WatcherState,
+        | 'beSent'
+        | 'beEntrySent'
+        | 'momentumChecked'
+        | 'dangerChecked'
+        | 'pressureActive'
+      >
+    >,
   ): void {
     const distTotal = Math.abs(cfg.entry - cfg.tp);
 
@@ -200,6 +231,9 @@ export class ColibriGuardService implements OnModuleInit {
       cfg,
       beSent: flags?.beSent ?? false,
       beEntrySent: flags?.beEntrySent ?? false,
+      momentumChecked: flags?.momentumChecked ?? false,
+      dangerChecked: flags?.dangerChecked ?? false,
+      pressureActive: flags?.pressureActive ?? false,
       distTotal,
     };
 
@@ -226,12 +260,9 @@ export class ColibriGuardService implements OnModuleInit {
       await this.fetcher.symMarkPriceAndFunding(symbol);
 
     // ── MECANISMO:POSITION_CLOSED ─────────────────────────────────────────────
-    // Verificar si la posición sigue abierta en Binance.
     const openPositions = await this.executor.getOpenPositions();
     const binancePos = openPositions.find((p) => p.symbol === symbol);
     if (!binancePos || Math.abs(binancePos.positionAmt) === 0) {
-      // Obtener precio real de cierre desde userTrades (última ejecución registrada).
-      // Evita usar el markPrice actual que puede haber rebotado y clasificar mal el outcome.
       const startTime = Date.now() - 24 * 60 * 60 * 1000;
       let closePrice: number | null = null;
       try {
@@ -243,16 +274,9 @@ export class ColibriGuardService implements OnModuleInit {
         );
       }
 
-      if (closePrice === null) {
-        // Fallback: markPrice solo si getLastClosePrice falla completamente.
-        // En este caso el outcome puede ser impreciso — se registra el warning arriba.
-        closePrice = price;
-      }
+      if (closePrice === null) closePrice = price;
 
-      // Clasificación de outcome basada en closePrice vs niveles de la posición.
-      // Tolerancia 0.15% para absorber slippage en fills cerca del TP.
       const tpTolerance = cfg.tp * 0.0015;
-      // Tolerancia 0.2% alrededor del entry para detectar cierre en BE exacto.
       const beTolerance = cfg.entry * 0.002;
       const tpReached =
         cfg.side === 'SHORT'
@@ -304,7 +328,7 @@ export class ColibriGuardService implements OnModuleInit {
       return;
     }
 
-    // Métricas de la posición — ROI real incluyendo leverage
+    // Métricas de la posición
     const leverage = cfg.leverage ?? 1;
     const pnlPct =
       cfg.side === 'SHORT'
@@ -316,45 +340,32 @@ export class ColibriGuardService implements OnModuleInit {
         ? (Math.abs(cfg.entry - price) / state.distTotal) * 100
         : 0;
 
-    // ── MECANISMO:BE_ENTRY ────────────────────────────────────────────────────
-    // Mueve SL a entry + 0.1% (cubre spread + fees) cuando el precio gana 0.5% desde entry.
-    // Basado en precio, no en pnlPct — independiente del leverage.
-    // Guard: si el precio ya volvió past entry en sentido adverso, skipear
-    // (el SL en entry dispararía inmediatamente con error -2021).
     const priceGainPct = (Math.abs(price - cfg.entry) / cfg.entry) * 100;
     const priceIsAdverse =
       cfg.side === 'SHORT' ? price >= cfg.entry : price <= cfg.entry;
+    const priceLossPct = priceIsAdverse ? priceGainPct : 0;
+    const priceGainPctFav = priceIsAdverse ? 0 : priceGainPct;
 
-    if (
-      !state.beEntrySent &&
-      priceGainPct >= BE_ENTRY_TRIGGER_PCT &&
-      cfg.slAlgoId > 0 &&
-      !priceIsAdverse
-    ) {
+    const tradeId = cfg.tradeId ?? symbol;
+
+    // ── MECANISMO:BE_ENTRY ─────────────────────────────────────────────────────
+    if (!priceIsAdverse) {
       try {
-        const entryStr = cfg.entry.toString();
-        const decimals = entryStr.includes('.')
-          ? entryStr.split('.')[1].length
-          : 0;
-        // SL a entry + 0.1% en dirección favorable — cubre fees reales
-        const rawBePrice =
-          cfg.side === 'LONG'
-            ? cfg.entry * (1 + BE_ENTRY_SL_OFFSET_PCT / 100)
-            : cfg.entry * (1 - BE_ENTRY_SL_OFFSET_PCT / 100);
-        const bePrice = parseFloat(rawBePrice.toFixed(decimals));
-        const newSlId = await this.executor.placeAlgoSL(
-          symbol,
-          cfg.side,
-          cfg.qty,
-          bePrice,
-          cfg.tpAlgoId > 0,
-        );
-        if (newSlId > 0) {
+        const beResult = await this.beEntry.evaluate(symbol, state, price);
+        if (beResult.action === 'MOVE_SL') {
           const oldSlId = cfg.slAlgoId;
-          cfg.slAlgoId = newSlId;
+          cfg.slAlgoId = beResult.newSlId;
           state.beEntrySent = true;
           this.persistState();
-          cfg.onBeSet?.(newSlId);
+          cfg.onBeSet?.(beResult.newSlId);
+          this.appendGuardEvent(tradeId, 'GUARD_BE_ENTRY', {
+            sym: symbol,
+            trigger_pct: priceGainPctFav,
+            sl_price: beResult.bePrice,
+            new_sl_id: beResult.newSlId,
+            old_sl_id: oldSlId,
+            action: 'MOVE_SL',
+          });
           try {
             await this.executor.cancelAlgoOrder(symbol, oldSlId);
           } catch {
@@ -362,17 +373,6 @@ export class ColibriGuardService implements OnModuleInit {
               `[MECANISMO:BE_ENTRY] ${symbol}: no se pudo cancelar SL viejo algoId=${oldSlId}`,
             );
           }
-          const _R = '\x1b[0m',
-            _B = '\x1b[1m',
-            _CYAN = '\x1b[36m',
-            _DIM = '\x1b[2m';
-          process.stdout.write(
-            `${_CYAN}┌─ 🔒 SL → BREAK-EVEN +0.1% ───────────────────────┐${_R}\n` +
-              `${_CYAN}|${_R}  ${_B}${symbol}${_R}  sl_price=${_B}${bePrice.toFixed(decimals)}${_R}  precio_ganado=${_CYAN}${_B}+${priceGainPct.toFixed(2)}%${_R}\n` +
-              `${_CYAN}|${_R}  ${_DIM}trigger=${BE_ENTRY_TRIGGER_PCT}% precio → SL a entry+${BE_ENTRY_SL_OFFSET_PCT}% (fees cubiertos)${_R}\n` +
-              `${_CYAN}└──────────────────────────────────────────────────┘${_R}\n` +
-              `${_DIM}  ALERT:TP_WATCHER:SL_MOVED_TO_BE_ENTRY symbol=${symbol} sl_price=${bePrice.toFixed(decimals)} new_sl_algo=${newSlId} old_sl_algo=${oldSlId} price_gain=${priceGainPct.toFixed(2)}%${_R}\n`,
-          );
         }
       } catch (e: unknown) {
         this.logger.error(
@@ -381,15 +381,133 @@ export class ColibriGuardService implements OnModuleInit {
       }
     }
 
-    // ── MECANISMO:PROFIT_LOCK ─────────────────────────────────────────────────
-    // Mueve SL al 80% del recorrido entry→TP cuando PnL ≥ 8% ROI (una sola vez).
-    // Asegura ~0.8% de ganancia real en el peor caso de reversión.
-    // Espera que beEntrySent=true para no mover dos SL en el mismo tick.
+    // ── MECANISMO:MOMENTUM_CHECK ───────────────────────────────────────────────
+    try {
+      const momResult = await this.momentumCheck.evaluate(
+        symbol,
+        state,
+        priceGainPctFav,
+      );
+      if (momResult.action !== 'NONE') {
+        const t = momResult.trace;
+        this.appendGuardEvent(tradeId, 'GUARD_MOMENTUM', {
+          sym: symbol,
+          action: momResult.action,
+          smc_bias: t.smcBias,
+          rsi_current: t.rsiCurrent,
+          rsi_prev2: t.rsiPrev2,
+          rsi_weakening: t.rsiWeakening,
+          price_gain_pct: priceGainPctFav,
+          ...(momResult.action === 'MOVE_SL'
+            ? { sl_target: momResult.price }
+            : {}),
+          ...(momResult.action === 'CLOSE_MARKET'
+            ? { reason: momResult.reason }
+            : {}),
+        });
+      }
+      if (momResult.action === 'CLOSE_MARKET') {
+        await this.executeClose(
+          symbol,
+          state,
+          momResult.reason,
+          'PRESSURE_EXIT',
+        );
+        return;
+      }
+      if (momResult.action === 'MOVE_SL' && cfg.slAlgoId > 0) {
+        const oldSlId = cfg.slAlgoId;
+        const newSlId = await this.executor.placeAlgoSL(
+          symbol,
+          cfg.side,
+          cfg.qty,
+          momResult.price,
+          cfg.tpAlgoId > 0,
+        );
+        if (newSlId > 0) {
+          cfg.slAlgoId = newSlId;
+          this.persistState();
+          cfg.onBeSet?.(newSlId);
+          try {
+            await this.executor.cancelAlgoOrder(symbol, oldSlId);
+          } catch {
+            this.logger.warn(
+              `[MECANISMO:MOMENTUM_CHECK] ${symbol}: no se pudo cancelar SL viejo algoId=${oldSlId}`,
+            );
+          }
+        }
+      }
+    } catch (e: unknown) {
+      this.logger.error(
+        `[MECANISMO:MOMENTUM_CHECK] ${symbol} error: ${(e as Error).message}`,
+      );
+    }
+
+    // ── MECANISMO:DANGER_CHECK ─────────────────────────────────────────────────
+    try {
+      const dangerResult = await this.dangerCheck.evaluate(
+        symbol,
+        state,
+        priceLossPct,
+      );
+      if (dangerResult.action !== 'NONE') {
+        const t = dangerResult.trace;
+        this.appendGuardEvent(tradeId, 'GUARD_DANGER', {
+          sym: symbol,
+          action: dangerResult.action,
+          phase: t.phase,
+          price_loss_pct: t.priceLossPct,
+          par_smc: t.parSmcBias,
+          btc_smc: t.btcSmcBias,
+          rsi_current: t.rsiCurrent,
+          rsi_pattern: t.rsiPatternConfirms,
+          ...(dangerResult.action === 'CLOSE_MARKET'
+            ? { reason: dangerResult.reason }
+            : {}),
+        });
+      }
+      if (dangerResult.action === 'CLOSE_MARKET') {
+        await this.executeClose(
+          symbol,
+          state,
+          dangerResult.reason,
+          'PRESSURE_EXIT',
+        );
+        return;
+      }
+      if (
+        dangerResult.action === 'ACTIVATE_PRESSURE' &&
+        !state.pressureActive
+      ) {
+        state.pressureActive = true;
+        this.persistState();
+        void this.pressure1m.start({
+          symbol,
+          direction: cfg.side,
+          entryPrice: cfg.entry,
+          tradeId: cfg.tradeId,
+          onExit: (reason) => {
+            process.stdout.write(
+              `ALERT:COLIBRI:PRESSURE_EXIT sym=${symbol} ${reason}\n`,
+            );
+            void this.executeClose(symbol, state, reason, 'PRESSURE_EXIT');
+          },
+        });
+      }
+    } catch (e: unknown) {
+      this.logger.error(
+        `[MECANISMO:DANGER_CHECK] ${symbol} error: ${(e as Error).message}`,
+      );
+    }
+
+    // ── MECANISMO:PROFIT_LOCK backstop ────────────────────────────────────────
+    // Solo cuando pnl >= 8% y momentumChecked=false (precio saltó sin pasar por 0.8%)
     if (
       !state.beSent &&
       pnlPct >= 8.0 &&
       cfg.slAlgoId > 0 &&
-      state.beEntrySent
+      state.beEntrySent &&
+      !state.momentumChecked
     ) {
       try {
         const entryStr = cfg.entry.toString();
@@ -401,7 +519,6 @@ export class ColibriGuardService implements OnModuleInit {
             ? cfg.entry + state.distTotal * 0.8
             : cfg.entry - state.distTotal * 0.8;
         const bePrice = parseFloat(rawBePrice.toFixed(decimals));
-        // useQty=true cuando hay TP activo — Hedge Mode solo admite un closePosition=true por dirección
         const newSlId = await this.executor.placeAlgoSL(
           symbol,
           cfg.side,
@@ -442,7 +559,6 @@ export class ColibriGuardService implements OnModuleInit {
     }
 
     // ── MECANISMO:TP_CROSSED_BACKUP ───────────────────────────────────────────
-    // Detección de backup por si Binance ya cerró por TP sin notificar al motor.
     const tpCrossed = cfg.side === 'SHORT' ? price <= cfg.tp : price >= cfg.tp;
     if (tpCrossed) {
       const _R2 = '\x1b[0m',
@@ -466,6 +582,62 @@ export class ColibriGuardService implements OnModuleInit {
     );
   }
 
+  // ─── Cierre de mercado desde mecanismos internos ───────────────────────────
+
+  private async executeClose(
+    symbol: string,
+    state: WatcherState,
+    reason: string,
+    outcome: 'PRESSURE_EXIT' | 'MANUAL',
+  ): Promise<void> {
+    const { cfg } = state;
+    if (!this.watchers.has(symbol)) return; // ya cerrado en tick anterior
+    try {
+      const exitPrice = await this.executor.closeMarket(
+        symbol,
+        cfg.side,
+        cfg.qty,
+      );
+      cfg.onClose?.(
+        exitPrice,
+        outcome === 'PRESSURE_EXIT' ? 'SL_HIT' : 'MANUAL',
+      );
+      this.stop(symbol);
+    } catch (e: unknown) {
+      this.logger.error(
+        `[executeClose] ${symbol}: ${(e as Error).message} — reason: ${reason}`,
+      );
+      process.stdout.write(
+        `ALERT:TRADE_ERROR: colibriGuard closeMarket ${symbol} failed: ${(e as Error).message}\n`,
+      );
+    }
+  }
+
+  // ─── Trazabilidad de mecanismos ───────────────────────────────────────────
+
+  private appendGuardEvent(
+    tradeId: string,
+    event: string,
+    data: Record<string, unknown>,
+  ): void {
+    try {
+      const date = new Date().toISOString().slice(0, 10);
+      const filePath = path.join(EVENTS_DIR, `${date}.jsonl`);
+      if (!fs.existsSync(EVENTS_DIR))
+        fs.mkdirSync(EVENTS_DIR, { recursive: true });
+      const line =
+        JSON.stringify({
+          ts: new Date().toISOString(),
+          trade_id: tradeId,
+          event,
+          ...data,
+        }) + '\n';
+      fs.appendFileSync(filePath, line, 'utf8');
+    } catch (e: unknown) {
+      this.logger.warn(`appendGuardEvent error: ${(e as Error).message}`);
+    }
+  }
+
   // ─── Persistencia ─────────────────────────────────────────────────────────
 
   private persistState(): void {
@@ -482,6 +654,9 @@ export class ColibriGuardService implements OnModuleInit {
           leverage: s.cfg.leverage ?? 1,
           beSent: s.beSent,
           beEntrySent: s.beEntrySent,
+          momentumChecked: s.momentumChecked,
+          dangerChecked: s.dangerChecked,
+          pressureActive: s.pressureActive,
         }),
       );
       const dir = path.dirname(STATE_PATH);

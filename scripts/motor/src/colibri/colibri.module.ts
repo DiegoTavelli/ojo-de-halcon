@@ -6,8 +6,6 @@ import { ExecutorModule } from '../executor/executor.module';
 import { ColibriGuardModule } from '../colibri-guard/colibri-guard.module';
 import { CapitalModule } from '../capital/capital-state.module';
 import { EntryFilterModule } from './entry-filters/entry-filter.module';
-import { PressureMonitorModule } from '../pressure-monitor/pressure-monitor.module';
-import { RsiTrendWatcher } from './rsi-trend-watcher';
 
 @Module({
   imports: [
@@ -15,10 +13,9 @@ import { RsiTrendWatcher } from './rsi-trend-watcher';
     ColibriGuardModule,
     CapitalModule,
     EntryFilterModule,
-    PressureMonitorModule,
   ],
   controllers: [ColibriController],
-  providers: [ColibriService, ColibriAnalyticsService, RsiTrendWatcher],
+  providers: [ColibriService, ColibriAnalyticsService],
   exports: [ColibriService],
 })
 export class ColibriModule {}
