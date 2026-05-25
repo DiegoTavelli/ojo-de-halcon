@@ -1,17 +1,17 @@
 {
   "_comment": "Fuente de verdad del capital Pilar 2. Cada estrategia tiene su pool aislado. El reconciler actualiza wallet_balance_usd cada 2 min y detecta discrepancias. wallet_balance_usd = USDT + USDC combinados.",
-  "wallet_balance_usd": 903.13,
-  "last_sync": "2026-05-25T14:06:48.357Z",
+  "wallet_balance_usd": 902.76,
+  "last_sync": "2026-05-25T15:41:23.262Z",
   "strategies": {
     "colibri": {
       "currency": "USDT",
       "capital_usd": 918.4,
       "op_size_usd": 200,
       "min_available_usd": 50,
-      "available_usd": 872.68,
+      "available_usd": 867.42,
       "margin_in_use_usd": 0,
-      "pnl_net_usd": -45.72,
-      "pnl_today_usd": -52.2,
+      "pnl_net_usd": -50.98,
+      "pnl_today_usd": -57.46,
       "pnl_date": "2026-05-25",
       "operations": []
     },

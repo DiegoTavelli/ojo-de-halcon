@@ -361,7 +361,12 @@ export class RsiPatternFilter
       }
 
       const signalColor = p.signal === 'confirms' ? G : R;
-      const signalLabel = p.signal === 'confirms' ? (direction === 'SHORT' ? 'agotado ✓' : 'piso confirmado ✓') : 'acelerando';
+      const signalLabel =
+        p.signal === 'confirms'
+          ? direction === 'SHORT'
+            ? 'agotado ✓'
+            : 'piso confirmado ✓'
+          : 'acelerando';
       process.stdout.write(
         `${G}┌─ ✅ RSI PATTERN [15m] OK ───────────────────────────┐${RST}\n` +
           `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  ${signalColor}${signalLabel}${RST}\n` +
@@ -393,7 +398,12 @@ export class RsiPatternFilter
     }
 
     const signalColor = p.signal === 'confirms' ? G : R;
-    const signalLabel = p.signal === 'confirms' ? (direction === 'SHORT' ? 'agotado ✓' : 'piso confirmado ✓') : 'acelerando';
+    const signalLabel =
+      p.signal === 'confirms'
+        ? direction === 'SHORT'
+          ? 'agotado ✓'
+          : 'piso confirmado ✓'
+        : 'acelerando';
     process.stdout.write(
       `${G}┌─ 🔍 RSI PATTERN ────────────────────────────────────┐${RST}\n` +
         `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  ${signalColor}${signalLabel}${RST}\n` +
@@ -582,6 +592,26 @@ export class RsiPatternFilter
     // La última vela es fresca (formando) — tomamos la penúltima (última cerrada)
     const closed = series.filter((c) => !c.fresh);
     return closed.length > 0 ? closed[closed.length - 1].close : null;
+  }
+
+  /** Posición del precio actual dentro de las BB de 20 períodos (0=lower, 1=upper).
+   *  Usa la vela fresca (en formación) — refleja el precio actual en tiempo real. */
+  getCurrentBbPct(symbol: string): number | null {
+    const series = this.buffer.get(symbol);
+    if (!series || series.length < 20) return null;
+    const closes = series.slice(-20).map((c) => c.close);
+    const mid = closes.reduce((a, b) => a + b, 0) / closes.length;
+    const std = Math.sqrt(
+      closes.reduce((s, v) => s + (v - mid) ** 2, 0) / closes.length,
+    );
+    if (std === 0) return 0.5;
+    const upper = mid + 2 * std;
+    const lower = mid - 2 * std;
+    const lastClose = closes[closes.length - 1]; // vela fresca — precio actual
+    return +Math.max(
+      0,
+      Math.min(1, (lastClose - lower) / (upper - lower)),
+    ).toFixed(3);
   }
 
   // ─── ATR% dinámico por símbolo ────────────────────────────────────────────

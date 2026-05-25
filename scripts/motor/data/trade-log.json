@@ -390,6 +390,20 @@
       "outcome": "RECONCILER",
       "pnl": 16.9376,
       "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
+    },
+    {
+      "date": "2026-05-25",
+      "symbol": "AVAXUSDT",
+      "model": "COLIBRI",
+      "direction": "SHORT",
+      "entry": 9.439,
+      "exit_price": 0,
+      "qty": 211,
+      "margin": 199.16,
+      "leverage": 10,
+      "outcome": "RECONCILER",
+      "pnl": -8.5415,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
     }
   ]
 }

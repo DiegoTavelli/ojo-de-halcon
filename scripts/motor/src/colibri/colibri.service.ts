@@ -85,6 +85,9 @@ export interface ColibriPosition {
   funding_entry?: number;
   bb_pct_entry?: number;
   ob_ratio_entry?: number;
+  // SL gate — bloquea re-entrada en misma dirección si bb_pct indica tendencia en contra
+  sl_gate_active?: boolean;
+  sl_gate_direction?: 'SHORT' | 'LONG';
 }
 
 export type ColibriState = Record<string, ColibriPosition>;
@@ -247,6 +250,32 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         }
       }
       if (changed) this.persistState();
+
+      // ── SL gate monitor — limpiar gate cuando bb_pct vuelve a zona baja (≤0.4) ──
+      // El scanner solo manda señales cuando el precio toca la banda opuesta (bb_pct alto
+      // para SHORT), así que el gate no puede limpiarse en onSignal(). Se limpia acá.
+      let gateChanged = false;
+      for (const [symbol, pos] of Object.entries(this.state)) {
+        if (!pos.sl_gate_active || pos.open) continue;
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+        const bbPct = this.rsiPatternFilter.getCurrentBbPct(symbol) as
+          | number
+          | null;
+        if (bbPct === null) continue;
+        const isLow =
+          pos.sl_gate_direction === 'SHORT' ? bbPct <= 0.4 : bbPct >= 0.6;
+        if (isLow) {
+          this.state[symbol] = { open: false };
+          gateChanged = true;
+          this.logger.log(
+            `[${symbol}] SL gate liberado — bb_pct=${bbPct} (loop)`,
+          );
+          process.stdout.write(
+            `ALERT:COLIBRI:SL_GATE_CLEARED sym=${symbol} dir=${pos.sl_gate_direction} bb_pct=${bbPct}\n`,
+          );
+        }
+      }
+      if (gateChanged) this.persistState();
     } catch (e: unknown) {
       this.logger.warn(
         `[startup] validateStateVsBinance error: ${(e as Error).message}`,
@@ -412,6 +441,33 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const msg = `${symbol} ya tiene posición abierta — señal ignorada`;
       this.logger.log(`[${symbol}] SKIP: posición ya abierta`);
       return { accepted: false, reason: msg };
+    }
+
+    // 3.5. SL gate — bloquea re-entrada misma dirección si bb_pct indica tendencia en contra.
+    // Activado tras SL_HIT. Se limpia cuando bb_pct ≤ 0.4 (precio volvió al rango bajo).
+    const gateState = this.state[symbol];
+    if (
+      gateState?.sl_gate_active &&
+      gateState.sl_gate_direction === direction
+    ) {
+      const bbPct = signal.bb_pct ?? 0.5;
+      if (bbPct > 0.4) {
+        const msg = `SL gate activo — bb_pct=${bbPct.toFixed(3)} > 0.4, tendencia en contra`;
+        this.logger.log(`[${symbol}] SKIP: ${msg}`);
+        process.stdout.write(
+          `ALERT:COLIBRI:SL_GATE sym=${symbol} dir=${direction} bb_pct=${bbPct.toFixed(3)}\n`,
+        );
+        return { accepted: false, reason: msg };
+      }
+      // bb_pct ≤ 0.4 → tendencia revertida, limpiar gate
+      this.state[symbol] = { open: false };
+      this.persistState();
+      this.logger.log(
+        `[${symbol}] SL gate liberado — bb_pct=${bbPct.toFixed(3)} ≤ 0.4`,
+      );
+      process.stdout.write(
+        `ALERT:COLIBRI:SL_GATE_CLEARED sym=${symbol} dir=${direction} bb_pct=${bbPct.toFixed(3)}\n`,
+      );
     }
 
     // 4. Filtro determinístico per-símbolo
@@ -1016,8 +1072,15 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       toCancel.map((id) => this.executor.cancelAlgoOrder(symbol, id)),
     );
 
-    // Limpiar estado inmediatamente para evitar re-entradas mientras el fetch corre
-    this.state[symbol] = { open: false };
+    // Limpiar estado inmediatamente para evitar re-entradas mientras el fetch corre.
+    // SL_HIT activa sl_gate: bloquea re-entrada misma dirección hasta que bb_pct ≤ 0.4
+    const gateActive = outcome === 'SL_HIT';
+    this.state[symbol] = {
+      open: false,
+      ...(gateActive && pos.direction
+        ? { sl_gate_active: true, sl_gate_direction: pos.direction }
+        : {}),
+    };
     this.persistState();
 
     // PnL estimado como fallback (sin fees, usa precio recibido del colibri-guard)

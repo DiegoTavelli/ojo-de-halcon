@@ -6,7 +6,9 @@
     "open": false
   },
   "AVAXUSDT": {
-    "open": false
+    "open": false,
+    "sl_gate_active": true,
+    "sl_gate_direction": "SHORT"
   },
   "DOTUSDT": {
     "open": false
