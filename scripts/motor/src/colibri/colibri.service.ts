@@ -281,10 +281,6 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         slAlgoId: pos.slAlgoId,
         tpAlgoId: pos.tpAlgoId,
         leverage: params.leverage,
-        fixedCallback: params.ts_callback,
-        suppressTpZone: true,
-        suppressCascadeTs: true,
-        beEntryTriggerPct: 5.0,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
@@ -643,10 +639,6 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         slAlgoId: pos.slAlgoId!,
         tpAlgoId: pos.tpAlgoId!,
         leverage: params.leverage,
-        fixedCallback: params.ts_callback,
-        suppressTpZone: true,
-        suppressCascadeTs: true,
-        beEntryTriggerPct: 5.0,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
@@ -784,12 +776,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               slAlgoId,
               tpAlgoId,
               leverage: params.leverage,
-              fixedCallback: params.ts_callback,
-              suppressTpZone: true,
-              suppressCascadeTs: true,
-              beEntryTriggerPct: 5.0,
               onClose: (exitPrice, outcome) =>
-                this.onClose(symbol, exitPrice, outcome),
+                void this.onClose(symbol, exitPrice, outcome),
               onBeSet: (newSlAlgoId) =>
                 this.onColibriGuardBeSet(symbol, newSlAlgoId),
             });
@@ -1477,7 +1465,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           pos.qty!,
           roundedFloor,
         );
-        this.state[symbol] = { ...pos, slAlgoId: newSlAlgoId, sl: roundedFloor };
+        this.state[symbol] = {
+          ...pos,
+          slAlgoId: newSlAlgoId,
+          sl: roundedFloor,
+        };
         this.persistState();
 
         const G = '\x1b[32m',

@@ -1,0 +1,32 @@
+[
+  {
+    "trade_id": "COL-20260525-NEARUSDT-LONG-2850",
+    "entry_trigger": "5M_A",
+    "exit_source": "binance_tp",
+    "exit_class": "profit",
+    "ts_open": "2026-05-25T01:08:24.262Z",
+    "ts_close": "2026-05-25T01:58:28.095Z",
+    "symbol": "NEARUSDT",
+    "direction": "LONG",
+    "entry": 2.382,
+    "exit": 2.358,
+    "tp": 2.406,
+    "sl": 2.358,
+    "qty": 839,
+    "pnl_usd": -21.13,
+    "pnl_net_usd": -22.11,
+    "fees_usd": 0.9892,
+    "pnl_source": "binance",
+    "outcome": "TP_HIT",
+    "score": 7,
+    "conviction": "ALTA",
+    "rsi_entry": 42.41426486453678,
+    "rsi_1h_entry": 49.877950744901256,
+    "vol_entry": 0.58,
+    "mecha_entry": 56.5,
+    "btc_bias": "BEARISH",
+    "hour_utc": 1,
+    "funding_entry": 0.0068,
+    "bb_pct_entry": -0.736
+  }
+]

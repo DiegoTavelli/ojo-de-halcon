@@ -15,6 +15,7 @@ import { ColibriGuardModule } from './colibri-guard/colibri-guard.module';
 import { ColibriModule } from './colibri/colibri.module';
 import { HalconModule } from './halcon/halcon.module';
 import { PriceModule } from './price/price.module';
+import { SmcModule } from './smc/smc.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { PriceModule } from './price/price.module';
     ColibriGuardModule,
     ColibriModule,
     HalconModule,
+    SmcModule,
   ],
   controllers: [AppController],
 })
