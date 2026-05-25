@@ -1,0 +1,3 @@
+{"type":"OPEN","symbol":"LINKUSDT","direction":"SHORT","entryPrice":9.524,"baseline":2975,"mode":"ACTIVE"}
+{"t":-1,"dir":"bull","net":0.457,"vol":37293,"vsBase":12.54,"body":0.708,"price":9.564,"exitScore":5.73,"wouldExit":true}
+{"type":"CLOSE","outcome":"UNKNOWN","candles":1,"durationMin":1}
