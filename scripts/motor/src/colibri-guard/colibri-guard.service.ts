@@ -145,7 +145,7 @@ export class ColibriGuardService implements OnModuleInit {
       `${_BLUE}┌─ 👁  COLIBRI GUARD — INICIADO ──────────────────────┐${_R}\n` +
         `${_BLUE}|${_R}  ${_B}${sym}${_R}  side=${cfg.side}  leverage=${cfg.leverage ?? 1}x\n` +
         `${_BLUE}|${_R}  entry=${_B}${cfg.entry}${_R}  tp=${_B}${cfg.tp}${_R}  dist=${distPct.toFixed(2)}%\n` +
-        `${_BLUE}|${_R}  ${_DIM}slAlgoId=${cfg.slAlgoId}  tpAlgoId=${cfg.tpAlgoId}  beEntryTriggerPct=${cfg.beEntryTriggerPct ?? 'off'}${_R}\n` +
+        `${_BLUE}|${_R}  ${_DIM}slAlgoId=${cfg.slAlgoId}  tpAlgoId=${cfg.tpAlgoId}  be_trigger=${BE_ENTRY_TRIGGER_PCT}%→sl+${BE_ENTRY_SL_OFFSET_PCT}%${_R}\n` +
         `${_BLUE}└──────────────────────────────────────────────────┘${_R}\n`,
     );
   }
