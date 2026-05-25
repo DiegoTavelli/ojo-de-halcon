@@ -13,5 +13,8 @@
   },
   "LINKUSDT": {
     "open": false
+  },
+  "XRPUSDT": {
+    "open": false
   }
 }

@@ -1,13 +1,9 @@
 /**
- * DOTUSDT — Filtro Colibrí calibrado v1
- * 412 trades 365d | WR 60.7% | PnL +$139 con filtro
- * Quasi SHORTS-only en producción (LONGs con horas malas vetadas).
- * BTC bias desactivado (variante C: mejor PnL sin filtro BTC).
- * Veto mecha≥70%. Veto SHORT 18-19h. Veto LONG 0h/9h/22h.
- *
- * Arquitectura separada SHORT/LONG:
- *   filterDOT_short — lógica validada, no tocar
- *   filterDOT_long  — laboratorio, iterar libremente
+ * DOTUSDT — Filtro Colibrí v2 (analyzer 2026-05-25)
+ * SHORTs: veto mecha≥60% (era 70%; N=37 WR 40.5% confirma).
+ * LONGs: threshold bajado 5→3, btcBias BULLISH +2, RSI 45-55 corregido,
+ *        volRatio>1.5 +2 (era penalizado sin razón; N=37 WR 67.6%).
+ *        Veto BULLISH+US (N=21 WR 33.3%) y veto RSI<30 (N=18 WR 33.3%).
  */
 import { buildResult, veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
@@ -21,7 +17,7 @@ function filterDOT_short(s: ColibriSignal): FilterResult {
 
   if (hourUTC === 18 || hourUTC === 19)
     return veto(`SHORT DOT cierre americano (${hourUTC}h) — WR 25%, -$14/365d`);
-  if (mechaPct >= 70) return veto(`DOT mecha≥70% — WR 46%, -$7.20/365d`);
+  if (mechaPct >= 60) return veto(`SHORT DOT mecha≥60% — WR 40.5%, N=37`);
   if (volRatio < 0.5)
     return veto(`DOT vol<0.5x — señal sin convicción, no entrar`);
 
@@ -112,77 +108,73 @@ function filterDOT_short(s: ColibriSignal): FilterResult {
   };
 }
 
-// ── LONG — laboratorio (copy de short como base, iterar libremente) ───────────
+// ── LONG v2 — umbral bajado, btcBias BULLISH activado, RSI y vol corregidos ───
 
 function filterDOT_long(s: ColibriSignal): FilterResult {
   const { direction, hourUTC, volRatio, mechaPct, btcBias, rsi15m } = s;
 
+  // Vetos duros (N suficiente para confiar)
   if (hourUTC === 0 || hourUTC === 9 || hourUTC === 22)
-    return veto(
-      `LONG DOT hora de colapso (${hourUTC}h) — 0h WR 33%, 9h WR 14%, 22h WR 20%`,
-    );
-  if (mechaPct >= 70) return veto(`DOT mecha≥70% — WR 46%, -$7.20/365d`);
-  if (volRatio < 0.5)
-    return veto(`DOT vol<0.5x — señal sin convicción, no entrar`);
+    return veto(`LONG DOT hora colapso (${hourUTC}h) — WR 33/14/20%`);
+  if (mechaPct >= 60) return veto(`LONG DOT mecha≥60% — señal débil`);
+  if (volRatio < 0.5)  return veto(`DOT vol<0.5x — sin convicción`);
+  if (rsi15m < 30)     return veto(`LONG DOT RSI<30 — WR 33.3%, N=18`);
+  // BULLISH + US = trampa (N=21 WR 33.3%)
+  if (btcBias === 'BULLISH' && hourUTC >= 16)
+    return veto(`LONG DOT BULLISH+US session — WR 33.3%, N=21`);
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
 
-  if (mechaPct < 30) {
-    checks.push({
-      label: `Mecha ${mechaPct.toFixed(0)}% limpia (WR 66%)`,
-      ok: true,
-    });
+  // BTC bias — BULLISH es señal real para LONGs (N=81 WR 53.1%, grupos altos >65%)
+  if (btcBias === 'BULLISH') {
+    checks.push({ label: `BTC BULLISH acompaña LONG DOT`, ok: true });
     score += 2;
-  } else if (mechaPct < 50) {
+  } else if (btcBias === 'BEARISH') {
+    checks.push({ label: `BTC BEARISH contra LONG DOT`, ok: false });
+    score -= 1;
+  } else {
+    checks.push({ label: `BTC NEUTRAL`, ok: true });
+  }
+
+  // volRatio — >1.5 es zona RELAX (WR 67.6%, N=37 train)
+  if (volRatio >= 1.5) {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x elevado — LONG fuerte`, ok: true });
+    score += 2;
+  } else if (volRatio >= 1.0) {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x normal`, ok: true });
+    score += 1;
+  } else {
+    checks.push({ label: `Vol ${volRatio.toFixed(2)}x bajo`, ok: true });
+  }
+
+  // mechaPct
+  if (mechaPct < 30) {
+    checks.push({ label: `Mecha ${mechaPct.toFixed(0)}% limpia`, ok: true });
+    score += 2;
+  } else if (mechaPct < 45) {
     checks.push({ label: `Mecha ${mechaPct.toFixed(0)}% moderada`, ok: true });
     score += 1;
   } else {
-    checks.push({
-      label: `Mecha ${mechaPct.toFixed(0)}% alta — señal débil`,
-      ok: false,
-    });
+    checks.push({ label: `Mecha ${mechaPct.toFixed(0)}% alta`, ok: false });
     score -= 1;
   }
 
-  if (volRatio >= 1.2) {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x elevado`, ok: true });
-    score += 1;
-  } else if (volRatio >= 0.5) {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x normal`, ok: true });
+  // RSI — zona real confirmada por analyzer (45-55 WR 62.9%, no 40-50)
+  if (rsi15m >= 45 && rsi15m < 55) {
+    checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona óptima LONG (WR 62.9%)`, ok: true });
+    score += 2;
+  } else if (rsi15m >= 30 && rsi15m < 45) {
+    checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona baja`, ok: false });
+    score -= 1;
   } else {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x muy bajo`, ok: false });
-    score -= 1;
+    checks.push({ label: `RSI ${rsi15m.toFixed(1)} neutro`, ok: true });
   }
 
-  if (rsi15m !== undefined) {
-    if (rsi15m >= 40 && rsi15m < 50) {
-      checks.push({
-        label: `RSI ${rsi15m.toFixed(1)} zona óptima LONG DOT (WR 55%)`,
-        ok: true,
-      });
-      score += 2;
-    } else if (rsi15m < 30) {
-      checks.push({
-        label: `RSI ${rsi15m.toFixed(1)} oversold (WR 55%)`,
-        ok: true,
-      });
-      score += 1;
-    } else if (rsi15m >= 30 && rsi15m < 40) {
-      checks.push({
-        label: `RSI ${rsi15m.toFixed(1)} zona de colapso DOT (WR 46%, -$29)`,
-        ok: false,
-      });
-      score -= 2;
-    } else {
-      checks.push({ label: `RSI ${rsi15m.toFixed(1)} neutro`, ok: true });
-    }
-  }
-
-  const threshold = 5;
+  const threshold = 3;
   let decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
   let conviction: 'ALTA' | 'MEDIA' | 'BAJA';
-  if (score >= 6) {
+  if (score >= 5) {
     decision = 'ENTRAR';
     conviction = 'ALTA';
   } else if (score >= threshold) {
@@ -196,14 +188,8 @@ function filterDOT_long(s: ColibriSignal): FilterResult {
     conviction = 'BAJA';
   }
 
-  const ok = checks
-    .filter((c) => c.ok)
-    .map((c) => `✓ ${c.label}`)
-    .join(' | ');
-  const fail = checks
-    .filter((c) => !c.ok)
-    .map((c) => `✗ ${c.label}`)
-    .join(' | ');
+  const ok = checks.filter(c => c.ok).map(c => `✓ ${c.label}`).join(' | ');
+  const fail = checks.filter(c => !c.ok).map(c => `✗ ${c.label}`).join(' | ');
   return {
     approved: decision === 'ENTRAR',
     decision,
