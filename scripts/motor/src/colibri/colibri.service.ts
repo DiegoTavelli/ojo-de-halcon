@@ -9,6 +9,10 @@ import * as path from 'path';
 import { ExecutorService } from '../executor/executor.service';
 import { ColibriGuardService } from '../colibri-guard/colibri-guard.service';
 import { CapitalStateService } from '../capital/capital-state.service';
+import {
+  TradeLogService,
+  type TradeLogEntry,
+} from '../capital/trade-log.service';
 import { EntryFilterService } from './entry-filters/entry-filter.service';
 import {
   RsiPatternFilter,
@@ -191,6 +195,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly rsiPatternFilter: RsiPatternFilter,
     private readonly smcService: SmcService,
     private readonly marketRegime: MarketRegimeService,
+    private readonly tradeLog: TradeLogService,
   ) {
     this.loadState();
   }
@@ -1223,6 +1228,29 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       pnlSource,
       outcome,
     );
+
+    const logOutcome: TradeLogEntry['outcome'] =
+      outcome === 'SL_BE_HIT'
+        ? 'SL_HIT'
+        : outcome === 'PROFIT_LOCK_HIT'
+          ? 'TP_HIT'
+          : outcome === 'PRESSURE_EXIT'
+            ? 'MANUAL'
+            : outcome;
+    this.tradeLog.append({
+      date: new Date().toISOString().slice(0, 10),
+      symbol,
+      model: 'COLIBRI',
+      direction: pos.direction ?? 'LONG',
+      entry: pos.entry ?? 0,
+      exit_price: realExitPrice,
+      qty: pos.qty ?? 0,
+      margin: parseFloat((((pos.entry ?? 0) * (pos.qty ?? 0)) / 10).toFixed(2)),
+      leverage: 10,
+      outcome: logOutcome,
+      pnl: parseFloat((pnl - fees).toFixed(2)),
+      note: `src=${pnlSource} score=${pos.score ?? '?'} conviction=${pos.conviction ?? '?'}`,
+    });
   }
 
   private appendLiveOp(
