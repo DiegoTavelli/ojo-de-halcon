@@ -1113,6 +1113,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   ): Promise<void> {
     const pos = this.state[symbol];
     if (!pos?.open) return;
+    // LIMIT todavía en vuelo (entry no seteado) — ignorar, el executor maneja el estado
+    if ((pos as any).pendingLimit) return;
 
     // Cancelar la orden contraria a la que disparó el cierre — evita que quede activa
     // sobre una posición nueva si el símbolo vuelve a entrar antes de que Binance la expire.
@@ -1146,10 +1148,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
     // PnL estimado como fallback (sin fees, usa precio recibido del colibri-guard)
     let realExitPrice = exitPrice;
+    const entryForPnl = pos.entry ?? 0;
     let pnl =
       pos.direction === 'SHORT'
-        ? (pos.entry! - exitPrice) * pos.qty!
-        : (exitPrice - pos.entry!) * pos.qty!;
+        ? (entryForPnl - exitPrice) * (pos.qty ?? 0)
+        : (exitPrice - entryForPnl) * (pos.qty ?? 0);
     let fees = 0;
 
     // Enriquecer con datos reales de Binance (precio de fill real + fees incluidas).
