@@ -80,3 +80,476 @@
 2026-05-26 13:58:56: [32m[Nest] 53112  - [39m26/05/2026, 13:58:56 [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +1ms[39m
 2026-05-26 13:58:56: [SERVER] Motor corriendo — http://localhost:7331
 2026-05-26 13:58:56: [SERVER] Endpoints: GET /status | GET /signal/pending | POST /signal/:id/fetch | POST /signal/:id/decision | GET /trades/today
+2026-05-26 14:30:58: [32m[Nest] 53112  - [39m26/05/2026, 14:30:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:30:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:30:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mNEARUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-99/8 (min 4)[0m  [31mVETO[0m
+2026-05-26 14:30:58: [36m|[0m  [2mentry [1m2.6830[0m[2m  SL 2.6562  TP 2.7098  fund 0.7063%  RSI15m 34.2  RSI1h 46.8[0m
+2026-05-26 14:30:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:30:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=-99 filter=SKIP conviction=VETO[0m
+2026-05-26 14:30:58: [32m[Nest] 53112  - [39m26/05/2026, 14:30:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: VETO — NEAR vol<0.2x — señal fantasma sin participación real[39m
+2026-05-26 14:31:58: [32m[Nest] 53112  - [39m26/05/2026, 14:31:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:31:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:31:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mNEARUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-99/8 (min 4)[0m  [31mVETO[0m
+2026-05-26 14:31:58: [36m|[0m  [2mentry [1m2.6910[0m[2m  SL 2.6641  TP 2.7179  fund 0.7387%  RSI15m 36.0  RSI1h 47.5[0m
+2026-05-26 14:31:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:31:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=-99 filter=SKIP conviction=VETO[0m
+2026-05-26 14:31:58: [32m[Nest] 53112  - [39m26/05/2026, 14:31:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: VETO — NEAR vol<0.2x — señal fantasma sin participación real[39m
+2026-05-26 14:32:58: [32m[Nest] 53112  - [39m26/05/2026, 14:32:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:32:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:32:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mNEARUSDT[0m  [33m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m0/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:32:58: [36m|[0m  [2mentry [1m2.6870[0m[2m  SL 2.6601  TP 2.7139  fund 0.7691%  RSI15m 35.1  RSI1h 47.3[0m
+2026-05-26 14:32:58: [36m|[0m  [32m✓ Mecha 27.3% moderada  ✓ 17h neutral  ✓ RSI 35.1 neutro[0m
+2026-05-26 14:32:58: [36m|[0m  [31m✗ Vol 0.25x muy bajo[0m  [2m— faltan 3 pts[0m
+2026-05-26 14:32:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:32:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=0 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:32:58: [32m[Nest] 53112  - [39m26/05/2026, 14:32:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: ESPERAR BAJA (score 0) — ✓ Mecha 27.3% moderada | ✓ 17h neutral | ✓ RSI 35.1 neutro — ✗ Vol 0.25x muy bajo | Vol 0.25x Mecha 27.3% RSI 35.1 17h BULLISH[39m
+2026-05-26 14:33:58: [32m[Nest] 53112  - [39m26/05/2026, 14:33:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:33:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:33:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mNEARUSDT[0m  [33m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m0/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:33:58: [36m|[0m  [2mentry [1m2.6930[0m[2m  SL 2.6661  TP 2.7199  fund 0.7691%  RSI15m 36.4  RSI1h 47.6[0m
+2026-05-26 14:33:58: [36m|[0m  [32m✓ Mecha 27.3% moderada  ✓ 17h neutral  ✓ RSI 36.4 neutro[0m
+2026-05-26 14:33:58: [36m|[0m  [31m✗ Vol 0.28x muy bajo[0m  [2m— faltan 3 pts[0m
+2026-05-26 14:33:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:33:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=0 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:33:58: [32m[Nest] 53112  - [39m26/05/2026, 14:33:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: ESPERAR BAJA (score 0) — ✓ Mecha 27.3% moderada | ✓ 17h neutral | ✓ RSI 36.4 neutro — ✗ Vol 0.28x muy bajo | Vol 0.28x Mecha 27.3% RSI 36.4 17h BULLISH[39m
+2026-05-26 14:34:58: [32m[Nest] 53112  - [39m26/05/2026, 14:34:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:34:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:34:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mNEARUSDT[0m  [33m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m0/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:34:58: [36m|[0m  [2mentry [1m2.6970[0m[2m  SL 2.6700  TP 2.7240  fund 0.7875%  RSI15m 37.3  RSI1h 48.1[0m
+2026-05-26 14:34:58: [36m|[0m  [32m✓ Mecha 25.0% moderada  ✓ 17h neutral  ✓ RSI 37.3 neutro[0m
+2026-05-26 14:34:58: [36m|[0m  [31m✗ Vol 0.32x muy bajo[0m  [2m— faltan 3 pts[0m
+2026-05-26 14:34:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:34:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=0 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:34:58: [32m[Nest] 53112  - [39m26/05/2026, 14:34:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: ESPERAR BAJA (score 0) — ✓ Mecha 25.0% moderada | ✓ 17h neutral | ✓ RSI 37.3 neutro — ✗ Vol 0.32x muy bajo | Vol 0.32x Mecha 25.0% RSI 37.3 17h BULLISH[39m
+2026-05-26 14:35:58: [32m[Nest] 53112  - [39m26/05/2026, 14:35:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:35:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:35:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mNEARUSDT[0m  [33m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m0/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:35:58: [36m|[0m  [2mentry [1m2.6920[0m[2m  SL 2.6651  TP 2.7189  fund 0.8195%  RSI15m 36.2  RSI1h 47.6[0m
+2026-05-26 14:35:58: [36m|[0m  [32m✓ Mecha 24.0% moderada  ✓ 17h neutral  ✓ RSI 36.2 neutro[0m
+2026-05-26 14:35:58: [36m|[0m  [31m✗ Vol 0.35x muy bajo[0m  [2m— faltan 3 pts[0m
+2026-05-26 14:35:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:35:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=0 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:35:58: [32m[Nest] 53112  - [39m26/05/2026, 14:35:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: ESPERAR BAJA (score 0) — ✓ Mecha 24.0% moderada | ✓ 17h neutral | ✓ RSI 36.2 neutro — ✗ Vol 0.35x muy bajo | Vol 0.35x Mecha 24.0% RSI 36.2 17h BULLISH[39m
+2026-05-26 14:35:58: [32m[Nest] 53112  - [39m26/05/2026, 14:35:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: DOTUSDT LONG score=0[39m
+2026-05-26 14:35:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:35:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mDOTUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-99/8 (min 4)[0m  [31mVETO[0m
+2026-05-26 14:35:58: [36m|[0m  [2mentry [1m1.2480[0m[2m  SL 1.2355  TP 1.2605  fund 0.5682%  RSI15m 35.4  RSI1h 42.2[0m
+2026-05-26 14:35:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:35:58: [2m  ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=LONG bbScore=0 filterScore=-99 filter=SKIP conviction=VETO[0m
+2026-05-26 14:35:58: [32m[Nest] 53112  - [39m26/05/2026, 14:35:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[DOTUSDT] SKIP filtro: VETO — LONG DOT mecha≥60% — señal débil[39m
+2026-05-26 14:36:58: [32m[Nest] 53112  - [39m26/05/2026, 14:36:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:36:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:36:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mNEARUSDT[0m  [33m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m0/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:36:58: [36m|[0m  [2mentry [1m2.6830[0m[2m  SL 2.6562  TP 2.7098  fund 0.8528%  RSI15m 34.2  RSI1h 46.9[0m
+2026-05-26 14:36:58: [36m|[0m  [32m✓ Mecha 24.0% moderada  ✓ 17h neutral  ✓ RSI 34.2 neutro[0m
+2026-05-26 14:36:58: [36m|[0m  [31m✗ Vol 0.40x muy bajo[0m  [2m— faltan 3 pts[0m
+2026-05-26 14:36:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:36:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=0 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:36:58: [32m[Nest] 53112  - [39m26/05/2026, 14:36:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: ESPERAR BAJA (score 0) — ✓ Mecha 24.0% moderada | ✓ 17h neutral | ✓ RSI 34.2 neutro — ✗ Vol 0.40x muy bajo | Vol 0.40x Mecha 24.0% RSI 34.2 17h BULLISH[39m
+2026-05-26 14:36:58: [32m[Nest] 53112  - [39m26/05/2026, 14:36:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: DOTUSDT LONG score=0[39m
+2026-05-26 14:36:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:36:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mDOTUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-99/8 (min 4)[0m  [31mVETO[0m
+2026-05-26 14:36:58: [36m|[0m  [2mentry [1m1.2480[0m[2m  SL 1.2355  TP 1.2605  fund 0.5486%  RSI15m 35.4  RSI1h 42.2[0m
+2026-05-26 14:36:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:36:58: [2m  ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=LONG bbScore=0 filterScore=-99 filter=SKIP conviction=VETO[0m
+2026-05-26 14:36:58: [32m[Nest] 53112  - [39m26/05/2026, 14:36:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[DOTUSDT] SKIP filtro: VETO — LONG DOT mecha≥60% — señal débil[39m
+2026-05-26 14:36:58: [32m[Nest] 53112  - [39m26/05/2026, 14:36:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: AVAXUSDT LONG score=0[39m
+2026-05-26 14:36:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:36:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mAVAXUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-1/8 (min 3)[0m  [31mBAJA[0m
+2026-05-26 14:36:58: [36m|[0m  [2mentry [1m9.1590[0m[2m  SL 9.0674  TP 9.2506  fund -0.1024%  RSI15m 28.8  RSI1h 36.8[0m
+2026-05-26 14:36:58: [36m|[0m  [32m✓ Vol 1.68x moderado  ✓ BTC BULLISH acompaña LONG[0m
+2026-05-26 14:36:58: [36m|[0m  [31m✗ Mecha 82.4% extrema  ✗ 17h sesión europea  ✗ RSI 28.8 extremo (WR 47%)[0m  [2m— faltan 4 pts[0m
+2026-05-26 14:36:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:36:58: [2m  ALERT:COLIBRI:SIGNAL sym=AVAXUSDT dir=LONG bbScore=0 filterScore=-1 filter=SKIP conviction=BAJA[0m
+2026-05-26 14:36:58: [32m[Nest] 53112  - [39m26/05/2026, 14:36:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[AVAXUSDT] SKIP filtro: SKIP BAJA (score -1) — ✓ Vol 1.68x moderado | ✓ BTC BULLISH acompaña LONG — ✗ Mecha 82.4% extrema | ✗ 17h sesión europea — AVAX WR 50-54% | ✗ RSI 28.8 extremo (WR 47%) | Vol 1.68x Mecha 82.4% RSI 28.8 17h BULLISH[39m
+2026-05-26 14:37:58: [32m[Nest] 53112  - [39m26/05/2026, 14:37:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: SOLUSDT LONG score=0[39m
+2026-05-26 14:37:58: [32m[Nest] 53112  - [39m26/05/2026, 14:37:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:37:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:37:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mNEARUSDT[0m  [33m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m0/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:37:58: [36m|[0m  [2mentry [1m2.6900[0m[2m  SL 2.6631  TP 2.7169  fund 0.8528%  RSI15m 35.8  RSI1h 47.4[0m
+2026-05-26 14:37:58: [36m|[0m  [32m✓ Mecha 24.0% moderada  ✓ 17h neutral  ✓ RSI 35.8 neutro[0m
+2026-05-26 14:37:58: [36m|[0m  [31m✗ Vol 0.42x muy bajo[0m  [2m— faltan 3 pts[0m
+2026-05-26 14:37:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:37:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=0 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:37:58: [32m[Nest] 53112  - [39m26/05/2026, 14:37:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: ESPERAR BAJA (score 0) — ✓ Mecha 24.0% moderada | ✓ 17h neutral | ✓ RSI 35.8 neutro — ✗ Vol 0.42x muy bajo | Vol 0.42x Mecha 24.0% RSI 35.8 17h BULLISH[39m
+2026-05-26 14:37:58: [32m[Nest] 53112  - [39m26/05/2026, 14:37:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: AVAXUSDT LONG score=0[39m
+2026-05-26 14:37:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:37:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mAVAXUSDT[0m  [33m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m0/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:37:58: [36m|[0m  [2mentry [1m9.1720[0m[2m  SL 9.0803  TP 9.2637  fund -0.1024%  RSI15m 31.4  RSI1h 37.7[0m
+2026-05-26 14:37:58: [36m|[0m  [32m✓ Vol 1.78x moderado  ✓ BTC BULLISH acompaña LONG  ✓ RSI 31.4 neutro[0m
+2026-05-26 14:37:58: [36m|[0m  [31m✗ Mecha 70.0% extrema  ✗ 17h sesión europea[0m  [2m— faltan 3 pts[0m
+2026-05-26 14:37:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:37:58: [2m  ALERT:COLIBRI:SIGNAL sym=AVAXUSDT dir=LONG bbScore=0 filterScore=0 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:37:58: [32m[Nest] 53112  - [39m26/05/2026, 14:37:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[AVAXUSDT] SKIP filtro: ESPERAR BAJA (score 0) — ✓ Vol 1.78x moderado | ✓ BTC BULLISH acompaña LONG | ✓ RSI 31.4 neutro — ✗ Mecha 70.0% extrema | ✗ 17h sesión europea — AVAX WR 50-54% | Vol 1.78x Mecha 70.0% RSI 31.4 17h BULLISH[39m
+2026-05-26 14:37:58: [32m[Nest] 53112  - [39m26/05/2026, 14:37:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: DOTUSDT LONG score=0[39m
+2026-05-26 14:37:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:37:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mDOTUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-99/8 (min 4)[0m  [31mVETO[0m
+2026-05-26 14:37:58: [36m|[0m  [2mentry [1m1.2520[0m[2m  SL 1.2395  TP 1.2645  fund 0.5486%  RSI15m 38.7  RSI1h 43.3[0m
+2026-05-26 14:37:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:37:58: [2m  ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=LONG bbScore=0 filterScore=-99 filter=SKIP conviction=VETO[0m
+2026-05-26 14:37:58: [32m[Nest] 53112  - [39m26/05/2026, 14:37:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[DOTUSDT] SKIP filtro: VETO — LONG DOT BULLISH+US session — WR 33.3%, N=21[39m
+2026-05-26 14:37:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:37:58: [36m|[0m  [32m[1m✅ ENTRAR[0m  [1mSOLUSDT[0m  [32m▲ LONG[0m  [32m[█████░░░][0m  [32m[1m5/8 ok[0m  [32mMEDIA[0m
+2026-05-26 14:37:58: [36m|[0m  [2mentry [1m83.5200[0m[2m  SL 82.6848  TP 84.3552  fund -0.2631%  RSI15m 32.5  RSI1h 34.1[0m
+2026-05-26 14:37:58: [36m|[0m  [32m✓ Vol 1.31x moderado  ✓ Mecha 73.3% extrema  ✓ 17h neutral  ✓ BTC BULLISH acompaña LONG (WR 61%, +$51)  ✓ RSI 32.5 oversold[0m
+2026-05-26 14:37:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:37:58: [2m  ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=LONG bbScore=0 filterScore=5 filter=ENTRAR conviction=MEDIA[0m
+2026-05-26 14:37:59: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:37:59: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:37:59: [33m|[0m  [2mpeak1=30.5  caída=-2.6pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:37:59: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:37:59: [32m[Nest] 53112  - [39m26/05/2026, 14:37:59 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[SOLUSDT] RsiPattern ABORT → señal encolada (pending queue, max 30min)[39m
+2026-05-26 14:37:59: ALERT:COLIBRI:PENDING_ENQUEUE sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-2.6pts (min 7pts)
+2026-05-26 14:38:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:38:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:38:57: [33m|[0m  [2mpeak1=30.5  caída=-2.6pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:38:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:38:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-2.6pts (min 7pts)
+2026-05-26 14:38:58: [32m[Nest] 53112  - [39m26/05/2026, 14:38:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: SOLUSDT LONG score=0[39m
+2026-05-26 14:38:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:38:58: [36m|[0m  [32m[1m✅ ENTRAR[0m  [1mSOLUSDT[0m  [32m▲ LONG[0m  [32m[█████░░░][0m  [32m[1m5/8 ok[0m  [32mMEDIA[0m
+2026-05-26 14:38:58: [36m|[0m  [2mentry [1m83.5600[0m[2m  SL 82.7244  TP 84.3956  fund -0.2751%  RSI15m 33.3  RSI1h 34.4[0m
+2026-05-26 14:38:58: [36m|[0m  [32m✓ Vol 1.37x moderado  ✓ Mecha 63.5% extrema  ✓ 17h neutral  ✓ BTC BULLISH acompaña LONG (WR 61%, +$51)  ✓ RSI 33.3 oversold[0m
+2026-05-26 14:38:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:38:58: [2m  ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=LONG bbScore=0 filterScore=5 filter=ENTRAR conviction=MEDIA[0m
+2026-05-26 14:38:58: [32m[Nest] 53112  - [39m26/05/2026, 14:38:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:38:58: [32m[Nest] 53112  - [39m26/05/2026, 14:38:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: AVAXUSDT LONG score=0[39m
+2026-05-26 14:38:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:38:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mAVAXUSDT[0m  [33m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m0/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:38:58: [36m|[0m  [2mentry [1m9.1740[0m[2m  SL 9.0823  TP 9.2657  fund -0.1061%  RSI15m 31.8  RSI1h 37.9[0m
+2026-05-26 14:38:58: [36m|[0m  [32m✓ Vol 1.85x moderado  ✓ BTC BULLISH acompaña LONG  ✓ RSI 31.8 neutro[0m
+2026-05-26 14:38:58: [36m|[0m  [31m✗ Mecha 62.7% extrema  ✗ 17h sesión europea[0m  [2m— faltan 3 pts[0m
+2026-05-26 14:38:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:38:58: [2m  ALERT:COLIBRI:SIGNAL sym=AVAXUSDT dir=LONG bbScore=0 filterScore=0 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:38:58: [32m[Nest] 53112  - [39m26/05/2026, 14:38:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[AVAXUSDT] SKIP filtro: ESPERAR BAJA (score 0) — ✓ Vol 1.85x moderado | ✓ BTC BULLISH acompaña LONG | ✓ RSI 31.8 neutro — ✗ Mecha 62.7% extrema | ✗ 17h sesión europea — AVAX WR 50-54% | Vol 1.85x Mecha 62.7% RSI 31.8 17h BULLISH[39m
+2026-05-26 14:38:58: [32m[Nest] 53112  - [39m26/05/2026, 14:38:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: DOTUSDT LONG score=0[39m
+2026-05-26 14:38:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:38:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mDOTUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-99/8 (min 4)[0m  [31mVETO[0m
+2026-05-26 14:38:58: [36m|[0m  [2mentry [1m1.2510[0m[2m  SL 1.2385  TP 1.2635  fund 0.5446%  RSI15m 37.9  RSI1h 43.3[0m
+2026-05-26 14:38:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:38:58: [2m  ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=LONG bbScore=0 filterScore=-99 filter=SKIP conviction=VETO[0m
+2026-05-26 14:38:58: [32m[Nest] 53112  - [39m26/05/2026, 14:38:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[DOTUSDT] SKIP filtro: VETO — LONG DOT BULLISH+US session — WR 33.3%, N=21[39m
+2026-05-26 14:38:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:38:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mNEARUSDT[0m  [33m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m0/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:38:58: [36m|[0m  [2mentry [1m2.6910[0m[2m  SL 2.6641  TP 2.7179  fund 0.8812%  RSI15m 36.0  RSI1h 47.6[0m
+2026-05-26 14:38:58: [36m|[0m  [32m✓ Mecha 24.0% moderada  ✓ 17h neutral  ✓ RSI 36.0 neutro[0m
+2026-05-26 14:38:58: [36m|[0m  [31m✗ Vol 0.45x muy bajo[0m  [2m— faltan 3 pts[0m
+2026-05-26 14:38:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:38:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=0 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:38:58: [32m[Nest] 53112  - [39m26/05/2026, 14:38:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: ESPERAR BAJA (score 0) — ✓ Mecha 24.0% moderada | ✓ 17h neutral | ✓ RSI 36.0 neutro — ✗ Vol 0.45x muy bajo | Vol 0.45x Mecha 24.0% RSI 36.0 17h BULLISH[39m
+2026-05-26 14:38:58: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:38:58: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:38:58: [33m|[0m  [2mpeak1=30.5  caída=-2.6pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:38:58: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:38:58: [32m[Nest] 53112  - [39m26/05/2026, 14:38:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[SOLUSDT] RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)[39m
+2026-05-26 14:38:58: ALERT:COLIBRI:PENDING_ENQUEUE sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-2.6pts (min 7pts)
+2026-05-26 14:39:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:39:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:39:57: [33m|[0m  [2mpeak1=30.5  caída=-2.6pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:39:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:39:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-2.6pts (min 7pts)
+2026-05-26 14:39:58: [32m[Nest] 53112  - [39m26/05/2026, 14:39:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: SOLUSDT LONG score=0[39m
+2026-05-26 14:39:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:39:58: [36m|[0m  [32m[1m✅ ENTRAR[0m  [1mSOLUSDT[0m  [32m▲ LONG[0m  [32m[█████░░░][0m  [32m[1m5/8 ok[0m  [32mMEDIA[0m
+2026-05-26 14:39:58: [36m|[0m  [2mentry [1m83.5300[0m[2m  SL 82.6947  TP 84.3653  fund -0.2852%  RSI15m 32.7  RSI1h 34.1[0m
+2026-05-26 14:39:58: [36m|[0m  [32m✓ Vol 1.41x moderado  ✓ Mecha 63.5% extrema  ✓ 17h neutral  ✓ BTC BULLISH acompaña LONG (WR 61%, +$51)  ✓ RSI 32.7 oversold[0m
+2026-05-26 14:39:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:39:58: [2m  ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=LONG bbScore=0 filterScore=5 filter=ENTRAR conviction=MEDIA[0m
+2026-05-26 14:39:58: [32m[Nest] 53112  - [39m26/05/2026, 14:39:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:39:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:39:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mNEARUSDT[0m  [33m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m0/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:39:58: [36m|[0m  [2mentry [1m2.6910[0m[2m  SL 2.6641  TP 2.7179  fund 0.9110%  RSI15m 36.0  RSI1h 47.5[0m
+2026-05-26 14:39:58: [36m|[0m  [32m✓ Mecha 24.0% moderada  ✓ 17h neutral  ✓ RSI 36.0 neutro[0m
+2026-05-26 14:39:58: [36m|[0m  [31m✗ Vol 0.48x muy bajo[0m  [2m— faltan 3 pts[0m
+2026-05-26 14:39:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:39:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=0 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:39:58: [32m[Nest] 53112  - [39m26/05/2026, 14:39:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: ESPERAR BAJA (score 0) — ✓ Mecha 24.0% moderada | ✓ 17h neutral | ✓ RSI 36.0 neutro — ✗ Vol 0.48x muy bajo | Vol 0.48x Mecha 24.0% RSI 36.0 17h BULLISH[39m
+2026-05-26 14:39:58: [32m[Nest] 53112  - [39m26/05/2026, 14:39:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: DOTUSDT LONG score=0[39m
+2026-05-26 14:39:58: [32m[Nest] 53112  - [39m26/05/2026, 14:39:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: AVAXUSDT LONG score=0[39m
+2026-05-26 14:39:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:39:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mAVAXUSDT[0m  [33m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m0/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:39:58: [36m|[0m  [2mentry [1m9.1740[0m[2m  SL 9.0823  TP 9.2657  fund -0.1081%  RSI15m 31.8  RSI1h 37.9[0m
+2026-05-26 14:39:58: [36m|[0m  [32m✓ Vol 1.96x moderado  ✓ BTC BULLISH acompaña LONG  ✓ RSI 31.8 neutro[0m
+2026-05-26 14:39:58: [36m|[0m  [31m✗ Mecha 62.7% extrema  ✗ 17h sesión europea[0m  [2m— faltan 3 pts[0m
+2026-05-26 14:39:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:39:58: [2m  ALERT:COLIBRI:SIGNAL sym=AVAXUSDT dir=LONG bbScore=0 filterScore=0 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:39:58: [32m[Nest] 53112  - [39m26/05/2026, 14:39:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[AVAXUSDT] SKIP filtro: ESPERAR BAJA (score 0) — ✓ Vol 1.96x moderado | ✓ BTC BULLISH acompaña LONG | ✓ RSI 31.8 neutro — ✗ Mecha 62.7% extrema | ✗ 17h sesión europea — AVAX WR 50-54% | Vol 1.96x Mecha 62.7% RSI 31.8 17h BULLISH[39m
+2026-05-26 14:39:58: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:39:58: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:39:58: [33m|[0m  [2mpeak1=30.5  caída=-2.6pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:39:58: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:39:58: [32m[Nest] 53112  - [39m26/05/2026, 14:39:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[SOLUSDT] RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)[39m
+2026-05-26 14:39:58: ALERT:COLIBRI:PENDING_ENQUEUE sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-2.6pts (min 7pts)
+2026-05-26 14:39:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:39:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mDOTUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-99/8 (min 4)[0m  [31mVETO[0m
+2026-05-26 14:39:58: [36m|[0m  [2mentry [1m1.2500[0m[2m  SL 1.2375  TP 1.2625  fund 0.5511%  RSI15m 37.1  RSI1h 42.9[0m
+2026-05-26 14:39:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:39:58: [2m  ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=LONG bbScore=0 filterScore=-99 filter=SKIP conviction=VETO[0m
+2026-05-26 14:39:58: [32m[Nest] 53112  - [39m26/05/2026, 14:39:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[DOTUSDT] SKIP filtro: VETO — LONG DOT BULLISH+US session — WR 33.3%, N=21[39m
+2026-05-26 14:40:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:40:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:40:57: [33m|[0m  [2mpeak1=30.5  caída=-2.6pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:40:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:40:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-2.6pts (min 7pts)
+2026-05-26 14:40:58: [32m[Nest] 53112  - [39m26/05/2026, 14:40:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: SOLUSDT LONG score=0[39m
+2026-05-26 14:40:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:40:58: [36m|[0m  [32m[1m✅ ENTRAR[0m  [1mSOLUSDT[0m  [32m▲ LONG[0m  [32m[█████░░░][0m  [32m[1m5/8 ok[0m  [32mMEDIA[0m
+2026-05-26 14:40:58: [36m|[0m  [2mentry [1m83.4700[0m[2m  SL 82.6353  TP 84.3047  fund -0.2852%  RSI15m 31.5  RSI1h 33.7[0m
+2026-05-26 14:40:58: [36m|[0m  [32m✓ Vol 1.49x moderado  ✓ Mecha 63.5% extrema  ✓ 17h neutral  ✓ BTC BULLISH acompaña LONG (WR 61%, +$51)  ✓ RSI 31.5 oversold[0m
+2026-05-26 14:40:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:40:58: [2m  ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=LONG bbScore=0 filterScore=5 filter=ENTRAR conviction=MEDIA[0m
+2026-05-26 14:40:58: [32m[Nest] 53112  - [39m26/05/2026, 14:40:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: DOTUSDT LONG score=0[39m
+2026-05-26 14:40:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:40:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mDOTUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-99/8 (min 4)[0m  [31mVETO[0m
+2026-05-26 14:40:58: [36m|[0m  [2mentry [1m1.2500[0m[2m  SL 1.2375  TP 1.2625  fund 0.5511%  RSI15m 37.1  RSI1h 42.5[0m
+2026-05-26 14:40:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:40:58: [2m  ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=LONG bbScore=0 filterScore=-99 filter=SKIP conviction=VETO[0m
+2026-05-26 14:40:58: [32m[Nest] 53112  - [39m26/05/2026, 14:40:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[DOTUSDT] SKIP filtro: VETO — LONG DOT BULLISH+US session — WR 33.3%, N=21[39m
+2026-05-26 14:40:58: [32m[Nest] 53112  - [39m26/05/2026, 14:40:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:40:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:40:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mNEARUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-1/8 (min 3)[0m  [31mBAJA[0m
+2026-05-26 14:40:58: [36m|[0m  [2mentry [1m2.6930[0m[2m  SL 2.6661  TP 2.7199  fund 0.9110%  RSI15m 36.4  RSI1h 47.7[0m
+2026-05-26 14:40:58: [36m|[0m  [32m✓ Mecha 24.0% moderada  ✓ 17h neutral  ✓ RSI 36.4 neutro[0m
+2026-05-26 14:40:58: [36m|[0m  [31m✗ Vol 0.54x débil (WR 48%)[0m  [2m— faltan 4 pts[0m
+2026-05-26 14:40:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:40:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=-1 filter=SKIP conviction=BAJA[0m
+2026-05-26 14:40:58: [32m[Nest] 53112  - [39m26/05/2026, 14:40:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: SKIP BAJA (score -1) — ✓ Mecha 24.0% moderada | ✓ 17h neutral | ✓ RSI 36.4 neutro — ✗ Vol 0.54x débil (WR 48%) | Vol 0.54x Mecha 24.0% RSI 36.4 17h BULLISH[39m
+2026-05-26 14:40:58: [32m[Nest] 53112  - [39m26/05/2026, 14:40:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: AVAXUSDT LONG score=0[39m
+2026-05-26 14:40:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:40:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mAVAXUSDT[0m  [33m▲ LONG[0m  [31m[██░░░░░░][0m  [2m2/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:40:58: [36m|[0m  [2mentry [1m9.1670[0m[2m  SL 9.0753  TP 9.2587  fund -0.1081%  RSI15m 30.5  RSI1h 37.5[0m
+2026-05-26 14:40:58: [36m|[0m  [32m✓ Vol 2.00x premium LONG (WR 65%)  ✓ BTC BULLISH acompaña LONG  ✓ RSI 30.5 neutro[0m
+2026-05-26 14:40:58: [36m|[0m  [31m✗ Mecha 62.7% extrema  ✗ 17h sesión europea[0m  [2m— faltan 1 pt[0m
+2026-05-26 14:40:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:40:58: [2m  ALERT:COLIBRI:SIGNAL sym=AVAXUSDT dir=LONG bbScore=0 filterScore=2 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:40:58: [32m[Nest] 53112  - [39m26/05/2026, 14:40:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[AVAXUSDT] SKIP filtro: ESPERAR BAJA (score 2) — ✓ Vol 2.00x premium LONG (WR 65%) | ✓ BTC BULLISH acompaña LONG | ✓ RSI 30.5 neutro — ✗ Mecha 62.7% extrema | ✗ 17h sesión europea — AVAX WR 50-54% | Vol 2.00x Mecha 62.7% RSI 30.5 17h BULLISH[39m
+2026-05-26 14:40:58: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:40:58: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:40:58: [33m|[0m  [2mpeak1=30.5  caída=-1.3pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:40:58: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:40:58: [32m[Nest] 53112  - [39m26/05/2026, 14:40:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[SOLUSDT] RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)[39m
+2026-05-26 14:40:58: ALERT:COLIBRI:PENDING_ENQUEUE sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-1.3pts (min 7pts)
+2026-05-26 14:41:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:41:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:41:57: [33m|[0m  [2mpeak1=30.5  caída=-1.3pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:41:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:41:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-1.3pts (min 7pts)
+2026-05-26 14:41:58: [32m[Nest] 53112  - [39m26/05/2026, 14:41:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:41:58: [32m[Nest] 53112  - [39m26/05/2026, 14:41:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: AVAXUSDT LONG score=0[39m
+2026-05-26 14:41:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:41:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mAVAXUSDT[0m  [33m▲ LONG[0m  [31m[█░░░░░░░][0m  [2m1/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:41:58: [36m|[0m  [2mentry [1m9.1630[0m[2m  SL 9.0714  TP 9.2546  fund -0.1239%  RSI15m 29.7  RSI1h 37.3[0m
+2026-05-26 14:41:58: [36m|[0m  [32m✓ Vol 2.12x premium LONG (WR 65%)  ✓ BTC BULLISH acompaña LONG[0m
+2026-05-26 14:41:58: [36m|[0m  [31m✗ Mecha 62.7% extrema  ✗ 17h sesión europea  ✗ RSI 29.7 extremo (WR 47%)[0m  [2m— faltan 2 pts[0m
+2026-05-26 14:41:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:41:58: [2m  ALERT:COLIBRI:SIGNAL sym=AVAXUSDT dir=LONG bbScore=0 filterScore=1 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:41:58: [32m[Nest] 53112  - [39m26/05/2026, 14:41:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[AVAXUSDT] SKIP filtro: ESPERAR BAJA (score 1) — ✓ Vol 2.12x premium LONG (WR 65%) | ✓ BTC BULLISH acompaña LONG — ✗ Mecha 62.7% extrema | ✗ 17h sesión europea — AVAX WR 50-54% | ✗ RSI 29.7 extremo (WR 47%) | Vol 2.12x Mecha 62.7% RSI 29.7 17h BULLISH[39m
+2026-05-26 14:41:58: [32m[Nest] 53112  - [39m26/05/2026, 14:41:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: DOTUSDT LONG score=0[39m
+2026-05-26 14:41:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:41:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mDOTUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-99/8 (min 4)[0m  [31mVETO[0m
+2026-05-26 14:41:58: [36m|[0m  [2mentry [1m1.2480[0m[2m  SL 1.2355  TP 1.2605  fund 0.5430%  RSI15m 35.4  RSI1h 42.2[0m
+2026-05-26 14:41:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:41:58: [2m  ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=LONG bbScore=0 filterScore=-99 filter=SKIP conviction=VETO[0m
+2026-05-26 14:41:58: [32m[Nest] 53112  - [39m26/05/2026, 14:41:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[DOTUSDT] SKIP filtro: VETO — LONG DOT BULLISH+US session — WR 33.3%, N=21[39m
+2026-05-26 14:41:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:41:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mNEARUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-1/8 (min 3)[0m  [31mBAJA[0m
+2026-05-26 14:41:58: [36m|[0m  [2mentry [1m2.6910[0m[2m  SL 2.6641  TP 2.7179  fund 0.9249%  RSI15m 36.0  RSI1h 47.5[0m
+2026-05-26 14:41:58: [36m|[0m  [32m✓ Mecha 24.0% moderada  ✓ 17h neutral  ✓ RSI 36.0 neutro[0m
+2026-05-26 14:41:58: [36m|[0m  [31m✗ Vol 0.56x débil (WR 48%)[0m  [2m— faltan 4 pts[0m
+2026-05-26 14:41:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:41:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=-1 filter=SKIP conviction=BAJA[0m
+2026-05-26 14:41:58: [32m[Nest] 53112  - [39m26/05/2026, 14:41:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: SKIP BAJA (score -1) — ✓ Mecha 24.0% moderada | ✓ 17h neutral | ✓ RSI 36.0 neutro — ✗ Vol 0.56x débil (WR 48%) | Vol 0.56x Mecha 24.0% RSI 36.0 17h BULLISH[39m
+2026-05-26 14:42:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:42:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:42:57: [33m|[0m  [2mpeak1=30.5  caída=-0.7pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:42:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:42:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-0.7pts (min 7pts)
+2026-05-26 14:42:58: [32m[Nest] 53112  - [39m26/05/2026, 14:42:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: SOLUSDT LONG score=0[39m
+2026-05-26 14:42:58: [32m[Nest] 53112  - [39m26/05/2026, 14:42:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:42:58: [32m[Nest] 53112  - [39m26/05/2026, 14:42:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: AVAXUSDT LONG score=0[39m
+2026-05-26 14:42:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:42:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mAVAXUSDT[0m  [33m▲ LONG[0m  [31m[██░░░░░░][0m  [2m2/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:42:58: [36m|[0m  [2mentry [1m9.1690[0m[2m  SL 9.0773  TP 9.2607  fund -0.1372%  RSI15m 30.8  RSI1h 37.5[0m
+2026-05-26 14:42:58: [36m|[0m  [32m✓ Vol 2.15x premium LONG (WR 65%)  ✓ BTC BULLISH acompaña LONG  ✓ RSI 30.8 neutro[0m
+2026-05-26 14:42:58: [36m|[0m  [31m✗ Mecha 62.7% extrema  ✗ 17h sesión europea[0m  [2m— faltan 1 pt[0m
+2026-05-26 14:42:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:42:58: [2m  ALERT:COLIBRI:SIGNAL sym=AVAXUSDT dir=LONG bbScore=0 filterScore=2 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:42:58: [32m[Nest] 53112  - [39m26/05/2026, 14:42:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[AVAXUSDT] SKIP filtro: ESPERAR BAJA (score 2) — ✓ Vol 2.15x premium LONG (WR 65%) | ✓ BTC BULLISH acompaña LONG | ✓ RSI 30.8 neutro — ✗ Mecha 62.7% extrema | ✗ 17h sesión europea — AVAX WR 50-54% | Vol 2.15x Mecha 62.7% RSI 30.8 17h BULLISH[39m
+2026-05-26 14:42:58: [32m[Nest] 53112  - [39m26/05/2026, 14:42:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: DOTUSDT LONG score=0[39m
+2026-05-26 14:42:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:42:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mDOTUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-99/8 (min 4)[0m  [31mVETO[0m
+2026-05-26 14:42:58: [36m|[0m  [2mentry [1m1.2500[0m[2m  SL 1.2375  TP 1.2625  fund 0.5139%  RSI15m 37.1  RSI1h 42.9[0m
+2026-05-26 14:42:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:42:58: [2m  ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=LONG bbScore=0 filterScore=-99 filter=SKIP conviction=VETO[0m
+2026-05-26 14:42:58: [32m[Nest] 53112  - [39m26/05/2026, 14:42:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[DOTUSDT] SKIP filtro: VETO — LONG DOT BULLISH+US session — WR 33.3%, N=21[39m
+2026-05-26 14:42:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:42:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mNEARUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-1/8 (min 3)[0m  [31mBAJA[0m
+2026-05-26 14:42:58: [36m|[0m  [2mentry [1m2.6980[0m[2m  SL 2.6710  TP 2.7250  fund 0.9516%  RSI15m 37.5  RSI1h 48.1[0m
+2026-05-26 14:42:58: [36m|[0m  [32m✓ Mecha 24.0% moderada  ✓ 17h neutral  ✓ RSI 37.5 neutro[0m
+2026-05-26 14:42:58: [36m|[0m  [31m✗ Vol 0.58x débil (WR 48%)[0m  [2m— faltan 4 pts[0m
+2026-05-26 14:42:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:42:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=-1 filter=SKIP conviction=BAJA[0m
+2026-05-26 14:42:58: [32m[Nest] 53112  - [39m26/05/2026, 14:42:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: SKIP BAJA (score -1) — ✓ Mecha 24.0% moderada | ✓ 17h neutral | ✓ RSI 37.5 neutro — ✗ Vol 0.58x débil (WR 48%) | Vol 0.58x Mecha 24.0% RSI 37.5 17h BULLISH[39m
+2026-05-26 14:42:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:42:58: [36m|[0m  [32m[1m✅ ENTRAR[0m  [1mSOLUSDT[0m  [32m▲ LONG[0m  [32m[█████░░░][0m  [32m[1m5/8 ok[0m  [32mMEDIA[0m
+2026-05-26 14:42:58: [36m|[0m  [2mentry [1m83.4400[0m[2m  SL 82.6056  TP 84.2744  fund -0.3129%  RSI15m 30.8  RSI1h 33.5[0m
+2026-05-26 14:42:58: [36m|[0m  [32m✓ Vol 1.82x moderado  ✓ Mecha 63.5% extrema  ✓ 17h neutral  ✓ BTC BULLISH acompaña LONG (WR 61%, +$51)  ✓ RSI 30.8 oversold[0m
+2026-05-26 14:42:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:42:58: [2m  ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=LONG bbScore=0 filterScore=5 filter=ENTRAR conviction=MEDIA[0m
+2026-05-26 14:42:58: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:42:58: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:42:58: [33m|[0m  [2mpeak1=30.5  caída=-0.7pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:42:58: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:42:58: [32m[Nest] 53112  - [39m26/05/2026, 14:42:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[SOLUSDT] RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)[39m
+2026-05-26 14:42:58: ALERT:COLIBRI:PENDING_ENQUEUE sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-0.7pts (min 7pts)
+2026-05-26 14:43:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:43:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:43:57: [33m|[0m  [2mpeak1=30.5  caída=-0.7pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:43:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:43:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-0.7pts (min 7pts)
+2026-05-26 14:43:58: [32m[Nest] 53112  - [39m26/05/2026, 14:43:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: SOLUSDT LONG score=0[39m
+2026-05-26 14:43:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:43:58: [36m|[0m  [32m[1m✅ ENTRAR[0m  [1mSOLUSDT[0m  [32m▲ LONG[0m  [32m[█████░░░][0m  [32m[1m5/8 ok[0m  [32mMEDIA[0m
+2026-05-26 14:43:58: [36m|[0m  [2mentry [1m83.4800[0m[2m  SL 82.6452  TP 84.3148  fund -0.3247%  RSI15m 31.7  RSI1h 33.8[0m
+2026-05-26 14:43:58: [36m|[0m  [32m✓ Vol 1.92x moderado  ✓ Mecha 63.5% extrema  ✓ 17h neutral  ✓ BTC BULLISH acompaña LONG (WR 61%, +$51)  ✓ RSI 31.7 oversold[0m
+2026-05-26 14:43:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:43:58: [2m  ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=LONG bbScore=0 filterScore=5 filter=ENTRAR conviction=MEDIA[0m
+2026-05-26 14:43:58: [32m[Nest] 53112  - [39m26/05/2026, 14:43:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:43:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:43:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mNEARUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-1/8 (min 3)[0m  [31mBAJA[0m
+2026-05-26 14:43:58: [36m|[0m  [2mentry [1m2.7070[0m[2m  SL 2.6799  TP 2.7341  fund 0.9803%  RSI15m 39.3  RSI1h 49.0[0m
+2026-05-26 14:43:58: [36m|[0m  [32m✓ Mecha 16.7% baja  ✓ 17h neutral  ✓ RSI 39.3 neutro[0m
+2026-05-26 14:43:58: [36m|[0m  [31m✗ Vol 0.70x débil (WR 48%)[0m  [2m— faltan 4 pts[0m
+2026-05-26 14:43:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:43:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=-1 filter=SKIP conviction=BAJA[0m
+2026-05-26 14:43:58: [32m[Nest] 53112  - [39m26/05/2026, 14:43:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: SKIP BAJA (score -1) — ✓ Mecha 16.7% baja | ✓ 17h neutral | ✓ RSI 39.3 neutro — ✗ Vol 0.70x débil (WR 48%) | Vol 0.70x Mecha 16.7% RSI 39.3 17h BULLISH[39m
+2026-05-26 14:43:58: [32m[Nest] 53112  - [39m26/05/2026, 14:43:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: AVAXUSDT LONG score=0[39m
+2026-05-26 14:43:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:43:58: [36m|[0m  [33m[1m|| ESPERAR[0m  [1mAVAXUSDT[0m  [33m▲ LONG[0m  [31m[██░░░░░░][0m  [2m2/8 (min 3)[0m  [33mBAJA[0m
+2026-05-26 14:43:58: [36m|[0m  [2mentry [1m9.1760[0m[2m  SL 9.0842  TP 9.2678  fund -0.1479%  RSI15m 32.2  RSI1h 38.0[0m
+2026-05-26 14:43:58: [36m|[0m  [32m✓ Vol 2.26x premium LONG (WR 65%)  ✓ BTC BULLISH acompaña LONG  ✓ RSI 32.2 neutro[0m
+2026-05-26 14:43:58: [36m|[0m  [31m✗ Mecha 62.7% extrema  ✗ 17h sesión europea[0m  [2m— faltan 1 pt[0m
+2026-05-26 14:43:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:43:58: [2m  ALERT:COLIBRI:SIGNAL sym=AVAXUSDT dir=LONG bbScore=0 filterScore=2 filter=ESPERAR conviction=BAJA[0m
+2026-05-26 14:43:58: [32m[Nest] 53112  - [39m26/05/2026, 14:43:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[AVAXUSDT] SKIP filtro: ESPERAR BAJA (score 2) — ✓ Vol 2.26x premium LONG (WR 65%) | ✓ BTC BULLISH acompaña LONG | ✓ RSI 32.2 neutro — ✗ Mecha 62.7% extrema | ✗ 17h sesión europea — AVAX WR 50-54% | Vol 2.26x Mecha 62.7% RSI 32.2 17h BULLISH[39m
+2026-05-26 14:43:58: [32m[Nest] 53112  - [39m26/05/2026, 14:43:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: DOTUSDT LONG score=0[39m
+2026-05-26 14:43:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:43:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mDOTUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-99/8 (min 4)[0m  [31mVETO[0m
+2026-05-26 14:43:58: [36m|[0m  [2mentry [1m1.2520[0m[2m  SL 1.2395  TP 1.2645  fund 0.4979%  RSI15m 38.7  RSI1h 43.3[0m
+2026-05-26 14:43:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:43:58: [2m  ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=LONG bbScore=0 filterScore=-99 filter=SKIP conviction=VETO[0m
+2026-05-26 14:43:58: [32m[Nest] 53112  - [39m26/05/2026, 14:43:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[DOTUSDT] SKIP filtro: VETO — LONG DOT BULLISH+US session — WR 33.3%, N=21[39m
+2026-05-26 14:43:58: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:43:58: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:43:58: [33m|[0m  [2mpeak1=30.5  caída=-1.5pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:43:58: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:43:58: [32m[Nest] 53112  - [39m26/05/2026, 14:43:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[SOLUSDT] RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)[39m
+2026-05-26 14:43:58: ALERT:COLIBRI:PENDING_ENQUEUE sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-1.5pts (min 7pts)
+2026-05-26 14:44:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:44:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:44:57: [33m|[0m  [2mpeak1=30.5  caída=-1.5pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:44:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:44:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-1.5pts (min 7pts)
+2026-05-26 14:44:58: [32m[Nest] 53112  - [39m26/05/2026, 14:44:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: SOLUSDT LONG score=0[39m
+2026-05-26 14:44:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:44:58: [36m|[0m  [32m[1m✅ ENTRAR[0m  [1mSOLUSDT[0m  [32m▲ LONG[0m  [32m[█████░░░][0m  [32m[1m5/8 ok[0m  [32mMEDIA[0m
+2026-05-26 14:44:58: [36m|[0m  [2mentry [1m83.5600[0m[2m  SL 82.7244  TP 84.3956  fund -0.3247%  RSI15m 33.3  RSI1h 34.4[0m
+2026-05-26 14:44:58: [36m|[0m  [32m✓ Vol 1.96x moderado  ✓ Mecha 63.5% extrema  ✓ 17h neutral  ✓ BTC BULLISH acompaña LONG (WR 61%, +$51)  ✓ RSI 33.3 oversold[0m
+2026-05-26 14:44:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:44:58: [2m  ALERT:COLIBRI:SIGNAL sym=SOLUSDT dir=LONG bbScore=0 filterScore=5 filter=ENTRAR conviction=MEDIA[0m
+2026-05-26 14:44:58: [32m[Nest] 53112  - [39m26/05/2026, 14:44:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: DOTUSDT LONG score=0[39m
+2026-05-26 14:44:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:44:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mDOTUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-99/8 (min 4)[0m  [31mVETO[0m
+2026-05-26 14:44:58: [36m|[0m  [2mentry [1m1.2520[0m[2m  SL 1.2395  TP 1.2645  fund 0.4979%  RSI15m 38.7  RSI1h 44.1[0m
+2026-05-26 14:44:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:44:58: [2m  ALERT:COLIBRI:SIGNAL sym=DOTUSDT dir=LONG bbScore=0 filterScore=-99 filter=SKIP conviction=VETO[0m
+2026-05-26 14:44:58: [32m[Nest] 53112  - [39m26/05/2026, 14:44:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[DOTUSDT] SKIP filtro: VETO — LONG DOT BULLISH+US session — WR 33.3%, N=21[39m
+2026-05-26 14:44:58: [32m[Nest] 53112  - [39m26/05/2026, 14:44:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: NEARUSDT LONG score=0[39m
+2026-05-26 14:44:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:44:58: [36m|[0m  [31m[1mXX SKIP[0m  [1mNEARUSDT[0m  [31m▲ LONG[0m  [31m[░░░░░░░░][0m  [2m-1/8 (min 3)[0m  [31mBAJA[0m
+2026-05-26 14:44:58: [36m|[0m  [2mentry [1m2.7000[0m[2m  SL 2.6730  TP 2.7270  fund 0.9803%  RSI15m 37.9  RSI1h 48.3[0m
+2026-05-26 14:44:58: [36m|[0m  [32m✓ Mecha 16.7% baja  ✓ 17h neutral  ✓ RSI 37.9 neutro[0m
+2026-05-26 14:44:58: [36m|[0m  [31m✗ Vol 0.77x débil (WR 48%)[0m  [2m— faltan 4 pts[0m
+2026-05-26 14:44:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:44:58: [2m  ALERT:COLIBRI:SIGNAL sym=NEARUSDT dir=LONG bbScore=0 filterScore=-1 filter=SKIP conviction=BAJA[0m
+2026-05-26 14:44:58: [32m[Nest] 53112  - [39m26/05/2026, 14:44:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[NEARUSDT] SKIP filtro: SKIP BAJA (score -1) — ✓ Mecha 16.7% baja | ✓ 17h neutral | ✓ RSI 37.9 neutro — ✗ Vol 0.77x débil (WR 48%) | Vol 0.77x Mecha 16.7% RSI 37.9 17h BULLISH[39m
+2026-05-26 14:44:58: [32m[Nest] 53112  - [39m26/05/2026, 14:44:58 [32m    LOG[39m [38;5;3m[ColibriController] [39m[32mSignal recibida: AVAXUSDT LONG score=0[39m
+2026-05-26 14:44:58: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:44:58: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:44:58: [33m|[0m  [2mpeak1=30.5  caída=-1.5pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:44:58: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:44:58: [32m[Nest] 53112  - [39m26/05/2026, 14:44:58 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[SOLUSDT] RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)[39m
+2026-05-26 14:44:58: ALERT:COLIBRI:PENDING_ENQUEUE sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.5  caída=-1.5pts (min 7pts)
+2026-05-26 14:44:58: [36m┌─ 🐦 COLIBRI ──────────────────────────────────────────────────┐[0m
+2026-05-26 14:44:58: [36m|[0m  [32m[1m✅ ENTRAR[0m  [1mAVAXUSDT[0m  [32m▲ LONG[0m  [32m[███░░░░░][0m  [32m[1m3/8 ok[0m  [32mMEDIA[0m
+2026-05-26 14:44:58: [36m|[0m  [2mentry [1m9.1840[0m[2m  SL 9.0922  TP 9.2758  fund -0.1479%  RSI15m 33.7  RSI1h 38.5[0m
+2026-05-26 14:44:58: [36m|[0m  [32m✓ Vol 2.37x premium LONG (WR 65%)  ✓ BTC BULLISH acompaña LONG  ✓ RSI 33.7 neutro[0m
+2026-05-26 14:44:58: [36m|[0m  [31m✗ Mecha 57.5% spike  ✗ 17h sesión europea[0m
+2026-05-26 14:44:58: [36m└──────────────────────────────────────────────────────────────┘[0m
+2026-05-26 14:44:58: [2m  ALERT:COLIBRI:SIGNAL sym=AVAXUSDT dir=LONG bbScore=0 filterScore=3 filter=ENTRAR conviction=MEDIA[0m
+2026-05-26 14:44:59: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:44:59: [33m|[0m  [1mAVAXUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:44:59: [33m|[0m  [2mpeak1=28.4  caída=-5.6pts (min 7pts)  rsi1h=38.2 🚫 vetaría[0m
+2026-05-26 14:44:59: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:44:59: [32m[Nest] 53112  - [39m26/05/2026, 14:44:59 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[AVAXUSDT] RsiPattern ABORT → señal encolada (pending queue, max 30min)[39m
+2026-05-26 14:44:59: ALERT:COLIBRI:PENDING_ENQUEUE sym=AVAXUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=28.4  caída=-5.6pts (min 7pts)
+2026-05-26 14:45:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:45:57: [33m|[0m  [1mAVAXUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:45:57: [33m|[0m  [2mpeak1=28.4  caída=-5.6pts (min 7pts)  rsi1h=38.2 🚫 vetaría[0m
+2026-05-26 14:45:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:45:57: ALERT:COLIBRI:PENDING sym=AVAXUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=28.4  caída=-5.6pts (min 7pts)
+2026-05-26 14:45:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:45:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:45:57: [33m|[0m  [2mpeak1=30.6  caída=-3.4pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:45:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:45:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.6  caída=-3.4pts (min 7pts)
+2026-05-26 14:46:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:46:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:46:57: [33m|[0m  [2mpeak1=30.6  caída=-3.4pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:46:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:46:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.6  caída=-3.4pts (min 7pts)
+2026-05-26 14:46:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:46:57: [33m|[0m  [1mAVAXUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:46:57: [33m|[0m  [2mpeak1=28.6  caída=-5.3pts (min 7pts)  rsi1h=38.2 🚫 vetaría[0m
+2026-05-26 14:46:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:46:57: ALERT:COLIBRI:PENDING sym=AVAXUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=28.6  caída=-5.3pts (min 7pts)
+2026-05-26 14:47:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:47:57: [33m|[0m  [1mAVAXUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:47:57: [33m|[0m  [2mpeak1=28.6  caída=-5.3pts (min 7pts)  rsi1h=38.2 🚫 vetaría[0m
+2026-05-26 14:47:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:47:57: ALERT:COLIBRI:PENDING sym=AVAXUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=28.6  caída=-5.3pts (min 7pts)
+2026-05-26 14:47:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:47:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:47:57: [33m|[0m  [2mpeak1=30.6  caída=-2.7pts (min 7pts)  rsi1h=33.8 🚫 vetaría[0m
+2026-05-26 14:47:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:47:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.6  caída=-2.7pts (min 7pts)
+2026-05-26 14:48:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:48:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:48:57: [33m|[0m  [2mpeak1=30.6  caída=-2.7pts (min 7pts)  rsi1h=34.1 🚫 vetaría[0m
+2026-05-26 14:48:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:48:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.6  caída=-2.7pts (min 7pts)
+2026-05-26 14:48:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:48:57: [33m|[0m  [1mAVAXUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:48:57: [33m|[0m  [2mpeak1=28.6  caída=-4.3pts (min 7pts)  rsi1h=38.2 🚫 vetaría[0m
+2026-05-26 14:48:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:48:57: ALERT:COLIBRI:PENDING sym=AVAXUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=28.6  caída=-4.3pts (min 7pts)
+2026-05-26 14:49:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:49:57: [33m|[0m  [1mAVAXUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:49:57: [33m|[0m  [2mpeak1=28.6  caída=-4.3pts (min 7pts)  rsi1h=38.2 🚫 vetaría[0m
+2026-05-26 14:49:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:49:57: ALERT:COLIBRI:PENDING sym=AVAXUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=28.6  caída=-4.3pts (min 7pts)
+2026-05-26 14:49:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:49:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:49:57: [33m|[0m  [2mpeak1=30.6  caída=-6.2pts (min 7pts)  rsi1h=34.1 🚫 vetaría[0m
+2026-05-26 14:49:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:49:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.6  caída=-6.2pts (min 7pts)
+2026-05-26 14:50:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:50:57: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:50:57: [33m|[0m  [2mpeak1=30.6  caída=-6.2pts (min 7pts)  rsi1h=34.1 🚫 vetaría[0m
+2026-05-26 14:50:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:50:57: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.6  caída=-6.2pts (min 7pts)
+2026-05-26 14:50:57: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:50:57: [33m|[0m  [1mAVAXUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:50:57: [33m|[0m  [2mpeak1=28.6  caída=-4.7pts (min 7pts)  rsi1h=38.2 🚫 vetaría[0m
+2026-05-26 14:50:57: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:50:57: ALERT:COLIBRI:PENDING sym=AVAXUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=28.6  caída=-4.7pts (min 7pts)

@@ -1067,15 +1067,19 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
     if (!currentEval.pass) {
       const isStale = currentEval.reason?.includes('stale') ?? false;
-      if (isStale) {
-        // Precio ya se escapó del peak RSI — señal muerta, requiere nueva señal BB+SMC
+      const isRsi1hGate = currentEval.reason?.includes('rsi1h gate') ?? false;
+
+      if (isStale || isRsi1hGate) {
+        // Stale: precio escapó del peak RSI — señal muerta
+        // RSI 1h gate: TF mayor contradice — no tiene sentido seguir esperando
+        const abortReason = isRsi1hGate ? 'rsi1h_gate' : 'stale';
         this.pendingSignals.delete(symbol);
         this.persistPending();
         this.logger.log(
-          `[${symbol}] Pending: señal STALE — requiere nueva señal BB+SMC`,
+          `[${symbol}] Pending: señal ABORTADA (${abortReason}) — requiere nueva señal BB+SMC`,
         );
         process.stdout.write(
-          `ALERT:COLIBRI:PENDING_ABORTED sym=${symbol} dir=${pending.direction} filter=${currentEval.filterName} reason=stale\n`,
+          `ALERT:COLIBRI:PENDING_ABORTED sym=${symbol} dir=${pending.direction} filter=${currentEval.filterName ?? 'rsi1h'} reason=${abortReason}\n`,
         );
         return;
       }
