@@ -636,3 +636,37 @@
 2026-05-26 14:51:00: [32m[Nest] 57160  - [39m26/05/2026, 14:51:00 [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +2ms[39m
 2026-05-26 14:51:00: [SERVER] Motor corriendo — http://localhost:7331
 2026-05-26 14:51:00: [SERVER] Endpoints: GET /status | GET /signal/pending | POST /signal/:id/fetch | POST /signal/:id/decision | GET /trades/today
+2026-05-26 14:52:01: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:52:01: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:52:01: [33m|[0m  [2mpeak1=30.6  caída=-6.4pts (min 7pts)  rsi1h=35.3 🚫 vetaría[0m
+2026-05-26 14:52:01: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:52:01: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.6  caída=-6.4pts (min 7pts)
+2026-05-26 14:52:01: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:52:01: [33m|[0m  [1mAVAXUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:52:01: [33m|[0m  [2mpeak1=28.6  caída=-6.0pts (min 7pts)  rsi1h=38.3 🚫 vetaría[0m
+2026-05-26 14:52:01: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:52:01: ALERT:COLIBRI:PENDING sym=AVAXUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=28.6  caída=-6.0pts (min 7pts)
+2026-05-26 14:53:00: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:53:00: [33m|[0m  [1mAVAXUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:53:00: [33m|[0m  [2mpeak1=28.6  caída=-6.0pts (min 7pts)  rsi1h=38.3 🚫 vetaría[0m
+2026-05-26 14:53:00: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:53:00: ALERT:COLIBRI:PENDING sym=AVAXUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=28.6  caída=-6.0pts (min 7pts)
+2026-05-26 14:53:00: [33m┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐[0m
+2026-05-26 14:53:00: [33m|[0m  [1mSOLUSDT[0m  LONG  PEAK1_FOUND — esperando agotamiento
+2026-05-26 14:53:00: [33m|[0m  [2mpeak1=30.6  caída=-6.4pts (min 7pts)  rsi1h=35.3 🚫 vetaría[0m
+2026-05-26 14:53:00: [33m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:53:00: ALERT:COLIBRI:PENDING sym=SOLUSDT dir=LONG reason=rsiPattern: PEAK1_FOUND — peak1=30.6  caída=-6.4pts (min 7pts)
+2026-05-26 14:54:00: [31m┌─ 🚫 RSI 1H GATE [LONG] ─────────────────────────────┐[0m
+2026-05-26 14:54:00: [31m|[0m  [1mAVAXUSDT[0m  LONG  rsi1h=38.3 < 40 — tendencia 1h bajista, LONG counter-trend
+2026-05-26 14:54:00: [31m|[0m  [2mno comprar en tendencia bajista 1h[0m
+2026-05-26 14:54:00: [31m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:54:00: ALERT:COLIBRI:RSI1H_GATE sym=AVAXUSDT dir=LONG rsi1h=38.3 reason=downtrend
+2026-05-26 14:54:00: [32m[Nest] 57160  - [39m26/05/2026, 14:54:00 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[AVAXUSDT] Pending: señal ABORTADA (rsi1h_gate) — requiere nueva señal BB+SMC[39m
+2026-05-26 14:54:00: ALERT:COLIBRI:PENDING_ABORTED sym=AVAXUSDT dir=LONG filter=RsiPattern15m reason=rsi1h_gate
+2026-05-26 14:54:00: [31m┌─ 🚫 RSI 1H GATE [LONG] ─────────────────────────────┐[0m
+2026-05-26 14:54:00: [31m|[0m  [1mSOLUSDT[0m  LONG  rsi1h=35.3 < 40 — tendencia 1h bajista, LONG counter-trend
+2026-05-26 14:54:00: [31m|[0m  [2mno comprar en tendencia bajista 1h[0m
+2026-05-26 14:54:00: [31m└───────────────────────────────────────────────────────┘[0m
+2026-05-26 14:54:00: ALERT:COLIBRI:RSI1H_GATE sym=SOLUSDT dir=LONG rsi1h=35.3 reason=downtrend
+2026-05-26 14:54:00: [32m[Nest] 57160  - [39m26/05/2026, 14:54:00 [32m    LOG[39m [38;5;3m[ColibriService] [39m[32m[SOLUSDT] Pending: señal ABORTADA (rsi1h_gate) — requiere nueva señal BB+SMC[39m
+2026-05-26 14:54:00: ALERT:COLIBRI:PENDING_ABORTED sym=SOLUSDT dir=LONG filter=RsiPattern15m reason=rsi1h_gate
