@@ -118,6 +118,35 @@ function filterLINK_short(s: ColibriSignal): FilterResult {
     checks.push({ label: `BTC ${btcBias} neutral`, ok: true });
   }
 
+  // SMC multi-TF — 4h es la autoridad macro, 1h es contexto de fase
+  // Datos backtest 365d: smc4h BULLISH→WR 56.9% vs BEARISH→61.9% (Δ5.0pp, N=109/160)
+  // Combinación smc4h+btc BULLISH: WR 52.1% (N=71) — zona más peligrosa para SHORTs LINK
+  const smc4hBias = s.smcContext?.smc4h?.swingBias;
+  const smc1hBias = s.smcContext?.smc1h?.swingBias;
+  if (smc4hBias === 'BULLISH') {
+    checks.push({
+      label: `SMC 4h BULLISH contra SHORT (WR 56.9%)`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc4hBias === 'BEARISH') {
+    checks.push({
+      label: `SMC 4h BEARISH acompaña SHORT (WR 61.9%)`,
+      ok: true,
+    });
+    score += 1;
+  }
+  if (smc1hBias === 'BULLISH' && smc4hBias !== 'BULLISH') {
+    checks.push({
+      label: `SMC 1h BULLISH (4h neutral/bear) — señal mixta`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc1hBias === 'BEARISH' && smc4hBias === 'BEARISH') {
+    checks.push({ label: `SMC 1h+4h alineados BEARISH`, ok: true });
+    score += 1;
+  }
+
   // ── RSI ──────────────────────────────────────────────────────────────────────
   if (rsi15m >= 45 && rsi15m <= 55) {
     checks.push({

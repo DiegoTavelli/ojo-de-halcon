@@ -26,6 +26,12 @@ export interface SmcOrderBlock {
   low: number;
   time: number;
   bias: 'BULLISH' | 'BEARISH';
+  /**
+   * % distance from currentPrice to OB midpoint.
+   * Positive = OB is below current price (support zone).
+   * Negative = OB is above current price (resistance zone).
+   */
+  distPct: number;
 }
 
 export interface SmcStructureEvent {
@@ -89,6 +95,22 @@ export interface SmcResult {
   distToTrailingHighPct: number;
   /** % distance from currentPrice to trailingLow (positive = below) */
   distToTrailingLowPct: number;
+
+  /**
+   * Most recent CHoCH in recentStructure, null if none.
+   * Use bias + time to determine if the last structural break confirms the trade direction.
+   */
+  lastChoch: SmcStructureEvent | null;
+  /**
+   * Nearest active BULLISH OB to currentPrice (support zone, distPct > 0 = below price).
+   * Null if no bullish OBs active.
+   */
+  nearestBullishOB: SmcOrderBlock | null;
+  /**
+   * Nearest active BEARISH OB to currentPrice (resistance zone, distPct < 0 = above price).
+   * Null if no bearish OBs active.
+   */
+  nearestBearishOB: SmcOrderBlock | null;
 }
 
 // ─── Internal state types ─────────────────────────────────────────────────────
@@ -476,12 +498,18 @@ export function calcSmc(
       : { price: p.currentLevel, time: p.barTime, crossed: p.crossed };
 
   const toOBList = (obs: OBInternal[], limit = 5): SmcOrderBlock[] =>
-    obs.slice(0, limit).map((ob) => ({
-      high: ob.high,
-      low: ob.low,
-      time: ob.time,
-      bias: ob.bias === 1 ? 'BULLISH' : 'BEARISH',
-    }));
+    obs.slice(0, limit).map((ob) => {
+      const mid = (ob.high + ob.low) / 2;
+      return {
+        high: ob.high,
+        low: ob.low,
+        time: ob.time,
+        bias: ob.bias === 1 ? 'BULLISH' : 'BEARISH',
+        distPct: parseFloat(
+          (((currentPrice - mid) / currentPrice) * 100).toFixed(3),
+        ),
+      };
+    });
 
   return {
     swingBias: biasTxt(swingBias),
@@ -521,5 +549,32 @@ export function calcSmc(
             (((currentPrice - trailingBottom) / currentPrice) * 100).toFixed(3),
           )
         : NaN,
+
+    lastChoch: (() => {
+      for (let i = structureEvents.length - 1; i >= 0; i--) {
+        if (structureEvents[i].type === 'CHoCH') return structureEvents[i];
+      }
+      return null;
+    })(),
+
+    nearestBullishOB: (() => {
+      const allBull = toOBList(
+        [...swingOBs, ...intOBs].filter((o) => o.bias === 1),
+      );
+      if (!allBull.length) return null;
+      return allBull.reduce((a, b) =>
+        Math.abs(a.distPct) < Math.abs(b.distPct) ? a : b,
+      );
+    })(),
+
+    nearestBearishOB: (() => {
+      const allBear = toOBList(
+        [...swingOBs, ...intOBs].filter((o) => o.bias === -1),
+      );
+      if (!allBear.length) return null;
+      return allBear.reduce((a, b) =>
+        Math.abs(a.distPct) < Math.abs(b.distPct) ? a : b,
+      );
+    })(),
   };
 }

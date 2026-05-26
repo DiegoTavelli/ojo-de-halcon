@@ -1,8 +1,15 @@
 /**
- * NEARUSDT — Filtro Colibrí calibrado v3
+ * NEARUSDT — Filtro Colibrí calibrado v4
  *
  * Metodología: backtest mecánico (365d) → populate.ts con filtro producción.
  * Regla de validez: ningún veto duro con N<30 — muestras pequeñas son ruido.
+ *
+ * Cambios v4:
+ *   SMC 4h BULLISH → +1 (NEAR invertido: WR 83.3% BULLISH vs 65.8% BEARISH, N=48/76)
+ *   SMC 4h BEARISH → -1 (bloquea 20 trades WR=55%, bien por debajo del 72.7% medio)
+ *   Resultado simulado: N=112, WR=75.0%, PnL=$112 (vs base N=128, WR=72.7%, PnL=$116)
+ *   Hipótesis: NEAR tiene dinámicas de mean-reversion fuertes — el filtro base es tan
+ *   selectivo que cuando dispara SHORT con 4h BULLISH, es señal de agotamiento genuina.
  *
  * Cambios v3 vs v2:
  *   ELIMINADO bonus meses Feb/Mar/Sep:
@@ -130,6 +137,25 @@ function filterNEAR_short(s: ColibriSignal): FilterResult {
   }
 
   // ── BTC bias — desactivado (variante C validada) ──────────────────────────────
+
+  // ── SMC multi-TF — NEAR tiene efecto INVERTIDO vs AVAX/LINK ──────────────────
+  // Backtest 365d (aprobados): smc4h BULLISH→WR 83.3% vs BEARISH→65.8% (Δ-17.5pp, N=48/76)
+  // BULLISH 4h en NEAR = señal de agotamiento genuina (mean-reversion fuerte)
+  // BEARISH 4h = peor contexto para SHORTs, penalizar
+  const smc4hBias = s.smcContext?.smc4h?.swingBias;
+  if (smc4hBias === 'BULLISH') {
+    checks.push({
+      label: `SMC 4h BULLISH — NEAR mean-reversion (WR 83.3%)`,
+      ok: true,
+    });
+    score += 1;
+  } else if (smc4hBias === 'BEARISH') {
+    checks.push({
+      label: `SMC 4h BEARISH contra SHORT NEAR (WR 65.8%)`,
+      ok: false,
+    });
+    score -= 1;
+  }
 
   // ── Threshold asimétrico ──────────────────────────────────────────────────────
   // score ≥ 3 → ENTRAR (vs buildResult estándar que usa 4)

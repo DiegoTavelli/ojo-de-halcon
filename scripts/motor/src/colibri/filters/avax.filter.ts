@@ -84,6 +84,32 @@ function filterAVAX_short(s: ColibriSignal): FilterResult {
     checks.push({ label: `BTC ${btcBias} neutral`, ok: true });
   }
 
+  // SMC multi-TF — 4h es la autoridad macro, 1h es contexto de fase
+  // Datos backtest 365d: smc4h BULLISH→WR 56.1% vs BEARISH→63.9% (Δ7.8pp, N=114/144)
+  // Combinación smc4h+btc BULLISH: WR 53.8% (N=80) — la zona más peligrosa para SHORTs AVAX
+  const smc4hBias = s.smcContext?.smc4h?.swingBias;
+  const smc1hBias = s.smcContext?.smc1h?.swingBias;
+  if (smc4hBias === 'BULLISH') {
+    checks.push({ label: `SMC 4h BULLISH contra SHORT (WR 56.1%)`, ok: false });
+    score -= 2;
+  } else if (smc4hBias === 'BEARISH') {
+    checks.push({
+      label: `SMC 4h BEARISH acompaña SHORT (WR 63.9%)`,
+      ok: true,
+    });
+    score += 2;
+  }
+  if (smc1hBias === 'BULLISH' && smc4hBias !== 'BULLISH') {
+    checks.push({
+      label: `SMC 1h BULLISH (4h neutral/bear) — señal mixta`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc1hBias === 'BEARISH' && smc4hBias === 'BEARISH') {
+    checks.push({ label: `SMC 1h+4h alineados BEARISH`, ok: true });
+    score += 1;
+  }
+
   if (rsi15m >= 60 && rsi15m <= 80) {
     checks.push({
       label: `RSI ${rsi15m.toFixed(1)} zona fuerte AVAX`,
@@ -198,10 +224,19 @@ function filterAVAX_long(s: ColibriSignal): FilterResult {
 
   let decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
   let conviction: 'ALTA' | 'MEDIA' | 'BAJA';
-  if (score >= 6) { decision = 'ENTRAR'; conviction = 'ALTA'; }
-  else if (score >= 3) { decision = 'ENTRAR'; conviction = 'MEDIA'; }
-  else if (score >= 0) { decision = 'ESPERAR'; conviction = 'BAJA'; }
-  else { decision = 'SKIP'; conviction = 'BAJA'; }
+  if (score >= 6) {
+    decision = 'ENTRAR';
+    conviction = 'ALTA';
+  } else if (score >= 3) {
+    decision = 'ENTRAR';
+    conviction = 'MEDIA';
+  } else if (score >= 0) {
+    decision = 'ESPERAR';
+    conviction = 'BAJA';
+  } else {
+    decision = 'SKIP';
+    conviction = 'BAJA';
+  }
 
   return {
     approved: decision === 'ENTRAR',

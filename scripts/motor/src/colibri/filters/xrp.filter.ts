@@ -1,8 +1,12 @@
 /**
- * XRPUSDT — Filtro Colibrí v1
+ * XRPUSDT — Filtro Colibrí v2
  * Vetos: SHORT+BTC_BEARISH, SHORT h14, SHORT h15
  * Score negativo: SHORT h22-h23 (N bajo, WR pobre)
- * Calibrar con datos reales post-30 trades productivos.
+ *
+ * Cambios v2:
+ *   SMC 4h BULLISH → -1 (backtest 365d: WR 59.1% vs BEARISH 68.6%, Δ9.5pp, N=44)
+ *   Delta conservador: bloquea 6 trades marginales (WR=50%, PnL neto $0) sin costo
+ *   BEARISH smc4h sin bonus — los trades desbloqueados por +bear tienen WR=0%
  */
 import { buildResult, veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
@@ -79,6 +83,23 @@ function filterXRP_short(s: ColibriSignal): FilterResult {
   } else if (rsi15m < 40) {
     checks.push({ label: `RSI ${rsi15m.toFixed(1)} débil`, ok: false });
     score -= 1;
+  }
+
+  // SMC multi-TF — 4h autoridad macro
+  // Backtest 365d: smc4h BULLISH→WR 59.1% vs BEARISH→68.6% (Δ9.5pp, N=44/51)
+  const smc4hBias = s.smcContext?.smc4h?.swingBias;
+  if (smc4hBias === 'BULLISH') {
+    checks.push({
+      label: `SMC 4h BULLISH contra SHORT XRP (WR 59.1%)`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc4hBias === 'BEARISH') {
+    checks.push({
+      label: `SMC 4h BEARISH acompaña SHORT XRP (WR 68.6%)`,
+      ok: true,
+    });
+    score += 1;
   }
 
   return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);

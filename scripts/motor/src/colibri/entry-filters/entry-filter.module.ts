@@ -18,8 +18,10 @@ import { EntryFilterService } from './entry-filter.service';
 import { MicroMomentumFilter } from './micro-momentum.filter';
 import { RsiPatternFilter } from './rsi-pattern.filter';
 import { ENTRY_FILTERS_TOKEN } from './entry-filter.interface';
+import { RsiModule } from '../../rsi/rsi.module';
 
 @Module({
+  imports: [RsiModule],
   providers: [
     MicroMomentumFilter, // instanciado pero no inyectado en la cadena activa
     RsiPatternFilter,

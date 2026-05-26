@@ -10,7 +10,11 @@ import { ExecutorService } from '../executor/executor.service';
 import { ColibriGuardService } from '../colibri-guard/colibri-guard.service';
 import { CapitalStateService } from '../capital/capital-state.service';
 import { EntryFilterService } from './entry-filters/entry-filter.service';
-import { RsiPatternFilter } from './entry-filters/rsi-pattern.filter';
+import {
+  RsiPatternFilter,
+  type RsiPatternMeta,
+} from './entry-filters/rsi-pattern.filter';
+import { SmcService } from '../smc/smc.service';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -76,7 +80,7 @@ export interface ColibriPosition {
   // Fuente de cierre — para distinguir pressure_monitor vs rsi_trend_watcher (Bloque 3)
   _exit_source_override?: string;
   // Snapshot de momentum al momento de entrada
-  rsi_entry?: number;
+  rsi_15m_entry?: number;
   rsi_1h_entry?: number;
   vol_entry?: number;
   mecha_entry?: number;
@@ -85,6 +89,20 @@ export interface ColibriPosition {
   funding_entry?: number;
   bb_pct_entry?: number;
   ob_ratio_entry?: number;
+  rsi_phase_entry?: string;
+  rsi_swing_peak1?: number;
+  rsi_swing_pullback?: number;
+  rsi_swing_rsi_now?: number;
+  score_adj?: number;
+  score_effective?: number;
+  queue_wait_ms?: number;
+  smc_swing_bias?: string;
+  smc_nearest_ob_dist?: number;
+  smc_nearest_ob_type?: string;
+  smc_last_choch_bias?: string;
+  // SL gate — bloquea re-entrada en misma dirección si bb_pct indica tendencia en contra
+  sl_gate_active?: boolean;
+  sl_gate_direction?: 'SHORT' | 'LONG';
 }
 
 export type ColibriState = Record<string, ColibriPosition>;
@@ -111,6 +129,7 @@ interface PendingSignal {
   filterThreshold: number; // threshold del filtro per-símbolo
   pendingId: string; // ID único del pending — agrupa todos los snapshots 5m del mismo ciclo
   tradeId: string; // ID de trazabilidad — fluye a position, live-op JSON, pressure JSONL y events log
+  enqueuedAt: number; // Date.now() al momento del enqueue — para calcular queue_wait_ms
 }
 
 // ─── Paths ────────────────────────────────────────────────────────────────────
@@ -161,6 +180,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly capitalState: CapitalStateService,
     private readonly entryFilters: EntryFilterService,
     private readonly rsiPatternFilter: RsiPatternFilter,
+    private readonly smcService: SmcService,
   ) {
     this.loadState();
   }
@@ -247,6 +267,32 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         }
       }
       if (changed) this.persistState();
+
+      // ── SL gate monitor — limpiar gate cuando bb_pct vuelve a zona baja (≤0.4) ──
+      // El scanner solo manda señales cuando el precio toca la banda opuesta (bb_pct alto
+      // para SHORT), así que el gate no puede limpiarse en onSignal(). Se limpia acá.
+      let gateChanged = false;
+      for (const [symbol, pos] of Object.entries(this.state)) {
+        if (!pos.sl_gate_active || pos.open) continue;
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+        const bbPct = this.rsiPatternFilter.getCurrentBbPct(symbol) as
+          | number
+          | null;
+        if (bbPct === null) continue;
+        const isLow =
+          pos.sl_gate_direction === 'SHORT' ? bbPct <= 0.4 : bbPct >= 0.6;
+        if (isLow) {
+          this.state[symbol] = { open: false };
+          gateChanged = true;
+          this.logger.log(
+            `[${symbol}] SL gate liberado — bb_pct=${bbPct} (loop)`,
+          );
+          process.stdout.write(
+            `ALERT:COLIBRI:SL_GATE_CLEARED sym=${symbol} dir=${pos.sl_gate_direction} bb_pct=${bbPct}\n`,
+          );
+        }
+      }
+      if (gateChanged) this.persistState();
     } catch (e: unknown) {
       this.logger.warn(
         `[startup] validateStateVsBinance error: ${(e as Error).message}`,
@@ -370,7 +416,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   async onSignal(
     signal: ColibriSignal,
     skipEntryFilters = false,
-    entryMeta?: { tradeId?: string; trigger?: '15M' | '5M_A' | '5M_B' },
+    entryMeta?: { tradeId?: string; trigger?: '15M' | '5M_A' | '5M_B'; enqueuedAt?: number },
   ): Promise<{ accepted: boolean; reason: string }> {
     const { symbol, direction } = signal;
 
@@ -412,6 +458,51 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const msg = `${symbol} ya tiene posición abierta — señal ignorada`;
       this.logger.log(`[${symbol}] SKIP: posición ya abierta`);
       return { accepted: false, reason: msg };
+    }
+
+    // 3.5. SL gate — bloquea re-entrada misma dirección si bb_pct indica tendencia en contra.
+    // Activado tras SL_HIT. Se limpia cuando bb_pct ≤ 0.4 (precio volvió al rango bajo).
+    const gateState = this.state[symbol];
+    if (
+      gateState?.sl_gate_active &&
+      gateState.sl_gate_direction === direction
+    ) {
+      const bbPct = signal.bb_pct ?? 0.5;
+      if (bbPct > 0.4) {
+        const msg = `SL gate activo — bb_pct=${bbPct.toFixed(3)} > 0.4, tendencia en contra`;
+        this.logger.log(`[${symbol}] SKIP: ${msg}`);
+        process.stdout.write(
+          `ALERT:COLIBRI:SL_GATE sym=${symbol} dir=${direction} bb_pct=${bbPct.toFixed(3)}\n`,
+        );
+        return { accepted: false, reason: msg };
+      }
+      // bb_pct ≤ 0.4 → tendencia revertida, limpiar gate
+      this.state[symbol] = { open: false };
+      this.persistState();
+      this.logger.log(
+        `[${symbol}] SL gate liberado — bb_pct=${bbPct.toFixed(3)} ≤ 0.4`,
+      );
+      process.stdout.write(
+        `ALERT:COLIBRI:SL_GATE_CLEARED sym=${symbol} dir=${direction} bb_pct=${bbPct.toFixed(3)}\n`,
+      );
+    }
+
+    // 3.6. Enriquecer señal con contexto SMC — fetch paralelo 1h + 4h
+    // Los filtros consumen smcContext?.smc1h / smcContext?.smc4h y leen lo que necesitan.
+    // Si SmcService falla el smcContext queda vacío — el filtro opera sin penalización SMC.
+    try {
+      const [smc1h, smc4h, smc15m] = await Promise.allSettled([
+        this.smcService.getSmc({ symbol, interval: '1h' }),
+        this.smcService.getSmc({ symbol, interval: '4h' }),
+        this.smcService.getSmc({ symbol, interval: '15m' }),
+      ]);
+      signal.smcContext = {
+        smc1h: smc1h.status === 'fulfilled' ? smc1h.value : undefined,
+        smc4h: smc4h.status === 'fulfilled' ? smc4h.value : undefined,
+        smc15m: smc15m.status === 'fulfilled' ? smc15m.value : undefined,
+      };
+    } catch {
+      // Promise.allSettled no lanza — este catch es defensa extra
     }
 
     // 4. Filtro determinístico per-símbolo
@@ -464,6 +555,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           score: Number(filter.score),
           threshold: Number(filter.threshold),
           signalPrice: signal.entry,
+          tpPrice: direction === 'SHORT'
+            ? signal.entry * (1 - params.tp_pct / 100)
+            : signal.entry * (1 + params.tp_pct / 100),
+          smcContext: signal.smcContext,
         });
     if (!entryEval.pass) {
       // RsiPattern contradicts/neutral → encolar para retry en el próximo tick (60s)
@@ -488,6 +583,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           pendingId: `${symbol}-${Date.now()}`,
           // Preservar tradeId si ya había pending (misma operación, nuevo tick BB)
           tradeId: existing?.tradeId ?? generateTradeId(symbol, direction),
+          enqueuedAt: existing?.enqueuedAt ?? Date.now(),
         };
         this.pendingSignals.set(symbol, pending);
         this.persistPending();
@@ -532,6 +628,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     process.stdout.write(`${entryLine}\n`);
     this.appendSignalLog(entryLine);
 
+    const rsiMeta = entryEval.meta as RsiPatternMeta | undefined;
+
     try {
       const result = await this.executor.executeLimitEntry(symbol, {
         type: 'LIMIT',
@@ -568,7 +666,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         reason: filter.reason,
         trade_id: tradeId,
         entry_trigger: entryTrigger,
-        rsi_entry: signal.rsi15m,
+        rsi_15m_entry: signal.rsi15m,
         rsi_1h_entry: signal.rsi1h,
         vol_entry: signal.volRatio,
         mecha_entry: signal.mechaPct,
@@ -576,8 +674,28 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         hour_utc: signal.hourUTC,
         funding_entry: signal.funding,
         bb_pct_entry: signal.bb_pct,
-
         ob_ratio_entry: signal.obRatio,
+        rsi_phase_entry: rsiMeta?.rsi_phase,
+        rsi_swing_peak1: rsiMeta?.swing.extremum1,
+        rsi_swing_pullback: rsiMeta?.swing.pivot,
+        rsi_swing_rsi_now: rsiMeta?.swing.currentRsi,
+        score_adj: rsiMeta?.adj,
+        score_effective: filter.score + (rsiMeta?.adj ?? 0),
+        queue_wait_ms: entryMeta?.enqueuedAt != null ? Date.now() - entryMeta.enqueuedAt : 0,
+        smc_swing_bias: signal.smcContext?.smc1h?.swingBias,
+        smc_nearest_ob_dist:
+          direction === 'SHORT'
+            ? signal.smcContext?.smc1h?.nearestBearishOB?.distPct
+            : signal.smcContext?.smc1h?.nearestBullishOB?.distPct,
+        smc_nearest_ob_type:
+          direction === 'SHORT'
+            ? signal.smcContext?.smc1h?.nearestBearishOB
+              ? 'BEARISH'
+              : undefined
+            : signal.smcContext?.smc1h?.nearestBullishOB
+              ? 'BULLISH'
+              : undefined,
+        smc_last_choch_bias: signal.smcContext?.smc1h?.lastChoch?.bias,
       };
       this.state[symbol] = pos;
       this.persistState();
@@ -697,6 +815,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               qty,
               tpPrice,
             );
+            const rsiMeta = entryEval.meta as RsiPatternMeta | undefined;
             const pos: ColibriPosition = {
               open: true,
               direction: side,
@@ -710,7 +829,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               score: filter.score,
               conviction: filter.conviction,
               reason: filter.reason,
-              rsi_entry: signal.rsi15m,
+              rsi_15m_entry: signal.rsi15m,
               rsi_1h_entry: signal.rsi1h,
               vol_entry: signal.volRatio,
               mecha_entry: signal.mechaPct,
@@ -718,8 +837,28 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               hour_utc: signal.hourUTC,
               funding_entry: signal.funding,
               bb_pct_entry: signal.bb_pct,
-
               ob_ratio_entry: signal.obRatio,
+              rsi_phase_entry: rsiMeta?.rsi_phase,
+              rsi_swing_peak1: rsiMeta?.swing.extremum1,
+              rsi_swing_pullback: rsiMeta?.swing.pivot,
+              rsi_swing_rsi_now: rsiMeta?.swing.currentRsi,
+              score_adj: rsiMeta?.adj,
+              score_effective: filter.score + (rsiMeta?.adj ?? 0),
+              queue_wait_ms: entryMeta?.enqueuedAt != null ? Date.now() - entryMeta.enqueuedAt : 0,
+              smc_swing_bias: signal.smcContext?.smc1h?.swingBias,
+              smc_nearest_ob_dist:
+                direction === 'SHORT'
+                  ? signal.smcContext?.smc1h?.nearestBearishOB?.distPct
+                  : signal.smcContext?.smc1h?.nearestBullishOB?.distPct,
+              smc_nearest_ob_type:
+                direction === 'SHORT'
+                  ? signal.smcContext?.smc1h?.nearestBearishOB
+                    ? 'BEARISH'
+                    : undefined
+                  : signal.smcContext?.smc1h?.nearestBullishOB
+                    ? 'BULLISH'
+                    : undefined,
+              smc_last_choch_bias: signal.smcContext?.smc1h?.lastChoch?.bias,
             };
             this.state[symbol] = pos;
             this.persistState();
@@ -836,6 +975,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     }
 
     // 5. Re-evaluar filtros — stale adverso usa runningExtreme (HH/LL dinámico)
+    const pendingParams = this.loadParams()?.symbols[symbol];
+    const pendingTpPrice = pendingParams
+      ? pending.direction === 'SHORT'
+        ? pending.runningExtreme * (1 - pendingParams.tp_pct / 100)
+        : pending.runningExtreme * (1 + pendingParams.tp_pct / 100)
+      : undefined;
     const currentEval = await this.entryFilters.evaluate(
       symbol,
       pending.direction,
@@ -844,6 +989,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         threshold: pending.filterThreshold,
         signalPrice: pending.runningExtreme,
         originalSignalPrice: pending.originalSignalPrice,
+        tpPrice: pendingTpPrice,
+        smcContext: pending.signal.smcContext,
       },
     );
 
@@ -978,6 +1125,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     void this.onSignal(pending.signal, true, {
       tradeId: pending.tradeId,
       trigger: '15M',
+      enqueuedAt: pending.enqueuedAt,
     });
   }
 
@@ -1016,8 +1164,15 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       toCancel.map((id) => this.executor.cancelAlgoOrder(symbol, id)),
     );
 
-    // Limpiar estado inmediatamente para evitar re-entradas mientras el fetch corre
-    this.state[symbol] = { open: false };
+    // Limpiar estado inmediatamente para evitar re-entradas mientras el fetch corre.
+    // SL_HIT activa sl_gate: bloquea re-entrada misma dirección hasta que bb_pct ≤ 0.4
+    const gateActive = outcome === 'SL_HIT';
+    this.state[symbol] = {
+      open: false,
+      ...(gateActive && pos.direction
+        ? { sl_gate_active: true, sl_gate_direction: pos.direction }
+        : {}),
+    };
     this.persistState();
 
     // PnL estimado como fallback (sin fees, usa precio recibido del colibri-guard)
@@ -1204,7 +1359,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         score: pos.score,
         conviction: pos.conviction,
         // ── Momentum al momento de entrada ───────────────────────────
-        rsi_entry: pos.rsi_entry,
+        rsi_15m_entry: pos.rsi_15m_entry,
         rsi_1h_entry: pos.rsi_1h_entry ?? null,
         vol_entry: pos.vol_entry ? parseFloat(pos.vol_entry.toFixed(2)) : null,
         mecha_entry: pos.mecha_entry
@@ -1220,6 +1375,19 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           pos.bb_pct_entry != null
             ? parseFloat(pos.bb_pct_entry.toFixed(3))
             : null,
+        // ── RSI failure swing snapshot ────────────────────────────────
+        score_effective: pos.score_effective ?? null,
+        score_adj: pos.score_adj ?? null,
+        queue_wait_ms: pos.queue_wait_ms ?? 0,
+        rsi_phase_entry: pos.rsi_phase_entry ?? null,
+        rsi_swing_peak1: pos.rsi_swing_peak1 ?? null,
+        rsi_swing_pullback: pos.rsi_swing_pullback ?? null,
+        rsi_swing_rsi_now: pos.rsi_swing_rsi_now ?? null,
+        // ── SMC context 1h ───────────────────────────────────────────
+        smc_swing_bias: pos.smc_swing_bias ?? null,
+        smc_nearest_ob_dist: pos.smc_nearest_ob_dist ?? null,
+        smc_nearest_ob_type: pos.smc_nearest_ob_type ?? null,
+        smc_last_choch_bias: pos.smc_last_choch_bias ?? null,
       });
       fs.writeFileSync(filePath, JSON.stringify(trades, null, 2));
       // Evento de cierre en events log (Bloque 5)
