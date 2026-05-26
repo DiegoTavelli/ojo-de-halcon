@@ -44,10 +44,15 @@ const SCORE_ADJ = 2;
 const CONFIRM_GAP = 2.0; // pts por encima del pivot (LONG) / debajo (SHORT)
 
 // RSI 1h gate: no entrar si el TF mayor contradice la dirección.
-// LONG: veto si RSI 1h > 60 (momentum 1h todavía extendido, no favorece rebote).
-// SHORT: veto si RSI 1h < 40 (momentum 1h todavía bajista, entrada SHORT tarde en el ciclo).
-const RSI_1H_LONG_MAX = 60; // por encima = veto LONG
-const RSI_1H_SHORT_MIN = 40; // por debajo = veto SHORT
+// LONG: veto si RSI 1h > 60 (momentum 1h extendido, rebote 15m contra corriente alcista).
+//       veto si RSI 1h < 40 (tendencia 1h bajista, LONG counter-trend peligroso).
+// SHORT: veto si RSI 1h < 40 (momentum 1h ya bajista, SHORT tardío en el ciclo).
+//        veto si RSI 1h > 60 (tendencia 1h alcista, SHORT counter-trend peligroso).
+// Zona permitida para ambas direcciones: RSI 1h 40–60 (neutro, sin tendencia dominante 1h).
+const RSI_1H_LONG_MAX = 60; // por encima = veto LONG (extendido)
+const RSI_1H_LONG_MIN = 40; // por debajo = veto LONG (counter-trend bajista)
+const RSI_1H_SHORT_MIN = 40; // por debajo = veto SHORT (oversold tardío)
+const RSI_1H_SHORT_MAX = 60; // por encima = veto SHORT (uptrend 1h, counter-trend)
 
 // Extremum floor/ceiling: filtra capitulación (LONG) y pumps coordinados (SHORT).
 // LONG: trough1 < 20 = capitulación, no scalping.
@@ -241,6 +246,35 @@ export class RsiPatternFilter
       }
     }
 
+    // ── RSI 1h — fetch temprano para mostrar en logs PENDING ────────────────
+    // La cache de RsiService hace que la llamada posterior (dentro de phaseConfirmedWithGap)
+    // sea un hit instantáneo — no hay double-fetch real.
+    let rsiNow1hEarly: number | null = null;
+    try {
+      const rsi1hEarly = await this.rsiService.getRsiSeries({
+        symbol,
+        interval: '1h',
+        period: 14,
+        limit: 60,
+      });
+      rsiNow1hEarly = rsi1hEarly.current;
+    } catch {
+      // Si falla, los logs PENDING muestran N/A — el gate definitivo corre luego
+    }
+
+    // Calcula si el RSI 1h actual vetaría la entrada (para preview en PENDING)
+    const rsi1hWouldVeto =
+      rsiNow1hEarly !== null &&
+      ((direction === 'LONG' &&
+        (rsiNow1hEarly > RSI_1H_LONG_MAX || rsiNow1hEarly < RSI_1H_LONG_MIN)) ||
+        (direction === 'SHORT' &&
+          (rsiNow1hEarly < RSI_1H_SHORT_MIN ||
+            rsiNow1hEarly > RSI_1H_SHORT_MAX)));
+    const rsi1hLabel =
+      rsiNow1hEarly !== null
+        ? `rsi1h=${rsiNow1hEarly.toFixed(1)} ${rsi1hWouldVeto ? '🚫 vetaría' : '✅ ok'}`
+        : 'rsi1h=N/A';
+
     // ── Phase → entrada / espera ────────────────────────────────────────────
     const effectiveScore =
       ctx?.score !== undefined ? ctx.score + SCORE_ADJ : undefined;
@@ -291,29 +325,63 @@ export class RsiPatternFilter
               `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
           );
           process.stdout.write(
-            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=LONG rsi1h=${rsiNow1h.toFixed(1)} threshold=${RSI_1H_LONG_MAX}\n`,
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=LONG rsi1h=${rsiNow1h.toFixed(1)} reason=extended_up\n`,
           );
           return {
             pass: false,
             tag: 'ABORT',
-            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} > ${RSI_1H_LONG_MAX} — momentum 1h no favorece LONG`,
+            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} > ${RSI_1H_LONG_MAX} — momentum 1h extendido, no favorece LONG`,
+          };
+        }
+
+        if (direction === 'LONG' && rsiNow1h < RSI_1H_LONG_MIN) {
+          process.stdout.write(
+            `${R1H}┌─ 🚫 RSI 1H GATE [LONG] ─────────────────────────────┐${RST1H}\n` +
+              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  LONG  rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_LONG_MIN} — tendencia 1h bajista, LONG counter-trend\n` +
+              `${R1H}|${RST1H}  ${DIM1H}no comprar en tendencia bajista 1h${RST1H}\n` +
+              `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
+          );
+          process.stdout.write(
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=LONG rsi1h=${rsiNow1h.toFixed(1)} reason=downtrend\n`,
+          );
+          return {
+            pass: false,
+            tag: 'ABORT',
+            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_LONG_MIN} — tendencia 1h bajista, LONG peligroso`,
           };
         }
 
         if (direction === 'SHORT' && rsiNow1h < RSI_1H_SHORT_MIN) {
           process.stdout.write(
             `${R1H}┌─ 🚫 RSI 1H GATE [SHORT] ────────────────────────────┐${RST1H}\n` +
-              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  SHORT  rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_SHORT_MIN} — momentum 1h ya bajista\n` +
-              `${R1H}|${RST1H}  ${DIM1H}SHORT tardío en el ciclo — riesgo de rebote 1h${RST1H}\n` +
+              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  SHORT  rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_SHORT_MIN} — momentum 1h ya bajista, SHORT tardío\n` +
+              `${R1H}|${RST1H}  ${DIM1H}riesgo de rebote 1h${RST1H}\n` +
               `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
           );
           process.stdout.write(
-            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} threshold=${RSI_1H_SHORT_MIN}\n`,
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} reason=oversold\n`,
           );
           return {
             pass: false,
             tag: 'ABORT',
             reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_SHORT_MIN} — momentum 1h ya agotado para SHORT`,
+          };
+        }
+
+        if (direction === 'SHORT' && rsiNow1h > RSI_1H_SHORT_MAX) {
+          process.stdout.write(
+            `${R1H}┌─ 🚫 RSI 1H GATE [SHORT] ────────────────────────────┐${RST1H}\n` +
+              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  SHORT  rsi1h=${rsiNow1h.toFixed(1)} > ${RSI_1H_SHORT_MAX} — tendencia 1h alcista, SHORT counter-trend\n` +
+              `${R1H}|${RST1H}  ${DIM1H}no shortear contra uptrend 1h${RST1H}\n` +
+              `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
+          );
+          process.stdout.write(
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} reason=uptrend\n`,
+          );
+          return {
+            pass: false,
+            tag: 'ABORT',
+            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} > ${RSI_1H_SHORT_MAX} — tendencia 1h alcista, SHORT peligroso`,
           };
         }
 
@@ -365,7 +433,7 @@ export class RsiPatternFilter
       process.stdout.write(
         `${Y}┌─ ⏳ RSI PATTERN [15m] GAP INSUFICIENTE ─────────────┐${RST}\n` +
           `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  CONFIRMED pero gap=${Math.abs(swing.currentRsi - swing.pivot).toFixed(1)}pts < ${CONFIRM_GAP}pts mínimo\n` +
-          `${Y}|${RST}  ${DIM}pivot=${swing.pivot.toFixed(1)}  rsiNow=${swing.currentRsi.toFixed(1)} — esperando momentum${RST}\n` +
+          `${Y}|${RST}  ${DIM}pivot=${swing.pivot.toFixed(1)}  rsiNow=${swing.currentRsi.toFixed(1)} — esperando momentum  ${rsi1hLabel}${RST}\n` +
           `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
       );
       return {
@@ -388,7 +456,7 @@ export class RsiPatternFilter
     process.stdout.write(
       `${Y}┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐${RST}\n` +
         `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  ${swing.phase} — esperando agotamiento\n` +
-        `${Y}|${RST}  ${DIM}${waitDetail}${RST}\n` +
+        `${Y}|${RST}  ${DIM}${waitDetail}  ${rsi1hLabel}${RST}\n` +
         `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
     );
     return {

@@ -167,8 +167,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   private syncTimer: NodeJS.Timeout | null = null;
   private pendingTimer: NodeJS.Timeout | null = null;
 
-  // Cola de señales esperando que el micro-momentum 1m alinee
-  // Un solo pending por símbolo — si llega otra señal mientras hay una pendiente, se reemplaza
+  // Cola de señales esperando confirmación de RSI pattern
+  // Un solo pending por símbolo — señal nueva con score ≥ reemplaza; score < hace shutdown
   private pendingSignals = new Map<string, PendingSignal>();
 
   // Cooldown post-ejecución: bloquea re-enqueue 2min después de PENDING_EXECUTE
@@ -405,6 +405,28 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     fs.writeFileSync(PENDING_STATE_PATH, JSON.stringify(obj, null, 2));
   }
 
+  /**
+   * Cancela el pending de un símbolo en memoria Y en disco.
+   * Único punto de verdad para shutdown de tracking — garantiza consistencia.
+   * Llamar desde: VETO recibido, señal de baja calidad, endpoint manual.
+   */
+  shutdownSymbolTracking(symbol: string, reason: string): void {
+    const had = this.pendingSignals.has(symbol);
+    this.pendingSignals.delete(symbol);
+    this.persistPending();
+    const msg = `ALERT:COLIBRI:TRACKING_SHUTDOWN sym=${symbol} reason=${reason}`;
+    this.logger.warn(`[${symbol}] Tracking apagado — ${reason}`);
+    process.stdout.write(`${msg}\n`);
+    if (had) {
+      process.stdout.write(
+        `\x1b[31m┌─ 🔴 TRACKING SHUTDOWN ──────────────────────────────┐\x1b[0m\n` +
+          `\x1b[31m|\x1b[0m  \x1b[1m${symbol}\x1b[0m  pending cancelado en memoria + disco\n` +
+          `\x1b[31m|\x1b[0m  \x1b[2mreason: ${reason}\x1b[0m\n` +
+          `\x1b[31m└───────────────────────────────────────────────────────┘\x1b[0m\n`,
+      );
+    }
+  }
+
   private persistState(): void {
     fs.writeFileSync(STATE_PATH, JSON.stringify(this.state, null, 2));
   }
@@ -522,6 +544,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     );
 
     if (!filter.approved) {
+      // VETO del filtro principal → apagar tracking del símbolo si había pending
+      if (this.pendingSignals.has(symbol)) {
+        this.shutdownSymbolTracking(
+          symbol,
+          `veto_filter: ${filter.reason ?? 'sin razón'}`,
+        );
+      }
       this.logger.log(`[${symbol}] SKIP filtro: ${filter.reason}`);
       return { accepted: false, reason: filter.reason };
     }
@@ -569,6 +598,16 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const inCooldown = (this.executionCooldown.get(symbol) ?? 0) > Date.now();
       if (isRsiPattern && !isStale && !inCooldown) {
         const existing = this.pendingSignals.get(symbol);
+        // Señal nueva con score menor al pending existente → shutdown tracking completo.
+        // La op anterior de mayor calidad murió; la nueva no supera esa calidad → cerrar ciclo.
+        if (existing && Number(filter.score) < existing.filterScore) {
+          this.shutdownSymbolTracking(
+            symbol,
+            `lower_score: nueva=${filter.score} < pending=${existing.filterScore}`,
+          );
+          const msg = `RsiPattern ABORT → señal nueva (score=${filter.score}) < pending (score=${existing.filterScore}) — tracking apagado`;
+          return { accepted: false, reason: msg };
+        }
         const replaced = existing !== undefined;
         const pending: PendingSignal = {
           signal,

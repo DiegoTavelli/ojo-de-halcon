@@ -1,0 +1,172 @@
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[SessionService] [39m[32mSession config cargada: SOLUSDT — BOTH[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPriceModule dependencies initialized[39m[38;5;3m +2ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mFetcherModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNotifyModule dependencies initialized[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAlertModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRsiModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mExecutorModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSessionModule dependencies initialized[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSmcModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mBinanceGatewayModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMonitorModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mEntryFilterModule dependencies initialized[39m[38;5;3m +2ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCapitalModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTradesModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHalconModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mColibriGuardModule dependencies initialized[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSignalModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMantisModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:01: [32m[Nest] 55908  - [39m26/05/2026, 1:54:01 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mColibriModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAppController {/}:[39m[38;5;3m +195ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/status, GET} route[39m[38;5;3m +2ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/health, GET} route[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSessionController {/session}:[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/session, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/session, POST} route[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSignalController {/signal}:[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signal/register, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signal/pending, GET} route[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signal/:id/fetch, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signal/:id/decision, POST} route[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTradesController {/trades}:[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/trades/today, GET} route[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/trades, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mMonitorController {/monitor}:[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitor/alert, POST} route[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mMantisController {/mantis}:[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/mantis/activate, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/mantis/deactivate/:symbol, DELETE} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/mantis/status, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/mantis/confirm/:symbol, POST} route[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/mantis/skip/:symbol, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCapitalStateController {/capital}:[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/capital/state, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/capital/withdraw, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mColibriGuardController {/colibri-guard}:[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri-guard/status, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri-guard/start, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri-guard/cascade/:symbol, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri-guard/:symbol, DELETE} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSmcController {/smc}:[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/smc/:symbol, GET} route[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mBinanceGatewayController {/binance}:[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/binance/mark-price/:symbol, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/binance/position/:symbol, GET} route[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/binance/algo-orders/:symbol, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/binance/algo-order, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/binance/algo-order, DELETE} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mColibriController {/colibri}:[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri/signal, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri/state, GET} route[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri/close/:symbol, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri/analytics, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri/colibri-guard/upgrade/:symbol, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mHalconController {/halcon}:[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/halcon/enable/:symbol, POST} route[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/halcon/disable/:symbol, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/halcon/close/:symbol, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/halcon/status, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[ExecutorService] [39m[32mWatcher trade-error.log activo[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[TradesService] [39m[32mNo hay trades.json previo — iniciando vacío[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[CapitalReconcilerService] [39m[32mCapitalReconciler activo — sincronización cada 120s[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[ColibriGuard] [39m[32mRestaurados 0 colibri-guard(s) desde estado persistido[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[MantisService] [39m[32mConfig cargada: 1 símbolo(s), 0 activo(s)[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[MantisService] [39m[32mMantis en espera — no hay símbolos activos[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[HalconService] [39m[32mHalcón iniciado. Símbolos en state: ninguno[39m
+2026-05-26 01:54:02: [32m[Nest] 55908  - [39m26/05/2026, 1:54:02 [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +1ms[39m
+2026-05-26 01:54:02: [SERVER] Motor corriendo — http://localhost:7331
+2026-05-26 01:54:02: [SERVER] Endpoints: GET /status | GET /signal/pending | POST /signal/:id/fetch | POST /signal/:id/decision | GET /trades/today
+2026-05-26 01:54:07: [31m╔═ 🔴 BALANCE DROP ════════════════════════════════╗[0m
+2026-05-26 01:54:07: [31m║[0m  Binance: [1m$893.77[0m  esperado: $899.55  diff: [31m[1m-$5.78[0m
+2026-05-26 01:54:07: [31m║[0m  [2m¿retiro manual o pérdida no registrada?[0m
+2026-05-26 01:54:07: [31m╚══════════════════════════════════════════════════╝[0m
+2026-05-26 01:54:07: [2m  ALERT:CAPITAL:BALANCE_DROP balance_binance=$893.77 expected=$899.55 diff=-$5.78[0m
+2026-05-26 01:54:07: [33m[Nest] 55908  - [39m26/05/2026, 1:54:07 [33m   WARN[39m [38;5;3m[CapitalStateService] [39m[33mBalance drop: Binance=$893.77 expected=$899.55 diff=-$5.78[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[SessionService] [39m[32mSession config cargada: SOLUSDT — BOTH[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPriceModule dependencies initialized[39m[38;5;3m +3ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mFetcherModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNotifyModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAlertModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRsiModule dependencies initialized[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mExecutorModule dependencies initialized[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSessionModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSmcModule dependencies initialized[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mBinanceGatewayModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMonitorModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mEntryFilterModule dependencies initialized[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCapitalModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTradesModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHalconModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mColibriGuardModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSignalModule dependencies initialized[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMantisModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:20: [32m[Nest] 59540  - [39m26/05/2026, 2:04:20 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mColibriModule dependencies initialized[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAppController {/}:[39m[38;5;3m +196ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/status, GET} route[39m[38;5;3m +3ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/health, GET} route[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSessionController {/session}:[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/session, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/session, POST} route[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSignalController {/signal}:[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signal/register, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signal/pending, GET} route[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signal/:id/fetch, POST} route[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/signal/:id/decision, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTradesController {/trades}:[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/trades/today, GET} route[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/trades, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mMonitorController {/monitor}:[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/monitor/alert, POST} route[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mMantisController {/mantis}:[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/mantis/activate, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/mantis/deactivate/:symbol, DELETE} route[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/mantis/status, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/mantis/confirm/:symbol, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/mantis/skip/:symbol, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCapitalStateController {/capital}:[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/capital/state, GET} route[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/capital/withdraw, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mColibriGuardController {/colibri-guard}:[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri-guard/status, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri-guard/start, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri-guard/cascade/:symbol, POST} route[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri-guard/:symbol, DELETE} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSmcController {/smc}:[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/smc/:symbol, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mBinanceGatewayController {/binance}:[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/binance/mark-price/:symbol, GET} route[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/binance/position/:symbol, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/binance/algo-orders/:symbol, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/binance/algo-order, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/binance/algo-order, DELETE} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mColibriController {/colibri}:[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri/signal, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri/state, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri/close/:symbol, POST} route[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri/analytics, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/colibri/colibri-guard/upgrade/:symbol, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mHalconController {/halcon}:[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/halcon/enable/:symbol, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/halcon/disable/:symbol, POST} route[39m[38;5;3m +1ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/halcon/close/:symbol, POST} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/halcon/status, GET} route[39m[38;5;3m +0ms[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[ExecutorService] [39m[32mWatcher trade-error.log activo[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[TradesService] [39m[32mNo hay trades.json previo — iniciando vacío[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[CapitalReconcilerService] [39m[32mCapitalReconciler activo — sincronización cada 120s[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[ColibriGuard] [39m[32mRestaurados 0 colibri-guard(s) desde estado persistido[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[MantisService] [39m[32mConfig cargada: 1 símbolo(s), 0 activo(s)[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[MantisService] [39m[32mMantis en espera — no hay símbolos activos[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[HalconService] [39m[32mHalcón iniciado. Símbolos en state: ninguno[39m
+2026-05-26 02:04:21: [32m[Nest] 59540  - [39m26/05/2026, 2:04:21 [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +2ms[39m
+2026-05-26 02:04:21: [SERVER] Motor corriendo — http://localhost:7331
+2026-05-26 02:04:21: [SERVER] Endpoints: GET /status | GET /signal/pending | POST /signal/:id/fetch | POST /signal/:id/decision | GET /trades/today
+2026-05-26 02:04:26: [31m╔═ 🔴 BALANCE DROP ════════════════════════════════╗[0m
+2026-05-26 02:04:26: [31m║[0m  Binance: [1m$893.77[0m  esperado: $899.55  diff: [31m[1m-$5.78[0m
+2026-05-26 02:04:26: [31m║[0m  [2m¿retiro manual o pérdida no registrada?[0m
+2026-05-26 02:04:26: [31m╚══════════════════════════════════════════════════╝[0m
+2026-05-26 02:04:26: [2m  ALERT:CAPITAL:BALANCE_DROP balance_binance=$893.77 expected=$899.55 diff=-$5.78[0m
+2026-05-26 02:04:26: [33m[Nest] 59540  - [39m26/05/2026, 2:04:26 [33m   WARN[39m [38;5;3m[CapitalStateService] [39m[33mBalance drop: Binance=$893.77 expected=$899.55 diff=-$5.78[39m

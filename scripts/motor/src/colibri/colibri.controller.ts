@@ -1,6 +1,7 @@
 import {
   Controller,
   Post,
+  Delete,
   Get,
   Body,
   Param,
@@ -63,6 +64,17 @@ export class ColibriController {
     @Query('to') to?: string,
   ) {
     return this.analyticsService.getAnalytics({ symbol, from, to });
+  }
+
+  /**
+   * DELETE /colibri/pending/:symbol
+   * Cancela el pending de un símbolo en memoria + disco.
+   * Usar cuando el proceso quedó vivo después de un pm2 restart/delete.
+   */
+  @Delete('pending/:symbol')
+  cancelPending(@Param('symbol') symbol: string) {
+    this.colibri.shutdownSymbolTracking(symbol, 'manual_cancel');
+    return { ok: true, symbol, message: `Tracking de ${symbol} apagado` };
   }
 
   /**
