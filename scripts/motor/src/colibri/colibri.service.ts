@@ -15,6 +15,7 @@ import {
   type RsiPatternMeta,
 } from './entry-filters/rsi-pattern.filter';
 import { SmcService } from '../smc/smc.service';
+import { MarketRegimeService } from '../market-regime/market-regime.service';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -102,6 +103,12 @@ export interface ColibriPosition {
   smc_nearest_ob_dist?: number;
   smc_nearest_ob_type?: string;
   smc_last_choch_bias?: string;
+  // Régimen de mercado al momento de la entrada
+  market_regime?: string;
+  fng_value?: number | null;
+  fng_label?: string | null;
+  btc_change_30d?: number | null;
+  btc_dominance?: number | null;
   // SL gate — bloquea re-entrada en misma dirección si bb_pct indica tendencia en contra
   sl_gate_active?: boolean;
   sl_gate_direction?: 'SHORT' | 'LONG';
@@ -183,6 +190,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly entryFilters: EntryFilterService,
     private readonly rsiPatternFilter: RsiPatternFilter,
     private readonly smcService: SmcService,
+    private readonly marketRegime: MarketRegimeService,
   ) {
     this.loadState();
   }
@@ -439,7 +447,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
   async onSignal(
     signal: ColibriSignal,
-    entryMeta?: { tradeId?: string; trigger?: '15M' | '5M_A' | '5M_B'; enqueuedAt?: number },
+    entryMeta?: {
+      tradeId?: string;
+      trigger?: '15M' | '5M_A' | '5M_B';
+      enqueuedAt?: number;
+    },
   ): Promise<{ accepted: boolean; reason: string }> {
     const { symbol, direction } = signal;
 
@@ -464,7 +476,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (direction === 'LONG' && !paramsFile.global.long_enabled) {
-      const msg = 'LONGs deshabilitados globalmente (global.long_enabled=false)';
+      const msg =
+        'LONGs deshabilitados globalmente (global.long_enabled=false)';
       this.logger.debug(msg);
       return { accepted: false, reason: msg };
     }
@@ -671,6 +684,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     const meta = entryEval.meta as EntryMeta | undefined;
     const rsiMeta = meta;
 
+    // Régimen de mercado — fire-and-forget, nunca bloquea la entrada
+    const regimeSnap = await this.marketRegime.getSnapshot().catch(() => null);
+
     try {
       const result = await this.executor.executeLimitEntry(symbol, {
         type: 'LIMIT',
@@ -722,7 +738,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         rsi_swing_rsi_now: rsiMeta?.swing.currentRsi,
         score_adj: rsiMeta?.adj,
         score_effective: filter.score + (rsiMeta?.adj ?? 0),
-        queue_wait_ms: entryMeta?.enqueuedAt != null ? Date.now() - entryMeta.enqueuedAt : 0,
+        queue_wait_ms:
+          entryMeta?.enqueuedAt != null ? Date.now() - entryMeta.enqueuedAt : 0,
         smc_swing_bias: signal.smcContext?.smc1h?.swingBias,
         smc_nearest_ob_dist:
           direction === 'SHORT'
@@ -737,6 +754,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               ? 'BULLISH'
               : undefined,
         smc_last_choch_bias: signal.smcContext?.smc1h?.lastChoch?.bias,
+        market_regime: regimeSnap?.regime,
+        fng_value: regimeSnap?.fng_value,
+        fng_label: regimeSnap?.fng_label,
+        btc_change_30d: regimeSnap?.btc_change_30d,
+        btc_dominance: regimeSnap?.btc_dominance,
       };
       this.state[symbol] = pos;
       this.persistState();
@@ -885,7 +907,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               rsi_swing_rsi_now: rsiMeta?.swing.currentRsi,
               score_adj: rsiMeta?.adj,
               score_effective: filter.score + (rsiMeta?.adj ?? 0),
-              queue_wait_ms: entryMeta?.enqueuedAt != null ? Date.now() - entryMeta.enqueuedAt : 0,
+              queue_wait_ms:
+                entryMeta?.enqueuedAt != null
+                  ? Date.now() - entryMeta.enqueuedAt
+                  : 0,
               smc_swing_bias: signal.smcContext?.smc1h?.swingBias,
               smc_nearest_ob_dist:
                 direction === 'SHORT'

@@ -404,6 +404,20 @@
       "outcome": "RECONCILER",
       "pnl": -8.5415,
       "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
+    },
+    {
+      "date": "2026-05-26",
+      "symbol": "NEARUSDT",
+      "model": "COLIBRI",
+      "direction": "LONG",
+      "entry": 2.724,
+      "exit_price": 0,
+      "qty": 734,
+      "margin": 199.94,
+      "leverage": 10,
+      "outcome": "RECONCILER",
+      "pnl": 17.3108,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
     }
   ]
 }
