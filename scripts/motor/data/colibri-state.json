@@ -3,9 +3,7 @@
     "open": false
   },
   "NEARUSDT": {
-    "open": false,
-    "sl_gate_active": true,
-    "sl_gate_direction": "LONG"
+    "open": false
   },
   "AVAXUSDT": {
     "open": false

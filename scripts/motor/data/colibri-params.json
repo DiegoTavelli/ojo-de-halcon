@@ -1,7 +1,8 @@
 {
   "_comment": "Parámetros operativos de Colibrí. Editar a mano — el motor los lee en cada señal sin restart.",
   "global": {
-    "enabled": true
+    "enabled": true,
+    "long_enabled": false
   },
   "symbols": {
     "SOLUSDT": {

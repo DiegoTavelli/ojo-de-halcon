@@ -60,6 +60,8 @@ function outcomeToExitMeta(
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
+type EntryMeta = RsiPatternMeta;
+
 export interface ColibriPosition {
   open: boolean;
   pendingLimit?: boolean; // true mientras la LIMIT está en vuelo (pre-fill)
@@ -108,7 +110,7 @@ export interface ColibriPosition {
 export type ColibriState = Record<string, ColibriPosition>;
 
 interface ColibriParamsFile {
-  global: { enabled: boolean };
+  global: { enabled: boolean; long_enabled?: boolean };
   symbols: Record<string, ColibriSymbolParams>;
 }
 
@@ -415,7 +417,6 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
   async onSignal(
     signal: ColibriSignal,
-    skipEntryFilters = false,
     entryMeta?: { tradeId?: string; trigger?: '15M' | '5M_A' | '5M_B'; enqueuedAt?: number },
   ): Promise<{ accepted: boolean; reason: string }> {
     const { symbol, direction } = signal;
@@ -436,6 +437,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
     if (!paramsFile.global.enabled) {
       const msg = 'Colibrí deshabilitado globalmente (global.enabled=false)';
+      this.logger.debug(msg);
+      return { accepted: false, reason: msg };
+    }
+
+    if (direction === 'LONG' && !paramsFile.global.long_enabled) {
+      const msg = 'LONGs deshabilitados globalmente (global.long_enabled=false)';
       this.logger.debug(msg);
       return { accepted: false, reason: msg };
     }
@@ -542,24 +549,18 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    // 5.5. Filtros pre-entrada — refresh previo para datos frescos en la evaluación inicial
-    // Si viene de PENDING_EXECUTE vía 5m, saltear: la confirmación 5m ya reemplazó al filtro 15m
+    // 5.5. Filtros pre-entrada — siempre corren, sin bypass
     await this.entryFilters.warmup(symbol);
-    const entryEval = skipEntryFilters
-      ? {
-          pass: true as const,
-          filterName: 'skipped',
-          reason: 'bypassed by 5m confirmation',
-        }
-      : await this.entryFilters.evaluate(symbol, direction, {
-          score: Number(filter.score),
-          threshold: Number(filter.threshold),
-          signalPrice: signal.entry,
-          tpPrice: direction === 'SHORT'
-            ? signal.entry * (1 - params.tp_pct / 100)
-            : signal.entry * (1 + params.tp_pct / 100),
-          smcContext: signal.smcContext,
-        });
+    const entryEval = await this.entryFilters.evaluate(symbol, direction, {
+      score: Number(filter.score),
+      threshold: Number(filter.threshold),
+      signalPrice: signal.entry,
+      tpPrice:
+        direction === 'SHORT'
+          ? signal.entry * (1 - params.tp_pct / 100)
+          : signal.entry * (1 + params.tp_pct / 100),
+      smcContext: signal.smcContext,
+    });
     if (!entryEval.pass) {
       // RsiPattern contradicts/neutral → encolar para retry en el próximo tick (60s)
       // STALE no encola: precio ya se escapó del peak, la señal está muerta
@@ -628,7 +629,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     process.stdout.write(`${entryLine}\n`);
     this.appendSignalLog(entryLine);
 
-    const rsiMeta = entryEval.meta as RsiPatternMeta | undefined;
+    const meta = entryEval.meta as EntryMeta | undefined;
+    const rsiMeta = meta;
 
     try {
       const result = await this.executor.executeLimitEntry(symbol, {
@@ -815,7 +817,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               qty,
               tpPrice,
             );
-            const rsiMeta = entryEval.meta as RsiPatternMeta | undefined;
+            const rsiMeta = entryEval.meta as EntryMeta | undefined;
             const pos: ColibriPosition = {
               open: true,
               direction: side,
@@ -1009,108 +1011,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         return;
       }
 
-      // ─────────────────────────────────────────────────────────────────────
-      // 4b. CHECK 5M — DESHABILITADO (bypass activo desde 2026-05-24)
-      //
-      // Backtest 1 año (SOL/NEAR/AVAX): el filtro 5m decline + volumen estaba
-      // rechazando más trades ganadores que perdedores.
-      // Resultados bypass vs base: SOL +$138 vs +$102 | NEAR +$123 vs +$99 | AVAX +$104 vs +$86
-      // WR se mantiene o sube levemente con bypass.
-      //
-      // El mecanismo check5mDecline() queda DISPONIBLE para estudio y reactivación futura.
-      // Para reactivar: descomentar el bloque original y comentar el bypass.
-      //
-      // BYPASS: cuando RSI 15m confirma → entrada directa, sin gate 5m.
-      // ─────────────────────────────────────────────────────────────────────
-
-      // [BYPASS] — entrada directa cuando 15m confirma
-      const dec5m = {
-        confirmed: true,
-        path: 'A' as const,
-        volRatio: 1,
-        bbPct5m: 0,
-        btcRsi5m: 0,
-        rsi1: 0,
-        rsi2: 0,
-        rsi3: 0,
-        freshGap: 0,
-        rsiFresh: 0,
-      };
-      const volOk5m = true;
-
-      /* MECANISMO ORIGINAL — reservado para reactivación futura:
-      const dec5m = await this.rsiPatternFilter.check5mDecline(symbol, pending.direction);
-      const vol15m = pending.signal.volRatio;
-      const minVol5m = vol15m < 0.7 ? 1.0 : vol15m < 1.0 ? 0.85 : 0.7;
-      const volOk5m = dec5m.volRatio >= minVol5m;
-      */
-
-      // Timestamp ART para los logs de pending
-      const tsArt = new Date(Date.now() - 3 * 60 * 60 * 1000)
-        .toISOString()
-        .slice(0, 16)
-        .replace('T', ' ');
-
-      const G = '\x1b[32m',
-        Y = '\x1b[33m',
-        R = '\x1b[0m',
-        B = '\x1b[1m',
-        DIM = '\x1b[2m';
-
-      const dirLbl = pending.direction === 'SHORT' ? '▼ SHORT' : '▲ LONG';
-
-      // Con bypass5m activo, dec5m.confirmed=true y volOk5m=true siempre → único branch posible
-      if (dec5m.confirmed && volOk5m) {
-        // ✅ RSI 15m confirmó → ejecutar directo (bypass5m activo)
-        process.stdout.write(
-          `${G}┌─ ⚡ 15M CONFIRMADO [bypass5m] ── ${tsArt} ART ─────────────────┐${R}\n` +
-            `${G}|${R}  ${B}${symbol}${R}  ${dirLbl}  ${DIM}señalPrice=${pending.signalPrice.toFixed(4)}${R}\n` +
-            `${G}|${R}  ${G}${B}✅ RSI 15m confirmó — ejecutando sin gate 5m${R}\n` +
-            `${G}└───────────────────────────────────────────────────────────┘${R}\n`,
-        );
-        process.stdout.write(
-          `ALERT:COLIBRI:PENDING_5M_ACCEL sym=${symbol} dir=${pending.direction} bypass5m=true\n`,
-        );
-        this.pendingSignals.delete(symbol);
-        this.persistPending();
-        this.executionCooldown.set(
-          symbol,
-          Date.now() + this.EXECUTION_COOLDOWN_MS,
-        );
-        void this.onSignal(pending.signal, true, {
-          tradeId: pending.tradeId,
-          trigger: '5M_A',
-        });
-        this.append5mSnapshot(
-          symbol,
-          pending.direction,
-          pending.signalPrice,
-          pending.pendingId,
-          dec5m,
-          true,
-        );
-        return;
-      } else {
-        // branch inalcanzable con bypass activo — mantenido para reactivación futura
-        process.stdout.write(
-          `${Y}┌─ ⏳ 5M PENDIENTE ── ${tsArt} ART ─────────────────────────────────┐${R}\n` +
-            `${Y}|${R}  ${B}${symbol}${R}  ${dirLbl}  ${DIM}señalPrice=${pending.signalPrice.toFixed(4)}${R}\n` +
-            `${Y}|${R}  ${Y}⏳ Esperando confirmación — reintento en 60s${R}\n` +
-            `${Y}└───────────────────────────────────────────────────────────┘${R}\n`,
-        );
-        process.stdout.write(
-          `ALERT:COLIBRI:PENDING sym=${symbol} dir=${pending.direction} reason=rsi5m_sin_giro rsi5m=${dec5m.rsi3.toFixed(1)}-${dec5m.rsi2.toFixed(1)}-${dec5m.rsi1.toFixed(1)} vol5m=${dec5m.volRatio.toFixed(2)}x\n`,
-        );
-        this.append5mSnapshot(
-          symbol,
-          pending.direction,
-          pending.signalPrice,
-          pending.pendingId,
-          dec5m,
-          false,
-        );
-        return;
-      }
+      // Filtros aún no confirman — reintento en 60s
+      process.stdout.write(
+        `ALERT:COLIBRI:PENDING sym=${symbol} dir=${pending.direction} reason=${currentEval.reason ?? 'filter_abort'}\n`,
+      );
+      return;
     }
 
     // 5. RSI confirmó (15m o acelerador 5m) — ejecutar señal completa
@@ -1121,8 +1026,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     process.stdout.write(
       `ALERT:COLIBRI:PENDING_EXECUTE sym=${symbol} dir=${pending.direction}\n`,
     );
-    // Pasar tradeId preservado del pending y el trigger real (15M si confirmó por RSI pattern)
-    void this.onSignal(pending.signal, true, {
+    // Pasar tradeId preservado — filtros corren completos (skipEntryFilters=false)
+    void this.onSignal(pending.signal, {
       tradeId: pending.tradeId,
       trigger: '15M',
       enqueuedAt: pending.enqueuedAt,
@@ -1251,61 +1156,6 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       pnlSource,
       outcome,
     );
-  }
-
-  private append5mSnapshot(
-    symbol: string,
-    direction: 'SHORT' | 'LONG',
-    signalPrice: number,
-    pendingId: string,
-    dec: {
-      path: 'A' | 'B' | null;
-      rsi3: number;
-      rsi2: number;
-      rsi1: number;
-      rsiFresh: number;
-      freshGap: number;
-      volRatio: number;
-      bbPct5m: number;
-      btcRsi5m: number;
-    },
-    confirmed: boolean,
-  ): void {
-    try {
-      const date = new Date().toISOString().slice(0, 10);
-      const dayDir = path.join(
-        COLIBRI_OPS_DIR,
-        'archives',
-        '5m-snapshots',
-        date,
-      );
-      if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
-      const filePath = path.join(dayDir, `${symbol}.jsonl`);
-      const entry =
-        JSON.stringify({
-          ts: new Date().toISOString(),
-          pendingId,
-          sym: symbol,
-          dir: direction,
-          signalPrice,
-          path: dec.path,
-          rsi3: dec.rsi3,
-          rsi2: dec.rsi2,
-          rsi1: dec.rsi1,
-          rsiFresh: dec.rsiFresh,
-          peakRsi5m: +Math.max(dec.rsi3, dec.rsi2).toFixed(1),
-          freshGap: dec.freshGap,
-          volRatio: dec.volRatio,
-          bbPct5m: dec.bbPct5m,
-          btcRsi5m: dec.btcRsi5m,
-          confirmed,
-        }) + '\n';
-      fs.appendFileSync(filePath, entry);
-    } catch (e) {
-      this.logger.warn(
-        `[5m-snapshot] Error guardando: ${(e as Error).message}`,
-      );
-    }
   }
 
   private appendLiveOp(
