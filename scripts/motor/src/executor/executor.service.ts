@@ -705,46 +705,9 @@ export class ExecutorService implements OnModuleInit {
       marginType: 'ISOLATED',
     }).catch(() => {});
 
-    const book = await this.getBookTicker(symbol);
-    const priceRef = side === 'SHORT' ? book.askPrice : book.bidPrice;
-
-    // LIMIT dentro del spread → maker fee (0.02% vs 0.04% taker)
-    const [limitPrice, qty] = await Promise.all([
-      this.price.calcLimitEntry(symbol, book.bidPrice, book.askPrice, side),
-      this.price.calcQty(symbol, capital, leverage, priceRef),
-    ]);
-
-    const isTestnet = process.env.BINANCE_ENV === 'testnet';
-    const orderSide = side === 'SHORT' ? 'SELL' : 'BUY';
-
-    const orderParams: Record<string, string | number> = {
-      symbol,
-      side: orderSide,
-      type: 'LIMIT',
-      timeInForce: 'GTC',
-      quantity: qty,
-      price: limitPrice,
-    };
-    if (!isTestnet)
-      orderParams.positionSide = side === 'SHORT' ? 'SHORT' : 'LONG';
-
-    let orderResponse: Record<string, unknown>;
-    try {
-      orderResponse = await this.post<Record<string, unknown>>(
-        '/fapi/v1/order',
-        orderParams,
-      );
-    } catch (e: unknown) {
-      this.logTradeError(`LIMIT_ENTRY ${symbol} ${side}`, (e as Error).message);
-      throw e;
-    }
-
-    const orderId = orderResponse.orderId as number;
-    this.logger.log(
-      `LIMIT placed: ${symbol} ${side} qty=${qty} price=${limitPrice} orderId=${orderId}`,
-    );
-
-    // Esperar fill — inmediato si ya está FILLED, sino polling hasta 15s
+    // SHORT usa ask exacto → fill inmediato al confirmar RSI
+    // LONG usa bid + 1 tick → queda como mejor bid
+    // Si no llena en 15s → 1 retry con precio fresco (sin resetear el lock en colibri)
     type FillStatus = {
       status: string;
       avgPrice: string;
@@ -753,38 +716,87 @@ export class ExecutorService implements OnModuleInit {
       orderId: number;
       side: string;
     };
-    let fillStatus: FillStatus | null = null;
 
-    if ((orderResponse.status as string) === 'FILLED') {
-      fillStatus = orderResponse as unknown as FillStatus;
-    } else {
+    const isTestnet = process.env.BINANCE_ENV === 'testnet';
+    const orderSide = side === 'SHORT' ? 'SELL' : 'BUY';
+
+    const tryPlace = async (): Promise<FillStatus | null> => {
+      const book = await this.getBookTicker(symbol);
+      const priceRef = side === 'SHORT' ? book.askPrice : book.bidPrice;
+      const [limitPrice, qty] = await Promise.all([
+        this.price.calcLimitEntry(symbol, book.bidPrice, book.askPrice, side),
+        this.price.calcQty(symbol, capital, leverage, priceRef),
+      ]);
+
+      const orderParams: Record<string, string | number> = {
+        symbol,
+        side: orderSide,
+        type: 'LIMIT',
+        timeInForce: 'GTC',
+        quantity: qty,
+        price: limitPrice,
+      };
+      if (!isTestnet)
+        orderParams.positionSide = side === 'SHORT' ? 'SHORT' : 'LONG';
+
+      let orderResponse: Record<string, unknown>;
+      try {
+        orderResponse = await this.post<Record<string, unknown>>(
+          '/fapi/v1/order',
+          orderParams,
+        );
+      } catch (e: unknown) {
+        this.logTradeError(
+          `LIMIT_ENTRY ${symbol} ${side}`,
+          (e as Error).message,
+        );
+        throw e;
+      }
+
+      const orderId = orderResponse.orderId as number;
+      this.logger.log(
+        `LIMIT placed: ${symbol} ${side} qty=${qty} price=${limitPrice} orderId=${orderId}`,
+      );
+
+      if ((orderResponse.status as string) === 'FILLED') {
+        return orderResponse as unknown as FillStatus;
+      }
+
       const deadline = Date.now() + 15_000;
       while (Date.now() < deadline) {
         await this.sleep(3000);
         const s = await this.getOrderStatus(symbol, orderId).catch(() => null);
-        if (s?.status === 'FILLED') {
-          fillStatus = s;
-          break;
-        }
+        if (s?.status === 'FILLED') return s;
       }
+
+      await this.deleteOrder(symbol, orderId).catch(() => {});
+      this.logger.warn(
+        `LIMIT_NO_FILL ${symbol} ${side} @ ${limitPrice} — cancelada`,
+      );
+      return null;
+    };
+
+    let fillStatus = await tryPlace();
+
+    // Retry con precio fresco — mantiene pendingLimit activo en colibri (no duplica ENTRY_APPROVED)
+    if (!fillStatus) {
+      this.logger.warn(
+        `LIMIT_NO_FILL retry ${symbol} ${side} — refrescando precio`,
+      );
+      fillStatus = await tryPlace();
     }
 
     if (!fillStatus) {
-      // No se llenó — cancelar y propagar para que el caller libere el lock.
-      // No es un error real: el mercado se movió y la orden no tocó precio.
-      await this.deleteOrder(symbol, orderId).catch(() => {});
-      const msg = `LIMIT_NO_FILL ${symbol} ${side} @ ${limitPrice} — cancelada tras 15s`;
+      const msg = `LIMIT_NO_FILL ${symbol} ${side} — sin fill tras 2 intentos`;
       this.logger.warn(msg);
       throw new Error(msg);
     }
 
     const entryPrice =
-      parseFloat(fillStatus.avgPrice) ||
-      parseFloat(fillStatus.price) ||
-      limitPrice;
+      parseFloat(fillStatus.avgPrice) || parseFloat(fillStatus.price) || 0;
 
     this.logger.log(
-      `LIMIT filled: ${symbol} ${side} qty=${qty} price=${entryPrice}`,
+      `LIMIT filled: ${symbol} ${side} qty=${fillStatus.qty} price=${entryPrice}`,
     );
 
     if (entryPrice <= 0) {
@@ -851,11 +863,11 @@ export class ExecutorService implements OnModuleInit {
     }
 
     const fill: FillResult = {
-      orderId,
+      orderId: fillStatus.orderId,
       symbol,
       side: orderSide,
       price: entryPrice,
-      qty,
+      qty: fillStatus.qty,
       status: 'FILLED',
     };
 

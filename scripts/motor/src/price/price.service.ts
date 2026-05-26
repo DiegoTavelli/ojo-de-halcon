@@ -110,8 +110,9 @@ export class PriceService {
     return this.roundPrice(symbol, raw);
   }
 
-  // Calcula precio de entrada LIMIT dentro del spread (maker fee)
-  // SHORT: ask - 1 tick | LONG: bid + 1 tick
+  // Calcula precio de entrada LIMIT
+  // SHORT: ask exacto → llena inmediatamente al confirmar RSI (0% slippage)
+  // LONG: bid + 1 tick → queda como mejor bid, llena en el próximo market sell
   async calcLimitEntry(
     symbol: string,
     bid: number,
@@ -119,7 +120,7 @@ export class PriceService {
     side: 'SHORT' | 'LONG',
   ): Promise<number> {
     const { tickSize } = await this.getMeta(symbol);
-    const raw = side === 'SHORT' ? ask - tickSize : bid + tickSize;
+    const raw = side === 'SHORT' ? ask : bid + tickSize;
     return this.roundPrice(symbol, raw);
   }
 

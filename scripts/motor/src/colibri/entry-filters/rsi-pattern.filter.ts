@@ -38,6 +38,28 @@ const STALE_FAVORABLE_PCT_LONG = 0.007;
 // Score que suma cuando RSI confirma
 const SCORE_ADJ = 2;
 
+// ── Failure swing quality guards ──────────────────────────────────────────────
+// Confirmation gap: el RSI debe romper el pivot con N pts de margen, no solo tocarlo.
+// Evita confirmaciones de 1 vela por ruido (ATR del RSI en 15m = 1.5–3.5pts).
+const CONFIRM_GAP = 2.0; // pts por encima del pivot (LONG) / debajo (SHORT)
+
+// RSI 1h gate: no entrar si el TF mayor contradice la dirección.
+// LONG: veto si RSI 1h > 60 (momentum 1h extendido, rebote 15m contra corriente alcista).
+//       veto si RSI 1h < 40 (tendencia 1h bajista, LONG counter-trend peligroso).
+// SHORT: veto si RSI 1h < 40 (momentum 1h ya bajista, SHORT tardío en el ciclo).
+//        veto si RSI 1h > 60 (tendencia 1h alcista, SHORT counter-trend peligroso).
+// Zona permitida para ambas direcciones: RSI 1h 40–60 (neutro, sin tendencia dominante 1h).
+const RSI_1H_LONG_MAX = 60; // por encima = veto LONG (extendido)
+const RSI_1H_LONG_MIN = 40; // por debajo = veto LONG (counter-trend bajista)
+const RSI_1H_SHORT_MIN = 40; // por debajo = veto SHORT (oversold tardío)
+const RSI_1H_SHORT_MAX = 60; // por encima = veto SHORT (uptrend 1h, counter-trend)
+
+// Extremum floor/ceiling: filtra capitulación (LONG) y pumps coordinados (SHORT).
+// LONG: trough1 < 20 = capitulación, no scalping.
+// SHORT: peak1 > 85 = pump extremo, RSI aplastado en techo, failure swing en zona de ruido.
+const TROUGH1_FLOOR_LONG = 20; // trough1 < 20 → ABORT
+const PEAK1_CEIL_SHORT = 85; // peak1 > 85 → ABORT
+
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
 export interface RsiPatternMeta {
@@ -194,109 +216,247 @@ export class RsiPatternFilter
       }
     }
 
+    // ── Extremum quality guard ───────────────────────────────────────────────
+    // LONG: trough1 < 20 = capitulación/crash, no scalping
+    // SHORT: peak1 > 85 = pump extremo, RSI aplastado en techo (ruido, no estructura)
+    if (swing.phase !== 'NONE' && !isNaN(swing.extremum1)) {
+      if (direction === 'LONG' && swing.extremum1 < TROUGH1_FLOOR_LONG) {
+        process.stdout.write(
+          `${Y}┌─ 🚫 RSI EXTREMUM FLOOR ─────────────────────────────┐${RST}\n` +
+            `${Y}|${RST}  ${B}${symbol}${RST}  LONG  trough1=${swing.extremum1.toFixed(1)} < ${TROUGH1_FLOOR_LONG} — capitulación, no scalping\n` +
+            `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+        );
+        return {
+          pass: false,
+          tag: 'ABORT',
+          reason: `rsiPattern: trough1=${swing.extremum1.toFixed(1)} < ${TROUGH1_FLOOR_LONG} — capitulación`,
+        };
+      }
+      if (direction === 'SHORT' && swing.extremum1 > PEAK1_CEIL_SHORT) {
+        process.stdout.write(
+          `${Y}┌─ 🚫 RSI EXTREMUM CEILING ───────────────────────────┐${RST}\n` +
+            `${Y}|${RST}  ${B}${symbol}${RST}  SHORT  peak1=${swing.extremum1.toFixed(1)} > ${PEAK1_CEIL_SHORT} — pump extremo, zona de ruido\n` +
+            `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+        );
+        return {
+          pass: false,
+          tag: 'ABORT',
+          reason: `rsiPattern: peak1=${swing.extremum1.toFixed(1)} > ${PEAK1_CEIL_SHORT} — pump extremo, sin estructura`,
+        };
+      }
+    }
+
+    // ── RSI 1h — fetch temprano para mostrar en logs PENDING ────────────────
+    // La cache de RsiService hace que la llamada posterior (dentro de phaseConfirmedWithGap)
+    // sea un hit instantáneo — no hay double-fetch real.
+    let rsiNow1hEarly: number | null = null;
+    try {
+      const rsi1hEarly = await this.rsiService.getRsiSeries({
+        symbol,
+        interval: '1h',
+        period: 14,
+        limit: 60,
+      });
+      rsiNow1hEarly = rsi1hEarly.current;
+    } catch {
+      // Si falla, los logs PENDING muestran N/A — el gate definitivo corre luego
+    }
+
+    // Calcula si el RSI 1h actual vetaría la entrada (para preview en PENDING)
+    const rsi1hWouldVeto =
+      rsiNow1hEarly !== null &&
+      ((direction === 'LONG' &&
+        (rsiNow1hEarly > RSI_1H_LONG_MAX || rsiNow1hEarly < RSI_1H_LONG_MIN)) ||
+        (direction === 'SHORT' &&
+          (rsiNow1hEarly < RSI_1H_SHORT_MIN ||
+            rsiNow1hEarly > RSI_1H_SHORT_MAX)));
+    const rsi1hLabel =
+      rsiNow1hEarly !== null
+        ? `rsi1h=${rsiNow1hEarly.toFixed(1)} ${rsi1hWouldVeto ? '🚫 vetaría' : '✅ ok'}`
+        : 'rsi1h=N/A';
+
     // ── Phase → entrada / espera ────────────────────────────────────────────
     const effectiveScore =
       ctx?.score !== undefined ? ctx.score + SCORE_ADJ : undefined;
 
-    if (phaseConfirmed) {
+    // Confirmation gap: el breakout del pivot debe tener mínimo CONFIRM_GAP pts de margen.
+    // Evita confirmaciones por 1 vela de ruido (ATR RSI 15m = 1.5–3.5pts).
+    const hasConfirmGap =
+      swing.phase === 'CONFIRMED'
+        ? direction === 'SHORT'
+          ? swing.currentRsi <= swing.pivot - CONFIRM_GAP
+          : swing.currentRsi >= swing.pivot + CONFIRM_GAP
+        : true; // PULLBACK_FOUND / PEAK2_FOUND no necesitan el gap aún
+
+    const phaseConfirmedWithGap =
+      swing.phase === 'PULLBACK_FOUND' ||
+      swing.phase === 'PEAK2_FOUND' ||
+      (swing.phase === 'CONFIRMED' && hasConfirmGap);
+
+    if (phaseConfirmedWithGap) {
       const pullbackPts = isNaN(swing.pivot)
         ? (swing.extremum1 - swing.currentRsi).toFixed(1)
-        : (swing.extremum1 - swing.pivot).toFixed(1);
+        : direction === 'SHORT'
+          ? (swing.extremum1 - swing.pivot).toFixed(1)
+          : (swing.pivot - swing.extremum1).toFixed(1);
 
-      // ── OB path check ─────────────────────────────────────────────────────────
-      // Veta si hay un OB contrario cuyo LOW (SHORT) o HIGH (LONG) está estrictamente
-      // entre el precio de entrada y el TP — precio tendría que atravesar soporte/resistencia.
-      // Si el TP cae dentro del rango del OB (price >= OB.low) → OK, el OB es el imán.
-      if (ctx?.tpPrice != null && ctx.smcContext?.smc15m) {
-        const smc = ctx.smcContext.smc15m;
-        const entryPrice = ctx.signalPrice ?? swing.currentRsi; // fallback, pero signalPrice debería estar siempre
-        const tpPrice = ctx.tpPrice;
+      // ── RSI 1h gate ───────────────────────────────────────────────────────
+      // Veta si el TF mayor contradice la dirección del trade.
+      // LONG: RSI 1h > 60 = momentum 1h extendido, rebote 15m contra corriente.
+      // SHORT: RSI 1h < 40 = momentum 1h ya bajista, entrada SHORT tardía en el ciclo.
+      try {
+        const rsi1h = await this.rsiService.getRsiSeries({
+          symbol,
+          interval: '1h',
+          period: 14,
+          limit: 60,
+        });
+        const rsiNow1h = rsi1h.current;
+        const R1H = '\x1b[31m',
+          RST1H = '\x1b[0m',
+          B1H = '\x1b[1m',
+          DIM1H = '\x1b[2m';
 
-        if (direction === 'SHORT') {
-          const ob = smc.nearestBullishOB;
-          if (ob != null) {
-            // OB.low entre TP y entry → bloqueador (TP no puede cruzar soporte)
-            const obLow = ob.low;
-            if (obLow > tpPrice && obLow < entryPrice) {
-              const R = '\x1b[31m',
-                B = '\x1b[1m',
-                DIM = '\x1b[2m',
-                RST = '\x1b[0m';
-              process.stdout.write(
-                `${R}┌─ 🚫 OB PATH BLOCK [15m] ────────────────────────────┐${RST}\n` +
-                  `${R}|${RST}  ${B}${symbol}${RST}  SHORT  entry=${entryPrice.toFixed(4)}  tp=${tpPrice.toFixed(4)}\n` +
-                  `${R}|${RST}  ${DIM}bullishOB.low=${obLow.toFixed(4)} en path → soporte bloquea TP${RST}\n` +
-                  `${R}└───────────────────────────────────────────────────────┘${RST}\n`,
-              );
-              process.stdout.write(
-                `ALERT:COLIBRI:OB_PATH_BLOCK sym=${symbol} dir=SHORT entry=${entryPrice.toFixed(4)} tp=${tpPrice.toFixed(4)} ob_low=${obLow.toFixed(4)}\n`,
-              );
-              return {
-                pass: false,
-                tag: 'ABORT',
-                reason: `OB path block: bullishOB.low=${obLow.toFixed(4)} entre entry y TP`,
-              };
-            }
-          }
-        } else {
-          const ob = smc.nearestBearishOB;
-          if (ob != null) {
-            // OB.high entre entry y TP → bloqueador (TP no puede cruzar resistencia)
-            const obHigh = ob.high;
-            if (obHigh > entryPrice && obHigh < tpPrice) {
-              const R = '\x1b[31m',
-                B = '\x1b[1m',
-                DIM = '\x1b[2m',
-                RST = '\x1b[0m';
-              process.stdout.write(
-                `${R}┌─ 🚫 OB PATH BLOCK [15m] ────────────────────────────┐${RST}\n` +
-                  `${R}|${RST}  ${B}${symbol}${RST}  LONG  entry=${entryPrice.toFixed(4)}  tp=${tpPrice.toFixed(4)}\n` +
-                  `${R}|${RST}  ${DIM}bearishOB.high=${obHigh.toFixed(4)} en path → resistencia bloquea TP${RST}\n` +
-                  `${R}└───────────────────────────────────────────────────────┘${RST}\n`,
-              );
-              process.stdout.write(
-                `ALERT:COLIBRI:OB_PATH_BLOCK sym=${symbol} dir=LONG entry=${entryPrice.toFixed(4)} tp=${tpPrice.toFixed(4)} ob_high=${obHigh.toFixed(4)}\n`,
-              );
-              return {
-                pass: false,
-                tag: 'ABORT',
-                reason: `OB path block: bearishOB.high=${obHigh.toFixed(4)} entre entry y TP`,
-              };
-            }
-          }
+        if (direction === 'LONG' && rsiNow1h > RSI_1H_LONG_MAX) {
+          process.stdout.write(
+            `${R1H}┌─ 🚫 RSI 1H GATE [LONG] ─────────────────────────────┐${RST1H}\n` +
+              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  LONG  rsi1h=${rsiNow1h.toFixed(1)} > ${RSI_1H_LONG_MAX} — momentum 1h extendido\n` +
+              `${R1H}|${RST1H}  ${DIM1H}pattern 15m ok pero TF mayor contradice${RST1H}\n` +
+              `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
+          );
+          process.stdout.write(
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=LONG rsi1h=${rsiNow1h.toFixed(1)} reason=extended_up\n`,
+          );
+          return {
+            pass: false,
+            tag: 'ABORT',
+            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} > ${RSI_1H_LONG_MAX} — momentum 1h extendido, no favorece LONG`,
+          };
         }
-      }
-      // ─────────────────────────────────────────────────────────────────────────
 
+        if (direction === 'LONG' && rsiNow1h < RSI_1H_LONG_MIN) {
+          process.stdout.write(
+            `${R1H}┌─ 🚫 RSI 1H GATE [LONG] ─────────────────────────────┐${RST1H}\n` +
+              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  LONG  rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_LONG_MIN} — tendencia 1h bajista, LONG counter-trend\n` +
+              `${R1H}|${RST1H}  ${DIM1H}no comprar en tendencia bajista 1h${RST1H}\n` +
+              `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
+          );
+          process.stdout.write(
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=LONG rsi1h=${rsiNow1h.toFixed(1)} reason=downtrend\n`,
+          );
+          return {
+            pass: false,
+            tag: 'ABORT',
+            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_LONG_MIN} — tendencia 1h bajista, LONG peligroso`,
+          };
+        }
+
+        if (direction === 'SHORT' && rsiNow1h < RSI_1H_SHORT_MIN) {
+          process.stdout.write(
+            `${R1H}┌─ 🚫 RSI 1H GATE [SHORT] ────────────────────────────┐${RST1H}\n` +
+              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  SHORT  rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_SHORT_MIN} — momentum 1h ya bajista, SHORT tardío\n` +
+              `${R1H}|${RST1H}  ${DIM1H}riesgo de rebote 1h${RST1H}\n` +
+              `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
+          );
+          process.stdout.write(
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} reason=oversold\n`,
+          );
+          return {
+            pass: false,
+            tag: 'ABORT',
+            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_SHORT_MIN} — momentum 1h ya agotado para SHORT`,
+          };
+        }
+
+        if (direction === 'SHORT' && rsiNow1h > RSI_1H_SHORT_MAX) {
+          process.stdout.write(
+            `${R1H}┌─ 🚫 RSI 1H GATE [SHORT] ────────────────────────────┐${RST1H}\n` +
+              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  SHORT  rsi1h=${rsiNow1h.toFixed(1)} > ${RSI_1H_SHORT_MAX} — tendencia 1h alcista, SHORT counter-trend\n` +
+              `${R1H}|${RST1H}  ${DIM1H}no shortear contra uptrend 1h${RST1H}\n` +
+              `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
+          );
+          process.stdout.write(
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} reason=uptrend\n`,
+          );
+          return {
+            pass: false,
+            tag: 'ABORT',
+            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} > ${RSI_1H_SHORT_MAX} — tendencia 1h alcista, SHORT peligroso`,
+          };
+        }
+
+        // Log RSI 1h para análisis post-hoc
+        process.stdout.write(
+          `${G}┌─ ✅ RSI PATTERN [15m] OK ───────────────────────────┐${RST}\n` +
+            `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  failure swing ${swing.phase}\n` +
+            `${G}|${RST}  ${DIM}peak1=${swing.extremum1.toFixed(1)}  pullback=${pullbackPts}pts  rsiNow=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}  adj=+${SCORE_ADJ}${RST}\n` +
+            `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
+        );
+        return {
+          pass: true,
+          tag: 'PASS',
+          reason: `rsiPattern: ${swing.phase} peak1=${swing.extremum1.toFixed(1)} pullback=${pullbackPts}pts rsi=${swing.currentRsi.toFixed(1)} rsi1h=${rsiNow1h.toFixed(1)}`,
+          meta: {
+            swing,
+            effectiveScore,
+            adj: SCORE_ADJ,
+            rsi_phase: swing.phase,
+          } satisfies RsiPatternMeta,
+        };
+      } catch (e) {
+        this.logger.warn(
+          `[${symbol}] RSI 1h gate error — PASS sin gate 1h: ${(e as Error).message}`,
+        );
+        // Si falla el fetch 1h, no bloqueamos — el pattern 15m ya validó
+        process.stdout.write(
+          `${G}┌─ ✅ RSI PATTERN [15m] OK (1h unavailable) ─────────┐${RST}\n` +
+            `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  failure swing ${swing.phase}\n` +
+            `${G}|${RST}  ${DIM}peak1=${swing.extremum1.toFixed(1)}  pullback=${pullbackPts}pts  rsiNow=${swing.currentRsi.toFixed(1)}  rsi1h=N/A${RST}\n` +
+            `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
+        );
+        return {
+          pass: true,
+          tag: 'PASS',
+          reason: `rsiPattern: ${swing.phase} (rsi1h unavailable)`,
+          meta: {
+            swing,
+            effectiveScore,
+            adj: SCORE_ADJ,
+            rsi_phase: swing.phase,
+          } satisfies RsiPatternMeta,
+        };
+      }
+    }
+
+    // CONFIRMED sin gap suficiente → tratar como PEAK2_FOUND (pendiente, no abort)
+    if (swing.phase === 'CONFIRMED' && !hasConfirmGap) {
       process.stdout.write(
-        `${G}┌─ ✅ RSI PATTERN [15m] OK ───────────────────────────┐${RST}\n` +
-          `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  failure swing ${swing.phase}\n` +
-          `${G}|${RST}  ${DIM}peak1=${swing.extremum1.toFixed(1)}  pullback=${pullbackPts}pts  rsiNow=${swing.currentRsi.toFixed(1)}  adj=+${SCORE_ADJ}${RST}\n` +
-          `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
+        `${Y}┌─ ⏳ RSI PATTERN [15m] GAP INSUFICIENTE ─────────────┐${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  CONFIRMED pero gap=${Math.abs(swing.currentRsi - swing.pivot).toFixed(1)}pts < ${CONFIRM_GAP}pts mínimo\n` +
+          `${Y}|${RST}  ${DIM}pivot=${swing.pivot.toFixed(1)}  rsiNow=${swing.currentRsi.toFixed(1)} — esperando momentum  ${rsi1hLabel}${RST}\n` +
+          `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
       );
       return {
-        pass: true,
-        tag: 'PASS',
-        reason: `rsiPattern: ${swing.phase} peak1=${swing.extremum1.toFixed(1)} pullback=${pullbackPts}pts rsi=${swing.currentRsi.toFixed(1)}`,
+        pass: false,
+        tag: 'ABORT',
+        reason: `rsiPattern: CONFIRMED sin gap — ${Math.abs(swing.currentRsi - swing.pivot).toFixed(1)}pts < ${CONFIRM_GAP}pts (posible tap de 1 vela)`,
         meta: {
-          swing,
+          swing: swing as unknown as Record<string, unknown>,
           effectiveScore,
-          adj: SCORE_ADJ,
-          rsi_phase: swing.phase,
-        } satisfies RsiPatternMeta,
+        },
       };
     }
 
     // PEAK1_FOUND o NONE → esperando agotamiento
     const waitDetail =
       swing.phase === 'PEAK1_FOUND'
-        ? `peak1=${swing.extremum1.toFixed(1)}  caída=${(swing.extremum1 - swing.currentRsi).toFixed(1)}pts (min 5pts)`
+        ? `peak1=${swing.extremum1.toFixed(1)}  caída=${(swing.extremum1 - swing.currentRsi).toFixed(1)}pts (min 7pts)`
         : `sin peak ≥${direction === 'SHORT' ? 60 : 40}  rsiNow=${swing.currentRsi.toFixed(1)}`;
 
     process.stdout.write(
       `${Y}┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐${RST}\n` +
         `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  ${swing.phase} — esperando agotamiento\n` +
-        `${Y}|${RST}  ${DIM}${waitDetail}${RST}\n` +
+        `${Y}|${RST}  ${DIM}${waitDetail}  ${rsi1hLabel}${RST}\n` +
         `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
     );
     return {

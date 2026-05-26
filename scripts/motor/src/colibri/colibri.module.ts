@@ -9,6 +9,7 @@ import { EntryFilterModule } from './entry-filters/entry-filter.module';
 import { SmcModule } from '../smc/smc.module';
 import { RsiModule } from '../rsi/rsi.module';
 import { RsiTrendWatcher } from './rsi-trend-watcher';
+import { MarketRegimeModule } from '../market-regime/market-regime.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { RsiTrendWatcher } from './rsi-trend-watcher';
     EntryFilterModule,
     SmcModule,
     RsiModule,
+    MarketRegimeModule,
   ],
   controllers: [ColibriController],
   providers: [ColibriService, ColibriAnalyticsService, RsiTrendWatcher],

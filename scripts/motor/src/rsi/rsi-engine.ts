@@ -131,8 +131,8 @@ export function detectFailureSwing(
 ): FailureSwingResult {
   const isShort = direction === 'SHORT';
   const peakThreshold = config.peakThreshold ?? (isShort ? 60 : 40);
-  const minPivotDrop = config.minPivotDrop ?? 5;
-  const minRebound = config.minRebound ?? 3;
+  const minPivotDrop = config.minPivotDrop ?? 7;
+  const minRebound = config.minRebound ?? 5;
 
   // Work with valid values only, newest last
   const valid = rsiSeries.filter((v) => !isNaN(v));

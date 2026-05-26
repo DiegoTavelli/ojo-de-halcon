@@ -115,8 +115,8 @@ export class RsiService {
     const series = rsiArray.filter((v) => !isNaN(v));
     const current = series.at(-1) ?? NaN;
 
-    const failureSwingShort = detectFailureSwing(series, 'SHORT');
-    const failureSwingLong = detectFailureSwing(series, 'LONG');
+    const failureSwingShort = detectFailureSwing(series, 'SHORT', 12);
+    const failureSwingLong = detectFailureSwing(series, 'LONG', 12);
 
     const result: RsiSeriesResult = {
       symbol,
