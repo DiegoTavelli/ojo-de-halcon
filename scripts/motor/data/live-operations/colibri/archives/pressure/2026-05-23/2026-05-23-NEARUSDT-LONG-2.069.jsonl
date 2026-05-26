@@ -1,5 +1,0 @@
-{"type":"OPEN","symbol":"NEARUSDT","direction":"LONG","entryPrice":2.069,"baseline":141746,"mode":"ACTIVE"}
-{"t":0,"dir":"bull","net":0.312,"vol":56852,"vsBase":0.4,"body":1,"price":2.071,"exitScore":0,"wouldExit":false}
-{"type":"OPEN","symbol":"NEARUSDT","direction":"LONG","entryPrice":2.069,"baseline":139939,"mode":"ACTIVE"}
-{"t":0,"dir":"bear","net":-0.377,"vol":69548,"vsBase":0.5,"body":0.6,"price":2.068,"exitScore":0.19,"wouldExit":false}
-{"type":"CLOSE","outcome":"SL_HIT","candles":1,"durationMin":1}

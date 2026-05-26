@@ -1,37 +1,34 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import * as https from 'https';
+import { RsiService } from '../rsi/rsi.service';
 
-const BASE_FAPI =
-  process.env.BINANCE_ENV === 'testnet'
-    ? 'https://testnet.binancefuture.com'
-    : 'https://fapi.binance.com';
+// ─── Constantes ───────────────────────────────────────────────────────────────
 
-// Intervalo de check: cada 60s (mismo cadencia que PressureMonitor)
 const TICK_MS = 60_000;
-const RSI_PERIOD = 14;
-const KLINES_LIMIT = 40; // 14 seed + 14 rolling estabilización + 12 útil
 
-// Delta RSI adverso que dispara salida directa
-const HARD_DELTA = 5; // SHORT: rsi_actual - rsi_entry > +5 → salir
-// LONG:  rsi_entry - rsi_actual > +5 → salir
-
-// Delta RSI moderado — loguear como advertencia, no salir solo
+// Delta RSI adverso desde rsiEntry → dispara salida (backstop numérico)
+const HARD_DELTA = 5;
+// Delta RSI moderado → loguear advertencia
 const SOFT_DELTA = 3;
 
-// ─── Tipos ───────────────────────────────────────────────────────────────────
+// Zona OB: si el failure swing pasa a NONE y RSI vuelve a esta zona
+// significa que el peak anterior fue superado → reversión abortada
+const PEAK_THRESHOLD_SHORT = 60;
+const PEAK_THRESHOLD_LONG = 40;
+
+// ─── Tipos ────────────────────────────────────────────────────────────────────
 
 export interface RsiWatcherConfig {
   symbol: string;
   direction: 'SHORT' | 'LONG';
-  rsiEntry: number; // rsi_entry guardado en ColibriPosition
-  /** Callback para cerrar la posición (misma firma que onExit de PressureMonitor) */
+  /** RSI al momento de la entrada — baseline para detección de reversión adversa */
+  rsiEntry: number;
   onExit: (reason: string) => void;
 }
 
 interface WatcherState {
   cfg: RsiWatcherConfig;
   exitFired: boolean;
-  lastLoggedRsi: number | null; // evita spam del log OK cuando RSI no cambia
+  lastLoggedRsi: number | null;
 }
 
 // ─── Servicio ─────────────────────────────────────────────────────────────────
@@ -42,6 +39,8 @@ export class RsiTrendWatcher implements OnModuleDestroy {
   private readonly states = new Map<string, WatcherState>();
   private timer: NodeJS.Timeout | null = null;
 
+  constructor(private readonly rsiService: RsiService) {}
+
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
   }
@@ -50,11 +49,15 @@ export class RsiTrendWatcher implements OnModuleDestroy {
 
   start(cfg: RsiWatcherConfig): void {
     if (this.states.has(cfg.symbol)) {
-      this.logger.warn(`[${cfg.symbol}] RsiTrendWatcher ya activo — ignorando`);
+      // Restart tras recovery — actualizar callback
+      this.logger.warn(
+        `[${cfg.symbol}] RsiTrendWatcher ya activo — callback actualizado`,
+      );
+      const state = this.states.get(cfg.symbol)!;
+      state.cfg = cfg;
       return;
     }
 
-    // Sin rsiEntry válido no hay baseline para comparar
     if (!cfg.rsiEntry || isNaN(cfg.rsiEntry)) {
       this.logger.warn(
         `[${cfg.symbol}] rsiEntry no disponible — RsiTrendWatcher desactivado para este trade`,
@@ -68,8 +71,7 @@ export class RsiTrendWatcher implements OnModuleDestroy {
     );
 
     if (!this.timer) {
-      // Desplazar 20s respecto al PressureMonitor (que arranca en t=0)
-      // para no saturar la API en el mismo instante.
+      // Desplazar 20s respecto al PressureMonitor para no saturar la API
       setTimeout(() => {
         this.timer = setInterval(() => void this.tick(), TICK_MS);
       }, 20_000);
@@ -107,17 +109,37 @@ export class RsiTrendWatcher implements OnModuleDestroy {
     state: WatcherState,
   ): Promise<void> {
     const { cfg } = state;
-    const closes = await this.fetchCloses15m(symbol);
-    if (closes.length < RSI_PERIOD + 1) return;
-
-    const rsiCurrent = calcRsi(closes, RSI_PERIOD);
     const { direction, rsiEntry } = cfg;
 
-    // Delta adverso: para SHORT el RSI subiendo es malo; para LONG bajando es malo
+    const rsiResult = await this.rsiService.getRsiSeries({
+      symbol,
+      interval: '15m',
+      period: 14,
+      limit: 60,
+    });
+
+    const swing =
+      direction === 'SHORT'
+        ? rsiResult.failureSwingShort
+        : rsiResult.failureSwingLong;
+
+    const rsiCurrent = swing.currentRsi;
+
+    // Delta adverso vs rsiEntry (backstop numérico — no depende de failure swing)
     const delta =
       direction === 'SHORT'
-        ? rsiCurrent - rsiEntry // positivo = RSI sube = adverso
-        : rsiEntry - rsiCurrent; // positivo = RSI baja = adverso
+        ? rsiCurrent - rsiEntry // positivo = RSI sube = adverso para SHORT
+        : rsiEntry - rsiCurrent; // positivo = RSI baja = adverso para LONG
+
+    // Failure swing invalidado: RSI volvió a zona OB sin estructura de peak
+    // → el setup de agotamiento fue cancelado por el mercado → salir
+    const peakThreshold =
+      direction === 'SHORT' ? PEAK_THRESHOLD_SHORT : PEAK_THRESHOLD_LONG;
+    const failureInvalidated =
+      swing.phase === 'NONE' &&
+      (direction === 'SHORT'
+        ? rsiCurrent >= peakThreshold
+        : rsiCurrent <= peakThreshold);
 
     const G = '\x1b[32m',
       Y = '\x1b[33m',
@@ -126,97 +148,51 @@ export class RsiTrendWatcher implements OnModuleDestroy {
       DIM = '\x1b[2m',
       RST = '\x1b[0m';
 
-    if (delta >= HARD_DELTA) {
-      // Disparo directo — RSI movió fuertemente en contra
+    if (failureInvalidated || delta >= HARD_DELTA) {
       state.exitFired = true;
-      const reason = `rsiDelta=${delta.toFixed(1)} (entry=${rsiEntry.toFixed(1)} actual=${rsiCurrent.toFixed(1)}) ≥ hardDelta=${HARD_DELTA}`;
+      const reason = failureInvalidated
+        ? `failure swing invalidado — rsiNow=${rsiCurrent.toFixed(1)} volvió a zona OB (phase=NONE)`
+        : `rsiDelta=+${delta.toFixed(1)} (entry=${rsiEntry.toFixed(1)} actual=${rsiCurrent.toFixed(1)}) ≥ hardDelta=${HARD_DELTA}`;
+
       process.stdout.write(
         `${R}┌─ 🚨 RSI TREND EXIT ────────────────────────────────┐${RST}\n` +
-          `${R}|${RST}  ${B}${symbol}${RST}  ${direction}  rsiEntry=${rsiEntry.toFixed(1)}  rsiNow=${R}${B}${rsiCurrent.toFixed(1)}${RST}  delta=${R}${B}+${delta.toFixed(1)}${RST}\n` +
-          `${R}|${RST}  ${DIM}RSI giró ${delta.toFixed(1)} pts en contra — salida anticipada${RST}\n` +
+          `${R}|${RST}  ${B}${symbol}${RST}  ${direction}  rsiEntry=${rsiEntry.toFixed(1)}  rsiNow=${R}${B}${rsiCurrent.toFixed(1)}${RST}  phase=${swing.phase}\n` +
+          `${R}|${RST}  ${DIM}${reason}${RST}\n` +
           `${R}└───────────────────────────────────────────────────┘${RST}\n`,
       );
       process.stdout.write(
         `ALERT:COLIBRI:RSI_TREND_EXIT sym=${symbol} dir=${direction} ${reason}\n`,
       );
       cfg.onExit(reason);
-    } else if (delta >= SOFT_DELTA) {
-      // Advertencia — aún no dispara, pero loguear como señal de alerta
+      return;
+    }
+
+    if (delta >= SOFT_DELTA) {
       process.stdout.write(
         `${Y}┌─ ⚠ RSI TREND WARN ─────────────────────────────────┐${RST}\n` +
-          `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  rsiEntry=${rsiEntry.toFixed(1)}  rsiNow=${Y}${B}${rsiCurrent.toFixed(1)}${RST}  delta=${Y}${B}+${delta.toFixed(1)}${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  rsiEntry=${rsiEntry.toFixed(1)}  rsiNow=${Y}${B}${rsiCurrent.toFixed(1)}${RST}  delta=${Y}${B}+${delta.toFixed(1)}${RST}  phase=${swing.phase}\n` +
           `${Y}|${RST}  ${DIM}RSI moviendo en contra (softDelta=${SOFT_DELTA}) — monitoreando${RST}\n` +
           `${Y}└───────────────────────────────────────────────────┘${RST}\n`,
       );
       process.stdout.write(
-        `ALERT:COLIBRI:RSI_TREND_WARN sym=${symbol} dir=${direction} rsiEntry=${rsiEntry.toFixed(1)} rsiNow=${rsiCurrent.toFixed(1)} delta=${delta.toFixed(1)}\n`,
+        `ALERT:COLIBRI:RSI_TREND_WARN sym=${symbol} dir=${direction} rsiEntry=${rsiEntry.toFixed(1)} rsiNow=${rsiCurrent.toFixed(1)} delta=${delta.toFixed(1)} phase=${swing.phase}\n`,
       );
-    } else {
-      // RSI estable o a favor — log silencioso (solo DEBUG)
-      this.logger.debug(
-        `[${symbol}] RSI ok — entry=${rsiEntry.toFixed(1)} actual=${rsiCurrent.toFixed(1)} delta=${delta >= 0 ? '+' : ''}${delta.toFixed(1)}`,
-      );
-      if (delta < 0) {
-        const changed =
-          state.lastLoggedRsi === null ||
-          Math.abs(rsiCurrent - state.lastLoggedRsi) >= 0.5;
-        if (changed) {
-          state.lastLoggedRsi = rsiCurrent;
-          process.stdout.write(
-            `${G}┌─ ✅ RSI TREND OK ───────────────────────────────────┐${RST}\n` +
-              `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  rsiEntry=${rsiEntry.toFixed(1)}  rsiNow=${G}${B}${rsiCurrent.toFixed(1)}${RST}  delta=${G}${delta.toFixed(1)}${RST}  ← RSI a favor\n` +
-              `${G}└───────────────────────────────────────────────────┘${RST}\n`,
-          );
-        }
+      return;
+    }
+
+    // RSI a favor o estable — log solo cuando cambia ≥0.5pts
+    if (delta < 0) {
+      const changed =
+        state.lastLoggedRsi === null ||
+        Math.abs(rsiCurrent - state.lastLoggedRsi) >= 0.5;
+      if (changed) {
+        state.lastLoggedRsi = rsiCurrent;
+        process.stdout.write(
+          `${G}┌─ ✅ RSI TREND OK ───────────────────────────────────┐${RST}\n` +
+            `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  rsiEntry=${rsiEntry.toFixed(1)}  rsiNow=${G}${B}${rsiCurrent.toFixed(1)}${RST}  delta=${G}${delta.toFixed(1)}${RST}  phase=${swing.phase}  ← RSI a favor\n` +
+            `${G}└───────────────────────────────────────────────────┘${RST}\n`,
+        );
       }
     }
   }
-
-  // ─── Binance: últimas velas 15m ───────────────────────────────────────────
-
-  private fetchCloses15m(symbol: string): Promise<number[]> {
-    return new Promise((resolve, reject) => {
-      const url = `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=15m&limit=${KLINES_LIMIT}`;
-      https
-        .get(url, (res) => {
-          let raw = '';
-          res.on('data', (d: Buffer) => (raw += d.toString()));
-          res.on('end', () => {
-            try {
-              const rows = JSON.parse(raw) as (string | number)[][];
-              // excluir la última vela (puede estar formando)
-              const closed = rows.slice(0, -1);
-              resolve(closed.map((r) => parseFloat(r[4] as string)));
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          });
-        })
-        .on('error', reject);
-    });
-  }
-}
-
-// ─── RSI Wilder (mismo algoritmo que el resto del sistema) ──────────────────
-
-function calcRsi(closes: number[], period: number): number {
-  if (closes.length < period + 1) return 50;
-
-  let ag = 0,
-    al = 0;
-  for (let i = 1; i <= period; i++) {
-    const d = closes[i] - closes[i - 1];
-    if (d > 0) ag += d;
-    else al -= d;
-  }
-  ag /= period;
-  al /= period;
-
-  for (let i = period + 1; i < closes.length; i++) {
-    const d = closes[i] - closes[i - 1];
-    ag = (ag * (period - 1) + Math.max(d, 0)) / period;
-    al = (al * (period - 1) + Math.max(-d, 0)) / period;
-  }
-
-  return al === 0 ? 100 : 100 - 100 / (1 + ag / al);
 }

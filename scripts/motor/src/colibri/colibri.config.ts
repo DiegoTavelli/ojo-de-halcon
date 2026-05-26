@@ -20,6 +20,7 @@ import type { SmcResponse } from '../smc/smc.service';
 export interface SmcContext {
   smc1h?: SmcResponse;
   smc4h?: SmcResponse;
+  smc15m?: SmcResponse;
 }
 
 export interface ColibriSignal {

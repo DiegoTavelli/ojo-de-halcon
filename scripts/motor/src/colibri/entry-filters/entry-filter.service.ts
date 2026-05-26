@@ -45,6 +45,8 @@ export class EntryFilterService {
     direction: 'SHORT' | 'LONG',
     ctx?: EntryFilterContext,
   ): Promise<EntryEvaluation> {
+    const accMeta: Record<string, unknown> = {};
+
     for (const filter of this.filters) {
       let result: EntryFilterResult;
 
@@ -66,9 +68,11 @@ export class EntryFilterService {
           meta: result.meta,
         };
       }
+
+      if (result.meta) Object.assign(accMeta, result.meta);
     }
 
-    return { pass: true };
+    return { pass: true, meta: Object.keys(accMeta).length ? accMeta : undefined };
   }
 
   /** Acelerador 5m: delega a RsiPatternFilter si está activo en la cadena. */

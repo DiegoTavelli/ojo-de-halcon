@@ -7,6 +7,8 @@ import { ColibriGuardModule } from '../colibri-guard/colibri-guard.module';
 import { CapitalModule } from '../capital/capital-state.module';
 import { EntryFilterModule } from './entry-filters/entry-filter.module';
 import { SmcModule } from '../smc/smc.module';
+import { RsiModule } from '../rsi/rsi.module';
+import { RsiTrendWatcher } from './rsi-trend-watcher';
 
 @Module({
   imports: [
@@ -15,9 +17,10 @@ import { SmcModule } from '../smc/smc.module';
     CapitalModule,
     EntryFilterModule,
     SmcModule,
+    RsiModule,
   ],
   controllers: [ColibriController],
-  providers: [ColibriService, ColibriAnalyticsService],
+  providers: [ColibriService, ColibriAnalyticsService, RsiTrendWatcher],
   exports: [ColibriService],
 })
 export class ColibriModule {}
