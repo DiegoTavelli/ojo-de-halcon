@@ -11,6 +11,9 @@ Cada archivo cubre un aspecto específico; este README es el índice.
 | [rsi-failure-swing.md](rsi-failure-swing.md) | Patrón RSI Failure Swing (Wilder): definición, parámetros, uso en 15m y 1h |
 | [rsi-direction-signal.md](rsi-direction-signal.md) | Dirección del RSI 1h como segundo nivel de filtro (pendiente de implementar) |
 | [rsi-1h-pattern-preset.md](rsi-1h-pattern-preset.md) | **Capa 2 — Detección de patrón → selección de parámetros TP/SL** (diseñado, pendiente) |
+| [rsi-patterns-investigacion.md](rsi-patterns-investigacion.md) | **Investigación profunda** — todos los patrones RSI, evidencia, crypto-específico, roadmap |
+| [rsi-algoritmos-deteccion.md](rsi-algoritmos-deteccion.md) | **Algoritmos técnicos** — pseudocódigo, parámetros y umbrales para cada patrón |
+| [rsi-context-engine.md](rsi-context-engine.md) | **RsiContextEngine** — diseño del módulo: interfaz, presets, lógica de selección, fases |
 
 ## Jerarquía de uso en Colibrí
 
