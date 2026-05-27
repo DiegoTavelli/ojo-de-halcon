@@ -677,7 +677,13 @@ export class ExecutorService implements OnModuleInit {
                   reject(
                     new Error(`Binance error ${parsed.code}: ${parsed.msg}`),
                   );
-                else resolve(parsed);
+                else
+                  resolve({
+                    ...parsed,
+                    qty:
+                      parseFloat(parsed.executedQty ?? parsed.origQty ?? '0') ||
+                      0,
+                  });
               } catch {
                 reject(new Error(`JSON parse error: ${d.slice(0, 200)}`));
               }
@@ -759,7 +765,15 @@ export class ExecutorService implements OnModuleInit {
       );
 
       if ((orderResponse.status as string) === 'FILLED') {
-        return orderResponse as unknown as FillStatus;
+        return {
+          ...(orderResponse as unknown as FillStatus),
+          qty:
+            parseFloat(
+              (orderResponse.executedQty as string) ??
+                (orderResponse.origQty as string) ??
+                '0',
+            ) || 0,
+        };
       }
 
       const deadline = Date.now() + 15_000;

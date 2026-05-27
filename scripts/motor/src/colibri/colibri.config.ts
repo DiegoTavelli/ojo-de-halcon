@@ -35,6 +35,8 @@ export interface ColibriSignal {
   btcBias: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
   rsi15m: number;
   rsi1h: number;
+  /** SMA(14) del RSI 1h — para detectar si RSI está por encima o debajo de su media */
+  rsi1hSma?: number;
   hourUTC: number;
   monthUTC: number;
   funding: number; // % funding rate del par al momento del trigger

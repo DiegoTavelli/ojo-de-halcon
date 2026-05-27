@@ -120,3 +120,9 @@
 [2026-05-24T22:02:17.860Z] [SL_ALGO_ABS LINKUSDT LONG] ERROR: Binance error -1111: Precision is over the maximum defined for this asset.
 [2026-05-24T22:02:18.131Z] [TS_ALGO LINKUSDT LONG callback=1%] ERROR: Binance error -4136: Target strategy invalid for orderType TRAILING_STOP_MARKET,closePosition true
 [2026-05-24T22:03:18.701Z] [SL_ALGO_ABS LINKUSDT LONG] ERROR: Binance error -2021: Order would immediately trigger.
+[2026-05-27T16:08:34.356Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-27T16:10:34.364Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-27T16:14:34.373Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-27T16:15:34.365Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-27T16:16:34.375Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-05-27T16:17:34.414Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.

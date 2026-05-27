@@ -152,13 +152,19 @@ function filterAVAX_long(s: ColibriSignal): FilterResult {
 
   // ── Vol — >2x es premium para longs AVAX ─────────────────────────────────
   if (volRatio >= 2.0) {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x premium LONG (WR 65%)`, ok: true });
+    checks.push({
+      label: `Vol ${volRatio.toFixed(2)}x premium LONG (WR 65%)`,
+      ok: true,
+    });
     score += 3;
   } else if (volRatio >= 1.0) {
     checks.push({ label: `Vol ${volRatio.toFixed(2)}x moderado`, ok: true });
     score += 1;
   } else if (volRatio >= 0.5) {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x bajo (WR 45%)`, ok: false });
+    checks.push({
+      label: `Vol ${volRatio.toFixed(2)}x bajo (WR 45%)`,
+      ok: false,
+    });
     score -= 1;
   } else {
     checks.push({ label: `Vol ${volRatio.toFixed(2)}x muy bajo`, ok: false });
@@ -167,10 +173,16 @@ function filterAVAX_long(s: ColibriSignal): FilterResult {
 
   // ── Mecha — solo <20% es buena zona para longs AVAX ──────────────────────
   if (mechaPct < 20) {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% limpio (WR 68%)`, ok: true });
+    checks.push({
+      label: `Mecha ${mechaPct.toFixed(1)}% limpio (WR 68%)`,
+      ok: true,
+    });
     score += 3;
   } else if (mechaPct < 40) {
-    checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% alta (WR 47%)`, ok: false });
+    checks.push({
+      label: `Mecha ${mechaPct.toFixed(1)}% alta (WR 47%)`,
+      ok: false,
+    });
     score -= 1;
   } else if (mechaPct < 60) {
     checks.push({ label: `Mecha ${mechaPct.toFixed(1)}% spike`, ok: false });
@@ -188,7 +200,10 @@ function filterAVAX_long(s: ColibriSignal): FilterResult {
     checks.push({ label: `${hourUTC}h débil LONG AVAX (WR 43.8%)`, ok: false });
     score -= 2;
   } else if (hourUTC >= 12 && hourUTC < 18) {
-    checks.push({ label: `${hourUTC}h sesión europea — AVAX WR 50-54%`, ok: false });
+    checks.push({
+      label: `${hourUTC}h sesión europea — AVAX WR 50-54%`,
+      ok: false,
+    });
     score -= 1;
   } else {
     checks.push({ label: `${hourUTC}h neutral`, ok: true });
@@ -205,22 +220,59 @@ function filterAVAX_long(s: ColibriSignal): FilterResult {
     checks.push({ label: `BTC NEUTRAL — AVAX ok (WR 60%)`, ok: true });
   }
 
+  // ── SMC — contexto estructural LONG (simétrico al SHORT) ────────────────
+  // smc4h BEARISH contra LONG = la estructura macro está bajista → penalizar
+  const smc4hBiasL = s.smcContext?.smc4h?.swingBias;
+  const smc1hBiasL = s.smcContext?.smc1h?.swingBias;
+  if (smc4hBiasL === 'BEARISH') {
+    checks.push({
+      label: `SMC 4h BEARISH contra LONG (estructura bajista)`,
+      ok: false,
+    });
+    score -= 2;
+  } else if (smc4hBiasL === 'BULLISH') {
+    checks.push({ label: `SMC 4h BULLISH acompaña LONG`, ok: true });
+    score += 2;
+  }
+  if (smc1hBiasL === 'BEARISH' && smc4hBiasL !== 'BEARISH') {
+    checks.push({
+      label: `SMC 1h BEARISH (4h neutral/bull) — señal mixta`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc1hBiasL === 'BULLISH' && smc4hBiasL === 'BULLISH') {
+    checks.push({ label: `SMC 1h+4h alineados BULLISH`, ok: true });
+    score += 1;
+  }
+
   // ── RSI 15m ───────────────────────────────────────────────────────────────
   if (rsi15m >= 50 && rsi15m <= 60) {
-    checks.push({ label: `RSI ${rsi15m.toFixed(1)} premium LONG (WR 70%)`, ok: true });
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} premium LONG (WR 70%)`,
+      ok: true,
+    });
     score += 3;
   } else if (rsi15m >= 40 && rsi15m < 50) {
     checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona óptima`, ok: true });
     score += 1;
   } else if (rsi15m < 30) {
-    checks.push({ label: `RSI ${rsi15m.toFixed(1)} extremo (WR 47%)`, ok: false });
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} extremo (WR 47%)`,
+      ok: false,
+    });
     score -= 1;
   } else {
     checks.push({ label: `RSI ${rsi15m.toFixed(1)} neutro`, ok: true });
   }
 
-  const ok = checks.filter((c) => c.ok).map((c) => `✓ ${c.label}`).join(' | ');
-  const fail = checks.filter((c) => !c.ok).map((c) => `✗ ${c.label}`).join(' | ');
+  const ok = checks
+    .filter((c) => c.ok)
+    .map((c) => `✓ ${c.label}`)
+    .join(' | ');
+  const fail = checks
+    .filter((c) => !c.ok)
+    .map((c) => `✗ ${c.label}`)
+    .join(' | ');
 
   let decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
   let conviction: 'ALTA' | 'MEDIA' | 'BAJA';
