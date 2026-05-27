@@ -18,10 +18,10 @@
       "enabled": true,
       "capital": 200,
       "leverage": 10,
-      "tp_pct": 1.0,
+      "tp_pct": 1.5,
       "sl_pct": 1.0,
-      "profit_lock_trigger_pct_2": 0.8,
-      "profit_lock_floor_pct_2": 0.7
+      "profit_lock_trigger_pct_2": 1.2,
+      "profit_lock_floor_pct_2": 1.0
     },
     "AVAXUSDT": {
       "enabled": true,
