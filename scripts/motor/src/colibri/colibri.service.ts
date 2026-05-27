@@ -337,6 +337,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         tpAlgoId: pos.tpAlgoId,
         leverage: params.leverage,
         tradeId: pos.trade_id,
+        beLockTriggerPct: params.be_lock_trigger_pct,
+        beLockFloorPct: params.be_lock_floor_pct,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
@@ -801,6 +803,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         tpAlgoId: pos.tpAlgoId!,
         leverage: params.leverage,
         tradeId,
+        beLockTriggerPct: params.be_lock_trigger_pct,
+        beLockFloorPct: params.be_lock_floor_pct,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
@@ -942,6 +946,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               slAlgoId,
               tpAlgoId,
               leverage: params.leverage,
+              beLockTriggerPct: params.be_lock_trigger_pct,
+              beLockFloorPct: params.be_lock_floor_pct,
               onClose: (exitPrice, outcome) =>
                 void this.onClose(symbol, exitPrice, outcome),
               onBeSet: (newSlAlgoId) =>

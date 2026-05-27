@@ -118,9 +118,23 @@ export class PriceService {
     bid: number,
     ask: number,
     side: 'SHORT' | 'LONG',
+    aggressionPct = 0,
   ): Promise<number> {
-    const { tickSize } = await this.getMeta(symbol);
-    const raw = side === 'SHORT' ? ask : bid + tickSize;
+    const mid = (bid + ask) / 2;
+    let raw: number;
+    if (aggressionPct > 0) {
+      // Agresivo: SHORT entra por debajo del ask (hacia bids), LONG por encima del bid (hacia asks)
+      raw =
+        side === 'SHORT'
+          ? ask * (1 - aggressionPct / 100)
+          : bid * (1 + aggressionPct / 100);
+      // Nunca cruzar el spread completo (no peor que el mid)
+      if (side === 'SHORT' && raw < mid) raw = mid;
+      if (side === 'LONG' && raw > mid) raw = mid;
+    } else {
+      const { tickSize } = await this.getMeta(symbol);
+      raw = side === 'SHORT' ? ask : bid + tickSize;
+    }
     return this.roundPrice(symbol, raw);
   }
 

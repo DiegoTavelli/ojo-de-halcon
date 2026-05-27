@@ -23,6 +23,10 @@ export interface ColibriGuardConfig {
   leverage?: number;
   /** ID de trazabilidad — fluye a guard-events JSONL para análisis posterior. */
   tradeId?: string;
+  /** BE lock — trigger % de ganancia para mover SL a entry. Default: 0.5% */
+  beLockTriggerPct?: number;
+  /** BE lock — SL se mueve a entry + este %. Default: 0.1% */
+  beLockFloorPct?: number;
   /** Callback cuando la posición se cierra (TP, SL o cierre manual). */
   onClose?: (
     exitPrice: number,

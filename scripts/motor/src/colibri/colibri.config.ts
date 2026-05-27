@@ -71,6 +71,10 @@ export interface ColibriSymbolParams {
   profit_lock_trigger_pct_2?: number;
   /** Step 2 — SL se mueve a este % de ganancia. */
   profit_lock_floor_pct_2?: number;
+  /** BE lock — cuando el precio gana este %, mover SL a entry + be_lock_floor_pct. Default: 0.5% */
+  be_lock_trigger_pct?: number;
+  /** BE lock — SL se mueve a entry + este % (para cubrir fees). Default: 0.1% */
+  be_lock_floor_pct?: number;
 }
 
 export interface SymbolConfig {
