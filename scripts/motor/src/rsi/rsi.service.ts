@@ -186,7 +186,8 @@ export class RsiService {
                 );
                 return;
               }
-              resolve(raw.map((k) => parseFloat(k[4] as string)));
+              // Exclude the last (still-open) candle — same as fetchCloses15m in be-entry
+              resolve(raw.slice(0, -1).map((k) => parseFloat(k[4] as string)));
             } catch (e) {
               reject(new Error(`klines parse error: ${(e as Error).message}`));
             }
