@@ -70,6 +70,27 @@ function filterSOL_short(s: ColibriSignal): FilterResult {
     checks.push({ label: `BTC ${btcBias} neutral`, ok: true });
   }
 
+  // SMC multi-TF — prior razonable sin backtest propio, calibrado como LINK (Δ5pp)
+  const smc4hBias = s.smcContext?.smc4h?.swingBias;
+  const smc1hBias = s.smcContext?.smc1h?.swingBias;
+  if (smc4hBias === 'BULLISH') {
+    checks.push({ label: `SMC 4h BULLISH contra SHORT`, ok: false });
+    score -= 1;
+  } else if (smc4hBias === 'BEARISH') {
+    checks.push({ label: `SMC 4h BEARISH acompaña SHORT`, ok: true });
+    score += 1;
+  }
+  if (smc1hBias === 'BULLISH' && smc4hBias !== 'BULLISH') {
+    checks.push({
+      label: `SMC 1h BULLISH (4h neutral/bear) — señal mixta`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc1hBias === 'BEARISH' && smc4hBias === 'BEARISH') {
+    checks.push({ label: `SMC 1h+4h alineados BEARISH`, ok: true });
+    score += 1;
+  }
+
   if (rsi15m >= 40 && rsi15m <= 70) {
     checks.push({ label: `RSI ${rsi15m.toFixed(1)} óptimo`, ok: true });
     score += 1;
@@ -176,6 +197,30 @@ function filterSOL_long(s: ColibriSignal): FilterResult {
   } else {
     checks.push({ label: `BTC BEARISH contra LONG`, ok: false });
     score -= 2;
+  }
+
+  // SMC multi-TF — prior razonable sin backtest propio, calibrado como LINK (Δ5pp)
+  const smc4hBiasL = s.smcContext?.smc4h?.swingBias;
+  const smc1hBiasL = s.smcContext?.smc1h?.swingBias;
+  if (smc4hBiasL === 'BEARISH') {
+    checks.push({
+      label: `SMC 4h BEARISH contra LONG (estructura bajista)`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc4hBiasL === 'BULLISH') {
+    checks.push({ label: `SMC 4h BULLISH acompaña LONG`, ok: true });
+    score += 1;
+  }
+  if (smc1hBiasL === 'BEARISH' && smc4hBiasL !== 'BEARISH') {
+    checks.push({
+      label: `SMC 1h BEARISH (4h neutral/bull) — señal mixta`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc1hBiasL === 'BULLISH' && smc4hBiasL === 'BULLISH') {
+    checks.push({ label: `SMC 1h+4h alineados BULLISH`, ok: true });
+    score += 1;
   }
 
   // ── RSI 15m — zona 40-60 es la más rentable para longs ───────────────────

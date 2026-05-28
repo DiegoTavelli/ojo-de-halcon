@@ -65,6 +65,30 @@ function filterDOT_short(s: ColibriSignal): FilterResult {
 
   // BTC bias — sin impacto en DOT (variante C: filtro BTC no aporta valor estadístico)
 
+  // SMC multi-TF — prior razonable sin backtest propio, calibrado como LINK (Δ5pp)
+  const smc4hBias = s.smcContext?.smc4h?.swingBias;
+  const smc1hBias = s.smcContext?.smc1h?.swingBias;
+  if (smc4hBias === 'BULLISH') {
+    checks.push({
+      label: `SMC 4h BULLISH contra SHORT`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc4hBias === 'BEARISH') {
+    checks.push({ label: `SMC 4h BEARISH acompaña SHORT`, ok: true });
+    score += 1;
+  }
+  if (smc1hBias === 'BULLISH' && smc4hBias !== 'BULLISH') {
+    checks.push({
+      label: `SMC 1h BULLISH (4h neutral/bear) — señal mixta`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc1hBias === 'BEARISH' && smc4hBias === 'BEARISH') {
+    checks.push({ label: `SMC 1h+4h alineados BEARISH`, ok: true });
+    score += 1;
+  }
+
   if ([1, 3, 4, 7, 10, 17].includes(hourUTC)) {
     checks.push({
       label: `${hourUTC}h UTC óptimo SHORT DOT (WR 77-86%)`,
@@ -125,6 +149,30 @@ function filterDOT_long(s: ColibriSignal): FilterResult {
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
+
+  // SMC multi-TF — prior razonable sin backtest propio, calibrado como LINK (Δ5pp)
+  const smc4hBiasL = s.smcContext?.smc4h?.swingBias;
+  const smc1hBiasL = s.smcContext?.smc1h?.swingBias;
+  if (smc4hBiasL === 'BEARISH') {
+    checks.push({
+      label: `SMC 4h BEARISH contra LONG (estructura bajista)`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc4hBiasL === 'BULLISH') {
+    checks.push({ label: `SMC 4h BULLISH acompaña LONG`, ok: true });
+    score += 1;
+  }
+  if (smc1hBiasL === 'BEARISH' && smc4hBiasL !== 'BEARISH') {
+    checks.push({
+      label: `SMC 1h BEARISH (4h neutral/bull) — señal mixta`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc1hBiasL === 'BULLISH' && smc4hBiasL === 'BULLISH') {
+    checks.push({ label: `SMC 1h+4h alineados BULLISH`, ok: true });
+    score += 1;
+  }
 
   // BTC bias — BULLISH es señal real para LONGs (N=81 WR 53.1%, grupos altos >65%)
   if (btcBias === 'BULLISH') {
