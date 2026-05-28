@@ -12,7 +12,7 @@
       "tp_pct": 1.0,
       "sl_pct": 1.0,
       "break_even_lock": {
-        "trigger_pct": 0.5,
+        "trigger_pct": 0.7,
         "floor_pct": 0.1
       },
       "profit_lock": {
@@ -81,7 +81,7 @@
       "tp_pct": 1.0,
       "sl_pct": 1.0,
       "break_even_lock": {
-        "trigger_pct": 0.5,
+        "trigger_pct": 0.7,
         "floor_pct": 0.1
       },
       "profit_lock": {
@@ -104,7 +104,7 @@
       "tp_pct": 1.0,
       "sl_pct": 1.0,
       "break_even_lock": {
-        "trigger_pct": 0.5,
+        "trigger_pct": 0.7,
         "floor_pct": 0.1
       },
       "profit_lock": {
@@ -127,7 +127,7 @@
       "tp_pct": 1.0,
       "sl_pct": 1.0,
       "break_even_lock": {
-        "trigger_pct": 0.5,
+        "trigger_pct": 0.7,
         "floor_pct": 0.1
       },
       "profit_lock": {
