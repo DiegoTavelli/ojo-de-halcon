@@ -47,6 +47,12 @@ export interface RsiQuery {
   period?: number;
   /** Candles to fetch for the series. Must be > period. Default 100. */
   limit?: number;
+  /**
+   * Include the currently forming (open) candle in the series.
+   * Default false — closed candles only (correct for pattern detection).
+   * Use true only for gate/context checks where freshness > precision.
+   */
+  liveCandle?: boolean;
 }
 
 export interface RsiSeriesResult {
@@ -102,13 +108,14 @@ export class RsiService {
     const limit = Math.min(query.limit ?? 100, 1000);
     const symbol = query.symbol.toUpperCase();
 
-    const cacheKey = `${symbol}:${interval}:${period}`;
+    const liveCandle = query.liveCandle ?? false;
+    const cacheKey = `${symbol}:${interval}:${period}:${liveCandle ? 'live' : 'closed'}`;
     const cached = this.cache.get(cacheKey);
     if (cached && Date.now() < cached.expiresAt) {
       return cached.result;
     }
 
-    const closes = await this.fetchCloses(symbol, interval, limit);
+    const closes = await this.fetchCloses(symbol, interval, limit, liveCandle);
     const rsiArray = calcWilderRsi(closes, period);
 
     // Strip leading NaN warmup bars
@@ -169,6 +176,7 @@ export class RsiService {
     symbol: string,
     interval: RsiInterval,
     limit: number,
+    liveCandle = false,
   ): Promise<number[]> {
     const url = `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
 
@@ -186,8 +194,10 @@ export class RsiService {
                 );
                 return;
               }
-              // Exclude the last (still-open) candle — same as fetchCloses15m in be-entry
-              resolve(raw.slice(0, -1).map((k) => parseFloat(k[4] as string)));
+              // liveCandle=true: include forming candle (for gate freshness checks)
+              // liveCandle=false: exclude forming candle (for pattern detection precision)
+              const candles = liveCandle ? raw : raw.slice(0, -1);
+              resolve(candles.map((k) => parseFloat(k[4] as string)));
             } catch (e) {
               reject(new Error(`klines parse error: ${(e as Error).message}`));
             }

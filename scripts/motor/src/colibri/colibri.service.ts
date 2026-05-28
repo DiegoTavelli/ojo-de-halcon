@@ -128,7 +128,7 @@ interface ColibriParamsFile {
 // ─── Pending queue ───────────────────────────────────────────────────────────
 
 const PENDING_RETRY_MS = 60_000; // re-evaluar cada 60s
-const PENDING_MAX_MS = 45 * 60_000; // expirar tras 45min (3 ciclos de vela 15m)
+const PENDING_MAX_MS = 75 * 60_000; // expirar tras 75min (5 ciclos de vela 15m)
 // Sin drift check separado — el stale adverso de RsiPatternFilter (1%) lo cubre
 
 interface PendingSignal {
@@ -1050,10 +1050,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    // 3. Forzar refresh del buffer RSI antes de re-evaluar (evita datos stale en pending)
+    // 3. Detectar cruce de vela 1h e invalidar cache RSI si es necesario
+    this.rsiPatternFilter.invalidateRsi1hIfNewCandle(symbol);
+
+    // 4. Forzar refresh del buffer RSI antes de re-evaluar (evita datos stale en pending)
     await this.entryFilters.warmup(symbol);
 
-    // 4. Actualizar HH (SHORT) o LL (LONG) con el precio actual del buffer RSI
+    // 5. Actualizar HH (SHORT) o LL (LONG) con el precio actual del buffer RSI
     //    runningExtreme es la referencia real para STALE_ADVERSE — si el precio supera
     //    el pico de la vela de pump, el impulso sigue activo y la tesis es inválida.
     const currentClose = this.rsiPatternFilter.getCurrentClose(symbol);
@@ -1071,7 +1074,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // 5. Re-evaluar filtros — stale adverso usa runningExtreme (HH/LL dinámico)
+    // 6. Re-evaluar filtros — stale adverso usa runningExtreme (HH/LL dinámico)
     const pendingParams = this.loadParams()?.symbols[symbol];
     const pendingTpPrice = pendingParams
       ? pending.direction === 'SHORT'

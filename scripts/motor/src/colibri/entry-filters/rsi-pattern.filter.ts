@@ -91,6 +91,8 @@ export class RsiPatternFilter
   // symbol → ATR(14) como % del precio — calibra umbrales por volatilidad del par
   private atrPctBySymbol = new Map<string, number>();
   private timer: NodeJS.Timeout | null = null;
+  // symbol → última hora UTC vista — detecta cruce de vela 1h para invalidar cache RSI
+  private lastHourBySymbol = new Map<string, number>();
 
   constructor(private readonly rsiService: RsiService) {}
 
@@ -106,6 +108,23 @@ export class RsiPatternFilter
   }
 
   // ─── API pública ──────────────────────────────────────────────────────────
+
+  /**
+   * Llama desde evalPending antes de evaluate().
+   * Si la hora UTC cambió desde la última llamada → invalida el cache RSI del símbolo
+   * para que el siguiente getRsiSeries() re-fetche la vela 1h recién cerrada.
+   */
+  invalidateRsi1hIfNewCandle(symbol: string): void {
+    const hourNow = new Date().getUTCHours();
+    const last = this.lastHourBySymbol.get(symbol);
+    if (last !== undefined && last !== hourNow) {
+      this.rsiService.invalidate(symbol);
+      this.logger.log(
+        `[${symbol}] Nueva vela 1h detectada (${last}h→${hourNow}h UTC) — cache RSI invalidado`,
+      );
+    }
+    this.lastHourBySymbol.set(symbol, hourNow);
+  }
 
   async evaluate(
     symbol: string,
@@ -247,8 +266,8 @@ export class RsiPatternFilter
     }
 
     // ── RSI 1h — fetch temprano para mostrar en logs PENDING ────────────────
-    // La cache de RsiService hace que la llamada posterior (dentro de phaseConfirmedWithGap)
-    // sea un hit instantáneo — no hay double-fetch real.
+    // Usa solo velas cerradas (liveCandle=false por defecto).
+    // La cache TTL de 10min garantiza que se re-fetcha en cada ciclo de pending.
     let rsiNow1hEarly: number | null = null;
     try {
       const rsi1hEarly = await this.rsiService.getRsiSeries({
