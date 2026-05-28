@@ -101,9 +101,6 @@ const EVENTS_DIR = path.resolve(
 
 const TICK_INTERVAL_MS = 60_000; // 1 minuto
 
-const BE_ENTRY_TRIGGER_PCT = 0.5;
-const BE_ENTRY_SL_OFFSET_PCT = 0.1;
-
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Injectable()
@@ -190,7 +187,7 @@ export class ColibriGuardService implements OnModuleInit {
       `${_BLUE}┌─ 👁  COLIBRI GUARD — INICIADO ──────────────────────┐${_R}\n` +
         `${_BLUE}|${_R}  ${_B}${sym}${_R}  side=${cfg.side}  leverage=${cfg.leverage ?? 1}x\n` +
         `${_BLUE}|${_R}  entry=${_B}${cfg.entry}${_R}  tp=${_B}${cfg.tp}${_R}  dist=${distPct.toFixed(2)}%\n` +
-        `${_BLUE}|${_R}  ${_DIM}slAlgoId=${cfg.slAlgoId}  tpAlgoId=${cfg.tpAlgoId}  be_trigger=${BE_ENTRY_TRIGGER_PCT}%→sl+${BE_ENTRY_SL_OFFSET_PCT}%${_R}\n` +
+        `${_BLUE}|${_R}  ${_DIM}slAlgoId=${cfg.slAlgoId}  tpAlgoId=${cfg.tpAlgoId}  be=${cfg.beLockTriggerPct ?? 0.5}%→sl+${cfg.beLockFloorPct ?? 0.1}%  pl=${cfg.profitLockTriggerPct ?? '-'}%→${cfg.profitLockFloorPct != null ? (cfg.profitLockFloorPct * 100).toFixed(0) + '%dist' : '-'}${_R}\n` +
         `${_BLUE}└──────────────────────────────────────────────────┘${_R}\n`,
     );
   }

@@ -963,8 +963,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               profitLockTriggerPct: params.profit_lock?.trigger_pct,
               profitLockFloorPct: params.profit_lock?.floor_pct,
               dangerTriggerPct: params.danger_check?.trigger_pct,
-              dangerPressureFailsafePct: params.danger_check?.pressure_failsafe_pct,
-              pressureExitScoreThreshold: params.pressure_1m?.exit_score_threshold,
+              dangerPressureFailsafePct:
+                params.danger_check?.pressure_failsafe_pct,
+              pressureExitScoreThreshold:
+                params.pressure_1m?.exit_score_threshold,
               pressureLossZonePct: params.pressure_1m?.loss_zone_pct,
               onClose: (exitPrice, outcome) =>
                 void this.onClose(symbol, exitPrice, outcome),
