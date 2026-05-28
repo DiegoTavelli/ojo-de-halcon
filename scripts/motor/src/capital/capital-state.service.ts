@@ -320,7 +320,11 @@ export class CapitalStateService {
    */
   updateWalletBalance(balance: number): void {
     const state = this.read();
-    state.wallet_balance_usd = parseFloat(balance.toFixed(2));
+    const newBalance = parseFloat(balance.toFixed(2));
+
+    // Solo escribir si el balance cambió — evita modificar el archivo cada 2min por el timestamp
+    const balanceChanged = newBalance !== state.wallet_balance_usd;
+    state.wallet_balance_usd = newBalance;
     state.last_sync = new Date().toISOString();
 
     const expectedNet = Object.values(state.strategies).reduce(
@@ -395,7 +399,9 @@ export class CapitalStateService {
       this.lastDiscrepancyAlert = 0;
     }
 
-    this.write(state);
+    if (balanceChanged) {
+      this.write(state);
+    }
   }
 
   /**
