@@ -107,9 +107,11 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
           // Intentar obtener PnL real antes de registrar el cierre
           let realPnl = 0;
           try {
+            // op.opened ahora es ISO completo → startTime preciso al momento de apertura
+            // El -60s cubre latencia de propagación en Binance
             const openedTs = op.opened
               ? new Date(op.opened).getTime() - 60_000
-              : Date.now() - 24 * 60 * 60 * 1000;
+              : Date.now() - 2 * 60 * 60 * 1000;
             realPnl = await this.executor.getRealizedPnl(op.symbol, openedTs);
           } catch (pnlErr) {
             this.logger.warn(
@@ -117,7 +119,12 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
             );
           }
 
-          this.capital.onClose(strategy, op.symbol, realPnl, 'RECONCILER_CLOSE');
+          this.capital.onClose(
+            strategy,
+            op.symbol,
+            realPnl,
+            'RECONCILER_CLOSE',
+          );
           this.tradeLog.append({
             date: new Date().toISOString().slice(0, 10),
             symbol: op.symbol,

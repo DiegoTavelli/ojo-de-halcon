@@ -3,8 +3,9 @@ import * as https from 'https';
 import { ExecutorService } from '../../executor/executor.service';
 import type { WatcherState } from '../colibri-guard.service';
 
-const BE_ENTRY_TRIGGER_PCT = 0.5;
-const BE_ENTRY_SL_OFFSET_PCT = 0.1;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const BE_ENTRY_TRIGGER_PCT_DEFAULT = 0.5;
+const BE_ENTRY_SL_OFFSET_PCT_DEFAULT = 0.1;
 
 export type BeEntryAction =
   | { action: 'NONE' }
@@ -26,11 +27,17 @@ export class BeEntryMechanism {
     if (state.beEntrySent) return { action: 'NONE' };
     if (cfg.slAlgoId <= 0) return { action: 'NONE' };
 
+    // Si no está configurado en colibri-params → mecanismo desactivado para este símbolo
+    if (cfg.beLockTriggerPct == null) return { action: 'NONE' };
+
+    const triggerPct = cfg.beLockTriggerPct;
+    const floorPct = cfg.beLockFloorPct ?? BE_ENTRY_SL_OFFSET_PCT_DEFAULT;
+
     const priceGainPct = (Math.abs(price - cfg.entry) / cfg.entry) * 100;
     const priceIsAdverse =
       cfg.side === 'SHORT' ? price >= cfg.entry : price <= cfg.entry;
 
-    if (priceGainPct < BE_ENTRY_TRIGGER_PCT || priceIsAdverse) {
+    if (priceGainPct < triggerPct || priceIsAdverse) {
       return { action: 'NONE' };
     }
 
@@ -38,8 +45,8 @@ export class BeEntryMechanism {
     const decimals = entryStr.includes('.') ? entryStr.split('.')[1].length : 0;
     const rawBePrice =
       cfg.side === 'LONG'
-        ? cfg.entry * (1 + BE_ENTRY_SL_OFFSET_PCT / 100)
-        : cfg.entry * (1 - BE_ENTRY_SL_OFFSET_PCT / 100);
+        ? cfg.entry * (1 + floorPct / 100)
+        : cfg.entry * (1 - floorPct / 100);
     const bePrice = parseFloat(rawBePrice.toFixed(decimals));
 
     const newSlId = await this.executor.placeAlgoSL(
@@ -61,9 +68,9 @@ export class BeEntryMechanism {
     process.stdout.write(
       `${_CYAN}┌─ 🔒 SL → BREAK-EVEN +0.1% ───────────────────────┐${_R}\n` +
         `${_CYAN}|${_R}  ${_B}${symbol}${_R}  sl_price=${_B}${bePrice.toFixed(decimals)}${_R}  precio_ganado=${_CYAN}${_B}+${priceGainPct.toFixed(2)}%${_R}\n` +
-        `${_CYAN}|${_R}  ${_DIM}trigger=${BE_ENTRY_TRIGGER_PCT}% precio → SL a entry+${BE_ENTRY_SL_OFFSET_PCT}% (fees cubiertos)${_R}\n` +
+        `${_CYAN}|${_R}  ${_DIM}trigger=${triggerPct}% precio → SL a entry+${floorPct}% (fees cubiertos)${_R}\n` +
         `${_CYAN}└──────────────────────────────────────────────────┘${_R}\n` +
-        `${_DIM}  ALERT:TP_WATCHER:SL_MOVED_TO_BE_ENTRY symbol=${symbol} sl_price=${bePrice.toFixed(decimals)} new_sl_algo=${newSlId} old_sl_algo=${oldSlId} price_gain=${priceGainPct.toFixed(2)}%${_R}\n`,
+        `${_DIM}  ALERT:TP_WATCHER:SL_MOVED_TO_BE_ENTRY symbol=${symbol} sl_price=${bePrice.toFixed(decimals)} new_sl_algo=${newSlId} old_sl_algo=${oldSlId} price_gain=${priceGainPct.toFixed(2)}% trigger=${triggerPct}% floor=${floorPct}%${_R}\n`,
     );
 
     return { action: 'MOVE_SL', newSlId, bePrice, oldSlId };

@@ -4,7 +4,6 @@ import * as path from 'path';
 import { FetcherService } from '../fetcher/fetcher.service';
 import { ExecutorService } from '../executor/executor.service';
 import { BeEntryMechanism } from './mechanisms/be-entry.mechanism';
-import { MomentumCheckMechanism } from './mechanisms/momentum-check.mechanism';
 import { DangerCheckMechanism } from './mechanisms/danger-check.mechanism';
 import { Pressure1mService } from './services/pressure-1m.service';
 
@@ -23,6 +22,22 @@ export interface ColibriGuardConfig {
   leverage?: number;
   /** ID de trazabilidad — fluye a guard-events JSONL para análisis posterior. */
   tradeId?: string;
+  /** BE lock — trigger % de ganancia (sin leverage) para mover SL a entry+floor. Default: 0.5% */
+  beLockTriggerPct?: number;
+  /** BE lock — SL se mueve a entry + este % (cubre fees). Default: 0.1% */
+  beLockFloorPct?: number;
+  /** Profit lock — trigger % de ganancia (sin leverage) para mover SL a entry+(floor×dist). */
+  profitLockTriggerPct?: number;
+  /** Profit lock — SL queda en entry + (este valor × distancia_total entry→TP). */
+  profitLockFloorPct?: number;
+  /** Danger check — % de pérdida (sin leverage) para activar análisis SMC+pressure. Default: 0.3% */
+  dangerTriggerPct?: number;
+  /** Danger check — % de pérdida (sin leverage) para activar pressure directo sin análisis. Default: 0.4% */
+  dangerPressureFailsafePct?: number;
+  /** Pressure 1m — score mínimo de velas adversas para disparar cierre. Default: 5 */
+  pressureExitScoreThreshold?: number;
+  /** Pressure 1m — % bajo entry que define zona de pérdida. Default: 0.3% */
+  pressureLossZonePct?: number;
   /** Callback cuando la posición se cierra (TP, SL o cierre manual). */
   onClose?: (
     exitPrice: number,
@@ -44,9 +59,16 @@ interface PersistedState {
   slAlgoId: number;
   tpAlgoId: number;
   leverage: number;
+  beLockTriggerPct?: number;
+  beLockFloorPct?: number;
+  profitLockTriggerPct?: number;
+  profitLockFloorPct?: number;
+  dangerTriggerPct?: number;
+  dangerPressureFailsafePct?: number;
+  pressureExitScoreThreshold?: number;
+  pressureLossZonePct?: number;
   beSent: boolean;
   beEntrySent: boolean;
-  momentumChecked: boolean;
   dangerChecked: boolean;
   pressureActive: boolean;
 }
@@ -54,13 +76,11 @@ interface PersistedState {
 /** Estado completo del watcher — exportado para que los mecanismos puedan tiparlo */
 export interface WatcherState {
   cfg: ColibriGuardConfig;
-  /** profit-lock backstop (mantenemos nombre por compatibilidad con persistencia) */
+  /** profit-lock: SL movido a profit zone */
   beSent: boolean;
-  /** be-entry 0.5% ya enviado */
+  /** be-entry: SL movido a break-even */
   beEntrySent: boolean;
-  /** momentum-check 0.8% ya evaluado */
-  momentumChecked: boolean;
-  /** danger-check -0.3% ya evaluado */
+  /** danger-check: análisis SMC ya evaluado */
   dangerChecked: boolean;
   /** pressure-1m corriendo */
   pressureActive: boolean;
@@ -97,7 +117,6 @@ export class ColibriGuardService implements OnModuleInit {
     private readonly fetcher: FetcherService,
     private readonly executor: ExecutorService,
     private readonly beEntry: BeEntryMechanism,
-    private readonly momentumCheck: MomentumCheckMechanism,
     private readonly dangerCheck: DangerCheckMechanism,
     private readonly pressure1m: Pressure1mService,
   ) {}
@@ -122,11 +141,18 @@ export class ColibriGuardService implements OnModuleInit {
           slAlgoId: s.slAlgoId,
           tpAlgoId: s.tpAlgoId,
           leverage: s.leverage ?? 1,
+          beLockTriggerPct: s.beLockTriggerPct,
+          beLockFloorPct: s.beLockFloorPct,
+          profitLockTriggerPct: s.profitLockTriggerPct,
+          profitLockFloorPct: s.profitLockFloorPct,
+          dangerTriggerPct: s.dangerTriggerPct,
+          dangerPressureFailsafePct: s.dangerPressureFailsafePct,
+          pressureExitScoreThreshold: s.pressureExitScoreThreshold,
+          pressureLossZonePct: s.pressureLossZonePct,
         };
         this.startInternal(cfg, {
           beSent: s.beSent,
           beEntrySent: s.beEntrySent,
-          momentumChecked: s.momentumChecked ?? false,
           dangerChecked: s.dangerChecked ?? false,
           pressureActive: s.pressureActive ?? false,
         });
@@ -189,7 +215,6 @@ export class ColibriGuardService implements OnModuleInit {
     tp: number;
     beSent: boolean;
     beEntrySent: boolean;
-    momentumChecked: boolean;
     dangerChecked: boolean;
     pressureActive: boolean;
   }[] {
@@ -200,7 +225,6 @@ export class ColibriGuardService implements OnModuleInit {
       tp: s.cfg.tp,
       beSent: s.beSent,
       beEntrySent: s.beEntrySent,
-      momentumChecked: s.momentumChecked,
       dangerChecked: s.dangerChecked,
       pressureActive: s.pressureActive,
     }));
@@ -217,11 +241,7 @@ export class ColibriGuardService implements OnModuleInit {
     flags?: Partial<
       Pick<
         WatcherState,
-        | 'beSent'
-        | 'beEntrySent'
-        | 'momentumChecked'
-        | 'dangerChecked'
-        | 'pressureActive'
+        'beSent' | 'beEntrySent' | 'dangerChecked' | 'pressureActive'
       >
     >,
   ): void {
@@ -231,7 +251,6 @@ export class ColibriGuardService implements OnModuleInit {
       cfg,
       beSent: flags?.beSent ?? false,
       beEntrySent: flags?.beEntrySent ?? false,
-      momentumChecked: flags?.momentumChecked ?? false,
       dangerChecked: flags?.dangerChecked ?? false,
       pressureActive: flags?.pressureActive ?? false,
       distTotal,
@@ -381,68 +400,6 @@ export class ColibriGuardService implements OnModuleInit {
       }
     }
 
-    // ── MECANISMO:MOMENTUM_CHECK ───────────────────────────────────────────────
-    try {
-      const momResult = await this.momentumCheck.evaluate(
-        symbol,
-        state,
-        priceGainPctFav,
-      );
-      if (momResult.action !== 'NONE') {
-        const t = momResult.trace;
-        this.appendGuardEvent(tradeId, 'GUARD_MOMENTUM', {
-          sym: symbol,
-          action: momResult.action,
-          smc_bias: t.smcBias,
-          rsi_current: t.rsiCurrent,
-          rsi_prev2: t.rsiPrev2,
-          rsi_weakening: t.rsiWeakening,
-          price_gain_pct: priceGainPctFav,
-          ...(momResult.action === 'MOVE_SL'
-            ? { sl_target: momResult.price }
-            : {}),
-          ...(momResult.action === 'CLOSE_MARKET'
-            ? { reason: momResult.reason }
-            : {}),
-        });
-      }
-      if (momResult.action === 'CLOSE_MARKET') {
-        await this.executeClose(
-          symbol,
-          state,
-          momResult.reason,
-          'PRESSURE_EXIT',
-        );
-        return;
-      }
-      if (momResult.action === 'MOVE_SL' && cfg.slAlgoId > 0) {
-        const oldSlId = cfg.slAlgoId;
-        const newSlId = await this.executor.placeAlgoSL(
-          symbol,
-          cfg.side,
-          cfg.qty,
-          momResult.price,
-          cfg.tpAlgoId > 0,
-        );
-        if (newSlId > 0) {
-          cfg.slAlgoId = newSlId;
-          this.persistState();
-          cfg.onBeSet?.(newSlId);
-          try {
-            await this.executor.cancelAlgoOrder(symbol, oldSlId);
-          } catch {
-            this.logger.warn(
-              `[MECANISMO:MOMENTUM_CHECK] ${symbol}: no se pudo cancelar SL viejo algoId=${oldSlId}`,
-            );
-          }
-        }
-      }
-    } catch (e: unknown) {
-      this.logger.error(
-        `[MECANISMO:MOMENTUM_CHECK] ${symbol} error: ${(e as Error).message}`,
-      );
-    }
-
     // ── MECANISMO:DANGER_CHECK ─────────────────────────────────────────────────
     try {
       const dangerResult = await this.dangerCheck.evaluate(
@@ -461,19 +418,7 @@ export class ColibriGuardService implements OnModuleInit {
           btc_smc: t.btcSmcBias,
           rsi_current: t.rsiCurrent,
           rsi_pattern: t.rsiPatternConfirms,
-          ...(dangerResult.action === 'CLOSE_MARKET'
-            ? { reason: dangerResult.reason }
-            : {}),
         });
-      }
-      if (dangerResult.action === 'CLOSE_MARKET') {
-        await this.executeClose(
-          symbol,
-          state,
-          dangerResult.reason,
-          'PRESSURE_EXIT',
-        );
-        return;
       }
       if (
         dangerResult.action === 'ACTIVATE_PRESSURE' &&
@@ -486,6 +431,8 @@ export class ColibriGuardService implements OnModuleInit {
           direction: cfg.side,
           entryPrice: cfg.entry,
           tradeId: cfg.tradeId,
+          exitScoreThreshold: cfg.pressureExitScoreThreshold,
+          lossZonePct: cfg.pressureLossZonePct,
           onExit: (reason) => {
             process.stdout.write(
               `ALERT:COLIBRI:PRESSURE_EXIT sym=${symbol} ${reason}\n`,
@@ -500,30 +447,35 @@ export class ColibriGuardService implements OnModuleInit {
       );
     }
 
-    // ── MECANISMO:PROFIT_LOCK backstop ────────────────────────────────────────
-    // Solo cuando pnl >= 8% y momentumChecked=false (precio saltó sin pasar por 0.8%)
+    // ── MECANISMO:PROFIT_LOCK ─────────────────────────────────────────────────
+    // Activa cuando el precio gana profitLockTriggerPct (sin leverage).
+    // Mueve SL a entry + (profitLockFloorPct × distancia_total entry→TP).
+    const profitLockTriggerPct = cfg.profitLockTriggerPct;
+    const profitLockFloorPct = cfg.profitLockFloorPct;
     if (
       !state.beSent &&
-      pnlPct >= 8.0 &&
+      profitLockTriggerPct != null &&
+      profitLockFloorPct != null &&
+      priceGainPctFav >= profitLockTriggerPct &&
+      !priceIsAdverse &&
       cfg.slAlgoId > 0 &&
-      state.beEntrySent &&
-      !state.momentumChecked
+      state.beEntrySent
     ) {
       try {
         const entryStr = cfg.entry.toString();
         const decimals = entryStr.includes('.')
           ? entryStr.split('.')[1].length
           : 0;
-        const rawBePrice =
+        const rawSlPrice =
           cfg.side === 'LONG'
-            ? cfg.entry + state.distTotal * 0.8
-            : cfg.entry - state.distTotal * 0.8;
-        const bePrice = parseFloat(rawBePrice.toFixed(decimals));
+            ? cfg.entry + state.distTotal * profitLockFloorPct
+            : cfg.entry - state.distTotal * profitLockFloorPct;
+        const slPrice = parseFloat(rawSlPrice.toFixed(decimals));
         const newSlId = await this.executor.placeAlgoSL(
           symbol,
           cfg.side,
           cfg.qty,
-          bePrice,
+          slPrice,
           cfg.tpAlgoId > 0,
         );
         if (newSlId > 0) {
@@ -545,10 +497,11 @@ export class ColibriGuardService implements OnModuleInit {
             _DIM = '\x1b[2m';
           process.stdout.write(
             `${_GREEN}┌─ 🛡 SL → PROFIT LOCK ────────────────────────────┐${_R}\n` +
-              `${_GREEN}|${_R}  ${_B}${symbol}${_R}  sl_price=${_B}${bePrice.toFixed(4)}${_R}  pnl=${_GREEN}${_B}${pnlPct.toFixed(2)}%${_R}\n` +
+              `${_GREEN}|${_R}  ${_B}${symbol}${_R}  sl_price=${_B}${slPrice.toFixed(decimals)}${_R}  gain=${_GREEN}${_B}+${priceGainPctFav.toFixed(2)}%${_R}\n` +
+              `${_GREEN}|${_R}  ${_DIM}trigger=${profitLockTriggerPct}% → SL a ${(profitLockFloorPct * 100).toFixed(0)}% del recorrido${_R}\n` +
               `${_GREEN}|${_R}  ${_DIM}new_sl=${newSlId}  old_sl=${oldSlId}${_R}\n` +
               `${_GREEN}└──────────────────────────────────────────────────┘${_R}\n` +
-              `${_DIM}  ALERT:TP_WATCHER:SL_MOVED_TO_BE symbol=${symbol} sl_price=${bePrice.toFixed(4)} new_sl_algo=${newSlId} old_sl_algo=${oldSlId} pnl=${pnlPct.toFixed(2)}%${_R}\n`,
+              `${_DIM}  ALERT:TP_WATCHER:SL_MOVED_TO_BE symbol=${symbol} sl_price=${slPrice.toFixed(decimals)} new_sl_algo=${newSlId} old_sl_algo=${oldSlId} gain=${priceGainPctFav.toFixed(2)}%${_R}\n`,
           );
         }
       } catch (e: unknown) {
@@ -652,9 +605,16 @@ export class ColibriGuardService implements OnModuleInit {
           slAlgoId: s.cfg.slAlgoId,
           tpAlgoId: s.cfg.tpAlgoId,
           leverage: s.cfg.leverage ?? 1,
+          beLockTriggerPct: s.cfg.beLockTriggerPct,
+          beLockFloorPct: s.cfg.beLockFloorPct,
+          profitLockTriggerPct: s.cfg.profitLockTriggerPct,
+          profitLockFloorPct: s.cfg.profitLockFloorPct,
+          dangerTriggerPct: s.cfg.dangerTriggerPct,
+          dangerPressureFailsafePct: s.cfg.dangerPressureFailsafePct,
+          pressureExitScoreThreshold: s.cfg.pressureExitScoreThreshold,
+          pressureLossZonePct: s.cfg.pressureLossZonePct,
           beSent: s.beSent,
           beEntrySent: s.beEntrySent,
-          momentumChecked: s.momentumChecked,
           dangerChecked: s.dangerChecked,
           pressureActive: s.pressureActive,
         }),

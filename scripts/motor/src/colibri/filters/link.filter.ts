@@ -257,7 +257,10 @@ function filterLINK_long(s: ColibriSignal): FilterResult {
     });
     score += 2;
   } else if (hourUTC === 14) {
-    checks.push({ label: `${hourUTC}h débil LONG LINK (WR 56%, -$11)`, ok: false });
+    checks.push({
+      label: `${hourUTC}h débil LONG LINK (WR 56%, -$11)`,
+      ok: false,
+    });
     score -= 1;
   } else if (hourUTC === 22 || hourUTC === 4) {
     checks.push({ label: `${hourUTC}h débil LONG LINK (WR 33%)`, ok: false });
@@ -279,6 +282,31 @@ function filterLINK_long(s: ColibriSignal): FilterResult {
   } else {
     checks.push({ label: `BTC BEARISH contra LONG`, ok: false });
     score -= 2;
+  }
+
+  // ── SMC — contexto estructural LONG (simétrico al SHORT) ────────────────
+  // Datos SHORT: smc4h BULLISH→WR 56.9% (penalizado -1). Lógica espejo para LONG.
+  const smc4hBiasL = s.smcContext?.smc4h?.swingBias;
+  const smc1hBiasL = s.smcContext?.smc1h?.swingBias;
+  if (smc4hBiasL === 'BEARISH') {
+    checks.push({
+      label: `SMC 4h BEARISH contra LONG (estructura bajista)`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc4hBiasL === 'BULLISH') {
+    checks.push({ label: `SMC 4h BULLISH acompaña LONG`, ok: true });
+    score += 1;
+  }
+  if (smc1hBiasL === 'BEARISH' && smc4hBiasL !== 'BEARISH') {
+    checks.push({
+      label: `SMC 1h BEARISH (4h neutral/bull) — señal mixta`,
+      ok: false,
+    });
+    score -= 1;
+  } else if (smc1hBiasL === 'BULLISH' && smc4hBiasL === 'BULLISH') {
+    checks.push({ label: `SMC 1h+4h alineados BULLISH`, ok: true });
+    score += 1;
   }
 
   // ── RSI — <30 y 50-60 son premium, zonas medias son mediocres ────────────

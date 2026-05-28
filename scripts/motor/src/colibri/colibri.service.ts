@@ -9,6 +9,10 @@ import * as path from 'path';
 import { ExecutorService } from '../executor/executor.service';
 import { ColibriGuardService } from '../colibri-guard/colibri-guard.service';
 import { CapitalStateService } from '../capital/capital-state.service';
+import {
+  TradeLogService,
+  type TradeLogEntry,
+} from '../capital/trade-log.service';
 import { EntryFilterService } from './entry-filters/entry-filter.service';
 import {
   RsiPatternFilter,
@@ -191,6 +195,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly rsiPatternFilter: RsiPatternFilter,
     private readonly smcService: SmcService,
     private readonly marketRegime: MarketRegimeService,
+    private readonly tradeLog: TradeLogService,
   ) {
     this.loadState();
   }
@@ -332,6 +337,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         tpAlgoId: pos.tpAlgoId,
         leverage: params.leverage,
         tradeId: pos.trade_id,
+        beLockTriggerPct: params.break_even_lock?.trigger_pct,
+        beLockFloorPct: params.break_even_lock?.floor_pct,
+        profitLockTriggerPct: params.profit_lock?.trigger_pct,
+        profitLockFloorPct: params.profit_lock?.floor_pct,
+        dangerTriggerPct: params.danger_check?.trigger_pct,
+        dangerPressureFailsafePct: params.danger_check?.pressure_failsafe_pct,
+        pressureExitScoreThreshold: params.pressure_1m?.exit_score_threshold,
+        pressureLossZonePct: params.pressure_1m?.loss_zone_pct,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
@@ -796,6 +809,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         tpAlgoId: pos.tpAlgoId!,
         leverage: params.leverage,
         tradeId,
+        beLockTriggerPct: params.break_even_lock?.trigger_pct,
+        beLockFloorPct: params.break_even_lock?.floor_pct,
+        profitLockTriggerPct: params.profit_lock?.trigger_pct,
+        profitLockFloorPct: params.profit_lock?.floor_pct,
+        dangerTriggerPct: params.danger_check?.trigger_pct,
+        dangerPressureFailsafePct: params.danger_check?.pressure_failsafe_pct,
+        pressureExitScoreThreshold: params.pressure_1m?.exit_score_threshold,
+        pressureLossZonePct: params.pressure_1m?.loss_zone_pct,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
@@ -937,6 +958,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               slAlgoId,
               tpAlgoId,
               leverage: params.leverage,
+              beLockTriggerPct: params.break_even_lock?.trigger_pct,
+              beLockFloorPct: params.break_even_lock?.floor_pct,
+              profitLockTriggerPct: params.profit_lock?.trigger_pct,
+              profitLockFloorPct: params.profit_lock?.floor_pct,
+              dangerTriggerPct: params.danger_check?.trigger_pct,
+              dangerPressureFailsafePct: params.danger_check?.pressure_failsafe_pct,
+              pressureExitScoreThreshold: params.pressure_1m?.exit_score_threshold,
+              pressureLossZonePct: params.pressure_1m?.loss_zone_pct,
               onClose: (exitPrice, outcome) =>
                 void this.onClose(symbol, exitPrice, outcome),
               onBeSet: (newSlAlgoId) =>
@@ -1062,15 +1091,19 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
     if (!currentEval.pass) {
       const isStale = currentEval.reason?.includes('stale') ?? false;
-      if (isStale) {
-        // Precio ya se escapó del peak RSI — señal muerta, requiere nueva señal BB+SMC
+      const isRsi1hGate = currentEval.reason?.includes('rsi1h gate') ?? false;
+
+      if (isStale || isRsi1hGate) {
+        // Stale: precio escapó del peak RSI — señal muerta
+        // RSI 1h gate: TF mayor contradice — no tiene sentido seguir esperando
+        const abortReason = isRsi1hGate ? 'rsi1h_gate' : 'stale';
         this.pendingSignals.delete(symbol);
         this.persistPending();
         this.logger.log(
-          `[${symbol}] Pending: señal STALE — requiere nueva señal BB+SMC`,
+          `[${symbol}] Pending: señal ABORTADA (${abortReason}) — requiere nueva señal BB+SMC`,
         );
         process.stdout.write(
-          `ALERT:COLIBRI:PENDING_ABORTED sym=${symbol} dir=${pending.direction} filter=${currentEval.filterName} reason=stale\n`,
+          `ALERT:COLIBRI:PENDING_ABORTED sym=${symbol} dir=${pending.direction} filter=${currentEval.filterName ?? 'rsi1h'} reason=${abortReason}\n`,
         );
         return;
       }
@@ -1223,6 +1256,29 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       pnlSource,
       outcome,
     );
+
+    const logOutcome: TradeLogEntry['outcome'] =
+      outcome === 'SL_BE_HIT'
+        ? 'SL_HIT'
+        : outcome === 'PROFIT_LOCK_HIT'
+          ? 'TP_HIT'
+          : outcome === 'PRESSURE_EXIT'
+            ? 'MANUAL'
+            : outcome;
+    this.tradeLog.append({
+      date: new Date().toISOString().slice(0, 10),
+      symbol,
+      model: 'COLIBRI',
+      direction: pos.direction ?? 'LONG',
+      entry: pos.entry ?? 0,
+      exit_price: realExitPrice,
+      qty: pos.qty ?? 0,
+      margin: parseFloat((((pos.entry ?? 0) * (pos.qty ?? 0)) / 10).toFixed(2)),
+      leverage: 10,
+      outcome: logOutcome,
+      pnl: parseFloat((pnl - fees).toFixed(2)),
+      note: `src=${pnlSource} score=${pos.score ?? '?'} conviction=${pos.conviction ?? '?'}`,
+    });
   }
 
   private appendLiveOp(

@@ -249,7 +249,7 @@ export class CapitalStateService {
       symbol: params.symbol,
       model: params.model,
       direction: params.direction,
-      opened: new Date().toISOString().slice(0, 10),
+      opened: new Date().toISOString(),
       entry_price: params.entry_price,
       qty: params.qty,
       margin_usd,

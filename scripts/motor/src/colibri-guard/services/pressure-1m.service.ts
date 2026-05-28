@@ -13,8 +13,9 @@ const PRESSURE_DIR = path.resolve(
   '../../../data/live-operations/colibri/pressure-1m',
 );
 
-const TICK_MS = 60_000;
-const EXIT_SCORE_THRESHOLD = 5;
+const TICK_MS = 15_000;
+const EXIT_SCORE_THRESHOLD_DEFAULT = 5;
+const LOSS_ZONE_PCT_DEFAULT = 0.3;
 
 // ─── Tipos públicos ───────────────────────────────────────────────────────────
 
@@ -23,6 +24,10 @@ export interface Pressure1mConfig {
   direction: 'LONG' | 'SHORT';
   entryPrice: number;
   tradeId?: string;
+  /** Score mínimo de velas adversas para disparar cierre. Default: 5 */
+  exitScoreThreshold?: number;
+  /** % bajo entry que define zona de pérdida. Default: 0.3% */
+  lossZonePct?: number;
   onExit?: (reason: string) => void;
 }
 
@@ -258,10 +263,11 @@ export class Pressure1mService implements OnModuleDestroy {
       against.reduce((s, c) => s + Math.abs(c.net) * c.vsBase, 0).toFixed(2),
     );
 
+    const lossZoneFactor = 1 - (cfg.lossZonePct ?? LOSS_ZONE_PCT_DEFAULT) / 100;
     const inLossZone =
       cfg.direction === 'LONG'
-        ? raw.close < cfg.entryPrice * 0.997
-        : raw.close > cfg.entryPrice * 1.003;
+        ? raw.close < cfg.entryPrice * lossZoneFactor
+        : raw.close > cfg.entryPrice * (2 - lossZoneFactor);
 
     const isAdverse =
       cfg.direction === 'LONG'
@@ -275,8 +281,10 @@ export class Pressure1mService implements OnModuleDestroy {
       volDivergence = raw.volume >= avgFav * 3;
     }
 
+    const exitScoreThreshold =
+      cfg.exitScoreThreshold ?? EXIT_SCORE_THRESHOLD_DEFAULT;
     const wouldExit =
-      inLossZone && (exitScore >= EXIT_SCORE_THRESHOLD || volDivergence);
+      inLossZone && (exitScore >= exitScoreThreshold || volDivergence);
 
     return {
       t: Math.round((raw.openTime - startTime) / 60_000),

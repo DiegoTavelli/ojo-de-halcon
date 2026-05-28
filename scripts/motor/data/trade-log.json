@@ -418,6 +418,48 @@
       "outcome": "RECONCILER",
       "pnl": 17.3108,
       "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
+    },
+    {
+      "date": "2026-05-27",
+      "symbol": "LINKUSDT",
+      "model": "COLIBRI",
+      "direction": "LONG",
+      "entry": 9.38,
+      "exit_price": 0,
+      "qty": 0,
+      "margin": null,
+      "leverage": 10,
+      "outcome": "RECONCILER",
+      "pnl": -6.476,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
+    },
+    {
+      "date": "2026-05-27",
+      "symbol": "AVAXUSDT",
+      "model": "COLIBRI",
+      "direction": "SHORT",
+      "entry": 9.185,
+      "exit_price": 9.094,
+      "qty": 38,
+      "margin": 34.9,
+      "leverage": 10,
+      "outcome": "TP_HIT",
+      "pnl": 3.11,
+      "note": "src=binance score=10 conviction=ALTA"
+    },
+    {
+      "date": "2026-05-27",
+      "symbol": "NEARUSDT",
+      "model": "COLIBRI",
+      "direction": "SHORT",
+      "entry": 2.57,
+      "exit_price": 0,
+      "qty": 0,
+      "margin": null,
+      "leverage": 10,
+      "outcome": "RECONCILER",
+      "pnl": 15.5415,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
     }
   ]
 }

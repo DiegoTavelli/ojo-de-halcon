@@ -677,7 +677,13 @@ export class ExecutorService implements OnModuleInit {
                   reject(
                     new Error(`Binance error ${parsed.code}: ${parsed.msg}`),
                   );
-                else resolve(parsed);
+                else
+                  resolve({
+                    ...parsed,
+                    qty:
+                      parseFloat(parsed.executedQty ?? parsed.origQty ?? '0') ||
+                      0,
+                  });
               } catch {
                 reject(new Error(`JSON parse error: ${d.slice(0, 200)}`));
               }
@@ -720,11 +726,17 @@ export class ExecutorService implements OnModuleInit {
     const isTestnet = process.env.BINANCE_ENV === 'testnet';
     const orderSide = side === 'SHORT' ? 'SELL' : 'BUY';
 
-    const tryPlace = async (): Promise<FillStatus | null> => {
+    const tryPlace = async (aggressionPct = 0): Promise<FillStatus | null> => {
       const book = await this.getBookTicker(symbol);
       const priceRef = side === 'SHORT' ? book.askPrice : book.bidPrice;
       const [limitPrice, qty] = await Promise.all([
-        this.price.calcLimitEntry(symbol, book.bidPrice, book.askPrice, side),
+        this.price.calcLimitEntry(
+          symbol,
+          book.bidPrice,
+          book.askPrice,
+          side,
+          aggressionPct,
+        ),
         this.price.calcQty(symbol, capital, leverage, priceRef),
       ]);
 
@@ -759,7 +771,15 @@ export class ExecutorService implements OnModuleInit {
       );
 
       if ((orderResponse.status as string) === 'FILLED') {
-        return orderResponse as unknown as FillStatus;
+        return {
+          ...(orderResponse as unknown as FillStatus),
+          qty:
+            parseFloat(
+              (orderResponse.executedQty as string) ??
+                (orderResponse.origQty as string) ??
+                '0',
+            ) || 0,
+        };
       }
 
       const deadline = Date.now() + 15_000;
@@ -776,14 +796,14 @@ export class ExecutorService implements OnModuleInit {
       return null;
     };
 
-    let fillStatus = await tryPlace();
+    let fillStatus = await tryPlace(0.05);
 
-    // Retry con precio fresco — mantiene pendingLimit activo en colibri (no duplica ENTRY_APPROVED)
+    // Retry con precio más agresivo — si el mercado se movió, entrar con 0.1% adentro del spread
     if (!fillStatus) {
       this.logger.warn(
-        `LIMIT_NO_FILL retry ${symbol} ${side} — refrescando precio`,
+        `LIMIT_NO_FILL retry ${symbol} ${side} — reintento agresivo 0.1%`,
       );
-      fillStatus = await tryPlace();
+      fillStatus = await tryPlace(0.1);
     }
 
     if (!fillStatus) {

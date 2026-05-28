@@ -351,6 +351,34 @@ export class RsiPatternFilter
           };
         }
 
+        // ── RSI 1h dirección — LONG solo si RSI 1h está subiendo (por encima de su SMA) ──
+        // RSI 1h < SMA(14) significa RSI declinando (bajando desde zona alta).
+        // Un LONG en ese contexto va contra el momentum del TF mayor.
+        // Caso exacto: LINK 2026-05-27, rsi1h=41.84 bajando desde 65, sma~44.8 → LONG inválido.
+        if (direction === 'LONG') {
+          const series14 = rsi1h.series.slice(-14).filter((v) => !isNaN(v));
+          if (series14.length >= 10) {
+            const rsi1hSma =
+              series14.reduce((a, b) => a + b, 0) / series14.length;
+            if (rsiNow1h < rsi1hSma) {
+              process.stdout.write(
+                `${R1H}┌─ 🚫 RSI 1H DIRECTION [LONG] ────────────────────────┐${RST1H}\n` +
+                  `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  LONG  rsi1h=${rsiNow1h.toFixed(1)} < sma1h=${rsi1hSma.toFixed(1)} — RSI declinando\n` +
+                  `${R1H}|${RST1H}  ${DIM1H}LONG contra momentum bajista 1h — señal inválida${RST1H}\n` +
+                  `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
+              );
+              process.stdout.write(
+                `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=LONG rsi1h=${rsiNow1h.toFixed(1)} sma1h=${rsi1hSma.toFixed(1)} reason=declining\n`,
+              );
+              return {
+                pass: false,
+                tag: 'ABORT',
+                reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} < sma1h=${rsi1hSma.toFixed(1)} — RSI 1h declinando, LONG contra momentum`,
+              };
+            }
+          }
+        }
+
         if (direction === 'SHORT' && rsiNow1h < RSI_1H_SHORT_MIN) {
           process.stdout.write(
             `${R1H}┌─ 🚫 RSI 1H GATE [SHORT] ────────────────────────────┐${RST1H}\n` +
