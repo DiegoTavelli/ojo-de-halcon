@@ -11,10 +11,22 @@
       "leverage": 10,
       "tp_pct": 1.0,
       "sl_pct": 1.0,
-      "profit_lock_trigger_pct_2": 0.8,
-      "profit_lock_floor_pct_2": 0.7,
-      "be_lock_trigger_pct": 0.5,
-      "be_lock_floor_pct": 0.1
+      "break_even_lock": {
+        "trigger_pct": 0.5,
+        "floor_pct": 0.1
+      },
+      "profit_lock": {
+        "trigger_pct": 0.8,
+        "floor_pct": 0.7
+      },
+      "danger_check": {
+        "trigger_pct": 0.3,
+        "pressure_failsafe_pct": 0.4
+      },
+      "pressure_1m": {
+        "exit_score_threshold": 5,
+        "loss_zone_pct": 0.3
+      }
     },
     "NEARUSDT": {
       "enabled": true,
@@ -22,10 +34,22 @@
       "leverage": 10,
       "tp_pct": 1.4,
       "sl_pct": 1.0,
-      "profit_lock_trigger_pct_2": 1,
-      "profit_lock_floor_pct_2": 0.9,
-      "be_lock_trigger_pct": 0.7,
-      "be_lock_floor_pct": 0.1
+      "break_even_lock": {
+        "trigger_pct": 0.7,
+        "floor_pct": 0.1
+      },
+      "profit_lock": {
+        "trigger_pct": 1.0,
+        "floor_pct": 0.9
+      },
+      "danger_check": {
+        "trigger_pct": 0.3,
+        "pressure_failsafe_pct": 0.4
+      },
+      "pressure_1m": {
+        "exit_score_threshold": 5,
+        "loss_zone_pct": 0.3
+      }
     },
     "AVAXUSDT": {
       "enabled": true,
@@ -33,10 +57,22 @@
       "leverage": 10,
       "tp_pct": 1.1,
       "sl_pct": 1.0,
-      "profit_lock_trigger_pct_2": 0.8,
-      "profit_lock_floor_pct_2": 0.7,
-      "be_lock_trigger_pct": 0.7,
-      "be_lock_floor_pct": 0.1
+      "break_even_lock": {
+        "trigger_pct": 0.7,
+        "floor_pct": 0.1
+      },
+      "profit_lock": {
+        "trigger_pct": 0.8,
+        "floor_pct": 0.7
+      },
+      "danger_check": {
+        "trigger_pct": 0.3,
+        "pressure_failsafe_pct": 0.4
+      },
+      "pressure_1m": {
+        "exit_score_threshold": 5,
+        "loss_zone_pct": 0.3
+      }
     },
     "DOTUSDT": {
       "enabled": true,
@@ -44,10 +80,22 @@
       "leverage": 10,
       "tp_pct": 1.0,
       "sl_pct": 1.0,
-      "profit_lock_trigger_pct_2": 0.8,
-      "profit_lock_floor_pct_2": 0.7,
-      "be_lock_trigger_pct": 0.5,
-      "be_lock_floor_pct": 0.1
+      "break_even_lock": {
+        "trigger_pct": 0.5,
+        "floor_pct": 0.1
+      },
+      "profit_lock": {
+        "trigger_pct": 0.8,
+        "floor_pct": 0.7
+      },
+      "danger_check": {
+        "trigger_pct": 0.3,
+        "pressure_failsafe_pct": 0.4
+      },
+      "pressure_1m": {
+        "exit_score_threshold": 5,
+        "loss_zone_pct": 0.3
+      }
     },
     "LINKUSDT": {
       "enabled": true,
@@ -55,10 +103,22 @@
       "leverage": 10,
       "tp_pct": 1.0,
       "sl_pct": 1.0,
-      "profit_lock_trigger_pct_2": 0.8,
-      "profit_lock_floor_pct_2": 0.7,
-      "be_lock_trigger_pct": 0.5,
-      "be_lock_floor_pct": 0.1
+      "break_even_lock": {
+        "trigger_pct": 0.5,
+        "floor_pct": 0.1
+      },
+      "profit_lock": {
+        "trigger_pct": 0.8,
+        "floor_pct": 0.7
+      },
+      "danger_check": {
+        "trigger_pct": 0.3,
+        "pressure_failsafe_pct": 0.4
+      },
+      "pressure_1m": {
+        "exit_score_threshold": 5,
+        "loss_zone_pct": 0.3
+      }
     },
     "XRPUSDT": {
       "enabled": false,
@@ -66,10 +126,22 @@
       "leverage": 10,
       "tp_pct": 1.0,
       "sl_pct": 1.0,
-      "profit_lock_trigger_pct_2": 0.8,
-      "profit_lock_floor_pct_2": 0.7,
-      "be_lock_trigger_pct": 0.5,
-      "be_lock_floor_pct": 0.1
+      "break_even_lock": {
+        "trigger_pct": 0.5,
+        "floor_pct": 0.1
+      },
+      "profit_lock": {
+        "trigger_pct": 0.8,
+        "floor_pct": 0.7
+      },
+      "danger_check": {
+        "trigger_pct": 0.3,
+        "pressure_failsafe_pct": 0.4
+      },
+      "pressure_1m": {
+        "exit_score_threshold": 5,
+        "loss_zone_pct": 0.3
+      }
     }
   }
 }

@@ -62,19 +62,26 @@ export interface ColibriSymbolParams {
   leverage: number;
   tp_pct: number;
   sl_pct: number;
-  ts_callback: number;
-  /** Step 1 — si el precio llega a este % de ganancia, mover SL al floor. */
-  profit_lock_trigger_pct?: number;
-  /** Step 1 — SL se mueve a este % de ganancia. */
-  profit_lock_floor_pct?: number;
-  /** Step 2 — segundo lock a mayor % de ganancia. */
-  profit_lock_trigger_pct_2?: number;
-  /** Step 2 — SL se mueve a este % de ganancia. */
-  profit_lock_floor_pct_2?: number;
-  /** BE lock — cuando el precio gana este %, mover SL a entry + be_lock_floor_pct. Default: 0.5% */
-  be_lock_trigger_pct?: number;
-  /** BE lock — SL se mueve a entry + este % (para cubrir fees). Default: 0.1% */
-  be_lock_floor_pct?: number;
+  /** be-entry.mechanism: mueve SL a entry+floor cuando el precio gana trigger_pct */
+  break_even_lock?: {
+    trigger_pct: number;
+    floor_pct: number;
+  };
+  /** colibri-guard.service: mueve SL a entry+(floor×dist) cuando el precio gana trigger_pct */
+  profit_lock?: {
+    trigger_pct: number;
+    floor_pct: number;
+  };
+  /** danger-check.mechanism: activa pressure_1m cuando el precio pierde trigger_pct */
+  danger_check?: {
+    trigger_pct: number;
+    pressure_failsafe_pct: number;
+  };
+  /** pressure-1m.service: parámetros del loop de salida por velas 1m */
+  pressure_1m?: {
+    exit_score_threshold: number;
+    loss_zone_pct: number;
+  };
 }
 
 export interface SymbolConfig {

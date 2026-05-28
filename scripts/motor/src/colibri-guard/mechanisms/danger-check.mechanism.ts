@@ -4,9 +4,6 @@ import { SmcService } from '../../smc/smc.service';
 import type { WatcherState } from '../colibri-guard.service';
 import { computeRsiWilder } from './be-entry.mechanism';
 
-const DANGER_TRIGGER_PCT = 0.3; // Phase 1
-const PRESSURE_FAILSAFE_PCT = 0.4; // Phase 2
-
 const BASE_FAPI =
   process.env.BINANCE_ENV === 'testnet'
     ? 'https://testnet.binancefuture.com'
@@ -24,7 +21,6 @@ export interface DangerTrace {
 export type DangerAction =
   | { action: 'NONE' }
   | { action: 'SAFE'; trace: DangerTrace }
-  | { action: 'CLOSE_MARKET'; reason: string; trace: DangerTrace }
   | { action: 'ACTIVATE_PRESSURE'; trace: DangerTrace };
 
 @Injectable()
@@ -40,8 +36,11 @@ export class DangerCheckMechanism {
   ): Promise<DangerAction> {
     const { cfg } = state;
 
+    const dangerTriggerPct = cfg.dangerTriggerPct ?? 0.3;
+    const pressureFailsafePct = cfg.dangerPressureFailsafePct ?? 0.4;
+
     // Phase 2 failsafe — activar pressure sin análisis
-    if (priceLossPct >= PRESSURE_FAILSAFE_PCT && !state.pressureActive) {
+    if (priceLossPct >= pressureFailsafePct && !state.pressureActive) {
       const _DIM = '\x1b[2m',
         _R = '\x1b[0m';
       process.stdout.write(
@@ -61,7 +60,7 @@ export class DangerCheckMechanism {
     }
 
     // Phase 1 — one-shot danger analysis
-    if (priceLossPct < DANGER_TRIGGER_PCT || state.dangerChecked) {
+    if (priceLossPct < dangerTriggerPct || state.dangerChecked) {
       return { action: 'NONE' };
     }
 
@@ -102,7 +101,6 @@ export class DangerCheckMechanism {
         const n = series.length;
         rsiCurrent = series[n - 1];
         rsiPrev = series[n - 2] ?? rsiCurrent;
-        // Find peak/trough in last 4 closed values
         const window = series.slice(Math.max(0, n - 4));
         rsiPeak = Math.max(...window);
         rsiTrough = Math.min(...window);
@@ -114,7 +112,6 @@ export class DangerCheckMechanism {
       return { action: 'NONE' };
     }
 
-    // RSI Pattern confirmation (inline — evita coupling circular con RsiPatternFilter)
     const rsiPatternConfirms = checkRsiPatternInline(
       cfg.side,
       rsiCurrent,
@@ -141,7 +138,7 @@ export class DangerCheckMechanism {
       rsiPatternConfirms,
     };
 
-    // STRONG: ambos contra, o par contra + RSI pattern confirma
+    // Estructura rota (par+BTC en contra, o par+RSI confirman) → activar pressure inmediato
     if ((parAgainst && btcAgainst) || (parAgainst && rsiPatternConfirms)) {
       const RED = '\x1b[31m';
       const reason =
@@ -149,34 +146,34 @@ export class DangerCheckMechanism {
           ? `doble DANGER — par=${parSmcBias} BTC=${btcSmcBias} ambos contra ${cfg.side}`
           : `DANGER par contra + RSI confirma — par=${parSmcBias} rsi=${rsiCurrent.toFixed(1)}`;
       process.stdout.write(
-        `${RED}┌─ 🚨 DANGER FUERTE ─────────────────────────────────┐${_R}\n` +
+        `${RED}┌─ 🚨 DANGER — PRESSURE INMEDIATA ──────────────────┐${_R}\n` +
           `${RED}|${_R}  ${_B}${symbol}${_R}  ${cfg.side}  par=${parSmcBias}  btc=${btcSmcBias}  rsi=${rsiCurrent.toFixed(1)}\n` +
           `${RED}|${_R}  ${_DIM}${reason}${_R}\n` +
           `${RED}└──────────────────────────────────────────────────┘${_R}\n` +
           `${_DIM}  ALERT:COLIBRI_GUARD:DANGER_FUERTE sym=${symbol} par=${parSmcBias} btc=${btcSmcBias} rsi=${rsiCurrent.toFixed(1)}${_R}\n`,
       );
-      return { action: 'CLOSE_MARKET', reason, trace };
+      return { action: 'ACTIVATE_PRESSURE', trace };
     }
 
-    // MEDIUM: uno de los dos contra
+    // Un lado en contra → activar pressure
     if (parAgainst || btcAgainst) {
       const Y = '\x1b[33m';
       process.stdout.write(
-        `${Y}┌─ ⚠ DANGER MEDIO ───────────────────────────────────┐${_R}\n` +
+        `${Y}┌─ ⚠ DANGER MEDIO — activando pressure ─────────────┐${_R}\n` +
           `${Y}|${_R}  ${_B}${symbol}${_R}  ${cfg.side}  par=${parSmcBias}  btc=${btcSmcBias}  rsi=${rsiCurrent.toFixed(1)}\n` +
-          `${Y}|${_R}  ${_DIM}un lado contra — activando pressure monitor${_R}\n` +
+          `${Y}|${_R}  ${_DIM}un lado contra — pressure decide el cierre${_R}\n` +
           `${Y}└──────────────────────────────────────────────────┘${_R}\n` +
           `${_DIM}  ALERT:COLIBRI_GUARD:DANGER_MEDIO sym=${symbol} par=${parSmcBias} btc=${btcSmcBias}${_R}\n`,
       );
       return { action: 'ACTIVATE_PRESSURE', trace };
     }
 
-    // NEUTRAL
+    // Estructura intacta — esperar al failsafe
     const G = '\x1b[32m';
     process.stdout.write(
-      `${G}┌─ ✅ DANGER NEUTRAL ─────────────────────────────────┐${_R}\n` +
+      `${G}┌─ ✅ DANGER NEUTRAL — estructura intacta ────────────┐${_R}\n` +
         `${G}|${_R}  ${_B}${symbol}${_R}  ${cfg.side}  par=${parSmcBias}  btc=${btcSmcBias}  rsi=${rsiCurrent.toFixed(1)}\n` +
-        `${G}|${_R}  ${_DIM}ambos alineados — sin acción${_R}\n` +
+        `${G}|${_R}  ${_DIM}ambos alineados — pressure activará en failsafe si el precio sigue cayendo${_R}\n` +
         `${G}└──────────────────────────────────────────────────┘${_R}\n` +
         `${_DIM}  ALERT:COLIBRI_GUARD:DANGER_NEUTRAL sym=${symbol} par=${parSmcBias} btc=${btcSmcBias}${_R}\n`,
     );
@@ -184,7 +181,7 @@ export class DangerCheckMechanism {
   }
 }
 
-// ─── RSI Pattern inline (evita coupling circular) ────────────────────────────
+// ─── RSI Pattern inline ───────────────────────────────────────────────────────
 
 function checkRsiPatternInline(
   side: 'SHORT' | 'LONG',
@@ -194,12 +191,10 @@ function checkRsiPatternInline(
   rsiTrough: number,
 ): boolean {
   if (side === 'SHORT') {
-    // Peaked ≥65 y declinando ≥5pts
     const peaked = rsiPeak >= 65;
     const declining = rsiCurrent < rsiPrev && rsiPeak - rsiCurrent >= 5;
     return peaked && declining;
   } else {
-    // Troughed ≤45 y subiendo ≥5pts
     const troughed = rsiTrough <= 45;
     const rising = rsiCurrent > rsiPrev && rsiCurrent - rsiTrough >= 5;
     return troughed && rising;
