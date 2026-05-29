@@ -142,11 +142,11 @@ const PENDING_RETRY_MS = 60_000; // re-evaluar cada 60s
 // ── Timeouts contextuales ──────────────────────────────────────────────────────
 // Se aplican dinámicamente según el contexto detectado en evalPending.
 // El timeout se extiende (nunca se reduce) cuando se detecta el contexto relevante.
-const PENDING_MAX_MS = 75 * 60_000;              // default — sin contexto especial (5 velas 15m)
-const PENDING_MAX_MS_PEAK2 = 4 * 60 * 60_000;   // SHORT requirePeak2 — peak2 puede tardar 2-3h en 15m
-const PENDING_MAX_MS_LONG = 3 * 60 * 60_000;    // LONG normal — trough2 + failure swing en acumulación
+const PENDING_MAX_MS = 75 * 60_000; // default — sin contexto especial (5 velas 15m)
+const PENDING_MAX_MS_PEAK2 = 4 * 60 * 60_000; // SHORT requirePeak2 — peak2 puede tardar 2-3h en 15m
+const PENDING_MAX_MS_LONG = 3 * 60 * 60_000; // LONG normal — trough2 + failure swing en acumulación
 const PENDING_MAX_MS_PLATEAU = 2 * 60 * 60_000; // LONG con plateau+SC — PULLBACK_FOUND alcanza, ventana más corta
-const PENDING_HARD_CAP_MS = 6 * 60 * 60_000;    // límite absoluto — ninguna señal vive más de 6h
+const PENDING_HARD_CAP_MS = 6 * 60 * 60_000; // límite absoluto — ninguna señal vive más de 6h
 
 interface PendingSignal {
   signal: ColibriSignal;
@@ -363,6 +363,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         dangerPressureFailsafePct: params.danger_check?.pressure_failsafe_pct,
         pressureExitScoreThreshold: params.pressure_1m?.exit_score_threshold,
         pressureLossZonePct: params.pressure_1m?.loss_zone_pct,
+        pressureCvdAdverseThreshold: params.pressure_1m?.cvd_adverse_threshold,
+        pressureNoProgressMinutes: params.pressure_1m?.no_progress_minutes,
+        pressureNoProgressMinMovePct:
+          params.pressure_1m?.no_progress_min_move_pct,
+        pressureUse5mFilter: params.pressure_1m?.use_5m_filter,
+        pressureConsecutiveExitCandles:
+          params.pressure_1m?.consecutive_exit_candles,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
@@ -679,8 +686,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           );
           if (newScore <= (existing?.filterScore ?? 0)) {
             // Mercado ambiguo — cancelar pending sin crear uno nuevo
-            this.shutdownSymbolTracking(symbol, `direction_flip: ${existingDir}→${direction} score ${newScore} ≤ ${existing?.filterScore}`);
-            return { accepted: false, reason: `direction flip: ${existingDir}→${direction} score insuficiente — pending cancelado` };
+            this.shutdownSymbolTracking(
+              symbol,
+              `direction_flip: ${existingDir}→${direction} score ${newScore} ≤ ${existing?.filterScore}`,
+            );
+            return {
+              accepted: false,
+              reason: `direction flip: ${existingDir}→${direction} score insuficiente — pending cancelado`,
+            };
           }
           // score nuevo > pending: el nuevo lado tiene más convicción → reemplazar
         }
@@ -693,17 +706,25 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           signal,
           signalPrice: signal.entry,
           // Preservar el precio del primer toque BB si ya había pending del MISMO lado
-          originalSignalPrice: sameDirection ? (existing?.originalSignalPrice ?? signal.entry) : signal.entry,
+          originalSignalPrice: sameDirection
+            ? (existing?.originalSignalPrice ?? signal.entry)
+            : signal.entry,
           // HH para SHORT, LL para LONG — resetear si cambia dirección
-          runningExtreme: sameDirection ? (existing?.runningExtreme ?? signal.entry) : signal.entry,
+          runningExtreme: sameDirection
+            ? (existing?.runningExtreme ?? signal.entry)
+            : signal.entry,
           direction,
           expiresAt: Date.now() + PENDING_MAX_MS,
           filterScore: newScore,
           filterThreshold: Number(filter.threshold),
           pendingId: `${symbol}-${Date.now()}`,
           // Nuevo tradeId si cambia dirección; preservar si es el mismo lado
-          tradeId: sameDirection ? (existing?.tradeId ?? generateTradeId(symbol, direction)) : generateTradeId(symbol, direction),
-          enqueuedAt: sameDirection ? (existing?.enqueuedAt ?? Date.now()) : Date.now(),
+          tradeId: sameDirection
+            ? (existing?.tradeId ?? generateTradeId(symbol, direction))
+            : generateTradeId(symbol, direction),
+          enqueuedAt: sameDirection
+            ? (existing?.enqueuedAt ?? Date.now())
+            : Date.now(),
         };
         this.pendingSignals.set(symbol, pending);
         this.persistPending();
@@ -883,6 +904,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         dangerPressureFailsafePct: params.danger_check?.pressure_failsafe_pct,
         pressureExitScoreThreshold: params.pressure_1m?.exit_score_threshold,
         pressureLossZonePct: params.pressure_1m?.loss_zone_pct,
+        pressureCvdAdverseThreshold: params.pressure_1m?.cvd_adverse_threshold,
+        pressureNoProgressMinutes: params.pressure_1m?.no_progress_minutes,
+        pressureNoProgressMinMovePct:
+          params.pressure_1m?.no_progress_min_move_pct,
+        pressureUse5mFilter: params.pressure_1m?.use_5m_filter,
+        pressureConsecutiveExitCandles:
+          params.pressure_1m?.consecutive_exit_candles,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),

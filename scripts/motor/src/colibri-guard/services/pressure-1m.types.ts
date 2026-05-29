@@ -1,0 +1,100 @@
+// ─── pressure-1m.types.ts ─────────────────────────────────────────────────────
+// Tipos compartidos entre el servicio pressure-1m y sus condiciones de salida.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface Kline1m {
+  openTime: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  takerBuyVol: number;
+}
+
+export interface Kline5m {
+  openTime: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface Pressure1mConfig {
+  symbol: string;
+  direction: 'LONG' | 'SHORT';
+  entryPrice: number;
+  tradeId?: string;
+
+  // ── Mecanismo clásico (loss zone) ──────────────────────────────────────────
+  /** Score mínimo de velas adversas para disparar cierre. Default: 5 */
+  exitScoreThreshold?: number;
+  /** % bajo entry que define zona de pérdida. Default: 0.3% */
+  lossZonePct?: number;
+
+  // ── Condición A: reversal 5m + CVD ────────────────────────────────────────
+  /** Activar filtro 5m estructural en condición A. Default: true */
+  use5mFilter?: boolean;
+  /** Umbral CVD acumulado adverso (Σnet desde entry). Default: -0.8 */
+  cvdAdverseThreshold?: number;
+
+  // ── Condición B: no follow-through / time stop ────────────────────────────
+  /** Minutos sin avance favorable para disparar time stop. Default: 15 */
+  noProgressMinutes?: number;
+  /** % mínimo de movimiento favorable para considerar "hubo progreso". Default: 0.20 */
+  noProgressMinMovePct?: number;
+
+  // ── Condición C: three crows / consecutive pressure ───────────────────────
+  /** Velas adversas consecutivas requeridas (con vol+CLV). Default: 3 */
+  consecutiveExitCandles?: number;
+
+  onExit?: (reason: string) => void;
+}
+
+export interface PressureCandle {
+  t: number;
+  dir: 'bull' | 'bear' | 'doji';
+  /** Net Taker Imbalance: (takerBuy - takerSell) / vol. Rango [-1, +1] */
+  net: number;
+  vol: number;
+  vsBase: number;
+  body: number;
+  /** Close Location Value: (close-low)/(high-low)*2-1. Rango [-1,+1] */
+  clv: number;
+  price: number;
+  exitScore: number;
+  /** CVD acumulado en este momento (snapshot desde entry) */
+  cvdRunning: number;
+  wouldExit: boolean;
+}
+
+export interface PressureState {
+  cfg: Pressure1mConfig;
+  /** Promedio de volumen 1m de las últimas 8 velas al inicio */
+  baseline: number;
+  /** Promedio de volumen 5m de las últimas 8 velas al inicio */
+  baseline5m: number;
+  startTime: number;
+  minuteCount: number;
+  filePath: string;
+  lastCandleTime: number;
+  last5mOpenTime: number;
+  last5mCandle: Kline5m | null;
+  /** Ventana deslizante de las últimas 5 velas procesadas */
+  window: PressureCandle[];
+  /** Volúmenes de velas favorables recientes (para volDivergence) */
+  favorableVols: number[];
+  /** Σ(net) desde entry — Cumulative Volume Delta de la operación */
+  cvdRunning: number;
+  /** Mejor precio alcanzado en dirección favorable desde entry */
+  peakFavorablePrice: number;
+  exitFired: boolean;
+}
+
+export interface ConditionResult {
+  fires: boolean;
+  /** A=Reversal 5m|CVD  B=NoFollowThrough  C=ThreeCrows  D=SlowBleed */
+  tag: 'A' | 'B' | 'C' | 'D';
+  reason?: string;
+}

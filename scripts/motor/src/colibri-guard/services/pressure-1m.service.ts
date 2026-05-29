@@ -1,12 +1,20 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as https from 'https';
+import type {
+  Kline1m,
+  Pressure1mConfig,
+  PressureCandle,
+  PressureState,
+} from './pressure-1m.types';
+import { fetchKlines1m, fetchKlines5m } from './pressure-1m.fetcher';
+import { evaluateConditionA } from './conditions/condition-a-reversal';
+import { evaluateConditionB } from './conditions/condition-b-no-follow';
+import { evaluateConditionC } from './conditions/condition-c-three-crows';
+import { evaluateConditionD } from './conditions/condition-d-slow-bleed';
 
-const BASE_FAPI =
-  process.env.BINANCE_ENV === 'testnet'
-    ? 'https://testnet.binancefuture.com'
-    : 'https://fapi.binance.com';
+// Re-exportar para que colibri-guard.service.ts no cambie sus imports
+export type { Pressure1mConfig } from './pressure-1m.types';
 
 const PRESSURE_DIR = path.resolve(
   __dirname,
@@ -16,54 +24,6 @@ const PRESSURE_DIR = path.resolve(
 const TICK_MS = 15_000;
 const EXIT_SCORE_THRESHOLD_DEFAULT = 5;
 const LOSS_ZONE_PCT_DEFAULT = 0.3;
-
-// ─── Tipos públicos ───────────────────────────────────────────────────────────
-
-export interface Pressure1mConfig {
-  symbol: string;
-  direction: 'LONG' | 'SHORT';
-  entryPrice: number;
-  tradeId?: string;
-  /** Score mínimo de velas adversas para disparar cierre. Default: 5 */
-  exitScoreThreshold?: number;
-  /** % bajo entry que define zona de pérdida. Default: 0.3% */
-  lossZonePct?: number;
-  onExit?: (reason: string) => void;
-}
-
-interface Kline1m {
-  openTime: number;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume: number;
-  takerBuyVol: number;
-}
-
-interface PressureCandle {
-  t: number;
-  dir: 'bull' | 'bear' | 'doji';
-  net: number;
-  vol: number;
-  vsBase: number;
-  body: number;
-  price: number;
-  exitScore: number;
-  wouldExit: boolean;
-}
-
-interface PressureState {
-  cfg: Pressure1mConfig;
-  baseline: number;
-  startTime: number;
-  minuteCount: number;
-  filePath: string;
-  lastCandleTime: number;
-  window: PressureCandle[];
-  favorableVols: number[];
-  exitFired: boolean;
-}
 
 // ─── Service ──────────────────────────────────────────────────────────────────
 
@@ -88,17 +48,35 @@ export class Pressure1mService implements OnModuleDestroy {
     if (!fs.existsSync(PRESSURE_DIR))
       fs.mkdirSync(PRESSURE_DIR, { recursive: true });
 
+    // ── Baseline 1m ──────────────────────────────────────────────────────────
     let baseline = 0;
     try {
-      const candles = await this.fetchKlines(cfg.symbol, 10);
+      const candles = await fetchKlines1m(cfg.symbol, 10);
       const closed = candles.slice(0, -1).slice(-8);
       baseline =
         closed.reduce((s, c) => s + c.volume, 0) / Math.max(closed.length, 1);
     } catch (e) {
       this.logger.warn(
-        `[${cfg.symbol}] No se pudo calcular baseline: ${(e as Error).message}`,
+        `[${cfg.symbol}] No se pudo calcular baseline 1m: ${(e as Error).message}`,
       );
       baseline = 1;
+    }
+
+    // ── Baseline 5m ──────────────────────────────────────────────────────────
+    let baseline5m = 0;
+    if (cfg.use5mFilter ?? true) {
+      try {
+        const candles5m = await fetchKlines5m(cfg.symbol, 10);
+        const closed5m = candles5m.slice(0, -1).slice(-8);
+        baseline5m =
+          closed5m.reduce((s, c) => s + c.volume, 0) /
+          Math.max(closed5m.length, 1);
+      } catch (e) {
+        this.logger.warn(
+          `[${cfg.symbol}] No se pudo calcular baseline 5m: ${(e as Error).message}`,
+        );
+        baseline5m = 1;
+      }
     }
 
     const date = new Date().toISOString().slice(0, 10);
@@ -112,12 +90,17 @@ export class Pressure1mService implements OnModuleDestroy {
     const state: PressureState = {
       cfg,
       baseline,
+      baseline5m,
       startTime: Date.now(),
       minuteCount: 0,
       filePath,
       lastCandleTime: 0,
+      last5mOpenTime: 0,
+      last5mCandle: null,
       window: [],
       favorableVols: [],
+      cvdRunning: 0,
+      peakFavorablePrice: cfg.entryPrice,
       exitFired: false,
     };
 
@@ -127,12 +110,13 @@ export class Pressure1mService implements OnModuleDestroy {
       direction: cfg.direction,
       entryPrice: cfg.entryPrice,
       baseline: parseFloat(baseline.toFixed(0)),
+      baseline5m: parseFloat(baseline5m.toFixed(0)),
       mode: cfg.onExit ? 'ACTIVE' : 'LOG',
     });
 
     this.states.set(cfg.symbol, state);
     this.logger.log(
-      `[${cfg.symbol}] Pressure1m iniciado — baseline=${baseline.toFixed(0)} mode=${cfg.onExit ? 'ACTIVE' : 'LOG'}`,
+      `[${cfg.symbol}] Pressure1m iniciado — baseline1m=${baseline.toFixed(0)} baseline5m=${baseline5m.toFixed(0)} mode=${cfg.onExit ? 'ACTIVE' : 'LOG'}`,
     );
 
     if (!this.timer) {
@@ -149,11 +133,12 @@ export class Pressure1mService implements OnModuleDestroy {
       outcome: outcome ?? 'UNKNOWN',
       candles: state.minuteCount,
       durationMin: Math.round((Date.now() - state.startTime) / 60_000),
+      cvdFinal: parseFloat(state.cvdRunning.toFixed(3)),
     });
 
     this.states.delete(symbol);
     this.logger.log(
-      `[${symbol}] Pressure1m detenido — ${state.minuteCount} velas registradas`,
+      `[${symbol}] Pressure1m detenido — ${state.minuteCount} velas | cvd_final=${state.cvdRunning.toFixed(2)}`,
     );
 
     if (this.states.size === 0 && this.timer) {
@@ -184,20 +169,52 @@ export class Pressure1mService implements OnModuleDestroy {
     symbol: string,
     state: PressureState,
   ): Promise<void> {
-    const candles = await this.fetchKlines(symbol, 3);
+    const { cfg } = state;
+
+    // ── Vela 1m ──────────────────────────────────────────────────────────────
+    const candles = await fetchKlines1m(symbol, 3);
     const raw = candles[candles.length - 2];
     if (!raw || raw.openTime === state.lastCandleTime) return;
 
     state.lastCandleTime = raw.openTime;
     state.minuteCount++;
 
+    // ── Vela 5m — actualizar solo cuando cierra una nueva ────────────────────
+    if (cfg.use5mFilter ?? true) {
+      try {
+        const candles5m = await fetchKlines5m(symbol, 3);
+        const last5mClosed = candles5m[candles5m.length - 2];
+        if (last5mClosed && last5mClosed.openTime !== state.last5mOpenTime) {
+          state.last5mOpenTime = last5mClosed.openTime;
+          state.last5mCandle = last5mClosed;
+        }
+      } catch {
+        // no bloquear el tick si 5m falla
+      }
+    }
+
+    // ── Construir vela con métricas ───────────────────────────────────────────
     const candle = this.buildCandle(raw, state);
 
     state.window.push(candle);
     if (state.window.length > 5) state.window.shift();
 
+    // ── Actualizar CVD acumulado ──────────────────────────────────────────────
+    state.cvdRunning = parseFloat((state.cvdRunning + candle.net).toFixed(3));
+
+    // ── Actualizar peak favorable ─────────────────────────────────────────────
+    if (cfg.direction === 'LONG' && candle.price > state.peakFavorablePrice) {
+      state.peakFavorablePrice = candle.price;
+    } else if (
+      cfg.direction === 'SHORT' &&
+      candle.price < state.peakFavorablePrice
+    ) {
+      state.peakFavorablePrice = candle.price;
+    }
+
+    // ── Volúmenes favorables ──────────────────────────────────────────────────
     const isFavorable =
-      state.cfg.direction === 'LONG'
+      cfg.direction === 'LONG'
         ? candle.dir === 'bull' || candle.net > 0.1
         : candle.dir === 'bear' || candle.net < -0.1;
     if (isFavorable) {
@@ -209,22 +226,60 @@ export class Pressure1mService implements OnModuleDestroy {
 
     this.logger.debug(
       `[${symbol}] t=${candle.t} ${candle.dir} net=${candle.net.toFixed(2)} ` +
+        `clv=${candle.clv.toFixed(2)} cvd=${state.cvdRunning.toFixed(2)} ` +
         `vsBase=${candle.vsBase.toFixed(1)}x exitScore=${candle.exitScore.toFixed(1)}` +
         (candle.wouldExit ? ' ← WOULD_EXIT' : ''),
     );
 
-    if (candle.wouldExit) {
-      const reason = `exitScore=${candle.exitScore.toFixed(1)} net=${candle.net.toFixed(2)} vsBase=${candle.vsBase.toFixed(1)}x price=${candle.price}`;
-      if (state.cfg.onExit && !state.exitFired) {
+    // ── Evaluar condiciones de salida ─────────────────────────────────────────
+    const condA = evaluateConditionA(state, candle.price, cfg);
+    const condB = evaluateConditionB(state, cfg);
+    const condC = evaluateConditionC(state, cfg);
+    const condD = evaluateConditionD(state, cfg);
+
+    const newCondition = condA.fires
+      ? condA
+      : condB.fires
+        ? condB
+        : condC.fires
+          ? condC
+          : condD.fires
+            ? condD
+            : null;
+
+    const wouldExitClassic = candle.wouldExit;
+    const wouldExitNew = newCondition !== null;
+    const wouldExit = wouldExitClassic || wouldExitNew;
+
+    if (wouldExit) {
+      const reason = wouldExitNew
+        ? `${newCondition!.reason ?? newCondition!.tag}`
+        : `exitScore=${candle.exitScore.toFixed(1)} net=${candle.net.toFixed(2)} vsBase=${candle.vsBase.toFixed(1)}x price=${candle.price}`;
+
+      const exitTag = wouldExitNew ? `[COND-${newCondition!.tag}]` : '[CLASSIC]';
+
+      if (cfg.onExit && !state.exitFired) {
         state.exitFired = true;
-        this.logger.warn(`[${symbol}] EXIT ACTIVO — ${reason}`);
+        this.logger.warn(`[${symbol}] ${exitTag} EXIT ACTIVO — ${reason}`);
         process.stdout.write(
-          `ALERT:PRESSURE:EXIT_ACTIVE sym=${symbol} t=${candle.t} ${reason}\n`,
+          `ALERT:PRESSURE:EXIT_ACTIVE sym=${symbol} tag=${exitTag} t=${candle.t} ${reason}\n`,
         );
-        state.cfg.onExit(reason);
-      } else if (!state.cfg.onExit) {
+        cfg.onExit(reason);
+      } else if (!cfg.onExit) {
         process.stdout.write(
-          `ALERT:PRESSURE:WOULD_EXIT sym=${symbol} t=${candle.t} ${reason}\n`,
+          `ALERT:PRESSURE:WOULD_EXIT sym=${symbol} tag=${exitTag} t=${candle.t} ${reason}\n`,
+        );
+      }
+    }
+
+    // ── Warning pre-exit: presión acumulándose pero sin disparar aún ─────────
+    if (!wouldExit && !state.exitFired) {
+      const exitScoreThreshold =
+        cfg.exitScoreThreshold ?? EXIT_SCORE_THRESHOLD_DEFAULT;
+      const warningScore = exitScoreThreshold * 0.7;
+      if (candle.exitScore >= warningScore) {
+        process.stdout.write(
+          `ALERT:PRESSURE:WARNING sym=${symbol} exitScore=${candle.exitScore.toFixed(1)} cvd=${state.cvdRunning.toFixed(2)}\n`,
         );
       }
     }
@@ -247,6 +302,14 @@ export class Pressure1mService implements OnModuleDestroy {
         ? parseFloat((Math.abs(raw.close - raw.open) / range).toFixed(3))
         : 0;
 
+    // CLV: donde cerró el precio dentro del rango. +1=techo, -1=piso.
+    const clv =
+      range > 0
+        ? parseFloat(
+            (((raw.close - raw.low) / range) * 2 - 1).toFixed(3),
+          )
+        : 0;
+
     const dir: 'bull' | 'bear' | 'doji' =
       raw.close > raw.open ? 'bull' : raw.close < raw.open ? 'bear' : 'doji';
 
@@ -263,7 +326,8 @@ export class Pressure1mService implements OnModuleDestroy {
       against.reduce((s, c) => s + Math.abs(c.net) * c.vsBase, 0).toFixed(2),
     );
 
-    const lossZoneFactor = 1 - (cfg.lossZonePct ?? LOSS_ZONE_PCT_DEFAULT) / 100;
+    const lossZoneFactor =
+      1 - (cfg.lossZonePct ?? LOSS_ZONE_PCT_DEFAULT) / 100;
     const inLossZone =
       cfg.direction === 'LONG'
         ? raw.close < cfg.entryPrice * lossZoneFactor
@@ -293,8 +357,10 @@ export class Pressure1mService implements OnModuleDestroy {
       vol: Math.round(raw.volume),
       vsBase,
       body,
+      clv,
       price: raw.close,
       exitScore,
+      cvdRunning: parseFloat((state.cvdRunning + net).toFixed(3)), // snapshot post-vela
       wouldExit,
     };
   }
@@ -307,37 +373,5 @@ export class Pressure1mService implements OnModuleDestroy {
     } catch (e) {
       this.logger.warn(`appendLine error: ${(e as Error).message}`);
     }
-  }
-
-  // ─── Binance public klines ────────────────────────────────────────────────────
-
-  private fetchKlines(symbol: string, limit: number): Promise<Kline1m[]> {
-    return new Promise((resolve, reject) => {
-      const url = `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=1m&limit=${limit}`;
-      https
-        .get(url, (res) => {
-          let data = '';
-          res.on('data', (chunk) => (data += chunk));
-          res.on('end', () => {
-            try {
-              const raw = JSON.parse(data) as unknown as (string | number)[][];
-              resolve(
-                raw.map((k) => ({
-                  openTime: k[0] as number,
-                  open: parseFloat(k[1] as string),
-                  high: parseFloat(k[2] as string),
-                  low: parseFloat(k[3] as string),
-                  close: parseFloat(k[4] as string),
-                  volume: parseFloat(k[5] as string),
-                  takerBuyVol: parseFloat(k[9] as string),
-                })),
-              );
-            } catch {
-              reject(new Error(`klines parse error: ${data.slice(0, 100)}`));
-            }
-          });
-        })
-        .on('error', reject);
-    });
   }
 }
