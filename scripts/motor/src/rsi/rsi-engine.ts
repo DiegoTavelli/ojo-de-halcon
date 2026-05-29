@@ -13,11 +13,6 @@
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export interface RsiCandle {
-  time: number; // unix ms
-  close: number;
-}
-
 export interface FailureSwingResult {
   /** True when the full pattern (peak1 → pullback → peak2 < peak1 → break) is confirmed */
   detected: boolean;
@@ -38,6 +33,18 @@ export interface FailureSwingResult {
   breakLevel: number;
   /** Current RSI value at time of detection */
   currentRsi: number;
+  /**
+   * Index of peak1/trough1 within the lookback window (0=oldest, windowSize-1=newest).
+   * NaN if not found. Use with windowSize to map back to price buffer candles.
+   */
+  peak1WinIdx: number;
+  /**
+   * Index of peak2/trough2 within the lookback window.
+   * NaN if not found.
+   */
+  peak2WinIdx: number;
+  /** Number of bars in the lookback window — needed to map *WinIdx to price buffer. */
+  windowSize: number;
 }
 
 export interface RsiEngineConfig {
@@ -105,6 +112,9 @@ const EMPTY_RESULT: FailureSwingResult = {
   extremum2: NaN,
   breakLevel: NaN,
   currentRsi: NaN,
+  peak1WinIdx: NaN,
+  peak2WinIdx: NaN,
+  windowSize: 0,
 };
 
 /**
@@ -159,7 +169,12 @@ export function detectFailureSwing(
       }
     }
     if (peak1Idx === -1)
-      return { ...EMPTY_RESULT, phase: 'NONE', currentRsi: current };
+      return {
+        ...EMPTY_RESULT,
+        phase: 'NONE',
+        currentRsi: current,
+        windowSize: window.length,
+      };
 
     // Step 2: find pullback low after peak1
     let pivotIdx = -1;
@@ -176,6 +191,8 @@ export function detectFailureSwing(
         phase: 'PEAK1_FOUND',
         extremum1: peak1Val,
         currentRsi: current,
+        peak1WinIdx: peak1Idx,
+        windowSize: window.length,
       };
     }
 
@@ -195,11 +212,18 @@ export function detectFailureSwing(
         extremum1: peak1Val,
         pivot: pivotVal,
         currentRsi: current,
+        peak1WinIdx: peak1Idx,
+        windowSize: window.length,
       };
     }
     if (peak2Val >= peak1Val) {
       // RSI exceeded peak1 → failure swing invalidated, trend continues
-      return { ...EMPTY_RESULT, phase: 'NONE', currentRsi: current };
+      return {
+        ...EMPTY_RESULT,
+        phase: 'NONE',
+        currentRsi: current,
+        windowSize: window.length,
+      };
     }
 
     // Step 4: confirm — current RSI broke below the pullback level
@@ -212,6 +236,9 @@ export function detectFailureSwing(
       extremum2: peak2Val,
       breakLevel: pivotVal,
       currentRsi: current,
+      peak1WinIdx: peak1Idx,
+      peak2WinIdx: peak2Idx,
+      windowSize: window.length,
     };
   } else {
     // ── LONG: find bullish failure swing ─────────────────────────────────────
@@ -230,7 +257,12 @@ export function detectFailureSwing(
       }
     }
     if (trough1Idx === -1)
-      return { ...EMPTY_RESULT, phase: 'NONE', currentRsi: current };
+      return {
+        ...EMPTY_RESULT,
+        phase: 'NONE',
+        currentRsi: current,
+        windowSize: window.length,
+      };
 
     // Step 2: rebound high after trough1
     let pivotIdx = -1;
@@ -247,6 +279,8 @@ export function detectFailureSwing(
         phase: 'PEAK1_FOUND',
         extremum1: trough1Val,
         currentRsi: current,
+        peak1WinIdx: trough1Idx,
+        windowSize: window.length,
       };
     }
 
@@ -266,10 +300,17 @@ export function detectFailureSwing(
         extremum1: trough1Val,
         pivot: pivotVal,
         currentRsi: current,
+        peak1WinIdx: trough1Idx,
+        windowSize: window.length,
       };
     }
     if (trough2Val <= trough1Val) {
-      return { ...EMPTY_RESULT, phase: 'NONE', currentRsi: current };
+      return {
+        ...EMPTY_RESULT,
+        phase: 'NONE',
+        currentRsi: current,
+        windowSize: window.length,
+      };
     }
 
     // Step 4: confirm — current RSI broke above the rebound level
@@ -282,6 +323,9 @@ export function detectFailureSwing(
       extremum2: trough2Val,
       breakLevel: pivotVal,
       currentRsi: current,
+      peak1WinIdx: trough1Idx,
+      peak2WinIdx: trough2Idx,
+      windowSize: window.length,
     };
   }
 }

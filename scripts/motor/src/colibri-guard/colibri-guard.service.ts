@@ -452,7 +452,9 @@ export class ColibriGuardService implements OnModuleInit {
     if (
       !state.beSent &&
       profitLockTriggerPct != null &&
+      profitLockTriggerPct < 999 &&
       profitLockFloorPct != null &&
+      profitLockFloorPct < 999 &&
       priceGainPctFav >= profitLockTriggerPct &&
       !priceIsAdverse &&
       cfg.slAlgoId > 0 &&

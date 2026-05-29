@@ -1081,8 +1081,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    // 3. Detectar cruce de vela 1h e invalidar cache RSI si es necesario
+    // 3. Detectar cruce de vela 1h/15m e invalidar cache RSI si es necesario
     this.rsiPatternFilter.invalidateRsi1hIfNewCandle(symbol);
+    this.rsiPatternFilter.invalidateRsi15mIfNewCandle(symbol);
 
     // 4. Forzar refresh del buffer RSI antes de re-evaluar (evita datos stale en pending)
     await this.entryFilters.warmup(symbol);

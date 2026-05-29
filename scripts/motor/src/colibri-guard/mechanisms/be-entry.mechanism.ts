@@ -27,8 +27,8 @@ export class BeEntryMechanism {
     if (state.beEntrySent) return { action: 'NONE' };
     if (cfg.slAlgoId <= 0) return { action: 'NONE' };
 
-    // Si no está configurado en colibri-params → mecanismo desactivado para este símbolo
-    if (cfg.beLockTriggerPct == null) return { action: 'NONE' };
+    // null = no configurado | ≥999 = sentinel "desactivado" desde JSON → mecanismo off
+    if (cfg.beLockTriggerPct == null || cfg.beLockTriggerPct >= 999) return { action: 'NONE' };
 
     const triggerPct = cfg.beLockTriggerPct;
     const floorPct = cfg.beLockFloorPct ?? BE_ENTRY_SL_OFFSET_PCT_DEFAULT;

@@ -6,7 +6,6 @@ import {
   calcWilderRsi,
   detectFailureSwing,
   FailureSwingResult,
-  RsiEngineConfig,
 } from './rsi-engine';
 
 // Load .env (same pattern as SmcService)
@@ -147,19 +146,6 @@ export class RsiService {
     );
 
     return result;
-  }
-
-  /**
-   * Convenience: detect failure swing with custom config.
-   * Fetches series then runs detection — useful when you need different thresholds.
-   */
-  async detectFailureSwing(
-    query: RsiQuery,
-    direction: 'SHORT' | 'LONG',
-    config?: RsiEngineConfig,
-  ): Promise<FailureSwingResult> {
-    const result = await this.getRsiSeries(query);
-    return detectFailureSwing(result.series, direction, 20, config);
   }
 
   /** Invalidate cache for a specific symbol (all intervals) */
