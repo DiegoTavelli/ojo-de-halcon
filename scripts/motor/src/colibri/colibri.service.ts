@@ -645,38 +645,66 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const inCooldown = (this.executionCooldown.get(symbol) ?? 0) > Date.now();
       if (isRsiPattern && !isStale && !inCooldown) {
         const existing = this.pendingSignals.get(symbol);
-        // Señal nueva con score menor al pending existente → shutdown tracking completo.
-        // La op anterior de mayor calidad murió; la nueva no supera esa calidad → cerrar ciclo.
-        if (existing && Number(filter.score) < existing.filterScore) {
-          this.shutdownSymbolTracking(
-            symbol,
-            `lower_score: nueva=${filter.score} < pending=${existing.filterScore}`,
+        const existingDir = existing?.direction;
+        const sameDirection = !existing || existingDir === direction;
+        const newScore = Number(filter.score);
+
+        // ── Reglas de choque de señales ──────────────────────────────────────
+        // Mismo lado: cualquier señal aprobada por el filtro principal reemplaza el pending
+        //   (no comparar scores — el filtro ya validó calidad mínima).
+        //   Excepción: si el score cae mucho (< threshold) el filtro ya vetaría antes de llegar acá.
+        //
+        // Lado contrario: solo reemplaza si score estrictamente MAYOR al pending existente.
+        //   Si no supera → cancelar pending actual (mercado ambiguo) sin crear nuevo pending.
+        if (!sameDirection) {
+          const Y = '\x1b[33m',
+            RST = '\x1b[0m',
+            B = '\x1b[1m',
+            DIM = '\x1b[2m';
+          process.stdout.write(
+            `${Y}┌─ 🔄 DIRECTION FLIP EN PENDING ─────────────────────┐${RST}\n` +
+              `${Y}|${RST}  ${B}${symbol}${RST}  pending ${existingDir} score=${existing?.filterScore} → nueva señal ${direction} score=${newScore}\n` +
+              `${Y}|${RST}  ${DIM}${newScore > (existing?.filterScore ?? 0) ? `score nuevo (${newScore}) > pending (${existing?.filterScore}) → reemplaza con nueva dirección` : `score nuevo (${newScore}) ≤ pending (${existing?.filterScore}) → mercado ambiguo, se cancela pending sin nueva entrada`}${RST}\n` +
+              `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
           );
-          const msg = `RsiPattern ABORT → señal nueva (score=${filter.score}) < pending (score=${existing.filterScore}) — tracking apagado`;
-          return { accepted: false, reason: msg };
+          process.stdout.write(
+            `ALERT:COLIBRI:PENDING_DIRECTION_FLIP sym=${symbol} from=${existingDir} to=${direction} score_old=${existing?.filterScore} score_new=${newScore}\n`,
+          );
+          if (newScore <= (existing?.filterScore ?? 0)) {
+            // Mercado ambiguo — cancelar pending sin crear uno nuevo
+            this.shutdownSymbolTracking(symbol, `direction_flip: ${existingDir}→${direction} score ${newScore} ≤ ${existing?.filterScore}`);
+            return { accepted: false, reason: `direction flip: ${existingDir}→${direction} score insuficiente — pending cancelado` };
+          }
+          // score nuevo > pending: el nuevo lado tiene más convicción → reemplazar
         }
+        // Mismo lado: si llegó hasta acá es porque pasó el filtro principal (score ≥ threshold).
+        // No comparar score contra pending — el threshold ya garantizó calidad mínima.
+        // Siempre reemplaza para tener el tick más fresco del mismo setup.
+
         const replaced = existing !== undefined;
         const pending: PendingSignal = {
           signal,
           signalPrice: signal.entry,
-          // Preservar el precio del primer toque BB si ya había pending — es un nuevo tick de la misma vela
-          originalSignalPrice: existing?.originalSignalPrice ?? signal.entry,
-          // HH para SHORT, LL para LONG — arranca en el precio de señal, se actualiza cada ciclo
-          runningExtreme: existing?.runningExtreme ?? signal.entry,
+          // Preservar el precio del primer toque BB si ya había pending del MISMO lado
+          originalSignalPrice: sameDirection ? (existing?.originalSignalPrice ?? signal.entry) : signal.entry,
+          // HH para SHORT, LL para LONG — resetear si cambia dirección
+          runningExtreme: sameDirection ? (existing?.runningExtreme ?? signal.entry) : signal.entry,
           direction,
           expiresAt: Date.now() + PENDING_MAX_MS,
-          filterScore: Number(filter.score),
+          filterScore: newScore,
           filterThreshold: Number(filter.threshold),
           pendingId: `${symbol}-${Date.now()}`,
-          // Preservar tradeId si ya había pending (misma operación, nuevo tick BB)
-          tradeId: existing?.tradeId ?? generateTradeId(symbol, direction),
-          enqueuedAt: existing?.enqueuedAt ?? Date.now(),
+          // Nuevo tradeId si cambia dirección; preservar si es el mismo lado
+          tradeId: sameDirection ? (existing?.tradeId ?? generateTradeId(symbol, direction)) : generateTradeId(symbol, direction),
+          enqueuedAt: sameDirection ? (existing?.enqueuedAt ?? Date.now()) : Date.now(),
         };
         this.pendingSignals.set(symbol, pending);
         this.persistPending();
-        const msg = replaced
-          ? `RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)`
-          : `RsiPattern ABORT → señal encolada (pending queue, max 30min)`;
+        const msg = !replaced
+          ? `RsiPattern ABORT → señal encolada (pending queue, max 30min)`
+          : sameDirection
+            ? `RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)`
+            : `RsiPattern ABORT → dirección flip ${existingDir}→${direction} con mayor convicción (${newScore} > ${existing?.filterScore})`;
         this.logger.log(`[${symbol}] ${msg}`);
         process.stdout.write(
           `ALERT:COLIBRI:PENDING_ENQUEUE sym=${symbol} dir=${direction} reason=${entryEval.reason ?? ''}\n`,
