@@ -138,8 +138,15 @@ interface ColibriParamsFile {
 // ─── Pending queue ───────────────────────────────────────────────────────────
 
 const PENDING_RETRY_MS = 60_000; // re-evaluar cada 60s
-const PENDING_MAX_MS = 75 * 60_000; // expirar tras 75min (5 ciclos de vela 15m)
-// Sin drift check separado — el stale adverso de RsiPatternFilter (1%) lo cubre
+
+// ── Timeouts contextuales ──────────────────────────────────────────────────────
+// Se aplican dinámicamente según el contexto detectado en evalPending.
+// El timeout se extiende (nunca se reduce) cuando se detecta el contexto relevante.
+const PENDING_MAX_MS = 75 * 60_000;              // default — sin contexto especial (5 velas 15m)
+const PENDING_MAX_MS_PEAK2 = 4 * 60 * 60_000;   // SHORT requirePeak2 — peak2 puede tardar 2-3h en 15m
+const PENDING_MAX_MS_LONG = 3 * 60 * 60_000;    // LONG normal — trough2 + failure swing en acumulación
+const PENDING_MAX_MS_PLATEAU = 2 * 60 * 60_000; // LONG con plateau+SC — PULLBACK_FOUND alcanza, ventana más corta
+const PENDING_HARD_CAP_MS = 6 * 60 * 60_000;    // límite absoluto — ninguna señal vive más de 6h
 
 interface PendingSignal {
   signal: ColibriSignal;
@@ -1091,13 +1098,15 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     symbol: string,
     pending: PendingSignal,
   ): Promise<void> {
-    // 1. Expiró el tiempo de espera
-    if (Date.now() > pending.expiresAt) {
+    // 1. Hard cap — límite absoluto (6h). Ninguna señal vive más que esto independientemente del contexto.
+    if (Date.now() > pending.enqueuedAt + PENDING_HARD_CAP_MS) {
       this.pendingSignals.delete(symbol);
       this.persistPending();
-      this.logger.log(`[${symbol}] Pending expirado — señal descartada`);
+      this.logger.log(
+        `[${symbol}] Pending expirado (hard cap 6h) — señal descartada`,
+      );
       process.stdout.write(
-        `ALERT:COLIBRI:PENDING_EXPIRED sym=${symbol} dir=${pending.direction}\n`,
+        `ALERT:COLIBRI:PENDING_EXPIRED sym=${symbol} dir=${pending.direction} reason=hard_cap\n`,
       );
       return;
     }
@@ -1213,6 +1222,42 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // Adjuntar snapshot de contexto al pending para que onSignal() lo guarde en la posición
     (pending as any)._ctxSnap = pendingCtxSnap;
     (pending as any)._requirePeak2 = requirePeak2;
+
+    // ── Timeout contextual — extiende expiresAt una sola vez cuando se detecta el contexto ──
+    // Nunca reduce: si ya fue extendido, no se toca.
+    // SHORT requirePeak2: 4h (peak2 en 15m puede tardar 2-3h)
+    // LONG: 3h general | 2h si plateau+SC detectado (PULLBACK_FOUND alcanza, entra antes)
+    const ctxMaxMs = requirePeak2
+      ? PENDING_MAX_MS_PEAK2
+      : pending.direction === 'LONG'
+        ? PENDING_MAX_MS_LONG
+        : PENDING_MAX_MS;
+    const ctxExpiry = pending.enqueuedAt + ctxMaxMs;
+    if (ctxExpiry > pending.expiresAt) {
+      const prevMin = Math.round(
+        (pending.expiresAt - pending.enqueuedAt) / 60_000,
+      );
+      const newMin = Math.round(ctxMaxMs / 60_000);
+      pending.expiresAt = ctxExpiry;
+      this.persistPending();
+      const Y = '\x1b[33m',
+        RST = '\x1b[0m';
+      process.stdout.write(
+        `${Y}[${symbol}] ⏱ Timeout extendido: ${prevMin}min → ${newMin}min` +
+          ` (${requirePeak2 ? 'requirePeak2' : 'LONG acumulación'})${RST}\n`,
+      );
+    }
+
+    // ── Check de expiración con timeout contextual ya aplicado ──────────────────
+    if (Date.now() > pending.expiresAt) {
+      this.pendingSignals.delete(symbol);
+      this.persistPending();
+      this.logger.log(`[${symbol}] Pending expirado — señal descartada`);
+      process.stdout.write(
+        `ALERT:COLIBRI:PENDING_EXPIRED sym=${symbol} dir=${pending.direction}\n`,
+      );
+      return;
+    }
 
     // 7. Re-evaluar filtros — stale adverso usa runningExtreme (HH/LL dinámico)
     const pendingParams = this.loadParams()?.symbols[symbol];
