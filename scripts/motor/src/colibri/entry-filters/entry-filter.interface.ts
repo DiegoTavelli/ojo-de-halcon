@@ -18,6 +18,13 @@ export interface EntryFilterContext {
   originalSignalPrice?: number;
   tpPrice?: number;
   smcContext?: SmcContext;
+  /**
+   * Cuando true, PULLBACK_FOUND no es suficiente — el filtro RSI exige PEAK2_FOUND.
+   * Se activa cuando el SignalContext detecta recovery post-dump:
+   *   oversoldPlateau=true  →  RSI 1h estuvo en zona baja, primera subida es rebote
+   *   chochRecent1h=BULLISH →  estructura 1h cambió a alcista, SHORT es counter-trend
+   */
+  requirePeak2?: boolean;
 }
 
 export interface IEntryFilter {

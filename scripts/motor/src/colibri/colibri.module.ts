@@ -10,6 +10,7 @@ import { SmcModule } from '../smc/smc.module';
 import { RsiModule } from '../rsi/rsi.module';
 import { RsiTrendWatcher } from './rsi-trend-watcher';
 import { MarketRegimeModule } from '../market-regime/market-regime.module';
+import { SignalContextModule } from '../signal-context/signal-context.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { MarketRegimeModule } from '../market-regime/market-regime.module';
     SmcModule,
     RsiModule,
     MarketRegimeModule,
+    SignalContextModule,
   ],
   controllers: [ColibriController],
   providers: [ColibriService, ColibriAnalyticsService, RsiTrendWatcher],

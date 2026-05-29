@@ -307,10 +307,22 @@ export class RsiPatternFilter
           : swing.currentRsi >= swing.pivot + CONFIRM_GAP
         : true; // PULLBACK_FOUND / PEAK2_FOUND no necesitan el gap aún
 
+    // Si el contexto indica recovery post-dump (oversoldPlateau o CHoCH alcista 1h),
+    // PULLBACK_FOUND no es suficiente — exigir PEAK2_FOUND para reducir entradas tardías.
+    const requirePeak2 = ctx?.requirePeak2 ?? false;
     const phaseConfirmedWithGap =
-      swing.phase === 'PULLBACK_FOUND' ||
+      (swing.phase === 'PULLBACK_FOUND' && !requirePeak2) ||
       swing.phase === 'PEAK2_FOUND' ||
       (swing.phase === 'CONFIRMED' && hasConfirmGap);
+
+    if (requirePeak2 && swing.phase === 'PULLBACK_FOUND') {
+      process.stdout.write(
+        `${Y}┌─ ⏳ PEAK2 REQUERIDO ────────────────────────────────┐${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  PULLBACK_FOUND insuficiente — recovery context activo\n` +
+          `${Y}|${RST}  ${DIM}esperando PEAK2_FOUND o CONFIRMED para SHORT válido${RST}\n` +
+          `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+      );
+    }
 
     if (phaseConfirmedWithGap) {
       const pullbackPts = isNaN(swing.pivot)

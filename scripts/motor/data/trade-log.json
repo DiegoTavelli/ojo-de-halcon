@@ -460,6 +460,34 @@
       "outcome": "RECONCILER",
       "pnl": 15.5415,
       "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
+    },
+    {
+      "date": "2026-05-28",
+      "symbol": "SOLUSDT",
+      "model": "COLIBRI",
+      "direction": "SHORT",
+      "entry": 82.44,
+      "exit_price": 82.36,
+      "qty": 36.39,
+      "margin": 300,
+      "leverage": 10,
+      "outcome": "SL_HIT",
+      "pnl": -0.09,
+      "note": "src=binance score=7 conviction=ALTA"
+    },
+    {
+      "date": "2026-05-28",
+      "symbol": "LINKUSDT",
+      "model": "COLIBRI",
+      "direction": "SHORT",
+      "entry": 9.019,
+      "exit_price": 0,
+      "qty": 332.63,
+      "margin": 300,
+      "leverage": 10,
+      "outcome": "RECONCILER",
+      "pnl": -1.8654,
+      "note": "Cerrada detectada por reconciler [colibri]. PnL real obtenido de Binance."
     }
   ]
 }

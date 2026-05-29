@@ -67,6 +67,68 @@ Colibrí no es para ese contexto.
 RSI 15m > 85 es sobrecompra extrema. El patrón failure swing en esa zona tiene mayor ruido
 porque los spikes de RSI muy altos son más inestables.
 
+## Calidad del Peak — cuándo PEAK1 es suficiente vs cuándo se necesita PEAK2
+
+El patrón failure swing detecta el agotamiento técnico del RSI. Pero hay dos tipos
+de "pico RSI" con probabilidades de reversión muy distintas.
+
+### Peak de distribución (PEAK1 suficiente)
+
+```
+Condiciones:
+  vol_entry > 1.5x (vendedores entrando con convicción)
+  ATR 1h contracting (volatilidad estable — régimen de mean-reversion)
+  chochRecent1h BEARISH o null (sin estructura alcista reciente en 1h)
+  precio > VWAP (precio en zona "cara" vs fair value)
+  funding > 0.01% o subiendo (mercado en greed)
+
+Interpretación: el peak es distribución real — smart money vendiendo.
+El PULLBACK_FOUND es señal válida de entrada SHORT.
+```
+
+### Peak de pausa en recuperación (PEAK2 requerido)
+
+```
+Condiciones:
+  vol_entry < 1.5x (sin vendedores — pausa, no distribución)
+  oversoldPlateau.detected = true (RSI 1h estuvo en zona baja — recovery mode)
+  chochRecent1h BULLISH (estructura 1h cambió a alcista — el HT domina)
+  ATR 1h expanding (post-dump, volatilidad alta — régimen inestable)
+  precio < VWAP (precio aún buscando recuperar fair value)
+  funding < 0.005% (post-washout — mercado no en greed)
+
+Interpretación: el peak es una pausa en el rebote alcista.
+PEAK1 = llegada tardía al primer movimiento bajista, que ya ocurrió parcialmente.
+PEAK2 con divergencia RSI (precio igual o más alto, RSI más bajo) = distribución confirmada.
+```
+
+### Caso 2026-05-28 — ejemplo de aplicación
+
+```
+SOL SHORT: vol_entry=0.86x  rsi_1h=56.9 subiendo  chochRecent1h=BULLISH
+           funding=0.0029 (post-washout)  oversoldPlateau=probable
+→ 5 indicadores de "peak de pausa", 0 de "peak de distribución"
+→ PEAK2 hubiera sido el estándar correcto, no PEAK1
+→ El sistema entró con PULLBACK_FOUND — técnicamente correcto, contextualmente débil
+```
+
+### Umbral de volumen — literatura vs intuición
+
+```
+Literatura RVOL (múltiples fuentes):
+  < 1.0x = sin convicción (señal muy débil)
+  1.0–1.5x = normal (señal ambigua)
+  > 1.5x = elevado — threshold estándar para confirmación de señal
+  > 3.0x = climático — distribución/reversión probable
+
+Nuestro umbral intuido: 1.2x → NO tiene base en literatura.
+Umbral correcto: 1.5x (respaldado por múltiples estudios de RVOL).
+```
+
+→ Ver contexto completo de régimen: [contexto-de-entrada.md](../contexto-de-entrada.md)
+
+---
+
 ## Uso en 1h — pendiente de investigar
 
 El Failure Swing en 1h no está implementado como trigger, pero tiene uso potencial

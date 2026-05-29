@@ -20,6 +20,7 @@ import {
 } from './entry-filters/rsi-pattern.filter';
 import { SmcService } from '../smc/smc.service';
 import { MarketRegimeService } from '../market-regime/market-regime.service';
+import { SignalContextService } from '../signal-context/signal-context.service';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -116,6 +117,15 @@ export interface ColibriPosition {
   // SL gate — bloquea re-entrada en misma dirección si bb_pct indica tendencia en contra
   sl_gate_active?: boolean;
   sl_gate_direction?: 'SHORT' | 'LONG';
+  // SignalContext al momento de entrada — contexto estructural RSI+SMC
+  ctx_label?: string;
+  ctx_score?: number;
+  ctx_oversold_plateau?: boolean;
+  ctx_oversold_plateau_candles?: number;
+  ctx_choch_1h?: string | null;
+  ctx_nearest_bullish_ob_dist?: number | null;
+  ctx_rsi1h_delta_3c?: number | null;
+  ctx_require_peak2?: boolean;
 }
 
 export type ColibriState = Record<string, ColibriPosition>;
@@ -196,6 +206,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly smcService: SmcService,
     private readonly marketRegime: MarketRegimeService,
     private readonly tradeLog: TradeLogService,
+    private readonly signalContext: SignalContextService,
   ) {
     this.loadState();
   }
@@ -464,6 +475,16 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       tradeId?: string;
       trigger?: '15M' | '5M_A' | '5M_B';
       enqueuedAt?: number;
+      ctxSnap?: {
+        label: string;
+        score: number;
+        oversoldPlateau: boolean;
+        oversoldPlateauCandles: number;
+        choch1h: string | null;
+        nearestBullishObDist: number | null;
+        rsi1hDelta3c: number | null;
+      } | null;
+      requirePeak2?: boolean;
     },
   ): Promise<{ accepted: boolean; reason: string }> {
     const { symbol, direction } = signal;
@@ -772,6 +793,16 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         fng_label: regimeSnap?.fng_label,
         btc_change_30d: regimeSnap?.btc_change_30d,
         btc_dominance: regimeSnap?.btc_dominance,
+        // SignalContext snapshot — contexto estructural RSI+SMC al momento de entrada
+        ctx_label: entryMeta?.ctxSnap?.label,
+        ctx_score: entryMeta?.ctxSnap?.score,
+        ctx_oversold_plateau: entryMeta?.ctxSnap?.oversoldPlateau,
+        ctx_oversold_plateau_candles:
+          entryMeta?.ctxSnap?.oversoldPlateauCandles,
+        ctx_choch_1h: entryMeta?.ctxSnap?.choch1h,
+        ctx_nearest_bullish_ob_dist: entryMeta?.ctxSnap?.nearestBullishObDist,
+        ctx_rsi1h_delta_3c: entryMeta?.ctxSnap?.rsi1hDelta3c,
+        ctx_require_peak2: entryMeta?.requirePeak2,
       };
       this.state[symbol] = pos;
       this.persistState();
@@ -1074,7 +1105,87 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // 6. Re-evaluar filtros — stale adverso usa runningExtreme (HH/LL dinámico)
+    // 6. SignalContext — evalúa régimen de mercado para esta señal
+    //    requirePeak2: si el contexto indica recovery post-dump, PULLBACK_FOUND no es suficiente.
+    //    Condiciones: oversoldPlateau (RSI 1h estuvo en zona baja) o CHoCH alcista reciente en 1h.
+    //    No bloquea ni aborta — solo sube la barra de confirmación RSI.
+    //    Si el servicio falla → requirePeak2=false (no penalizar por timeout).
+    let requirePeak2 = false;
+    let pendingCtxSnap: {
+      label: string;
+      score: number;
+      oversoldPlateau: boolean;
+      oversoldPlateauCandles: number;
+      choch1h: string | null;
+      nearestBullishObDist: number | null;
+      rsi1hDelta3c: number | null;
+    } | null = null;
+
+    try {
+      const ctx = await this.signalContext.getContext(symbol);
+      const rsi1hSeries = ctx.rsi.rsi1h.value; // valor actual
+      // Delta RSI 1h: diferencia entre vela actual y vela de hace 3 períodos cerrados
+      // Usa el servicio RSI directamente para obtener la serie completa
+      let rsi1hDelta3c: number | null = null;
+      try {
+        const rsi1hFull = await this.signalContext[
+          'rsiService'
+        ]?.getRsiSeries?.({
+          symbol,
+          interval: '1h' as const,
+          period: 14,
+          limit: 60,
+        });
+        if (rsi1hFull && rsi1hFull.series.length >= 4) {
+          const s = rsi1hFull.series;
+          rsi1hDelta3c = parseFloat(
+            (s[s.length - 1] - s[s.length - 4]).toFixed(2),
+          );
+        }
+      } catch {
+        /* delta no disponible */
+      }
+
+      if (pending.direction === 'SHORT') {
+        const hasOversoldPlateau = ctx.rsi.oversoldPlateau.detected;
+        const hasBullishChoch = ctx.smc.chochRecent1h === 'BULLISH';
+        requirePeak2 = hasOversoldPlateau || hasBullishChoch;
+
+        if (requirePeak2) {
+          const reason = [
+            hasOversoldPlateau
+              ? `oversoldPlateau(${ctx.rsi.oversoldPlateau.candles}c)`
+              : '',
+            hasBullishChoch ? 'choch1h=BULLISH' : '',
+          ]
+            .filter(Boolean)
+            .join(' + ');
+          process.stdout.write(
+            `\x1b[33m[${symbol}] PEAK2 requerido — recovery context: ${reason}\x1b[0m\n`,
+          );
+        }
+      }
+
+      pendingCtxSnap = {
+        label: ctx.labelFor(pending.direction),
+        score: ctx.scoreFor(pending.direction),
+        oversoldPlateau: ctx.rsi.oversoldPlateau.detected,
+        oversoldPlateauCandles: ctx.rsi.oversoldPlateau.candles,
+        choch1h: ctx.smc.chochRecent1h,
+        nearestBullishObDist: ctx.smc.nearestBullishObDist,
+        rsi1hDelta3c,
+      };
+    } catch (e) {
+      this.logger.warn(
+        `[${symbol}] SignalContext error en pending — requirePeak2=false: ${(e as Error).message}`,
+      );
+    }
+
+    // Adjuntar snapshot de contexto al pending para que onSignal() lo guarde en la posición
+    (pending as any)._ctxSnap = pendingCtxSnap;
+    (pending as any)._requirePeak2 = requirePeak2;
+
+    // 7. Re-evaluar filtros — stale adverso usa runningExtreme (HH/LL dinámico)
     const pendingParams = this.loadParams()?.symbols[symbol];
     const pendingTpPrice = pendingParams
       ? pending.direction === 'SHORT'
@@ -1091,6 +1202,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         originalSignalPrice: pending.originalSignalPrice,
         tpPrice: pendingTpPrice,
         smcContext: pending.signal.smcContext,
+        requirePeak2,
       },
     );
 
@@ -1128,11 +1240,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     process.stdout.write(
       `ALERT:COLIBRI:PENDING_EXECUTE sym=${symbol} dir=${pending.direction}\n`,
     );
-    // Pasar tradeId preservado — filtros corren completos (skipEntryFilters=false)
+    // Pasar tradeId preservado + snapshot de contexto al onSignal
     void this.onSignal(pending.signal, {
       tradeId: pending.tradeId,
       trigger: '15M',
       enqueuedAt: pending.enqueuedAt,
+      ctxSnap: (pending as any)._ctxSnap ?? null,
+      requirePeak2: (pending as any)._requirePeak2 ?? false,
     });
   }
 
@@ -1366,6 +1480,15 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         smc_nearest_ob_dist: pos.smc_nearest_ob_dist ?? null,
         smc_nearest_ob_type: pos.smc_nearest_ob_type ?? null,
         smc_last_choch_bias: pos.smc_last_choch_bias ?? null,
+        // ── SignalContext — régimen de mercado (RSI+SMC integrado) ───
+        ctx_label: pos.ctx_label ?? null,
+        ctx_score: pos.ctx_score ?? null,
+        ctx_oversold_plateau: pos.ctx_oversold_plateau ?? null,
+        ctx_oversold_plateau_candles: pos.ctx_oversold_plateau_candles ?? null,
+        ctx_choch_1h: pos.ctx_choch_1h ?? null,
+        ctx_nearest_bullish_ob_dist: pos.ctx_nearest_bullish_ob_dist ?? null,
+        ctx_rsi1h_delta_3c: pos.ctx_rsi1h_delta_3c ?? null,
+        ctx_require_peak2: pos.ctx_require_peak2 ?? null,
       });
       fs.writeFileSync(filePath, JSON.stringify(trades, null, 2));
       // Evento de cierre en events log (Bloque 5)
