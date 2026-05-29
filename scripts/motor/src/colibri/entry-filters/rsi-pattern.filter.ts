@@ -38,6 +38,19 @@ const STALE_FAVORABLE_PCT_LONG = 0.007;
 // Score que suma cuando RSI confirma
 const SCORE_ADJ = 2;
 
+// ── Volume at peak gate ────────────────────────────────────────────────────────
+// SHORT: si el vol en la vela del PEAK2 RSI es < 1.5x del promedio 20 velas
+// → sin vendedores activos → divergencia RSI no resuelve bajista → ABORT.
+// Threshold 1.5x: literatura VSA/Wyckoff (vol "elevated" = ≥1.5x avg).
+const VOL_PEAK2_MIN_RATIO = 1.5;
+
+// ── CLV (Close Location Value) — SC detection en PEAK1 ────────────────────────
+// CLV = (close - low) / (high - low) × 2 - 1  →  rango [-1, +1]
+// CLV > +0.5: vela cierra en la mitad superior después de wick largo abajo
+//   = Selling Climax (compradores absorbieron) → SHORT en esa vela = counter-trend
+//   → forzar requirePeak2 aunque oversoldPlateau/choch no lo detectaron
+const CLV_SC_THRESHOLD = 0.5;
+
 // ── Failure swing quality guards ──────────────────────────────────────────────
 // Confirmation gap: el RSI debe romper el pivot con N pts de margen, no solo tocarlo.
 // Evita confirmaciones de 1 vela por ruido (ATR del RSI en 15m = 1.5–3.5pts).
@@ -59,6 +72,33 @@ const RSI_1H_SHORT_MAX = 60; // por encima = veto SHORT (uptrend 1h, counter-tre
 // SHORT: peak1 > 85 = pump extremo, RSI aplastado en techo, failure swing en zona de ruido.
 const TROUGH1_FLOOR_LONG = 20; // trough1 < 20 → ABORT
 const PEAK1_CEIL_SHORT = 85; // peak1 > 85 → ABORT
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/**
+ * Mapea un índice dentro del window RSI (0=oldest, windowSize-1=newest)
+ * al candle correspondiente en el buffer de precio cerrado.
+ *
+ * El buffer tiene CLOSED_SIZE=20 velas cerradas; el window RSI tiene windowSize
+ * velas (normalmente 12). Los últimos `windowSize` candles del buffer coinciden
+ * 1:1 con el window — misma fuente de datos, misma dirección temporal.
+ */
+function peakBufCandle(
+  closedBuf: { high: number; low: number; close: number; volume: number }[],
+  winIdx: number,
+  windowSize: number,
+): { high: number; low: number; close: number; volume: number } | null {
+  if (isNaN(winIdx) || windowSize <= 0 || closedBuf.length < windowSize)
+    return null;
+  const bufIdx = closedBuf.length - windowSize + winIdx;
+  return bufIdx >= 0 && bufIdx < closedBuf.length ? closedBuf[bufIdx] : null;
+}
+
+/** CLV (Close Location Value): [-1, +1]. >+0.5 = cierra en mitad superior tras wick. */
+function clv(c: { high: number; low: number; close: number }): number {
+  const range = c.high - c.low;
+  return range > 0 ? ((c.close - c.low) / range) * 2 - 1 : 0;
+}
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -91,6 +131,10 @@ export class RsiPatternFilter
   // symbol → ATR(14) como % del precio — calibra umbrales por volatilidad del par
   private atrPctBySymbol = new Map<string, number>();
   private timer: NodeJS.Timeout | null = null;
+  // symbol → última hora UTC vista — detecta cruce de vela 1h para invalidar cache RSI
+  private lastHourBySymbol = new Map<string, number>();
+  // symbol → último slot 15m visto (Math.floor(ms/900_000)) — detecta cierre de vela 15m
+  private last15mSlotBySymbol = new Map<string, number>();
 
   constructor(private readonly rsiService: RsiService) {}
 
@@ -106,6 +150,41 @@ export class RsiPatternFilter
   }
 
   // ─── API pública ──────────────────────────────────────────────────────────
+
+  /**
+   * Llama desde evalPending antes de evaluate().
+   * Si la hora UTC cambió desde la última llamada → invalida el cache RSI del símbolo
+   * para que el siguiente getRsiSeries() re-fetche la vela 1h recién cerrada.
+   */
+  invalidateRsi1hIfNewCandle(symbol: string): void {
+    const hourNow = new Date().getUTCHours();
+    const last = this.lastHourBySymbol.get(symbol);
+    if (last !== undefined && last !== hourNow) {
+      this.rsiService.invalidate(symbol);
+      this.logger.log(
+        `[${symbol}] Nueva vela 1h detectada (${last}h→${hourNow}h UTC) — cache RSI invalidado`,
+      );
+    }
+    this.lastHourBySymbol.set(symbol, hourNow);
+  }
+
+  /**
+   * Llama desde evalPending antes de evaluate().
+   * Detecta cierre de vela 15m (slots cada 900s) e invalida el cache RSI 15m.
+   * Evita que evalPending use series cacheadas que no incluyen el último candle cerrado
+   * cuando el ciclo de 60s coincide con el TTL del cache.
+   */
+  invalidateRsi15mIfNewCandle(symbol: string): void {
+    const slotNow = Math.floor(Date.now() / 900_000);
+    const last = this.last15mSlotBySymbol.get(symbol);
+    if (last !== undefined && last !== slotNow) {
+      this.rsiService.invalidate(symbol);
+      this.logger.log(
+        `[${symbol}] Nueva vela 15m (slot ${last}→${slotNow}) — cache RSI 15m invalidado`,
+      );
+    }
+    this.last15mSlotBySymbol.set(symbol, slotNow);
+  }
 
   async evaluate(
     symbol: string,
@@ -247,8 +326,8 @@ export class RsiPatternFilter
     }
 
     // ── RSI 1h — fetch temprano para mostrar en logs PENDING ────────────────
-    // La cache de RsiService hace que la llamada posterior (dentro de phaseConfirmedWithGap)
-    // sea un hit instantáneo — no hay double-fetch real.
+    // Usa solo velas cerradas (liveCandle=false por defecto).
+    // La cache TTL de 10min garantiza que se re-fetcha en cada ciclo de pending.
     let rsiNow1hEarly: number | null = null;
     try {
       const rsi1hEarly = await this.rsiService.getRsiSeries({
@@ -288,10 +367,68 @@ export class RsiPatternFilter
           : swing.currentRsi >= swing.pivot + CONFIRM_GAP
         : true; // PULLBACK_FOUND / PEAK2_FOUND no necesitan el gap aún
 
+    // ── CLV en PEAK1 + Vol en PEAK2 — mapeo window RSI → buffer de precio ──────
+    // El buffer tiene CLOSED_SIZE=20 velas cerradas; el window RSI tiene windowSize
+    // velas (lookback=12). Los últimos windowSize candles del buffer coinciden 1:1.
+    const closedBuf = series.filter((c) => !c.fresh);
+    const vol20avg =
+      closedBuf.length > 0
+        ? closedBuf.slice(-20).reduce((s, c) => s + c.volume, 0) /
+          Math.min(closedBuf.length, 20)
+        : 0;
+
+    const p1Candle = peakBufCandle(
+      closedBuf,
+      swing.peak1WinIdx,
+      swing.windowSize,
+    );
+    const peak1Clv = p1Candle !== null ? clv(p1Candle) : NaN;
+
+    const p2Candle = peakBufCandle(
+      closedBuf,
+      swing.peak2WinIdx,
+      swing.windowSize,
+    );
+    const peak2VolRatio =
+      p2Candle !== null && vol20avg > 0 ? p2Candle.volume / vol20avg : NaN;
+
+    // SHORT: CLV > +0.5 en peak1 = vela SC (compradores absorbieron) → no es distribución → requirePeak2
+    const scDetectedFromClv =
+      direction === 'SHORT' && !isNaN(peak1Clv) && peak1Clv > CLV_SC_THRESHOLD;
+
+    // LONG: CLV < -0.5 en trough1 = vela BC (vendedores aún en control, cierre en el piso)
+    // → no hay absorción confirmada → forzar trough2 antes de entrar
+    const bcDetectedFromClv =
+      direction === 'LONG' && !isNaN(peak1Clv) && peak1Clv < -CLV_SC_THRESHOLD;
+
+    // Si el contexto indica recovery post-dump (oversoldPlateau o CHoCH alcista 1h),
+    // PULLBACK_FOUND no es suficiente — exigir PEAK2_FOUND para reducir entradas tardías.
+    // scDetectedFromClv / bcDetectedFromClv agregan triggers independientes del SignalContext.
+    const requirePeak2 = ctx?.requirePeak2 ?? false;
+    const effectiveRequirePeak2 =
+      requirePeak2 || scDetectedFromClv || bcDetectedFromClv;
     const phaseConfirmedWithGap =
-      swing.phase === 'PULLBACK_FOUND' ||
+      (swing.phase === 'PULLBACK_FOUND' && !effectiveRequirePeak2) ||
       swing.phase === 'PEAK2_FOUND' ||
       (swing.phase === 'CONFIRMED' && hasConfirmGap);
+
+    if (effectiveRequirePeak2 && swing.phase === 'PULLBACK_FOUND') {
+      const clvNote = scDetectedFromClv
+        ? `CLV peak1=${peak1Clv.toFixed(2)} > ${CLV_SC_THRESHOLD} (SC detectado)`
+        : bcDetectedFromClv
+          ? `CLV trough1=${peak1Clv.toFixed(2)} < -${CLV_SC_THRESHOLD} (BC detectado — sin absorción)`
+          : 'recovery context activo';
+      const waitingFor =
+        direction === 'SHORT'
+          ? 'PEAK2_FOUND o CONFIRMED'
+          : 'TROUGH2_FOUND o CONFIRMED';
+      process.stdout.write(
+        `${Y}┌─ ⏳ ${direction === 'SHORT' ? 'PEAK2' : 'TROUGH2'} REQUERIDO ──────────────────────────────┐${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  PULLBACK_FOUND insuficiente — ${clvNote}\n` +
+          `${Y}|${RST}  ${DIM}esperando ${waitingFor} para entrada válida${RST}\n` +
+          `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+      );
+    }
 
     if (phaseConfirmedWithGap) {
       const pullbackPts = isNaN(swing.pivot)
@@ -299,6 +436,33 @@ export class RsiPatternFilter
         : direction === 'SHORT'
           ? (swing.extremum1 - swing.pivot).toFixed(1)
           : (swing.pivot - swing.extremum1).toFixed(1);
+
+      // ── Vol gate en PEAK2 / TROUGH2 ──────────────────────────────────────
+      // SHORT: sin vendedores activos en peak2 → divergencia RSI no resuelve bajista.
+      // LONG:  sin compradores activos en trough2 → divergencia RSI no resuelve alcista.
+      // Threshold 1.5x — literatura VSA: vol "elevado" requiere ≥1.5x promedio 20 velas.
+      if (!isNaN(peak2VolRatio) && peak2VolRatio < VOL_PEAK2_MIN_RATIO) {
+        const volLabel = direction === 'SHORT' ? 'PEAK2' : 'TROUGH2';
+        const volReason =
+          direction === 'SHORT'
+            ? 'sin vendedores activos en el peak — divergencia RSI no resuelve bajista'
+            : 'sin compradores activos en el trough — divergencia RSI no resuelve alcista';
+        process.stdout.write(
+          `${Y}┌─ 🔇 VOL ${volLabel} INSUFICIENTE ──────────────────────┐${RST}\n` +
+            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  vol_${volLabel.toLowerCase()}=${peak2VolRatio.toFixed(2)}x < ${VOL_PEAK2_MIN_RATIO}x promedio\n` +
+            `${Y}|${RST}  ${DIM}${volReason}${RST}\n` +
+            `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+        );
+        return {
+          pass: false,
+          tag: 'ABORT',
+          reason: `rsiPattern: vol_${volLabel.toLowerCase()}=${peak2VolRatio.toFixed(2)}x < ${VOL_PEAK2_MIN_RATIO}x — ${volReason}`,
+          meta: {
+            swing: swing as unknown as Record<string, unknown>,
+            peak2VolRatio,
+          },
+        };
+      }
 
       // ── RSI 1h gate ───────────────────────────────────────────────────────
       // Veta si el TF mayor contradice la dirección del trade.
@@ -413,17 +577,29 @@ export class RsiPatternFilter
           };
         }
 
-        // Log RSI 1h para análisis post-hoc
+        // Log RSI 1h + CLV quality para análisis post-hoc
+        const clvTag = !isNaN(peak1Clv)
+          ? direction === 'SHORT'
+            ? peak1Clv > CLV_SC_THRESHOLD
+              ? `  clv=${peak1Clv.toFixed(2)} ⚠️SC`
+              : `  clv=${peak1Clv.toFixed(2)}`
+            : peak1Clv < -CLV_SC_THRESHOLD
+              ? `  clv=${peak1Clv.toFixed(2)} ⚠️BC`
+              : `  clv=${peak1Clv.toFixed(2)}`
+          : '';
+        const volTag = !isNaN(peak2VolRatio)
+          ? `  vol2=${peak2VolRatio.toFixed(2)}x`
+          : '';
         process.stdout.write(
           `${G}┌─ ✅ RSI PATTERN [15m] OK ───────────────────────────┐${RST}\n` +
             `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  failure swing ${swing.phase}\n` +
-            `${G}|${RST}  ${DIM}peak1=${swing.extremum1.toFixed(1)}  pullback=${pullbackPts}pts  rsiNow=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}  adj=+${SCORE_ADJ}${RST}\n` +
+            `${G}|${RST}  ${DIM}peak1=${swing.extremum1.toFixed(1)}  pullback=${pullbackPts}pts  rsiNow=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}${clvTag}${volTag}  adj=+${SCORE_ADJ}${RST}\n` +
             `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: true,
           tag: 'PASS',
-          reason: `rsiPattern: ${swing.phase} peak1=${swing.extremum1.toFixed(1)} pullback=${pullbackPts}pts rsi=${swing.currentRsi.toFixed(1)} rsi1h=${rsiNow1h.toFixed(1)}`,
+          reason: `rsiPattern: ${swing.phase} peak1=${swing.extremum1.toFixed(1)} pullback=${pullbackPts}pts rsi=${swing.currentRsi.toFixed(1)} rsi1h=${rsiNow1h.toFixed(1)}${clvTag}${volTag}`,
           meta: {
             swing,
             effectiveScore,
@@ -479,7 +655,9 @@ export class RsiPatternFilter
     const waitDetail =
       swing.phase === 'PEAK1_FOUND'
         ? `peak1=${swing.extremum1.toFixed(1)}  caída=${(swing.extremum1 - swing.currentRsi).toFixed(1)}pts (min 7pts)`
-        : `sin peak ≥${direction === 'SHORT' ? 60 : 40}  rsiNow=${swing.currentRsi.toFixed(1)}`;
+        : swing.phase === 'PULLBACK_FOUND'
+          ? `peak1=${swing.extremum1.toFixed(1)}  pivot=${swing.pivot.toFixed(1)}  rsiNow=${swing.currentRsi.toFixed(1)} — esperando peak2`
+          : `sin peak ≥${direction === 'SHORT' ? 60 : 40}  rsiNow=${swing.currentRsi.toFixed(1)}`;
 
     process.stdout.write(
       `${Y}┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐${RST}\n` +

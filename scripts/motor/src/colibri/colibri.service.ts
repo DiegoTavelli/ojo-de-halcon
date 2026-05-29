@@ -20,6 +20,7 @@ import {
 } from './entry-filters/rsi-pattern.filter';
 import { SmcService } from '../smc/smc.service';
 import { MarketRegimeService } from '../market-regime/market-regime.service';
+import { SignalContextService } from '../signal-context/signal-context.service';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -116,6 +117,15 @@ export interface ColibriPosition {
   // SL gate — bloquea re-entrada en misma dirección si bb_pct indica tendencia en contra
   sl_gate_active?: boolean;
   sl_gate_direction?: 'SHORT' | 'LONG';
+  // SignalContext al momento de entrada — contexto estructural RSI+SMC
+  ctx_label?: string;
+  ctx_score?: number;
+  ctx_oversold_plateau?: boolean;
+  ctx_oversold_plateau_candles?: number;
+  ctx_choch_1h?: string | null;
+  ctx_nearest_bullish_ob_dist?: number | null;
+  ctx_rsi1h_delta_3c?: number | null;
+  ctx_require_peak2?: boolean;
 }
 
 export type ColibriState = Record<string, ColibriPosition>;
@@ -128,8 +138,15 @@ interface ColibriParamsFile {
 // ─── Pending queue ───────────────────────────────────────────────────────────
 
 const PENDING_RETRY_MS = 60_000; // re-evaluar cada 60s
-const PENDING_MAX_MS = 45 * 60_000; // expirar tras 45min (3 ciclos de vela 15m)
-// Sin drift check separado — el stale adverso de RsiPatternFilter (1%) lo cubre
+
+// ── Timeouts contextuales ──────────────────────────────────────────────────────
+// Se aplican dinámicamente según el contexto detectado en evalPending.
+// El timeout se extiende (nunca se reduce) cuando se detecta el contexto relevante.
+const PENDING_MAX_MS = 75 * 60_000; // default — sin contexto especial (5 velas 15m)
+const PENDING_MAX_MS_PEAK2 = 4 * 60 * 60_000; // SHORT requirePeak2 — peak2 puede tardar 2-3h en 15m
+const PENDING_MAX_MS_LONG = 3 * 60 * 60_000; // LONG normal — trough2 + failure swing en acumulación
+const PENDING_MAX_MS_PLATEAU = 2 * 60 * 60_000; // LONG con plateau+SC — PULLBACK_FOUND alcanza, ventana más corta
+const PENDING_HARD_CAP_MS = 6 * 60 * 60_000; // límite absoluto — ninguna señal vive más de 6h
 
 interface PendingSignal {
   signal: ColibriSignal;
@@ -196,6 +213,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly smcService: SmcService,
     private readonly marketRegime: MarketRegimeService,
     private readonly tradeLog: TradeLogService,
+    private readonly signalContext: SignalContextService,
   ) {
     this.loadState();
   }
@@ -345,6 +363,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         dangerPressureFailsafePct: params.danger_check?.pressure_failsafe_pct,
         pressureExitScoreThreshold: params.pressure_1m?.exit_score_threshold,
         pressureLossZonePct: params.pressure_1m?.loss_zone_pct,
+        pressureCvdAdverseThreshold: params.pressure_1m?.cvd_adverse_threshold,
+        pressureNoProgressMinutes: params.pressure_1m?.no_progress_minutes,
+        pressureNoProgressMinMovePct:
+          params.pressure_1m?.no_progress_min_move_pct,
+        pressureUse5mFilter: params.pressure_1m?.use_5m_filter,
+        pressureConsecutiveExitCandles:
+          params.pressure_1m?.consecutive_exit_candles,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
@@ -464,6 +489,16 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       tradeId?: string;
       trigger?: '15M' | '5M_A' | '5M_B';
       enqueuedAt?: number;
+      ctxSnap?: {
+        label: string;
+        score: number;
+        oversoldPlateau: boolean;
+        oversoldPlateauCandles: number;
+        choch1h: string | null;
+        nearestBullishObDist: number | null;
+        rsi1hDelta3c: number | null;
+      } | null;
+      requirePeak2?: boolean;
     },
   ): Promise<{ accepted: boolean; reason: string }> {
     const { symbol, direction } = signal;
@@ -624,38 +659,80 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const inCooldown = (this.executionCooldown.get(symbol) ?? 0) > Date.now();
       if (isRsiPattern && !isStale && !inCooldown) {
         const existing = this.pendingSignals.get(symbol);
-        // Señal nueva con score menor al pending existente → shutdown tracking completo.
-        // La op anterior de mayor calidad murió; la nueva no supera esa calidad → cerrar ciclo.
-        if (existing && Number(filter.score) < existing.filterScore) {
-          this.shutdownSymbolTracking(
-            symbol,
-            `lower_score: nueva=${filter.score} < pending=${existing.filterScore}`,
+        const existingDir = existing?.direction;
+        const sameDirection = !existing || existingDir === direction;
+        const newScore = Number(filter.score);
+
+        // ── Reglas de choque de señales ──────────────────────────────────────
+        // Mismo lado: cualquier señal aprobada por el filtro principal reemplaza el pending
+        //   (no comparar scores — el filtro ya validó calidad mínima).
+        //   Excepción: si el score cae mucho (< threshold) el filtro ya vetaría antes de llegar acá.
+        //
+        // Lado contrario: solo reemplaza si score estrictamente MAYOR al pending existente.
+        //   Si no supera → cancelar pending actual (mercado ambiguo) sin crear nuevo pending.
+        if (!sameDirection) {
+          const Y = '\x1b[33m',
+            RST = '\x1b[0m',
+            B = '\x1b[1m',
+            DIM = '\x1b[2m';
+          process.stdout.write(
+            `${Y}┌─ 🔄 DIRECTION FLIP EN PENDING ─────────────────────┐${RST}\n` +
+              `${Y}|${RST}  ${B}${symbol}${RST}  pending ${existingDir} score=${existing?.filterScore} → nueva señal ${direction} score=${newScore}\n` +
+              `${Y}|${RST}  ${DIM}${newScore > (existing?.filterScore ?? 0) ? `score nuevo (${newScore}) > pending (${existing?.filterScore}) → reemplaza con nueva dirección` : `score nuevo (${newScore}) ≤ pending (${existing?.filterScore}) → mercado ambiguo, se cancela pending sin nueva entrada`}${RST}\n` +
+              `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
           );
-          const msg = `RsiPattern ABORT → señal nueva (score=${filter.score}) < pending (score=${existing.filterScore}) — tracking apagado`;
-          return { accepted: false, reason: msg };
+          process.stdout.write(
+            `ALERT:COLIBRI:PENDING_DIRECTION_FLIP sym=${symbol} from=${existingDir} to=${direction} score_old=${existing?.filterScore} score_new=${newScore}\n`,
+          );
+          if (newScore <= (existing?.filterScore ?? 0)) {
+            // Mercado ambiguo — cancelar pending sin crear uno nuevo
+            this.shutdownSymbolTracking(
+              symbol,
+              `direction_flip: ${existingDir}→${direction} score ${newScore} ≤ ${existing?.filterScore}`,
+            );
+            return {
+              accepted: false,
+              reason: `direction flip: ${existingDir}→${direction} score insuficiente — pending cancelado`,
+            };
+          }
+          // score nuevo > pending: el nuevo lado tiene más convicción → reemplazar
         }
+        // Mismo lado: si llegó hasta acá es porque pasó el filtro principal (score ≥ threshold).
+        // No comparar score contra pending — el threshold ya garantizó calidad mínima.
+        // Siempre reemplaza para tener el tick más fresco del mismo setup.
+
         const replaced = existing !== undefined;
         const pending: PendingSignal = {
           signal,
           signalPrice: signal.entry,
-          // Preservar el precio del primer toque BB si ya había pending — es un nuevo tick de la misma vela
-          originalSignalPrice: existing?.originalSignalPrice ?? signal.entry,
-          // HH para SHORT, LL para LONG — arranca en el precio de señal, se actualiza cada ciclo
-          runningExtreme: existing?.runningExtreme ?? signal.entry,
+          // Preservar el precio del primer toque BB si ya había pending del MISMO lado
+          originalSignalPrice: sameDirection
+            ? (existing?.originalSignalPrice ?? signal.entry)
+            : signal.entry,
+          // HH para SHORT, LL para LONG — resetear si cambia dirección
+          runningExtreme: sameDirection
+            ? (existing?.runningExtreme ?? signal.entry)
+            : signal.entry,
           direction,
           expiresAt: Date.now() + PENDING_MAX_MS,
-          filterScore: Number(filter.score),
+          filterScore: newScore,
           filterThreshold: Number(filter.threshold),
           pendingId: `${symbol}-${Date.now()}`,
-          // Preservar tradeId si ya había pending (misma operación, nuevo tick BB)
-          tradeId: existing?.tradeId ?? generateTradeId(symbol, direction),
-          enqueuedAt: existing?.enqueuedAt ?? Date.now(),
+          // Nuevo tradeId si cambia dirección; preservar si es el mismo lado
+          tradeId: sameDirection
+            ? (existing?.tradeId ?? generateTradeId(symbol, direction))
+            : generateTradeId(symbol, direction),
+          enqueuedAt: sameDirection
+            ? (existing?.enqueuedAt ?? Date.now())
+            : Date.now(),
         };
         this.pendingSignals.set(symbol, pending);
         this.persistPending();
-        const msg = replaced
-          ? `RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)`
-          : `RsiPattern ABORT → señal encolada (pending queue, max 30min)`;
+        const msg = !replaced
+          ? `RsiPattern ABORT → señal encolada (pending queue, max 30min)`
+          : sameDirection
+            ? `RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)`
+            : `RsiPattern ABORT → dirección flip ${existingDir}→${direction} con mayor convicción (${newScore} > ${existing?.filterScore})`;
         this.logger.log(`[${symbol}] ${msg}`);
         process.stdout.write(
           `ALERT:COLIBRI:PENDING_ENQUEUE sym=${symbol} dir=${direction} reason=${entryEval.reason ?? ''}\n`,
@@ -772,6 +849,16 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         fng_label: regimeSnap?.fng_label,
         btc_change_30d: regimeSnap?.btc_change_30d,
         btc_dominance: regimeSnap?.btc_dominance,
+        // SignalContext snapshot — contexto estructural RSI+SMC al momento de entrada
+        ctx_label: entryMeta?.ctxSnap?.label,
+        ctx_score: entryMeta?.ctxSnap?.score,
+        ctx_oversold_plateau: entryMeta?.ctxSnap?.oversoldPlateau,
+        ctx_oversold_plateau_candles:
+          entryMeta?.ctxSnap?.oversoldPlateauCandles,
+        ctx_choch_1h: entryMeta?.ctxSnap?.choch1h,
+        ctx_nearest_bullish_ob_dist: entryMeta?.ctxSnap?.nearestBullishObDist,
+        ctx_rsi1h_delta_3c: entryMeta?.ctxSnap?.rsi1hDelta3c,
+        ctx_require_peak2: entryMeta?.requirePeak2,
       };
       this.state[symbol] = pos;
       this.persistState();
@@ -817,6 +904,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         dangerPressureFailsafePct: params.danger_check?.pressure_failsafe_pct,
         pressureExitScoreThreshold: params.pressure_1m?.exit_score_threshold,
         pressureLossZonePct: params.pressure_1m?.loss_zone_pct,
+        pressureCvdAdverseThreshold: params.pressure_1m?.cvd_adverse_threshold,
+        pressureNoProgressMinutes: params.pressure_1m?.no_progress_minutes,
+        pressureNoProgressMinMovePct:
+          params.pressure_1m?.no_progress_min_move_pct,
+        pressureUse5mFilter: params.pressure_1m?.use_5m_filter,
+        pressureConsecutiveExitCandles:
+          params.pressure_1m?.consecutive_exit_candles,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
@@ -1032,13 +1126,15 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     symbol: string,
     pending: PendingSignal,
   ): Promise<void> {
-    // 1. Expiró el tiempo de espera
-    if (Date.now() > pending.expiresAt) {
+    // 1. Hard cap — límite absoluto (6h). Ninguna señal vive más que esto independientemente del contexto.
+    if (Date.now() > pending.enqueuedAt + PENDING_HARD_CAP_MS) {
       this.pendingSignals.delete(symbol);
       this.persistPending();
-      this.logger.log(`[${symbol}] Pending expirado — señal descartada`);
+      this.logger.log(
+        `[${symbol}] Pending expirado (hard cap 6h) — señal descartada`,
+      );
       process.stdout.write(
-        `ALERT:COLIBRI:PENDING_EXPIRED sym=${symbol} dir=${pending.direction}\n`,
+        `ALERT:COLIBRI:PENDING_EXPIRED sym=${symbol} dir=${pending.direction} reason=hard_cap\n`,
       );
       return;
     }
@@ -1050,10 +1146,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    // 3. Forzar refresh del buffer RSI antes de re-evaluar (evita datos stale en pending)
+    // 3. Detectar cruce de vela 1h/15m e invalidar cache RSI si es necesario
+    this.rsiPatternFilter.invalidateRsi1hIfNewCandle(symbol);
+    this.rsiPatternFilter.invalidateRsi15mIfNewCandle(symbol);
+
+    // 4. Forzar refresh del buffer RSI antes de re-evaluar (evita datos stale en pending)
     await this.entryFilters.warmup(symbol);
 
-    // 4. Actualizar HH (SHORT) o LL (LONG) con el precio actual del buffer RSI
+    // 5. Actualizar HH (SHORT) o LL (LONG) con el precio actual del buffer RSI
     //    runningExtreme es la referencia real para STALE_ADVERSE — si el precio supera
     //    el pico de la vela de pump, el impulso sigue activo y la tesis es inválida.
     const currentClose = this.rsiPatternFilter.getCurrentClose(symbol);
@@ -1071,7 +1171,123 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       }
     }
 
-    // 5. Re-evaluar filtros — stale adverso usa runningExtreme (HH/LL dinámico)
+    // 6. SignalContext — evalúa régimen de mercado para esta señal
+    //    requirePeak2: si el contexto indica recovery post-dump, PULLBACK_FOUND no es suficiente.
+    //    Condiciones: oversoldPlateau (RSI 1h estuvo en zona baja) o CHoCH alcista reciente en 1h.
+    //    No bloquea ni aborta — solo sube la barra de confirmación RSI.
+    //    Si el servicio falla → requirePeak2=false (no penalizar por timeout).
+    let requirePeak2 = false;
+    let pendingCtxSnap: {
+      label: string;
+      score: number;
+      oversoldPlateau: boolean;
+      oversoldPlateauCandles: number;
+      choch1h: string | null;
+      nearestBullishObDist: number | null;
+      rsi1hDelta3c: number | null;
+    } | null = null;
+
+    try {
+      const ctx = await this.signalContext.getContext(symbol);
+      const rsi1hSeries = ctx.rsi.rsi1h.value; // valor actual
+      // Delta RSI 1h: diferencia entre vela actual y vela de hace 3 períodos cerrados
+      // Usa el servicio RSI directamente para obtener la serie completa
+      let rsi1hDelta3c: number | null = null;
+      try {
+        const rsi1hFull = await this.signalContext[
+          'rsiService'
+        ]?.getRsiSeries?.({
+          symbol,
+          interval: '1h' as const,
+          period: 14,
+          limit: 60,
+        });
+        if (rsi1hFull && rsi1hFull.series.length >= 4) {
+          const s = rsi1hFull.series;
+          rsi1hDelta3c = parseFloat(
+            (s[s.length - 1] - s[s.length - 4]).toFixed(2),
+          );
+        }
+      } catch {
+        /* delta no disponible */
+      }
+
+      if (pending.direction === 'SHORT') {
+        const hasOversoldPlateau = ctx.rsi.oversoldPlateau.detected;
+        const hasBullishChoch = ctx.smc.chochRecent1h === 'BULLISH';
+        requirePeak2 = hasOversoldPlateau || hasBullishChoch;
+
+        if (requirePeak2) {
+          const reason = [
+            hasOversoldPlateau
+              ? `oversoldPlateau(${ctx.rsi.oversoldPlateau.candles}c)`
+              : '',
+            hasBullishChoch ? 'choch1h=BULLISH' : '',
+          ]
+            .filter(Boolean)
+            .join(' + ');
+          process.stdout.write(
+            `\x1b[33m[${symbol}] PEAK2 requerido — recovery context: ${reason}\x1b[0m\n`,
+          );
+        }
+      }
+
+      pendingCtxSnap = {
+        label: ctx.labelFor(pending.direction),
+        score: ctx.scoreFor(pending.direction),
+        oversoldPlateau: ctx.rsi.oversoldPlateau.detected,
+        oversoldPlateauCandles: ctx.rsi.oversoldPlateau.candles,
+        choch1h: ctx.smc.chochRecent1h,
+        nearestBullishObDist: ctx.smc.nearestBullishObDist,
+        rsi1hDelta3c,
+      };
+    } catch (e) {
+      this.logger.warn(
+        `[${symbol}] SignalContext error en pending — requirePeak2=false: ${(e as Error).message}`,
+      );
+    }
+
+    // Adjuntar snapshot de contexto al pending para que onSignal() lo guarde en la posición
+    (pending as any)._ctxSnap = pendingCtxSnap;
+    (pending as any)._requirePeak2 = requirePeak2;
+
+    // ── Timeout contextual — extiende expiresAt una sola vez cuando se detecta el contexto ──
+    // Nunca reduce: si ya fue extendido, no se toca.
+    // SHORT requirePeak2: 4h (peak2 en 15m puede tardar 2-3h)
+    // LONG: 3h general | 2h si plateau+SC detectado (PULLBACK_FOUND alcanza, entra antes)
+    const ctxMaxMs = requirePeak2
+      ? PENDING_MAX_MS_PEAK2
+      : pending.direction === 'LONG'
+        ? PENDING_MAX_MS_LONG
+        : PENDING_MAX_MS;
+    const ctxExpiry = pending.enqueuedAt + ctxMaxMs;
+    if (ctxExpiry > pending.expiresAt) {
+      const prevMin = Math.round(
+        (pending.expiresAt - pending.enqueuedAt) / 60_000,
+      );
+      const newMin = Math.round(ctxMaxMs / 60_000);
+      pending.expiresAt = ctxExpiry;
+      this.persistPending();
+      const Y = '\x1b[33m',
+        RST = '\x1b[0m';
+      process.stdout.write(
+        `${Y}[${symbol}] ⏱ Timeout extendido: ${prevMin}min → ${newMin}min` +
+          ` (${requirePeak2 ? 'requirePeak2' : 'LONG acumulación'})${RST}\n`,
+      );
+    }
+
+    // ── Check de expiración con timeout contextual ya aplicado ──────────────────
+    if (Date.now() > pending.expiresAt) {
+      this.pendingSignals.delete(symbol);
+      this.persistPending();
+      this.logger.log(`[${symbol}] Pending expirado — señal descartada`);
+      process.stdout.write(
+        `ALERT:COLIBRI:PENDING_EXPIRED sym=${symbol} dir=${pending.direction}\n`,
+      );
+      return;
+    }
+
+    // 7. Re-evaluar filtros — stale adverso usa runningExtreme (HH/LL dinámico)
     const pendingParams = this.loadParams()?.symbols[symbol];
     const pendingTpPrice = pendingParams
       ? pending.direction === 'SHORT'
@@ -1088,6 +1304,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         originalSignalPrice: pending.originalSignalPrice,
         tpPrice: pendingTpPrice,
         smcContext: pending.signal.smcContext,
+        requirePeak2,
       },
     );
 
@@ -1125,11 +1342,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     process.stdout.write(
       `ALERT:COLIBRI:PENDING_EXECUTE sym=${symbol} dir=${pending.direction}\n`,
     );
-    // Pasar tradeId preservado — filtros corren completos (skipEntryFilters=false)
+    // Pasar tradeId preservado + snapshot de contexto al onSignal
     void this.onSignal(pending.signal, {
       tradeId: pending.tradeId,
       trigger: '15M',
       enqueuedAt: pending.enqueuedAt,
+      ctxSnap: (pending as any)._ctxSnap ?? null,
+      requirePeak2: (pending as any)._requirePeak2 ?? false,
     });
   }
 
@@ -1363,6 +1582,15 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         smc_nearest_ob_dist: pos.smc_nearest_ob_dist ?? null,
         smc_nearest_ob_type: pos.smc_nearest_ob_type ?? null,
         smc_last_choch_bias: pos.smc_last_choch_bias ?? null,
+        // ── SignalContext — régimen de mercado (RSI+SMC integrado) ───
+        ctx_label: pos.ctx_label ?? null,
+        ctx_score: pos.ctx_score ?? null,
+        ctx_oversold_plateau: pos.ctx_oversold_plateau ?? null,
+        ctx_oversold_plateau_candles: pos.ctx_oversold_plateau_candles ?? null,
+        ctx_choch_1h: pos.ctx_choch_1h ?? null,
+        ctx_nearest_bullish_ob_dist: pos.ctx_nearest_bullish_ob_dist ?? null,
+        ctx_rsi1h_delta_3c: pos.ctx_rsi1h_delta_3c ?? null,
+        ctx_require_peak2: pos.ctx_require_peak2 ?? null,
       });
       fs.writeFileSync(filePath, JSON.stringify(trades, null, 2));
       // Evento de cierre en events log (Bloque 5)

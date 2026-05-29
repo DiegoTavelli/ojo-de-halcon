@@ -38,6 +38,16 @@ export interface ColibriGuardConfig {
   pressureExitScoreThreshold?: number;
   /** Pressure 1m — % bajo entry que define zona de pérdida. Default: 0.3% */
   pressureLossZonePct?: number;
+  /** Pressure 1m — umbral CVD acumulado adverso para condiciones A y D. Default: -0.8 */
+  pressureCvdAdverseThreshold?: number;
+  /** Pressure 1m — minutos sin movimiento favorable para time stop (condición B). Default: 15 */
+  pressureNoProgressMinutes?: number;
+  /** Pressure 1m — % mínimo de movimiento favorable para resetear time stop. Default: 0.20 */
+  pressureNoProgressMinMovePct?: number;
+  /** Pressure 1m — activar filtro 5m estructural en condición A. Default: true */
+  pressureUse5mFilter?: boolean;
+  /** Pressure 1m — velas adversas consecutivas para condición C. Default: 3 */
+  pressureConsecutiveExitCandles?: number;
   /** Callback cuando la posición se cierra (TP, SL o cierre manual). */
   onClose?: (
     exitPrice: number,
@@ -67,6 +77,11 @@ interface PersistedState {
   dangerPressureFailsafePct?: number;
   pressureExitScoreThreshold?: number;
   pressureLossZonePct?: number;
+  pressureCvdAdverseThreshold?: number;
+  pressureNoProgressMinutes?: number;
+  pressureNoProgressMinMovePct?: number;
+  pressureUse5mFilter?: boolean;
+  pressureConsecutiveExitCandles?: number;
   beSent: boolean;
   beEntrySent: boolean;
   dangerChecked: boolean;
@@ -262,6 +277,31 @@ export class ColibriGuardService implements OnModuleInit {
     }, TICK_INTERVAL_MS);
 
     this.handles.set(cfg.symbol, handle);
+
+    // ── Pressure1m arranca desde que abre el trade ────────────────────────────
+    // No espera a danger_check (0.3%). Las condiciones B y D necesitan monitorear
+    // desde t=0. El start() es idempotente — danger_check puede llamarlo de nuevo sin problema.
+    state.pressureActive = true;
+    this.persistState();
+    void this.pressure1m.start({
+      symbol: cfg.symbol,
+      direction: cfg.side,
+      entryPrice: cfg.entry,
+      tradeId: cfg.tradeId,
+      exitScoreThreshold: cfg.pressureExitScoreThreshold,
+      lossZonePct: cfg.pressureLossZonePct,
+      cvdAdverseThreshold: cfg.pressureCvdAdverseThreshold,
+      noProgressMinutes: cfg.pressureNoProgressMinutes,
+      noProgressMinMovePct: cfg.pressureNoProgressMinMovePct,
+      use5mFilter: cfg.pressureUse5mFilter,
+      consecutiveExitCandles: cfg.pressureConsecutiveExitCandles,
+      onExit: (reason) => {
+        process.stdout.write(
+          `ALERT:COLIBRI:PRESSURE_EXIT sym=${cfg.symbol} ${reason}\n`,
+        );
+        void this.executeClose(cfg.symbol, state, reason, 'PRESSURE_EXIT');
+      },
+    });
   }
 
   // ─── Tick principal (60s) ─────────────────────────────────────────────────
@@ -452,7 +492,9 @@ export class ColibriGuardService implements OnModuleInit {
     if (
       !state.beSent &&
       profitLockTriggerPct != null &&
+      profitLockTriggerPct < 999 &&
       profitLockFloorPct != null &&
+      profitLockFloorPct < 999 &&
       priceGainPctFav >= profitLockTriggerPct &&
       !priceIsAdverse &&
       cfg.slAlgoId > 0 &&

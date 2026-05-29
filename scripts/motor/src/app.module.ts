@@ -16,6 +16,7 @@ import { ColibriModule } from './colibri/colibri.module';
 import { HalconModule } from './halcon/halcon.module';
 import { PriceModule } from './price/price.module';
 import { SmcModule } from './smc/smc.module';
+import { SignalContextModule } from './signal-context/signal-context.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { SmcModule } from './smc/smc.module';
     ColibriModule,
     HalconModule,
     SmcModule,
+    SignalContextModule,
   ],
   controllers: [AppController],
 })

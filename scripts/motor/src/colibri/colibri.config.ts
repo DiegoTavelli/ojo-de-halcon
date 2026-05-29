@@ -81,6 +81,11 @@ export interface ColibriSymbolParams {
   pressure_1m?: {
     exit_score_threshold: number;
     loss_zone_pct: number;
+    cvd_adverse_threshold?: number;
+    no_progress_minutes?: number;
+    no_progress_min_move_pct?: number;
+    use_5m_filter?: boolean;
+    consecutive_exit_candles?: number;
   };
 }
 

@@ -24,9 +24,20 @@ const BASE_FAPI =
     : 'https://fapi.binance.com';
 
 export type SmcInterval =
-  | '1m' | '3m' | '5m' | '15m' | '30m'
-  | '1h' | '2h' | '4h' | '6h' | '8h' | '12h'
-  | '1d' | '3d' | '1w';
+  | '1m'
+  | '3m'
+  | '5m'
+  | '15m'
+  | '30m'
+  | '1h'
+  | '2h'
+  | '4h'
+  | '6h'
+  | '8h'
+  | '12h'
+  | '1d'
+  | '3d'
+  | '1w';
 
 export interface SmcQuery {
   symbol: string;
@@ -105,7 +116,7 @@ export class SmcService {
 
     this.logger.debug(
       `${symbol} ${interval}: swingBias=${smcResult.swingBias} internalBias=${smcResult.internalBias} ` +
-      `trailingHigh=${smcResult.trailingHigh.price} trailingLow=${smcResult.trailingLow.price}`,
+        `trailingHigh=${smcResult.trailingHigh.price} trailingLow=${smcResult.trailingLow.price}`,
     );
 
     return response;
@@ -128,7 +139,11 @@ export class SmcService {
             try {
               const raw = JSON.parse(data) as unknown[][];
               if (!Array.isArray(raw)) {
-                reject(new Error(`Binance klines unexpected response: ${data.slice(0, 200)}`));
+                reject(
+                  new Error(
+                    `Binance klines unexpected response: ${data.slice(0, 200)}`,
+                  ),
+                );
                 return;
               }
               const candles: Candle[] = raw.map((k) => ({
