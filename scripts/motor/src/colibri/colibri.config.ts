@@ -100,7 +100,7 @@ import { filterNEAR } from './filters/near.filter';
 import { filterAVAX } from './filters/avax.filter';
 import { filterDOT } from './filters/dot.filter';
 import { filterLINK } from './filters/link.filter';
-import { filterXRP } from './filters/xrp.filter';
+import { filterSUI } from './filters/sui.filter';
 
 export const COLIBRI_SYMBOLS: Record<string, SymbolConfig> = {
   SOLUSDT: { filter: filterSOL },
@@ -108,5 +108,5 @@ export const COLIBRI_SYMBOLS: Record<string, SymbolConfig> = {
   AVAXUSDT: { filter: filterAVAX },
   DOTUSDT: { filter: filterDOT },
   LINKUSDT: { filter: filterLINK },
-  XRPUSDT: { filter: filterXRP },
+  SUIUSDT: { filter: filterSUI },
 };
