@@ -13,6 +13,8 @@ import type {
 import { COLIBRI_SYMBOLS } from '../colibri.config';
 import { RsiService } from '../../rsi/rsi.service';
 import type { FailureSwingResult } from '../../rsi/rsi-engine';
+import { detectScBc } from './climax/sc-bc.detector';
+import { getScBcRsiOverride } from './climax/sc-bc.overrides';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -508,6 +510,36 @@ export class RsiPatternFilter
           };
         }
 
+        // ── SC/BC override — socket de capitalización ────────────────────────────
+        // Detecta Selling Climax (SC) o Buying Climax (BC) en las últimas 2 velas 15m.
+        // Si hay evento + RSI 1h < 30, el RSI bajo es consecuencia de la capitalización,
+        // no de un downtrend estructural → relajar el gate mínimo a 25.
+        // Lógica de negocio en climax/sc-bc.overrides.ts — aquí solo se llama.
+        const closedBufLocal = this.buffer.get(symbol) ?? [];
+        const baselineVol =
+          closedBufLocal.length > 0
+            ? closedBufLocal.slice(-20).reduce((s, c) => s + c.volume, 0) /
+              Math.min(closedBufLocal.length, 20)
+            : 0;
+        const scBcResult = detectScBc(
+          closedBufLocal.slice(-2),
+          this.atrPctBySymbol.get(symbol) ?? 0,
+          baselineVol,
+          direction,
+        );
+        const scBcOverride = getScBcRsiOverride(
+          symbol,
+          direction,
+          scBcResult,
+          rsiNow1h,
+        );
+        if (scBcOverride) {
+          process.stdout.write(
+            `\x1b[36m[SC/BC OVERRIDE] ${symbol} ${direction} — ${scBcOverride.reason}\x1b[0m\n` +
+              `\x1b[36m  rsi1h=${rsiNow1h.toFixed(1)} → gate mínimo relajado a ${scBcOverride.newMin} (${scBcResult.type} clv=${scBcResult.clv?.toFixed(2)} vol=${scBcResult.volRatio?.toFixed(1)}x hace ${scBcResult.candlesAgo}v)\x1b[0m\n`,
+          );
+        }
+
         // Threshold dinámico LONG MIN — si RSI 1h venía de zona bullish (sma_4h > 50),
         // una caída al rango 35-39 es un pullback válido en uptrend, no un downtrend.
         // Evidencia: "In strong uptrends RSI pulls back to 40-45 in healthy corrections"
@@ -524,7 +556,9 @@ export class RsiPatternFilter
           series4hLong.length >= 3
             ? series4hLong.reduce((a, b) => a + b, 0) / series4hLong.length
             : rsiNow1h;
-        const dynamicLongMin = rsi1hSma4Long > 50 ? 35 : RSI_1H_LONG_MIN;
+        // SC/BC override toma prioridad sobre el threshold dinámico
+        const dynamicLongMin =
+          scBcOverride?.newMin ?? (rsi1hSma4Long > 50 ? 35 : RSI_1H_LONG_MIN);
         const longMinContextTag =
           dynamicLongMin < RSI_1H_LONG_MIN
             ? ` (dinámico: sma4h=${rsi1hSma4Long.toFixed(1)}>50 → thr=${dynamicLongMin})`
@@ -575,20 +609,23 @@ export class RsiPatternFilter
           }
         }
 
-        if (direction === 'SHORT' && rsiNow1h < RSI_1H_SHORT_MIN) {
+        // SC/BC override toma prioridad: BC + RSI1h<30 → SHORT permitido hasta min=25
+        const effectiveShortMin = scBcOverride?.newMin ?? RSI_1H_SHORT_MIN;
+
+        if (direction === 'SHORT' && rsiNow1h < effectiveShortMin) {
           process.stdout.write(
             `${R1H}┌─ 🚫 RSI 1H GATE [SHORT] ────────────────────────────┐${RST1H}\n` +
-              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  SHORT  rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_SHORT_MIN} — momentum 1h ya bajista, SHORT tardío\n` +
+              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  SHORT  rsi1h=${rsiNow1h.toFixed(1)} < ${effectiveShortMin} — momentum 1h ya bajista, SHORT tardío\n` +
               `${R1H}|${RST1H}  ${DIM1H}riesgo de rebote 1h${RST1H}\n` +
               `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
           );
           process.stdout.write(
-            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} reason=oversold\n`,
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} thr=${effectiveShortMin} reason=oversold\n`,
           );
           return {
             pass: false,
             tag: 'ABORT',
-            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_SHORT_MIN} — momentum 1h ya agotado para SHORT`,
+            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} < ${effectiveShortMin} — momentum 1h ya agotado para SHORT`,
           };
         }
 

@@ -1,6 +1,8 @@
 # SC/BC Detection — Detección de velas de capitalización en 15m
 
-## Estado: INVESTIGACIÓN — backtest pendiente de validar
+## Estado: IMPLEMENTADO EN PRODUCCIÓN (2026-05-29)
+
+Validado en: NEAR (75.6%), SUI (67.4%), APT (64.5%) — ver [backtest-resultados.md](backtest-resultados.md)
 
 ---
 
