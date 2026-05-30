@@ -100,9 +100,9 @@
         "consecutive_exit_candles": 3
       }
     },
-    "XRPUSDT": {
-      "enabled": false,
-      "capital": 200,
+    "SUIUSDT": {
+      "enabled": true,
+      "capital": 300,
       "leverage": 10,
       "tp_pct": 1.0,
       "sl_pct": 1.0,

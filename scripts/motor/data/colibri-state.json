@@ -16,5 +16,8 @@
   },
   "XRPUSDT": {
     "open": false
+  },
+  "SUIUSDT": {
+    "open": false
   }
 }

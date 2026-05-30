@@ -13,6 +13,8 @@ import type {
 import { COLIBRI_SYMBOLS } from '../colibri.config';
 import { RsiService } from '../../rsi/rsi.service';
 import type { FailureSwingResult } from '../../rsi/rsi-engine';
+import { detectScBc } from './climax/sc-bc.detector';
+import { getScBcRsiOverride } from './climax/sc-bc.overrides';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -329,6 +331,7 @@ export class RsiPatternFilter
     // Usa solo velas cerradas (liveCandle=false por defecto).
     // La cache TTL de 10min garantiza que se re-fetcha en cada ciclo de pending.
     let rsiNow1hEarly: number | null = null;
+    let rsiSma4hEarly: number | null = null;
     try {
       const rsi1hEarly = await this.rsiService.getRsiSeries({
         symbol,
@@ -337,9 +340,18 @@ export class RsiPatternFilter
         limit: 60,
       });
       rsiNow1hEarly = rsi1hEarly.current;
+      const s4 = rsi1hEarly.series.slice(-4).filter((v) => !isNaN(v));
+      rsiSma4hEarly =
+        s4.length >= 3
+          ? s4.reduce((a, b) => a + b, 0) / s4.length
+          : rsiNow1hEarly;
     } catch {
       // Si falla, los logs PENDING muestran N/A — el gate definitivo corre luego
     }
+
+    // Threshold dinámico para el preview SHORT (mismo criterio que el gate definitivo)
+    const dynamicShortMaxEarly =
+      rsiSma4hEarly !== null && rsiSma4hEarly < 52 ? 65 : RSI_1H_SHORT_MAX;
 
     // Calcula si el RSI 1h actual vetaría la entrada (para preview en PENDING)
     const rsi1hWouldVeto =
@@ -348,10 +360,10 @@ export class RsiPatternFilter
         (rsiNow1hEarly > RSI_1H_LONG_MAX || rsiNow1hEarly < RSI_1H_LONG_MIN)) ||
         (direction === 'SHORT' &&
           (rsiNow1hEarly < RSI_1H_SHORT_MIN ||
-            rsiNow1hEarly > RSI_1H_SHORT_MAX)));
+            rsiNow1hEarly > dynamicShortMaxEarly)));
     const rsi1hLabel =
       rsiNow1hEarly !== null
-        ? `rsi1h=${rsiNow1hEarly.toFixed(1)} ${rsi1hWouldVeto ? '🚫 vetaría' : '✅ ok'}`
+        ? `rsi1h=${rsiNow1hEarly.toFixed(1)} thr=${dynamicShortMaxEarly} ${rsi1hWouldVeto ? '🚫 vetaría' : '✅ ok'}`
         : 'rsi1h=N/A';
 
     // ── Phase → entrada / espera ────────────────────────────────────────────
@@ -498,20 +510,74 @@ export class RsiPatternFilter
           };
         }
 
-        if (direction === 'LONG' && rsiNow1h < RSI_1H_LONG_MIN) {
+        // ── SC/BC override — socket de capitalización ────────────────────────────
+        // Detecta Selling Climax (SC) o Buying Climax (BC) en las últimas 2 velas 15m.
+        // Si hay evento + RSI 1h < 30, el RSI bajo es consecuencia de la capitalización,
+        // no de un downtrend estructural → relajar el gate mínimo a 25.
+        // Lógica de negocio en climax/sc-bc.overrides.ts — aquí solo se llama.
+        const closedBufLocal = this.buffer.get(symbol) ?? [];
+        const baselineVol =
+          closedBufLocal.length > 0
+            ? closedBufLocal.slice(-20).reduce((s, c) => s + c.volume, 0) /
+              Math.min(closedBufLocal.length, 20)
+            : 0;
+        const scBcResult = detectScBc(
+          closedBufLocal.slice(-2),
+          this.atrPctBySymbol.get(symbol) ?? 0,
+          baselineVol,
+          direction,
+        );
+        const scBcOverride = getScBcRsiOverride(
+          symbol,
+          direction,
+          scBcResult,
+          rsiNow1h,
+        );
+        if (scBcOverride) {
+          process.stdout.write(
+            `\x1b[36m[SC/BC OVERRIDE] ${symbol} ${direction} — ${scBcOverride.reason}\x1b[0m\n` +
+              `\x1b[36m  rsi1h=${rsiNow1h.toFixed(1)} → gate mínimo relajado a ${scBcOverride.newMin} (${scBcResult.type} clv=${scBcResult.clv?.toFixed(2)} vol=${scBcResult.volRatio?.toFixed(1)}x hace ${scBcResult.candlesAgo}v)\x1b[0m\n`,
+          );
+        }
+
+        // Threshold dinámico LONG MIN — si RSI 1h venía de zona bullish (sma_4h > 50),
+        // una caída al rango 35-39 es un pullback válido en uptrend, no un downtrend.
+        // Evidencia: "In strong uptrends RSI pulls back to 40-45 in healthy corrections"
+        // (HighStrike, MindMathMoney 2025). Threshold estricto 40 solo si RSI lleva
+        // varias horas bajo 50 (downtrend real confirmado).
+        //
+        // PENDIENTE — MAX dinámico (no implementado, evidencia moderada):
+        //   Si sma_4h > 55 → RSI lleva horas en zona alta = uptrend sostenido
+        //   → comprar dip 15m válido incluso con rsi1h hasta 65 (vs limite actual 60)
+        //   → no implementado: riesgo mayor de comprar extendido, requiere validación
+        //   → en producción con 30+ trades LONG validar si rsi1h 60-65 con sma>55 tiene WR aceptable
+        const series4hLong = rsi1h.series.slice(-4).filter((v) => !isNaN(v));
+        const rsi1hSma4Long =
+          series4hLong.length >= 3
+            ? series4hLong.reduce((a, b) => a + b, 0) / series4hLong.length
+            : rsiNow1h;
+        // SC/BC override toma prioridad sobre el threshold dinámico
+        const dynamicLongMin =
+          scBcOverride?.newMin ?? (rsi1hSma4Long > 50 ? 35 : RSI_1H_LONG_MIN);
+        const longMinContextTag =
+          dynamicLongMin < RSI_1H_LONG_MIN
+            ? ` (dinámico: sma4h=${rsi1hSma4Long.toFixed(1)}>50 → thr=${dynamicLongMin})`
+            : '';
+
+        if (direction === 'LONG' && rsiNow1h < dynamicLongMin) {
           process.stdout.write(
             `${R1H}┌─ 🚫 RSI 1H GATE [LONG] ─────────────────────────────┐${RST1H}\n` +
-              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  LONG  rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_LONG_MIN} — tendencia 1h bajista, LONG counter-trend\n` +
+              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  LONG  rsi1h=${rsiNow1h.toFixed(1)} < ${dynamicLongMin}${longMinContextTag} — tendencia 1h bajista\n` +
               `${R1H}|${RST1H}  ${DIM1H}no comprar en tendencia bajista 1h${RST1H}\n` +
               `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
           );
           process.stdout.write(
-            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=LONG rsi1h=${rsiNow1h.toFixed(1)} reason=downtrend\n`,
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=LONG rsi1h=${rsiNow1h.toFixed(1)} sma4h=${rsi1hSma4Long.toFixed(1)} thr=${dynamicLongMin} reason=downtrend\n`,
           );
           return {
             pass: false,
             tag: 'ABORT',
-            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_LONG_MIN} — tendencia 1h bajista, LONG peligroso`,
+            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} < ${dynamicLongMin}${longMinContextTag} — tendencia 1h bajista, LONG peligroso`,
           };
         }
 
@@ -543,37 +609,54 @@ export class RsiPatternFilter
           }
         }
 
-        if (direction === 'SHORT' && rsiNow1h < RSI_1H_SHORT_MIN) {
+        // SC/BC override toma prioridad: BC + RSI1h<30 → SHORT permitido hasta min=25
+        const effectiveShortMin = scBcOverride?.newMin ?? RSI_1H_SHORT_MIN;
+
+        if (direction === 'SHORT' && rsiNow1h < effectiveShortMin) {
           process.stdout.write(
             `${R1H}┌─ 🚫 RSI 1H GATE [SHORT] ────────────────────────────┐${RST1H}\n` +
-              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  SHORT  rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_SHORT_MIN} — momentum 1h ya bajista, SHORT tardío\n` +
+              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  SHORT  rsi1h=${rsiNow1h.toFixed(1)} < ${effectiveShortMin} — momentum 1h ya bajista, SHORT tardío\n` +
               `${R1H}|${RST1H}  ${DIM1H}riesgo de rebote 1h${RST1H}\n` +
               `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
           );
           process.stdout.write(
-            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} reason=oversold\n`,
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} thr=${effectiveShortMin} reason=oversold\n`,
           );
           return {
             pass: false,
             tag: 'ABORT',
-            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} < ${RSI_1H_SHORT_MIN} — momentum 1h ya agotado para SHORT`,
+            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} < ${effectiveShortMin} — momentum 1h ya agotado para SHORT`,
           };
         }
 
-        if (direction === 'SHORT' && rsiNow1h > RSI_1H_SHORT_MAX) {
+        // Threshold dinámico SHORT — si RSI 1h viene de zona baja (SMA < 52),
+        // es momentum temprano ascendiendo desde neutral: permitir hasta 65.
+        // Si SMA >= 52, el RSI lleva tiempo elevado = uptrend real = threshold estricto 60.
+        const series4h = rsi1h.series.slice(-4).filter((v) => !isNaN(v));
+        const rsi1hSma4 =
+          series4h.length >= 3
+            ? series4h.reduce((a, b) => a + b, 0) / series4h.length
+            : rsiNow1h;
+        const dynamicShortMax = rsi1hSma4 < 52 ? 65 : RSI_1H_SHORT_MAX;
+        const contextTag =
+          dynamicShortMax > RSI_1H_SHORT_MAX
+            ? ` (dinámico: sma4h=${rsi1hSma4.toFixed(1)}<52 → thr=${dynamicShortMax})`
+            : '';
+
+        if (direction === 'SHORT' && rsiNow1h > dynamicShortMax) {
           process.stdout.write(
             `${R1H}┌─ 🚫 RSI 1H GATE [SHORT] ────────────────────────────┐${RST1H}\n` +
-              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  SHORT  rsi1h=${rsiNow1h.toFixed(1)} > ${RSI_1H_SHORT_MAX} — tendencia 1h alcista, SHORT counter-trend\n` +
+              `${R1H}|${RST1H}  ${B1H}${symbol}${RST1H}  SHORT  rsi1h=${rsiNow1h.toFixed(1)} > ${dynamicShortMax}${contextTag} — tendencia 1h alcista\n` +
               `${R1H}|${RST1H}  ${DIM1H}no shortear contra uptrend 1h${RST1H}\n` +
               `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
           );
           process.stdout.write(
-            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} reason=uptrend\n`,
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} sma4h=${rsi1hSma4.toFixed(1)} thr=${dynamicShortMax} reason=uptrend\n`,
           );
           return {
             pass: false,
             tag: 'ABORT',
-            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} > ${RSI_1H_SHORT_MAX} — tendencia 1h alcista, SHORT peligroso`,
+            reason: `rsi1h gate: rsi1h=${rsiNow1h.toFixed(1)} > ${dynamicShortMax}${contextTag} — tendencia 1h alcista, SHORT peligroso`,
           };
         }
 
