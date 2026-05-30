@@ -25,6 +25,8 @@ export interface EntryFilterContext {
    *   chochRecent1h=BULLISH →  estructura 1h cambió a alcista, SHORT es counter-trend
    */
   requirePeak2?: boolean;
+  /** bid_vol / ask_vol del orderbook al momento de la señal original (<1 = más vendedores) */
+  obRatio?: number;
 }
 
 export interface IEntryFilter {
