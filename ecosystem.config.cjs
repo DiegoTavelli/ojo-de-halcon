@@ -24,7 +24,7 @@ module.exports = {
       name: 'colibri-scanner',
       script: 'scripts/monitor/colibri-scanner.cjs',
       cwd: 'd:\\PROGRAMACION\\binance bot\\binance-mcp',
-      args: '--symbols=SOLUSDT,NEARUSDT,AVAXUSDT,DOTUSDT,LINKUSDT,SUIUSDT',
+      args: '--symbols=SOLUSDT,NEARUSDT,AVAXUSDT,DOTUSDT,LINKUSDT,SUIUSDT,APTUSDT',
       autorestart: true,
       watch: false,
     },
