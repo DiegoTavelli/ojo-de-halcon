@@ -21,7 +21,7 @@ import { evalDistributionConfirm } from './conditions/distribution-confirm.condi
 import { evalRsiDivergenceDepth } from './conditions/rsi-divergence-depth.condition';
 
 export function evaluatePeak2Quality(input: Peak2Input): Peak2Result {
-  const noDemand           = evalNoDemand(input);
+  const noDemand = evalNoDemand(input);
   const distributionConfirm = evalDistributionConfirm(input);
   const rsiDivergenceDepth = evalRsiDivergenceDepth(input);
 

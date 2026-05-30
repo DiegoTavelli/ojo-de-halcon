@@ -98,13 +98,19 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     );
     this.workers.set(symbol, state);
 
-    this.logger.log(
-      `[${symbol}] FormingCandleWorker activado — dir=${params.direction} ` +
-        `triggerScore=${params.triggerCandleScore} vol20=${params.vol20avg.toFixed(0)}`,
+    const C = '\x1b[36m',
+      B = '\x1b[1m',
+      DIM = '\x1b[2m',
+      RST = '\x1b[0m';
+    process.stdout.write(
+      `${C}┌─ 🕯 FORMING WORKER ACTIVADO ────────────────────────┐${RST}\n` +
+        `${C}|${RST}  ${B}${symbol}${RST}  ${params.direction}  triggerScore=${params.triggerCandleScore}  vol20=${params.vol20avg.toFixed(0)}\n` +
+        `${C}|${RST}  ${DIM}session=${sessionId}  threshold=${FORMING_CONFIG.CONFIRM_THRESHOLD}/${FORMING_CONFIG.WINDOW_SIZE}  min ${FORMING_CONFIG.MIN_MINUTES}-${FORMING_CONFIG.MAX_MINUTES}${RST}\n` +
+        `${C}└───────────────────────────────────────────────────────┘${RST}\n`,
     );
     process.stdout.write(
       `ALERT:COLIBRI:FORMING_START sym=${symbol} dir=${params.direction} ` +
-        `triggerScore=${params.triggerCandleScore}\n`,
+        `triggerScore=${params.triggerCandleScore} session=${sessionId}\n`,
     );
   }
 
@@ -113,7 +119,11 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     if (!state) return;
     if (state.interval) clearInterval(state.interval);
     this.workers.delete(symbol);
-    this.logger.log(`[${symbol}] FormingCandleWorker desactivado — ${reason}`);
+    const DIM = '\x1b[2m',
+      RST = '\x1b[0m';
+    process.stdout.write(
+      `${DIM}[${symbol}] forming worker desactivado — ${reason}${RST}\n`,
+    );
   }
 
   hasWorker(symbol: string): boolean {
@@ -155,18 +165,26 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       state.snapshots.shift();
     }
 
-    this.logSnapshot(symbol, state.direction, snapshot);
+    this.logSnapshot(symbol, state.direction, snapshot, state);
 
     // ── Evaluar ventana ─────────────────────────────────────────────────────
     const decision = this.evaluateWindow(state);
 
     if (decision === 'ENTER') {
-      this.logger.log(
-        `[${symbol}] ✅ FORMING CONFIRMED — entrando al minuto ${snapshot.minutesElapsed.toFixed(1)}`,
+      const G = '\x1b[32m',
+        B = '\x1b[1m',
+        DIM = '\x1b[2m',
+        RST = '\x1b[0m';
+      process.stdout.write(
+        `${G}┌─ ✅ FORMING CONFIRMED — ENTRANDO ──────────────────┐${RST}\n` +
+          `${G}|${RST}  ${B}${symbol}${RST}  ${state.direction}  minuto=${snapshot.minutesElapsed.toFixed(1)}/${FORMING_CONFIG.MAX_MINUTES}\n` +
+          `${G}|${RST}  ${DIM}ob=${snapshot.obRatio.toFixed(2)}  clv=${snapshot.midClv.toFixed(2)}  volRate=${snapshot.volRate.toFixed(2)}  bias=${snapshot.bodyBias ? '✓' : '✗'}  score=${snapshot.score}/4${RST}\n` +
+          `${G}|${RST}  ${DIM}ventana: ${this.windowDetail(state)}  → ${this.windowScore(state)} ✅  triggerScore=${state.triggerCandleScore}${RST}\n` +
+          `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
       );
       process.stdout.write(
         `ALERT:COLIBRI:FORMING_ENTER sym=${symbol} dir=${state.direction} ` +
-          `min=${snapshot.minutesElapsed.toFixed(1)} score_window=${this.windowScore(state)}\n`,
+          `min=${snapshot.minutesElapsed.toFixed(1)} window=${this.windowScore(state)}\n`,
       );
       this.persistSession(state, 'ENTER', snapshot.minutesElapsed);
       this.deactivate(symbol, 'confirmed_entry');
@@ -175,12 +193,19 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     }
 
     if (decision === 'EXPIRED') {
-      this.logger.log(
-        `[${symbol}] ⏱ FORMING EXPIRED — minuto ${snapshot.minutesElapsed.toFixed(1)} sin confirmar → re-analizar vela cerrada`,
+      const Y = '\x1b[33m',
+        B = '\x1b[1m',
+        DIM = '\x1b[2m',
+        RST = '\x1b[0m';
+      process.stdout.write(
+        `${Y}┌─ ⏱ FORMING EXPIRADO — RE-ENCOLANDO ────────────────┐${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${state.direction}  minuto=${snapshot.minutesElapsed.toFixed(1)} sin confirmar\n` +
+          `${Y}|${RST}  ${DIM}ventana: ${this.windowDetail(state)}  → ${this.windowScore(state)} < ${FORMING_CONFIG.CONFIRM_THRESHOLD}${RST}\n` +
+          `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
       );
       process.stdout.write(
         `ALERT:COLIBRI:FORMING_EXPIRED sym=${symbol} dir=${state.direction} ` +
-          `min=${snapshot.minutesElapsed.toFixed(1)}\n`,
+          `min=${snapshot.minutesElapsed.toFixed(1)} window=${this.windowScore(state)}\n`,
       );
       this.persistSession(state, 'EXPIRED', snapshot.minutesElapsed);
       this.deactivate(symbol, 'expired');
@@ -264,6 +289,19 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     return `${confirmed}/${state.snapshots.length}`;
   }
 
+  /** Detalle visual de la ventana: [4,3,2,3] con ✓ en los que confirman */
+  private windowDetail(state: FormingCandleState): string {
+    const scores = state.snapshots.map((s) => {
+      const ok = s.score >= FORMING_CONFIG.SNAPSHOT_CONFIRM_SCORE;
+      return ok ? `\x1b[32m${s.score}\x1b[0m` : `\x1b[2m${s.score}\x1b[0m`;
+    });
+    // Pad con _ si la ventana no está llena aún
+    while (scores.length < FORMING_CONFIG.WINDOW_SIZE) {
+      scores.unshift('\x1b[2m_\x1b[0m');
+    }
+    return `[${scores.join(',')}]`;
+  }
+
   // ─── Cierre de vela ───────────────────────────────────────────────────────
   // La vela en formación cerró sin que confirmáramos entrada.
   // Notificamos a ColibriService para que re-analice la nueva vela cerrada.
@@ -274,9 +312,15 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     newSlot: number,
   ): void {
     const Y = '\x1b[33m',
+      B = '\x1b[1m',
+      DIM = '\x1b[2m',
       RST = '\x1b[0m';
+    const lastMin = state.snapshots.at(-1)?.minutesElapsed.toFixed(1) ?? '?';
     process.stdout.write(
-      `${Y}[${symbol}] FormingCandle: vela cerró sin confirmar (slot ${state.candleSlot}→${newSlot}) — re-analizando${RST}\n`,
+      `${Y}┌─ 🔄 VELA CERRÓ — NUEVA VELA, RE-ANÁLISIS ──────────┐${RST}\n` +
+        `${Y}|${RST}  ${B}${symbol}${RST}  ${state.direction}  slot ${state.candleSlot}→${newSlot}  último min=${lastMin}\n` +
+        `${Y}|${RST}  ${DIM}ventana: ${this.windowDetail(state)}  → ${this.windowScore(state)} insuficiente — esperando nueva vela cerrada${RST}\n` +
+        `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
     );
     this.persistSession(
       state,
@@ -297,8 +341,8 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     endMinute: number,
   ): void {
     try {
-      const activatedAt = state.activatedAt as number;
-      const sessionId = state.sessionId as string;
+      const activatedAt = state.activatedAt;
+      const sessionId = state.sessionId;
       const date = new Date(activatedAt).toISOString().slice(0, 10);
       const dayDir = path.join(FORMING_DIR, date);
       if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
@@ -343,15 +387,20 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     symbol: string,
     direction: 'SHORT' | 'LONG',
     s: FormingSnapshot,
+    state: FormingCandleState,
   ): void {
     const C =
       s.score >= 2 ? '\x1b[32m' : s.score === 1 ? '\x1b[33m' : '\x1b[2m';
     const RST = '\x1b[0m';
     process.stdout.write(
-      `${C}[${symbol}] forming ${direction} min=${s.minutesElapsed.toFixed(1)} ` +
-        `ob=${s.obRatio.toFixed(2)} clv=${s.midClv.toFixed(2)} ` +
-        `volRate=${s.volRate.toFixed(2)} bias=${s.bodyBias ? '✓' : '✗'} ` +
-        `score=${s.score}/4${RST}\n`,
+      `${C}[${symbol}] forming ${direction}` +
+        `  min=${s.minutesElapsed.toFixed(1)}` +
+        `  ob=${s.obRatio.toFixed(2)}` +
+        `  clv=${s.midClv.toFixed(2)}` +
+        `  vRate=${s.volRate.toFixed(2)}` +
+        `  bias=${s.bodyBias ? '✓' : '✗'}` +
+        `  score=${s.score}/4` +
+        `  ventana=${this.windowDetail(state)}${RST}\n`,
     );
   }
 }

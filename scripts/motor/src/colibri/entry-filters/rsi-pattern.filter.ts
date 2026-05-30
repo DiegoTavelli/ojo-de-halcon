@@ -4,6 +4,8 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
 import * as https from 'https';
 import type {
   IEntryFilter,
@@ -27,6 +29,12 @@ const BASE_FAPI =
     ? 'https://testnet.binancefuture.com'
     : 'https://fapi.binance.com';
 
+// Un JSONL por símbolo por día — mismo patrón que pressure-1m
+const PEAK2_LOG_DIR = path.resolve(
+  __dirname,
+  '../../../data/live-operations/colibri/peak2-quality',
+);
+
 // Velas 15m a mantener en buffer de precio (warm-up ATR + ventana BB)
 const CLOSED_SIZE = 40; // ampliado de 20: peak1 puede ser hasta 40 velas atrás (10h en 15m)
 // Refrescar buffer de precio cada 60s
@@ -42,12 +50,6 @@ const STALE_FAVORABLE_PCT_LONG = 0.007;
 
 // Score que suma cuando RSI confirma
 const SCORE_ADJ = 2;
-
-// ── Volume at peak gate ────────────────────────────────────────────────────────
-// SHORT: si el vol en la vela del PEAK2 RSI es < 1.5x del promedio 20 velas
-// → sin vendedores activos → divergencia RSI no resuelve bajista → ABORT.
-// Threshold 1.5x: literatura VSA/Wyckoff (vol "elevated" = ≥1.5x avg).
-const VOL_PEAK2_MIN_RATIO = 1.5;
 
 // ── CLV (Close Location Value) — SC detection en PEAK1 ────────────────────────
 // CLV = (close - low) / (high - low) × 2 - 1  →  rango [-1, +1]
@@ -492,31 +494,28 @@ export class RsiPatternFilter
           ? (swing.extremum1 - swing.pivot).toFixed(1)
           : (swing.pivot - swing.extremum1).toFixed(1);
 
-      // ── Vol gate en PEAK2 / TROUGH2 ──────────────────────────────────────
-      // SHORT: sin vendedores activos en peak2 → divergencia RSI no resuelve bajista.
-      // LONG:  sin compradores activos en trough2 → divergencia RSI no resuelve alcista.
-      // Threshold 1.5x — literatura VSA: vol "elevado" requiere ≥1.5x promedio 20 velas.
-      if (!isNaN(peak2VolRatio) && peak2VolRatio < VOL_PEAK2_MIN_RATIO) {
-        const volLabel = direction === 'SHORT' ? 'PEAK2' : 'TROUGH2';
-        const volReason =
-          direction === 'SHORT'
-            ? 'sin vendedores activos en el peak — divergencia RSI no resuelve bajista'
-            : 'sin compradores activos en el trough — divergencia RSI no resuelve alcista';
-        process.stdout.write(
-          `${Y}┌─ 🔇 VOL ${volLabel} INSUFICIENTE ──────────────────────┐${RST}\n` +
-            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  vol_${volLabel.toLowerCase()}=${peak2VolRatio.toFixed(2)}x < ${VOL_PEAK2_MIN_RATIO}x promedio\n` +
-            `${Y}|${RST}  ${DIM}${volReason}${RST}\n` +
-            `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
-        );
-        return {
-          pass: false,
-          tag: 'ABORT',
-          reason: `rsiPattern: vol_${volLabel.toLowerCase()}=${peak2VolRatio.toFixed(2)}x < ${VOL_PEAK2_MIN_RATIO}x — ${volReason}`,
-          meta: {
-            swing: swing as unknown as Record<string, unknown>,
-            peak2VolRatio,
-          },
-        };
+      // ── Peak2 Quality — reemplaza vol gate duro ──────────────────────────
+      // El gate anterior (vol ≥ 1.5x) bloqueaba No Demand (vol bajo = señal fuerte).
+      // El nuevo evaluador distingue: No Demand / Distribución / Absorción.
+      if (peak2Quality !== null) {
+        const p2label = direction === 'SHORT' ? 'PEAK2' : 'TROUGH2';
+        if (peak2Quality.score >= 1) {
+          process.stdout.write(
+            `\x1b[32m[${symbol}] ${p2label} quality score=${peak2Quality.score} → ${peak2Quality.reason}\x1b[0m\n`,
+          );
+        } else if (peak2Quality.requireConfirmed) {
+          process.stdout.write(
+            `${Y}┌─ ⏳ ${p2label} ABSORCIÓN — esperando CONFIRMED ──────────────┐${RST}\n` +
+              `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  ${peak2Quality.reason}\n` +
+              `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+          );
+        } else if (peak2Quality.score < 0) {
+          process.stdout.write(
+            `\x1b[2m[${symbol}] ${p2label} quality score=${peak2Quality.score} — ${peak2Quality.reason}\x1b[0m\n`,
+          );
+        }
+        // Persistir para análisis posterior
+        this.appendPeak2Log(symbol, direction, swing.phase, peak2Quality);
       }
 
       // ── RSI 1h gate ───────────────────────────────────────────────────────
@@ -956,6 +955,39 @@ export class RsiPatternFilter
       closed.slice(-20).reduce((s, c) => s + c.volume, 0) /
       Math.min(closed.length, 20)
     );
+  }
+
+  /** Persiste resultado de peak2 quality en JSONL diario por símbolo. */
+  private appendPeak2Log(
+    symbol: string,
+    direction: string,
+    phase: string,
+    result: import('./peak2/peak2-quality.types').Peak2Result,
+  ): void {
+    try {
+      const date = new Date().toISOString().slice(0, 10);
+      const dayDir = path.join(PEAK2_LOG_DIR, date);
+      if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
+      const line = {
+        ts: new Date().toISOString(),
+        symbol,
+        direction,
+        phase,
+        score: result.score,
+        requireConfirmed: result.requireConfirmed,
+        noDemand: result.conditions.noDemand.score,
+        distribution: result.conditions.distributionConfirm.score,
+        rsiDiv: result.conditions.rsiDivergenceDepth.score,
+        reason: result.reason,
+      };
+      fs.appendFileSync(
+        path.join(dayDir, `${symbol}.jsonl`),
+        JSON.stringify(line) + '\n',
+        'utf8',
+      );
+    } catch {
+      // no bloquear el flujo de trading
+    }
   }
 
   /**

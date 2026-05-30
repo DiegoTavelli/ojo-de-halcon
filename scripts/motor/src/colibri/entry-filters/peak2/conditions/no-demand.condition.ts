@@ -15,14 +15,18 @@
 
 import type { Peak2Input, Peak2ConditionResult } from '../peak2-quality.types';
 
-const VOL_NO_DEMAND    = 1.0; // < 1.0x = No Demand claro
-const VOL_WEAK         = 1.5; // < 1.5x pero >= 1.0x = vol leve, neutro
+const VOL_NO_DEMAND = 1.0; // < 1.0x = No Demand claro
+const VOL_WEAK = 1.5; // < 1.5x pero >= 1.0x = vol leve, neutro
 
 export function evalNoDemand(input: Peak2Input): Peak2ConditionResult {
   const { peak2VolRatio, peak1VolRatio } = input;
 
   if (isNaN(peak2VolRatio)) {
-    return { score: 0, requireConfirmed: false, reason: 'no-demand: dato no disponible' };
+    return {
+      score: 0,
+      requireConfirmed: false,
+      reason: 'no-demand: dato no disponible',
+    };
   }
 
   // No Demand: retest sin compradores
@@ -33,7 +37,9 @@ export function evalNoDemand(input: Peak2Input): Peak2ConditionResult {
       requireConfirmed: false,
       reason:
         `vol_p2=${peak2VolRatio.toFixed(2)}x<${VOL_NO_DEMAND}x → No Demand` +
-        (divergence ? ` (p2<p1: ${peak1VolRatio.toFixed(2)}x → divergencia vol confirmada)` : ''),
+        (divergence
+          ? ` (p2<p1: ${peak1VolRatio.toFixed(2)}x → divergencia vol confirmada)`
+          : ''),
     };
   }
 
