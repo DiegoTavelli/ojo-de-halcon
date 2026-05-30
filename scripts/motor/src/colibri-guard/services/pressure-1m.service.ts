@@ -48,18 +48,23 @@ export class Pressure1mService implements OnModuleDestroy {
     if (!fs.existsSync(PRESSURE_DIR))
       fs.mkdirSync(PRESSURE_DIR, { recursive: true });
 
-    // ── Baseline 1m ──────────────────────────────────────────────────────────
+    // ── Baseline 1m (vol + spread) ────────────────────────────────────────────
     let baseline = 0;
+    let baselineSpread = 0;
     try {
       const candles = await fetchKlines1m(cfg.symbol, 10);
       const closed = candles.slice(0, -1).slice(-8);
       baseline =
         closed.reduce((s, c) => s + c.volume, 0) / Math.max(closed.length, 1);
+      baselineSpread =
+        closed.reduce((s, c) => s + (c.high - c.low), 0) /
+        Math.max(closed.length, 1);
     } catch (e) {
       this.logger.warn(
         `[${cfg.symbol}] No se pudo calcular baseline 1m: ${(e as Error).message}`,
       );
       baseline = 1;
+      baselineSpread = 1;
     }
 
     // ── Baseline 5m ──────────────────────────────────────────────────────────
@@ -90,6 +95,7 @@ export class Pressure1mService implements OnModuleDestroy {
     const state: PressureState = {
       cfg,
       baseline,
+      baselineSpread,
       baseline5m,
       startTime: Date.now(),
       minuteCount: 0,
@@ -110,6 +116,7 @@ export class Pressure1mService implements OnModuleDestroy {
       direction: cfg.direction,
       entryPrice: cfg.entryPrice,
       baseline: parseFloat(baseline.toFixed(0)),
+      baselineSpread: parseFloat(baselineSpread.toFixed(6)),
       baseline5m: parseFloat(baseline5m.toFixed(0)),
       mode: cfg.onExit ? 'ACTIVE' : 'LOG',
     });
@@ -225,9 +232,11 @@ export class Pressure1mService implements OnModuleDestroy {
     this.appendLine(state.filePath, candle);
 
     this.logger.debug(
-      `[${symbol}] t=${candle.t} ${candle.dir} net=${candle.net.toFixed(2)} ` +
-        `clv=${candle.clv.toFixed(2)} cvd=${state.cvdRunning.toFixed(2)} ` +
-        `vsBase=${candle.vsBase.toFixed(1)}x exitScore=${candle.exitScore.toFixed(1)}` +
+      `[${symbol}] t=${candle.t} ${candle.dir}` +
+        ` net=${candle.net.toFixed(2)} clv=${candle.clv.toFixed(2)}` +
+        ` spread=${candle.spreadRatio.toFixed(2)}x evr=${candle.evr === 99 ? 'N/A' : candle.evr.toFixed(2)}` +
+        ` cvd=${state.cvdRunning.toFixed(2)} vsBase=${candle.vsBase.toFixed(1)}x` +
+        ` exitScore=${candle.exitScore.toFixed(2)}` +
         (candle.wouldExit ? ' ← WOULD_EXIT' : ''),
     );
 
@@ -256,7 +265,9 @@ export class Pressure1mService implements OnModuleDestroy {
         ? `${newCondition!.reason ?? newCondition!.tag}`
         : `exitScore=${candle.exitScore.toFixed(1)} net=${candle.net.toFixed(2)} vsBase=${candle.vsBase.toFixed(1)}x price=${candle.price}`;
 
-      const exitTag = wouldExitNew ? `[COND-${newCondition!.tag}]` : '[CLASSIC]';
+      const exitTag = wouldExitNew
+        ? `[COND-${newCondition!.tag}]`
+        : '[CLASSIC]';
 
       if (cfg.onExit && !state.exitFired) {
         state.exitFired = true;
@@ -288,7 +299,7 @@ export class Pressure1mService implements OnModuleDestroy {
   // ─── Cálculo de métricas ──────────────────────────────────────────────────────
 
   private buildCandle(raw: Kline1m, state: PressureState): PressureCandle {
-    const { cfg, baseline, startTime, window } = state;
+    const { cfg, baseline, baselineSpread, startTime, window } = state;
 
     const sellVol = raw.volume - raw.takerBuyVol;
     const net =
@@ -305,9 +316,7 @@ export class Pressure1mService implements OnModuleDestroy {
     // CLV: donde cerró el precio dentro del rango. +1=techo, -1=piso.
     const clv =
       range > 0
-        ? parseFloat(
-            (((raw.close - raw.low) / range) * 2 - 1).toFixed(3),
-          )
+        ? parseFloat((((raw.close - raw.low) / range) * 2 - 1).toFixed(3))
         : 0;
 
     const dir: 'bull' | 'bear' | 'doji' =
@@ -316,18 +325,55 @@ export class Pressure1mService implements OnModuleDestroy {
     const vsBase =
       baseline > 0 ? parseFloat((raw.volume / baseline).toFixed(2)) : 0;
 
-    const recent = [...window.slice(-2), { net, vsBase, dir }];
+    // ── Spread Ratio — tercer eje VSA ─────────────────────────────────────────
+    // ≥1.2 = Wide (convicción real) | ≤0.83 = Narrow (absorción posible)
+    const spreadRatio =
+      baselineSpread > 0
+        ? parseFloat((range / baselineSpread).toFixed(3))
+        : 1.0;
+
+    // ── Effort vs Result ──────────────────────────────────────────────────────
+    // spreadRatio / |net|: < 0.5 = vol sin movimiento = absorción
+    // Solo válido cuando hay NTI significativo (descarta velas casi neutras)
+    const absNet = Math.abs(net);
+    const evr =
+      absNet > 0.05 ? parseFloat((spreadRatio / absNet).toFixed(2)) : 99; // sin NTI significativo → EvR irrelevante
+
+    // ── Exit score con CLV quality ────────────────────────────────────────────
+    // VSA: velas que cierran en la dirección adversa CON convicción de CLV
+    // pesan más; velas con CLV que indica absorción (buyers recuperaron el close)
+    // pesan menos. Multiplicadores conservadores — validar con datos de producción.
+    //
+    //   CLV confirma presión adversa (≥0.2 SHORT | ≤-0.2 LONG): × 1.15
+    //   CLV neutro (zona media):                                  × 1.00
+    //   CLV indica absorción (≤-0.2 SHORT | ≥+0.2 LONG):         × 0.85
+    //
+    // Resultado: exitScore idéntico al anterior cuando CLV es neutro.
+    // Cambia ±15% en casos extremos — no rompe el comportamiento existente.
+    const clvMultiplier = (c: { net: number; clv?: number }): number => {
+      if (c.clv === undefined) return 1.0;
+      if (cfg.direction === 'SHORT') {
+        // Adverso para SHORT = bulls ganaron → clv alto = absorción de sellers
+        return c.clv > 0.2 ? 1.15 : c.clv < -0.2 ? 0.85 : 1.0;
+      } else {
+        // Adverso para LONG = bears ganaron → clv bajo = absorción de buyers
+        return c.clv < -0.2 ? 1.15 : c.clv > 0.2 ? 0.85 : 1.0;
+      }
+    };
+
+    const recent = [...window.slice(-2), { net, vsBase, dir, clv }];
     const against =
       cfg.direction === 'SHORT'
         ? recent.filter((c) => c.dir === 'bull' || c.net > 0.1)
         : recent.filter((c) => c.dir === 'bear' || c.net < -0.1);
 
     const exitScore = parseFloat(
-      against.reduce((s, c) => s + Math.abs(c.net) * c.vsBase, 0).toFixed(2),
+      against
+        .reduce((s, c) => s + Math.abs(c.net) * c.vsBase * clvMultiplier(c), 0)
+        .toFixed(2),
     );
 
-    const lossZoneFactor =
-      1 - (cfg.lossZonePct ?? LOSS_ZONE_PCT_DEFAULT) / 100;
+    const lossZoneFactor = 1 - (cfg.lossZonePct ?? LOSS_ZONE_PCT_DEFAULT) / 100;
     const inLossZone =
       cfg.direction === 'LONG'
         ? raw.close < cfg.entryPrice * lossZoneFactor
@@ -358,6 +404,8 @@ export class Pressure1mService implements OnModuleDestroy {
       vsBase,
       body,
       clv,
+      spreadRatio,
+      evr,
       price: raw.close,
       exitScore,
       cvdRunning: parseFloat((state.cvdRunning + net).toFixed(3)), // snapshot post-vela

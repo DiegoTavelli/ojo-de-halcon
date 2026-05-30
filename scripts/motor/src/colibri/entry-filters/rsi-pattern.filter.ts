@@ -747,7 +747,8 @@ export class RsiPatternFilter
         let freshResult: ReturnType<typeof evaluateFreshCandle> | null = null;
         try {
           const triggerCandle = closedBuf.at(-1);
-          const prevCandleRaw = closedBuf.length >= 2 ? closedBuf.at(-2) : undefined;
+          const prevCandleRaw =
+            closedBuf.length >= 2 ? closedBuf.at(-2) : undefined;
           const pullbackMagnitude =
             !isNaN(swing.extremum1) && !isNaN(swing.currentRsi)
               ? swing.extremum1 - swing.currentRsi
@@ -862,21 +863,61 @@ export class RsiPatternFilter
     // PEAK1_FOUND o NONE → esperando agotamiento
     const waitDetail =
       swing.phase === 'PEAK1_FOUND'
-        ? `peak1=${swing.extremum1.toFixed(1)}  caída=${(swing.extremum1 - swing.currentRsi).toFixed(1)}pts (min 7pts)`
+        ? `peak1_rsi=${swing.extremum1.toFixed(1)}  caída=${(swing.extremum1 - swing.currentRsi).toFixed(1)}pts (min 7pts)`
         : swing.phase === 'PULLBACK_FOUND'
-          ? `peak1=${swing.extremum1.toFixed(1)}  pivot=${swing.pivot.toFixed(1)}  rsiNow=${swing.currentRsi.toFixed(1)} — esperando peak2`
-          : `sin peak ≥${direction === 'SHORT' ? 60 : 40}  rsiNow=${swing.currentRsi.toFixed(1)}`;
+          ? `peak1_rsi=${swing.extremum1.toFixed(1)}  pivot=${swing.pivot.toFixed(1)}  rsi_now=${swing.currentRsi.toFixed(1)} — esperando peak2`
+          : `sin peak ≥${direction === 'SHORT' ? 60 : 40}  rsi_now=${swing.currentRsi.toFixed(1)}`;
+
+    // ── Snapshot de vela en formación — solo en PEAK1_FOUND ──────────────────
+    // Captura OB y CLV de la vela 15m en curso mientras el RSI aún no llegó a 7pts.
+    // No se usa para decisiones — se loguea para análisis post-hoc:
+    // ¿cuántos casos de 5-7pts drop tenían buena calidad de vela?
+    // Esto informará si vale la pena un dynamic pivot threshold en el futuro.
+    let formingSnapLine = '';
+    let formingSnapAlert = '';
+    if (swing.phase === 'PEAK1_FOUND') {
+      const freshCandle = series.find((c) => c.fresh);
+      const formingClv = freshCandle ? clv(freshCandle) : null;
+      const obVal = ctx?.obRatio;
+      const dropPts = swing.extremum1 - swing.currentRsi;
+      const missingPts = 7 - dropPts;
+      const parts: string[] = [`faltan ${missingPts.toFixed(1)}pts`];
+      if (obVal !== undefined && !isNaN(obVal)) {
+        parts.push(`ob_ratio=${obVal.toFixed(2)}`);
+      }
+      if (formingClv !== null && !isNaN(formingClv)) {
+        parts.push(`forming_clv=${formingClv.toFixed(2)}`);
+      }
+      // Señal si ya parece prometedor (OB vendedor + CLV bajo para SHORT)
+      const looksGood =
+        direction === 'SHORT'
+          ? obVal !== undefined &&
+            obVal < 0.6 &&
+            formingClv !== null &&
+            formingClv < -0.1
+          : obVal !== undefined &&
+            obVal > 1.67 &&
+            formingClv !== null &&
+            formingClv > 0.1;
+      const qualityTag = looksGood ? ' 👀 calidad_ok' : '';
+      formingSnapLine = `\n${Y}|${RST}  ${DIM}forming_snap: ${parts.join('  ')}${qualityTag}${RST}`;
+      formingSnapAlert = ` ob=${obVal?.toFixed(2) ?? 'N/A'} forming_clv=${
+        formingClv?.toFixed(2) ?? 'N/A'
+      }${looksGood ? ' quality_ok=true' : ''}`;
+    }
 
     process.stdout.write(
       `${Y}┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐${RST}\n` +
         `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  ${swing.phase} — esperando agotamiento\n` +
-        `${Y}|${RST}  ${DIM}${waitDetail}  ${rsi1hLabel}${RST}\n` +
+        `${Y}|${RST}  ${DIM}${waitDetail}  ${rsi1hLabel}${RST}` +
+        formingSnapLine +
+        '\n' +
         `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
     );
     return {
       pass: false,
       tag: 'ABORT',
-      reason: `rsiPattern: ${swing.phase} — ${waitDetail}`,
+      reason: `rsiPattern: ${swing.phase} — ${waitDetail}${formingSnapAlert}`,
       meta: {
         swing: swing as unknown as Record<string, unknown>,
         effectiveScore,

@@ -161,6 +161,12 @@ export class ColibriGuardService implements OnModuleInit {
           dangerPressureFailsafePct: s.dangerPressureFailsafePct,
           pressureExitScoreThreshold: s.pressureExitScoreThreshold,
           pressureLossZonePct: s.pressureLossZonePct,
+          // Todos los params de pressure — sin esto, post-restart usan defaults
+          pressureCvdAdverseThreshold: s.pressureCvdAdverseThreshold,
+          pressureNoProgressMinutes: s.pressureNoProgressMinutes,
+          pressureNoProgressMinMovePct: s.pressureNoProgressMinMovePct,
+          pressureUse5mFilter: s.pressureUse5mFilter,
+          pressureConsecutiveExitCandles: s.pressureConsecutiveExitCandles,
         };
         this.startInternal(cfg, {
           beSent: s.beSent,

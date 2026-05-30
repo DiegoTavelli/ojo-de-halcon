@@ -62,6 +62,19 @@ export interface PressureCandle {
   body: number;
   /** Close Location Value: (close-low)/(high-low)*2-1. Rango [-1,+1] */
   clv: number;
+  /**
+   * Spread Ratio: (high-low) / avgSpread de las 8 velas pre-entry.
+   * ≥ 1.2 = Wide (convicción) | ≤ 0.83 = Narrow (sin convicción / absorción posible).
+   * Tercer eje VSA — junto con vol (vsBase) y dirección (net/clv) forma el triplete completo.
+   */
+  spreadRatio: number;
+  /**
+   * Effort vs Result: spreadRatio / |net|.
+   * < 0.5 = mucho esfuerzo (vol alto), poco resultado (rango pequeño) → absorción activa.
+   * > 2.0 = poco esfuerzo, gran resultado → momentum real sin resistencia.
+   * Solo válido cuando |net| > 0.05 (descarta ruido en velas casi neutras).
+   */
+  evr: number;
   price: number;
   exitScore: number;
   /** CVD acumulado en este momento (snapshot desde entry) */
@@ -73,6 +86,8 @@ export interface PressureState {
   cfg: Pressure1mConfig;
   /** Promedio de volumen 1m de las últimas 8 velas al inicio */
   baseline: number;
+  /** Promedio de spread (high-low) 1m de las últimas 8 velas al inicio — baseline para spreadRatio */
+  baselineSpread: number;
   /** Promedio de volumen 5m de las últimas 8 velas al inicio */
   baseline5m: number;
   startTime: number;
