@@ -19,5 +19,8 @@
   },
   "SUIUSDT": {
     "open": false
+  },
+  "APTUSDT": {
+    "open": false
   }
 }

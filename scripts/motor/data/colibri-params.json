@@ -100,6 +100,25 @@
         "consecutive_exit_candles": 3
       }
     },
+    "APTUSDT": {
+      "enabled": true,
+      "capital": 300,
+      "leverage": 10,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "pressure_1m": {
+        "exit_score_threshold": 5,
+        "loss_zone_pct": 0.3,
+        "cvd_adverse_threshold": -0.8,
+        "no_progress_minutes": 15,
+        "no_progress_min_move_pct": 0.2,
+        "use_5m_filter": true,
+        "consecutive_exit_candles": 3
+      }
+    },
     "SUIUSDT": {
       "enabled": true,
       "capital": 300,
