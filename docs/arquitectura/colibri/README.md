@@ -3,7 +3,7 @@
 Sistema de scalping automatizado en Binance Futures. Pilar 2 del sistema de trading.
 
 **Proceso PM2:** `colibri-scanner` (scanner) + `motor` (NestJS con guard)
-**Símbolos activos:** SOLUSDT, NEARUSDT, AVAXUSDT, DOTUSDT, LINKUSDT, SUIUSDT
+**Símbolos activos:** SOLUSDT, NEARUSDT, AVAXUSDT, DOTUSDT, LINKUSDT, SUIUSDT, APTUSDT
 
 ---
 
@@ -19,6 +19,7 @@ Sistema de scalping automatizado en Binance Futures. Pilar 2 del sistema de trad
 | [pressure-1m.md](pressure-1m.md) | Mecanismo de salida algorítmico: CVD, CLV, 4 condiciones A/B/C/D |
 | [filter-calibration.md](filter-calibration.md) | Metodología: backtest → segmentación → matriz → filter.ts. Tabla SMC por símbolo |
 | [live-data.md](live-data.md) | Estructura de datos en producción: trade log, pressure snapshots, análisis |
+| [entry-confirmation-engine.md](entry-confirmation-engine.md) | **DISEÑO** — Calidad del momento de ejecución: candle 15m confirmador + alineación 5m (CVD, RSI, CLV) |
 
 ---
 
