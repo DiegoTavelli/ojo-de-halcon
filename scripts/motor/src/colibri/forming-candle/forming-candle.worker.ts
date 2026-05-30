@@ -104,13 +104,13 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       RST = '\x1b[0m';
     process.stdout.write(
       `${C}┌─ 🕯 FORMING WORKER ACTIVADO ────────────────────────┐${RST}\n` +
-        `${C}|${RST}  ${B}${symbol}${RST}  ${params.direction}  triggerScore=${params.triggerCandleScore}  vol20=${params.vol20avg.toFixed(0)}\n` +
-        `${C}|${RST}  ${DIM}session=${sessionId}  threshold=${FORMING_CONFIG.CONFIRM_THRESHOLD}/${FORMING_CONFIG.WINDOW_SIZE}  min ${FORMING_CONFIG.MIN_MINUTES}-${FORMING_CONFIG.MAX_MINUTES}${RST}\n` +
+        `${C}|${RST}  ${B}${symbol}${RST}  ${params.direction}  trigger_candle_score=${params.triggerCandleScore}  vol_baseline=${params.vol20avg.toFixed(0)}\n` +
+        `${C}|${RST}  ${DIM}session=${sessionId}  confirmar ${FORMING_CONFIG.CONFIRM_THRESHOLD}/${FORMING_CONFIG.WINDOW_SIZE} snapshots  ventana min${FORMING_CONFIG.MIN_MINUTES}-max${FORMING_CONFIG.MAX_MINUTES}${RST}\n` +
         `${C}└───────────────────────────────────────────────────────┘${RST}\n`,
     );
     process.stdout.write(
       `ALERT:COLIBRI:FORMING_START sym=${symbol} dir=${params.direction} ` +
-        `triggerScore=${params.triggerCandleScore} session=${sessionId}\n`,
+        `trigger_candle_score=${params.triggerCandleScore} session=${sessionId}\n`,
     );
   }
 
@@ -177,9 +177,9 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
         RST = '\x1b[0m';
       process.stdout.write(
         `${G}┌─ ✅ FORMING CONFIRMED — ENTRANDO ──────────────────┐${RST}\n` +
-          `${G}|${RST}  ${B}${symbol}${RST}  ${state.direction}  minuto=${snapshot.minutesElapsed.toFixed(1)}/${FORMING_CONFIG.MAX_MINUTES}\n` +
-          `${G}|${RST}  ${DIM}ob=${snapshot.obRatio.toFixed(2)}  clv=${snapshot.midClv.toFixed(2)}  volRate=${snapshot.volRate.toFixed(2)}  bias=${snapshot.bodyBias ? '✓' : '✗'}  score=${snapshot.score}/4${RST}\n` +
-          `${G}|${RST}  ${DIM}ventana: ${this.windowDetail(state)}  → ${this.windowScore(state)} ✅  triggerScore=${state.triggerCandleScore}${RST}\n` +
+          `${G}|${RST}  ${B}${symbol}${RST}  ${state.direction}  min_actual=${snapshot.minutesElapsed.toFixed(1)}/${FORMING_CONFIG.MAX_MINUTES}\n` +
+          `${G}|${RST}  ${DIM}ob_ratio=${snapshot.obRatio.toFixed(2)}  mid_clv=${snapshot.midClv.toFixed(2)}  vol_pace=${snapshot.volRate.toFixed(2)}  body_dir=${snapshot.bodyBias ? '✓' : '✗'}  snap_score=${snapshot.score}/4${RST}\n` +
+          `${G}|${RST}  ${DIM}ventana: ${this.windowDetail(state)}  → confirmados ${this.windowScore(state)} ✅  trigger_candle_score=${state.triggerCandleScore}${RST}\n` +
           `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
       );
       process.stdout.write(
@@ -199,8 +199,8 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
         RST = '\x1b[0m';
       process.stdout.write(
         `${Y}┌─ ⏱ FORMING EXPIRADO — RE-ENCOLANDO ────────────────┐${RST}\n` +
-          `${Y}|${RST}  ${B}${symbol}${RST}  ${state.direction}  minuto=${snapshot.minutesElapsed.toFixed(1)} sin confirmar\n` +
-          `${Y}|${RST}  ${DIM}ventana: ${this.windowDetail(state)}  → ${this.windowScore(state)} < ${FORMING_CONFIG.CONFIRM_THRESHOLD}${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${state.direction}  min_actual=${snapshot.minutesElapsed.toFixed(1)} sin confirmar\n` +
+          `${Y}|${RST}  ${DIM}ventana: ${this.windowDetail(state)}  → confirmados ${this.windowScore(state)} de ${FORMING_CONFIG.CONFIRM_THRESHOLD} requeridos${RST}\n` +
           `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
       );
       process.stdout.write(
@@ -395,11 +395,11 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     process.stdout.write(
       `${C}[${symbol}] forming ${direction}` +
         `  min=${s.minutesElapsed.toFixed(1)}` +
-        `  ob=${s.obRatio.toFixed(2)}` +
-        `  clv=${s.midClv.toFixed(2)}` +
-        `  vRate=${s.volRate.toFixed(2)}` +
-        `  bias=${s.bodyBias ? '✓' : '✗'}` +
-        `  score=${s.score}/4` +
+        `  ob_ratio=${s.obRatio.toFixed(2)}` +
+        `  mid_clv=${s.midClv.toFixed(2)}` +
+        `  vol_pace=${s.volRate.toFixed(2)}` +
+        `  body_dir=${s.bodyBias ? '✓' : '✗'}` +
+        `  snap_score=${s.score}/4` +
         `  ventana=${this.windowDetail(state)}${RST}\n`,
     );
   }

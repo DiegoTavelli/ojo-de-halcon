@@ -10,6 +10,12 @@ export interface Peak1Input {
   /** CLV de la vela peak1: (close-low)/(high-low)×2-1 → [-1,+1] */
   clvPeak1: number;
   direction: 'SHORT' | 'LONG';
+  /**
+   * Spread ratio de la vela peak1: (high-low) / avgSpread(20).
+   * ≥ 1.2 = Wide (señal de convicción) | ≤ 0.83 = Narrow.
+   * NaN si no disponible — condiciones degradan a lógica sin spread.
+   */
+  spreadRatioPeak1: number;
 }
 
 export interface Peak1ConditionResult {

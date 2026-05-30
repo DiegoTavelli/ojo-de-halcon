@@ -22,16 +22,33 @@
 
 export interface Peak2Input {
   direction: 'SHORT' | 'LONG';
-  peak2VolRatio: number;  // vol peak2 / avg20
-  peak1VolRatio: number;  // vol peak1 / avg20 — para divergencia relativa
-  obRatio: number;        // bid/ask live (1.0 neutro si no disponible)
-  clvPeak2: number;       // CLV del candle peak2
-  rsiPeak1: number;       // RSI en peak1 (extremum1)
-  rsiPeak2: number;       // RSI en peak2 (extremum2)
+  peak2VolRatio: number; // vol peak2 / avg20
+  peak1VolRatio: number; // vol peak1 / avg20 — para divergencia relativa
+  obRatio: number; // bid/ask live (1.0 neutro si no disponible)
+  clvPeak2: number; // CLV del candle peak2
+  rsiPeak1: number; // RSI en peak1 (extremum1)
+  rsiPeak2: number; // RSI en peak2 (extremum2)
+  /**
+   * Precio high de la vela peak1 — para detección de UTAD:
+   * si peak2.high > peak1.high, el retest rompió el techo anterior (false breakout).
+   * NaN si no disponible.
+   */
+  peak1High: number;
+  /**
+   * Precio high de la vela peak2 — para comparar con peak1.high en UTAD.
+   * NaN si no disponible.
+   */
+  peak2High: number;
+  /**
+   * Spread ratio de la vela peak2: (high-low) / avgSpread(20).
+   * Usado en distribution-confirm para distinguir Wide vs Narrow spread.
+   * NaN si no disponible.
+   */
+  spreadRatioPeak2: number;
 }
 
 export interface Peak2ConditionResult {
-  score: number;              // -2 | -1 | 0 | 1 | 2
+  score: number; // -2 | -1 | 0 | 1 | 2
   requireConfirmed: boolean;
   reason: string;
 }
@@ -44,5 +61,6 @@ export interface Peak2Result {
     noDemand: Peak2ConditionResult;
     distributionConfirm: Peak2ConditionResult;
     rsiDivergenceDepth: Peak2ConditionResult;
+    utad: Peak2ConditionResult;
   };
 }

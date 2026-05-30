@@ -371,7 +371,7 @@ export class RsiPatternFilter
             rsiNow1hEarly > dynamicShortMaxEarly)));
     const rsi1hLabel =
       rsiNow1hEarly !== null
-        ? `rsi1h=${rsiNow1hEarly.toFixed(1)} thr=${dynamicShortMaxEarly} ${rsi1hWouldVeto ? '🚫 vetaría' : '✅ ok'}`
+        ? `rsi1h=${rsiNow1hEarly.toFixed(1)} gate_max=${dynamicShortMaxEarly} ${rsi1hWouldVeto ? '🚫 veto_previo' : '✅ ok'}`
         : 'rsi1h=N/A';
 
     // ── Phase → entrada / espera ────────────────────────────────────────────
@@ -397,12 +397,23 @@ export class RsiPatternFilter
           Math.min(closedBuf.length, 20)
         : 0;
 
+    // ── Spread ratio promedio — base para VSA axis 2 ──────────────────────
+    const buf20 = closedBuf.slice(-20);
+    const avgSpread =
+      buf20.length > 0
+        ? buf20.reduce((s, c) => s + (c.high - c.low), 0) / buf20.length
+        : 0;
+
     const p1Candle = peakBufCandle(
       closedBuf,
       swing.peak1WinIdx,
       swing.windowSize,
     );
     const peak1Clv = p1Candle !== null ? clv(p1Candle) : NaN;
+    const spreadRatioPeak1 =
+      p1Candle !== null && avgSpread > 0
+        ? (p1Candle.high - p1Candle.low) / avgSpread
+        : NaN;
 
     const p2Candle = peakBufCandle(
       closedBuf,
@@ -411,6 +422,10 @@ export class RsiPatternFilter
     );
     const peak2VolRatio =
       p2Candle !== null && vol20avg > 0 ? p2Candle.volume / vol20avg : NaN;
+    const spreadRatioPeak2 =
+      p2Candle !== null && avgSpread > 0
+        ? (p2Candle.high - p2Candle.low) / avgSpread
+        : NaN;
 
     // SHORT: CLV > +0.5 en peak1 = vela SC (compradores absorbieron) → no es distribución → requirePeak2
     const scDetectedFromClv =
@@ -430,6 +445,7 @@ export class RsiPatternFilter
       volRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
       obRatio: ctx?.obRatio ?? 1.0,
       clvPeak1: peak1Clv,
+      spreadRatioPeak1,
       direction,
     });
 
@@ -459,6 +475,9 @@ export class RsiPatternFilter
           clvPeak2: p2Candle ? clv(p2Candle) : NaN,
           rsiPeak1: swing.extremum1,
           rsiPeak2: swing.extremum2,
+          peak1High: p1Candle?.high ?? NaN,
+          peak2High: p2Candle?.high ?? NaN,
+          spreadRatioPeak2,
         })
       : null;
     const effectiveRequireConfirmed =
@@ -662,7 +681,7 @@ export class RsiPatternFilter
               `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
           );
           process.stdout.write(
-            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} thr=${effectiveShortMin} reason=oversold\n`,
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} gate_min=${effectiveShortMin} reason=oversold\n`,
           );
           return {
             pass: false,
@@ -693,7 +712,7 @@ export class RsiPatternFilter
               `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
           );
           process.stdout.write(
-            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} sma4h=${rsi1hSma4.toFixed(1)} thr=${dynamicShortMax} reason=uptrend\n`,
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} sma4h=${rsi1hSma4.toFixed(1)} gate_max=${dynamicShortMax} reason=uptrend\n`,
           );
           return {
             pass: false,
@@ -702,18 +721,22 @@ export class RsiPatternFilter
           };
         }
 
-        // Log RSI 1h + CLV quality para análisis post-hoc
+        // ── Tags para OK log ─────────────────────────────────────────────────
+        // Peak1: CLV + SC/BC flag
         const clvTag = !isNaN(peak1Clv)
           ? direction === 'SHORT'
             ? peak1Clv > CLV_SC_THRESHOLD
-              ? `  clv=${peak1Clv.toFixed(2)} ⚠️SC`
-              : `  clv=${peak1Clv.toFixed(2)}`
+              ? `  peak1_clv=${peak1Clv.toFixed(2)} ⚠️SC_absorcion`
+              : `  peak1_clv=${peak1Clv.toFixed(2)}`
             : peak1Clv < -CLV_SC_THRESHOLD
-              ? `  clv=${peak1Clv.toFixed(2)} ⚠️BC`
-              : `  clv=${peak1Clv.toFixed(2)}`
+              ? `  peak1_clv=${peak1Clv.toFixed(2)} ⚠️BC_sin_absorcion`
+              : `  peak1_clv=${peak1Clv.toFixed(2)}`
           : '';
+        // Peak1 quality summary (score + razón breve)
+        const p1qTag = `  p1_score=${peak1Quality.score}${peak1Quality.requirePeak2 ? ' ⚠️req_peak2' : ''}`;
+        // Peak2 vol ratio (informativo)
         const volTag = !isNaN(peak2VolRatio)
-          ? `  vol2=${peak2VolRatio.toFixed(2)}x`
+          ? `  peak2_vol=${peak2VolRatio.toFixed(2)}x`
           : '';
 
         // ── Entry candle — análisis de la vela trigger (15m cerrada) ────────────
@@ -724,11 +747,16 @@ export class RsiPatternFilter
         let freshResult: ReturnType<typeof evaluateFreshCandle> | null = null;
         try {
           const triggerCandle = closedBuf.at(-1);
+          const prevCandleRaw = closedBuf.length >= 2 ? closedBuf.at(-2) : undefined;
           const pullbackMagnitude =
             !isNaN(swing.extremum1) && !isNaN(swing.currentRsi)
               ? swing.extremum1 - swing.currentRsi
               : NaN;
           if (triggerCandle && !isNaN(pullbackMagnitude)) {
+            const triggerSpreadRatio =
+              triggerCandle && avgSpread > 0
+                ? (triggerCandle.high - triggerCandle.low) / avgSpread
+                : NaN;
             const freshInput: FreshCandleInput = {
               direction,
               triggerCandle: {
@@ -737,14 +765,23 @@ export class RsiPatternFilter
                 close: triggerCandle.close,
                 volume: triggerCandle.volume,
               },
+              prevCandle: prevCandleRaw
+                ? {
+                    high: prevCandleRaw.high,
+                    low: prevCandleRaw.low,
+                    close: prevCandleRaw.close,
+                    volume: prevCandleRaw.volume,
+                  }
+                : undefined,
               pullbackPts: pullbackMagnitude,
               vol20avg,
+              triggerSpreadRatio,
             };
             freshResult = evaluateFreshCandle(freshInput);
-            freshTag = `  entry=${freshResult.confidence}(${freshResult.score})`;
+            freshTag = `  candle_quality=${freshResult.confidence}(${freshResult.score})`;
             if (freshResult.score !== 0) {
               process.stdout.write(
-                `\x1b[2m[${symbol}] entry-candle: ${freshResult.reason}\x1b[0m\n`,
+                `\x1b[2m[${symbol}] entry_candle: ${freshResult.reason}\x1b[0m\n`,
               );
             }
           }
@@ -752,16 +789,22 @@ export class RsiPatternFilter
           // no bloquear si falla
         }
 
+        // Log del peak1 quality (siempre, no solo cuando hay señal)
+        process.stdout.write(
+          `\x1b[2m[${symbol}] peak1_quality: score=${peak1Quality.score} — ${peak1Quality.reason}\x1b[0m\n`,
+        );
+
         process.stdout.write(
           `${G}┌─ ✅ RSI PATTERN [15m] OK ───────────────────────────┐${RST}\n` +
-            `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  failure swing ${swing.phase}\n` +
-            `${G}|${RST}  ${DIM}peak1=${swing.extremum1.toFixed(1)}  pullback=${pullbackPts}pts  rsiNow=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}${clvTag}${volTag}${freshTag}  adj=+${SCORE_ADJ}${RST}\n` +
+            `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  phase=${swing.phase}\n` +
+            `${G}|${RST}  ${DIM}peak1_rsi=${swing.extremum1.toFixed(1)}  pullback=${pullbackPts}pts  rsi_now=${swing.currentRsi.toFixed(1)}  rsi_1h=${rsiNow1h.toFixed(1)}${RST}\n` +
+            `${G}|${RST}  ${DIM}${clvTag.trim()}${p1qTag}${volTag}${freshTag}${RST}\n` +
             `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: true,
           tag: 'PASS',
-          reason: `rsiPattern: ${swing.phase} peak1=${swing.extremum1.toFixed(1)} pullback=${pullbackPts}pts rsi=${swing.currentRsi.toFixed(1)} rsi1h=${rsiNow1h.toFixed(1)}${clvTag}${volTag}${freshTag}`,
+          reason: `rsiPattern: ${swing.phase} peak1_rsi=${swing.extremum1.toFixed(1)} pullback=${pullbackPts}pts rsi_now=${swing.currentRsi.toFixed(1)} rsi_1h=${rsiNow1h.toFixed(1)}${clvTag}${p1qTag}${volTag}${freshTag}`,
           meta: {
             swing,
             effectiveScore,

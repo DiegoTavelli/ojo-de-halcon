@@ -501,6 +501,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         rsi1hDelta3c: number | null;
       } | null;
       requirePeak2?: boolean;
+      /**
+       * HH (SHORT) o LL (LONG) actualizado durante el ciclo de pending.
+       * Usado como signalPrice en la re-evaluación del stale adverso.
+       * En FORMING_15M es más preciso que signal.entry (precio del BB touch original)
+       * porque refleja el peor precio visto mientras el pending estuvo vivo.
+       */
+      runningExtreme?: number;
     },
   ): Promise<{ accepted: boolean; reason: string }> {
     const { symbol, direction } = signal;
@@ -643,16 +650,25 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
     // 5.5. Filtros pre-entrada — siempre corren, sin bypass
     await this.entryFilters.warmup(symbol);
+    // signalPrice: en FORMING_15M usar runningExtreme (HH/LL dinámico actualizado
+    // durante el pending) en lugar del precio del BB touch original. El runningExtreme
+    // es el peor precio adverso real visto — el stale check lo compara contra el cierre
+    // actual para detectar si el precio siguió corriendo en contra durante el worker.
+    const signalPrice = entryMeta?.runningExtreme ?? signal.entry;
     const entryEval = await this.entryFilters.evaluate(symbol, direction, {
       score: Number(filter.score),
       threshold: Number(filter.threshold),
-      signalPrice: signal.entry,
+      signalPrice,
       tpPrice:
         direction === 'SHORT'
-          ? signal.entry * (1 - params.tp_pct / 100)
-          : signal.entry * (1 + params.tp_pct / 100),
+          ? signalPrice * (1 - params.tp_pct / 100)
+          : signalPrice * (1 + params.tp_pct / 100),
       smcContext: signal.smcContext,
       obRatio: signal.obRatio,
+      // requirePeak2 del contexto original (oversoldPlateau / CHoCH bullish).
+      // Crítico en FORMING_15M: si el RSI volvió a PULLBACK_FOUND durante el worker,
+      // este flag asegura que el filtro exija peak2 como en el ciclo original.
+      requirePeak2: entryMeta?.requirePeak2,
     });
     if (!entryEval.pass) {
       // RsiPattern contradicts/neutral → encolar para retry en el próximo tick (60s)
@@ -1405,6 +1421,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           enqueuedAt: pending.enqueuedAt,
           ctxSnap,
           requirePeak2: requirePeak2Ext,
+          // HH (SHORT) / LL (LONG) acumulado durante el ciclo de pending.
+          // Más preciso que sig.entry (BB touch original) para el stale check.
+          runningExtreme: pending.runningExtreme,
         });
       },
       onExpired: (sym: string) => {
