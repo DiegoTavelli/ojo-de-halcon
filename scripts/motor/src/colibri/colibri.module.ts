@@ -11,6 +11,7 @@ import { RsiModule } from '../rsi/rsi.module';
 import { RsiTrendWatcher } from './rsi-trend-watcher';
 import { MarketRegimeModule } from '../market-regime/market-regime.module';
 import { SignalContextModule } from '../signal-context/signal-context.module';
+import { FormingCandleWorkerService } from './forming-candle/forming-candle.worker';
 
 @Module({
   imports: [
@@ -24,7 +25,12 @@ import { SignalContextModule } from '../signal-context/signal-context.module';
     SignalContextModule,
   ],
   controllers: [ColibriController],
-  providers: [ColibriService, ColibriAnalyticsService, RsiTrendWatcher],
+  providers: [
+    ColibriService,
+    ColibriAnalyticsService,
+    RsiTrendWatcher,
+    FormingCandleWorkerService,
+  ],
   exports: [ColibriService],
 })
 export class ColibriModule {}

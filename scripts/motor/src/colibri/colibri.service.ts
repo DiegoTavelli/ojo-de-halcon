@@ -21,6 +21,7 @@ import {
 import { SmcService } from '../smc/smc.service';
 import { MarketRegimeService } from '../market-regime/market-regime.service';
 import { SignalContextService } from '../signal-context/signal-context.service';
+import { FormingCandleWorkerService } from './forming-candle/forming-candle.worker';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -84,7 +85,7 @@ export interface ColibriPosition {
   reason?: string;
   // Trazabilidad — Bloque 1 y 2
   trade_id?: string;
-  entry_trigger?: '15M' | '5M_A' | '5M_B';
+  entry_trigger?: '15M' | '5M_A' | '5M_B' | 'FORMING_15M';
   // Fuente de cierre — para distinguir pressure_monitor vs rsi_trend_watcher (Bloque 3)
   _exit_source_override?: string;
   // Snapshot de momentum al momento de entrada
@@ -214,6 +215,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly marketRegime: MarketRegimeService,
     private readonly tradeLog: TradeLogService,
     private readonly signalContext: SignalContextService,
+    private readonly formingCandleWorker: FormingCandleWorkerService,
   ) {
     this.loadState();
   }
@@ -487,7 +489,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     signal: ColibriSignal,
     entryMeta?: {
       tradeId?: string;
-      trigger?: '15M' | '5M_A' | '5M_B';
+      trigger?: '15M' | '5M_A' | '5M_B' | 'FORMING_15M';
       enqueuedAt?: number;
       ctxSnap?: {
         label: string;
@@ -499,6 +501,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         rsi1hDelta3c: number | null;
       } | null;
       requirePeak2?: boolean;
+      /**
+       * HH (SHORT) o LL (LONG) actualizado durante el ciclo de pending.
+       * Usado como signalPrice en la re-evaluación del stale adverso.
+       * En FORMING_15M es más preciso que signal.entry (precio del BB touch original)
+       * porque refleja el peor precio visto mientras el pending estuvo vivo.
+       */
+      runningExtreme?: number;
     },
   ): Promise<{ accepted: boolean; reason: string }> {
     const { symbol, direction } = signal;
@@ -641,15 +650,25 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
     // 5.5. Filtros pre-entrada — siempre corren, sin bypass
     await this.entryFilters.warmup(symbol);
+    // signalPrice: en FORMING_15M usar runningExtreme (HH/LL dinámico actualizado
+    // durante el pending) en lugar del precio del BB touch original. El runningExtreme
+    // es el peor precio adverso real visto — el stale check lo compara contra el cierre
+    // actual para detectar si el precio siguió corriendo en contra durante el worker.
+    const signalPrice = entryMeta?.runningExtreme ?? signal.entry;
     const entryEval = await this.entryFilters.evaluate(symbol, direction, {
       score: Number(filter.score),
       threshold: Number(filter.threshold),
-      signalPrice: signal.entry,
+      signalPrice,
       tpPrice:
         direction === 'SHORT'
-          ? signal.entry * (1 - params.tp_pct / 100)
-          : signal.entry * (1 + params.tp_pct / 100),
+          ? signalPrice * (1 - params.tp_pct / 100)
+          : signalPrice * (1 + params.tp_pct / 100),
       smcContext: signal.smcContext,
+      obRatio: signal.obRatio,
+      // requirePeak2 del contexto original (oversoldPlateau / CHoCH bullish).
+      // Crítico en FORMING_15M: si el RSI volvió a PULLBACK_FOUND durante el worker,
+      // este flag asegura que el filtro exija peak2 como en el ciclo original.
+      requirePeak2: entryMeta?.requirePeak2,
     });
     if (!entryEval.pass) {
       // RsiPattern contradicts/neutral → encolar para retry en el próximo tick (60s)
@@ -1139,10 +1158,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    // 2. Ya hay posición abierta — descartar
+    // 2. Ya hay posición abierta — descartar pending y cualquier forming worker activo
     if (this.state[symbol]?.open) {
       this.pendingSignals.delete(symbol);
       this.persistPending();
+      if (this.formingCandleWorker.hasWorker(symbol)) {
+        this.formingCandleWorker.deactivate(symbol, 'position_already_open');
+      }
       return;
     }
 
@@ -1152,6 +1174,17 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
     // 4. Forzar refresh del buffer RSI antes de re-evaluar (evita datos stale en pending)
     await this.entryFilters.warmup(symbol);
+
+    // 4b. OB ratio fresco — el obRatio del signal original puede tener horas de antigüedad.
+    //     El OB cambia cada segundo; usar el snapshot congelado para condiciones como
+    //     vol-ob-aggressive introduciría señales falsas.
+    //     fetchObRatio() llama fapi/v1/depth (endpoint público, sin rate limit preocupante).
+    let freshObRatio = pending.signal.obRatio ?? 1.0;
+    try {
+      freshObRatio = await this.rsiPatternFilter.fetchObRatio(symbol);
+    } catch {
+      // fallback al valor original si falla — no bloquear el pending
+    }
 
     // 5. Actualizar HH (SHORT) o LL (LONG) con el precio actual del buffer RSI
     //    runningExtreme es la referencia real para STALE_ADVERSE — si el precio supera
@@ -1305,6 +1338,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         tpPrice: pendingTpPrice,
         smcContext: pending.signal.smcContext,
         requirePeak2,
+        obRatio: freshObRatio,
       },
     );
 
@@ -1334,21 +1368,76 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    // 5. RSI confirmó (15m o acelerador 5m) — ejecutar señal completa
+    // 5. RSI confirmó — activar FormingCandleWorker para timing intra-vela
     this.pendingSignals.delete(symbol);
     this.persistPending();
-    this.executionCooldown.set(symbol, Date.now() + this.EXECUTION_COOLDOWN_MS);
-    this.logger.log(`[${symbol}] Pending: RSI confirmó — ejecutando señal`);
-    process.stdout.write(
-      `ALERT:COLIBRI:PENDING_EXECUTE sym=${symbol} dir=${pending.direction}\n`,
+
+    const rsiMeta = currentEval.meta as RsiPatternMeta | undefined;
+    const vol20avg =
+      rsiMeta?.vol20avg ?? this.rsiPatternFilter.getVol20avg(symbol);
+    const triggerCandleScore = rsiMeta?.entryCandleScore ?? 0;
+
+    // _ctxSnap y _requirePeak2 son campos dinámicos adjuntados en evalPending
+    type CtxSnap = {
+      label: string;
+      score: number;
+      oversoldPlateau: boolean;
+      oversoldPlateauCandles: number;
+      choch1h: string | null;
+      nearestBullishObDist: number | null;
+      rsi1hDelta3c: number | null;
+    };
+    const pendingExt = pending as PendingSignal & {
+      _ctxSnap?: CtxSnap;
+      _requirePeak2?: boolean;
+    };
+    const ctxSnap = pendingExt._ctxSnap ?? null;
+    const requirePeak2Ext = pendingExt._requirePeak2 ?? false;
+
+    this.logger.log(
+      `[${symbol}] Pending: RSI confirmó → FormingCandleWorker activado (triggerScore=${triggerCandleScore})`,
     );
-    // Pasar tradeId preservado + snapshot de contexto al onSignal
-    void this.onSignal(pending.signal, {
+
+    this.formingCandleWorker.activate(symbol, {
+      signal: pending.signal,
+      direction: pending.direction,
       tradeId: pending.tradeId,
-      trigger: '15M',
       enqueuedAt: pending.enqueuedAt,
-      ctxSnap: (pending as any)._ctxSnap ?? null,
-      requirePeak2: (pending as any)._requirePeak2 ?? false,
+      ctxSnap: ctxSnap as Record<string, unknown> | null, // FormingCandleState usa Record genérico
+      requirePeak2: requirePeak2Ext,
+      triggerCandleScore,
+      vol20avg,
+      onConfirmed: (sig: ColibriSignal) => {
+        this.executionCooldown.set(
+          symbol,
+          Date.now() + this.EXECUTION_COOLDOWN_MS,
+        );
+        process.stdout.write(
+          `ALERT:COLIBRI:PENDING_EXECUTE sym=${symbol} dir=${pending.direction} trigger=FORMING_15M\n`,
+        );
+        void this.onSignal(sig, {
+          tradeId: pending.tradeId,
+          trigger: 'FORMING_15M',
+          enqueuedAt: pending.enqueuedAt,
+          ctxSnap,
+          requirePeak2: requirePeak2Ext,
+          // HH (SHORT) / LL (LONG) acumulado durante el ciclo de pending.
+          // Más preciso que sig.entry (BB touch original) para el stale check.
+          runningExtreme: pending.runningExtreme,
+        });
+      },
+      onExpired: (sym: string) => {
+        // Vela cerró sin confirmar → re-enqueue para que el próximo tick
+        // de 60s lo evalúe con la nueva vela cerrada como trigger.
+        this.logger.log(
+          `[${sym}] FormingCandle expiró — re-encolando para re-análisis`,
+        );
+        process.stdout.write(
+          `ALERT:COLIBRI:FORMING_REQUEUE sym=${sym} dir=${pending.direction}\n`,
+        );
+        this.pendingSignals.set(sym, pending);
+        this.persistPending();
+      },
     });
   }
 

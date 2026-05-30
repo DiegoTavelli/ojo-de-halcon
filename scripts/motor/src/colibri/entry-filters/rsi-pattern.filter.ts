@@ -4,6 +4,8 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
 import * as https from 'https';
 import type {
   IEntryFilter,
@@ -15,6 +17,10 @@ import { RsiService } from '../../rsi/rsi.service';
 import type { FailureSwingResult } from '../../rsi/rsi-engine';
 import { detectScBc } from './climax/sc-bc.detector';
 import { getScBcRsiOverride } from './climax/sc-bc.overrides';
+import { evaluatePeak1Quality } from './peak1/peak1-quality.evaluator';
+import { evaluatePeak2Quality } from './peak2/peak2-quality.evaluator';
+import { evaluateFreshCandle } from './fresh-candle/fresh-candle.evaluator';
+import type { FreshCandleInput } from './fresh-candle/fresh-candle.types';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -23,12 +29,17 @@ const BASE_FAPI =
     ? 'https://testnet.binancefuture.com'
     : 'https://fapi.binance.com';
 
+// Un JSONL por símbolo por día — mismo patrón que pressure-1m
+const PEAK2_LOG_DIR = path.resolve(
+  __dirname,
+  '../../../data/live-operations/colibri/peak2-quality',
+);
+
 // Velas 15m a mantener en buffer de precio (warm-up ATR + ventana BB)
-const CLOSED_SIZE = 20;
+const CLOSED_SIZE = 40; // ampliado de 20: peak1 puede ser hasta 40 velas atrás (10h en 15m)
 // Refrescar buffer de precio cada 60s
 const REFRESH_MS = 60_000;
 const RSI_PERIOD = 14;
-
 // Stale adverso base (sin confirmación RSI): precio se movió en contra >0.5%×ATR
 const STALE_ADVERSE_PCT = 0.005;
 // Stale adverso relaxado (PULLBACK_FOUND confirmado): RSI confirma agotamiento → 0.7%×ATR
@@ -39,12 +50,6 @@ const STALE_FAVORABLE_PCT_LONG = 0.007;
 
 // Score que suma cuando RSI confirma
 const SCORE_ADJ = 2;
-
-// ── Volume at peak gate ────────────────────────────────────────────────────────
-// SHORT: si el vol en la vela del PEAK2 RSI es < 1.5x del promedio 20 velas
-// → sin vendedores activos → divergencia RSI no resuelve bajista → ABORT.
-// Threshold 1.5x: literatura VSA/Wyckoff (vol "elevated" = ≥1.5x avg).
-const VOL_PEAK2_MIN_RATIO = 1.5;
 
 // ── CLV (Close Location Value) — SC detection en PEAK1 ────────────────────────
 // CLV = (close - low) / (high - low) × 2 - 1  →  rango [-1, +1]
@@ -109,6 +114,9 @@ export interface RsiPatternMeta {
   effectiveScore?: number;
   adj: number;
   rsi_phase: string;
+  vol20avg?: number;
+  entryCandleScore?: number;
+  entryCandleConfidence?: string;
 }
 
 interface PriceCandle {
@@ -363,7 +371,7 @@ export class RsiPatternFilter
             rsiNow1hEarly > dynamicShortMaxEarly)));
     const rsi1hLabel =
       rsiNow1hEarly !== null
-        ? `rsi1h=${rsiNow1hEarly.toFixed(1)} thr=${dynamicShortMaxEarly} ${rsi1hWouldVeto ? '🚫 vetaría' : '✅ ok'}`
+        ? `rsi1h=${rsiNow1hEarly.toFixed(1)} gate_max=${dynamicShortMaxEarly} ${rsi1hWouldVeto ? '🚫 veto_previo' : '✅ ok'}`
         : 'rsi1h=N/A';
 
     // ── Phase → entrada / espera ────────────────────────────────────────────
@@ -389,12 +397,23 @@ export class RsiPatternFilter
           Math.min(closedBuf.length, 20)
         : 0;
 
+    // ── Spread ratio promedio — base para VSA axis 2 ──────────────────────
+    const buf20 = closedBuf.slice(-20);
+    const avgSpread =
+      buf20.length > 0
+        ? buf20.reduce((s, c) => s + (c.high - c.low), 0) / buf20.length
+        : 0;
+
     const p1Candle = peakBufCandle(
       closedBuf,
       swing.peak1WinIdx,
       swing.windowSize,
     );
     const peak1Clv = p1Candle !== null ? clv(p1Candle) : NaN;
+    const spreadRatioPeak1 =
+      p1Candle !== null && avgSpread > 0
+        ? (p1Candle.high - p1Candle.low) / avgSpread
+        : NaN;
 
     const p2Candle = peakBufCandle(
       closedBuf,
@@ -403,6 +422,10 @@ export class RsiPatternFilter
     );
     const peak2VolRatio =
       p2Candle !== null && vol20avg > 0 ? p2Candle.volume / vol20avg : NaN;
+    const spreadRatioPeak2 =
+      p2Candle !== null && avgSpread > 0
+        ? (p2Candle.high - p2Candle.low) / avgSpread
+        : NaN;
 
     // SHORT: CLV > +0.5 en peak1 = vela SC (compradores absorbieron) → no es distribución → requirePeak2
     const scDetectedFromClv =
@@ -413,15 +436,56 @@ export class RsiPatternFilter
     const bcDetectedFromClv =
       direction === 'LONG' && !isNaN(peak1Clv) && peak1Clv < -CLV_SC_THRESHOLD;
 
+    // ── Peak1 Quality Engine — socket ────────────────────────────────────────
+    // Evalúa mecanismo de caída: Agresivo (vol+OB) o Bid Withdrawal (vacío de bids).
+    // Lógica completa en entry-filters/peak1/ — aquí solo se llama y se usa el resultado.
+    const peak1VolRatio =
+      p1Candle !== null && vol20avg > 0 ? p1Candle.volume / vol20avg : NaN;
+    const peak1Quality = evaluatePeak1Quality({
+      volRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
+      obRatio: ctx?.obRatio ?? 1.0,
+      clvPeak1: peak1Clv,
+      spreadRatioPeak1,
+      direction,
+    });
+
     // Si el contexto indica recovery post-dump (oversoldPlateau o CHoCH alcista 1h),
     // PULLBACK_FOUND no es suficiente — exigir PEAK2_FOUND para reducir entradas tardías.
-    // scDetectedFromClv / bcDetectedFromClv agregan triggers independientes del SignalContext.
+    // scDetectedFromClv / bcDetectedFromClv / peak1Quality agregan triggers independientes.
     const requirePeak2 = ctx?.requirePeak2 ?? false;
     const effectiveRequirePeak2 =
-      requirePeak2 || scDetectedFromClv || bcDetectedFromClv;
+      requirePeak2 ||
+      scDetectedFromClv ||
+      bcDetectedFromClv ||
+      peak1Quality.requirePeak2;
+    // ── Peak2 Quality Engine — socket ────────────────────────────────────────
+    // Evalúa calidad del lower high: No Demand (vol bajo), distribución (vol+OB/CLV),
+    // divergencia RSI (gap peak1-peak2). Solo corre cuando hay peak2 presente.
+    // requireConfirmed: si absorción detectada → esperar CONFIRMED en vez de PEAK2_FOUND.
+    const hasPeak2 =
+      (swing.phase === 'PEAK2_FOUND' || swing.phase === 'CONFIRMED') &&
+      p2Candle !== null &&
+      !isNaN(swing.extremum2);
+    const peak2Quality = hasPeak2
+      ? evaluatePeak2Quality({
+          direction,
+          peak2VolRatio: isNaN(peak2VolRatio) ? 1.0 : peak2VolRatio,
+          peak1VolRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
+          obRatio: ctx?.obRatio ?? 1.0,
+          clvPeak2: p2Candle ? clv(p2Candle) : NaN,
+          rsiPeak1: swing.extremum1,
+          rsiPeak2: swing.extremum2,
+          peak1High: p1Candle?.high ?? NaN,
+          peak2High: p2Candle?.high ?? NaN,
+          spreadRatioPeak2,
+        })
+      : null;
+    const effectiveRequireConfirmed =
+      peak2Quality?.requireConfirmed === true && swing.phase === 'PEAK2_FOUND';
+
     const phaseConfirmedWithGap =
       (swing.phase === 'PULLBACK_FOUND' && !effectiveRequirePeak2) ||
-      swing.phase === 'PEAK2_FOUND' ||
+      (swing.phase === 'PEAK2_FOUND' && !effectiveRequireConfirmed) ||
       (swing.phase === 'CONFIRMED' && hasConfirmGap);
 
     if (effectiveRequirePeak2 && swing.phase === 'PULLBACK_FOUND') {
@@ -449,31 +513,28 @@ export class RsiPatternFilter
           ? (swing.extremum1 - swing.pivot).toFixed(1)
           : (swing.pivot - swing.extremum1).toFixed(1);
 
-      // ── Vol gate en PEAK2 / TROUGH2 ──────────────────────────────────────
-      // SHORT: sin vendedores activos en peak2 → divergencia RSI no resuelve bajista.
-      // LONG:  sin compradores activos en trough2 → divergencia RSI no resuelve alcista.
-      // Threshold 1.5x — literatura VSA: vol "elevado" requiere ≥1.5x promedio 20 velas.
-      if (!isNaN(peak2VolRatio) && peak2VolRatio < VOL_PEAK2_MIN_RATIO) {
-        const volLabel = direction === 'SHORT' ? 'PEAK2' : 'TROUGH2';
-        const volReason =
-          direction === 'SHORT'
-            ? 'sin vendedores activos en el peak — divergencia RSI no resuelve bajista'
-            : 'sin compradores activos en el trough — divergencia RSI no resuelve alcista';
-        process.stdout.write(
-          `${Y}┌─ 🔇 VOL ${volLabel} INSUFICIENTE ──────────────────────┐${RST}\n` +
-            `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  vol_${volLabel.toLowerCase()}=${peak2VolRatio.toFixed(2)}x < ${VOL_PEAK2_MIN_RATIO}x promedio\n` +
-            `${Y}|${RST}  ${DIM}${volReason}${RST}\n` +
-            `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
-        );
-        return {
-          pass: false,
-          tag: 'ABORT',
-          reason: `rsiPattern: vol_${volLabel.toLowerCase()}=${peak2VolRatio.toFixed(2)}x < ${VOL_PEAK2_MIN_RATIO}x — ${volReason}`,
-          meta: {
-            swing: swing as unknown as Record<string, unknown>,
-            peak2VolRatio,
-          },
-        };
+      // ── Peak2 Quality — reemplaza vol gate duro ──────────────────────────
+      // El gate anterior (vol ≥ 1.5x) bloqueaba No Demand (vol bajo = señal fuerte).
+      // El nuevo evaluador distingue: No Demand / Distribución / Absorción.
+      if (peak2Quality !== null) {
+        const p2label = direction === 'SHORT' ? 'PEAK2' : 'TROUGH2';
+        if (peak2Quality.score >= 1) {
+          process.stdout.write(
+            `\x1b[32m[${symbol}] ${p2label} quality score=${peak2Quality.score} → ${peak2Quality.reason}\x1b[0m\n`,
+          );
+        } else if (peak2Quality.requireConfirmed) {
+          process.stdout.write(
+            `${Y}┌─ ⏳ ${p2label} ABSORCIÓN — esperando CONFIRMED ──────────────┐${RST}\n` +
+              `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  ${peak2Quality.reason}\n` +
+              `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+          );
+        } else if (peak2Quality.score < 0) {
+          process.stdout.write(
+            `\x1b[2m[${symbol}] ${p2label} quality score=${peak2Quality.score} — ${peak2Quality.reason}\x1b[0m\n`,
+          );
+        }
+        // Persistir para análisis posterior
+        this.appendPeak2Log(symbol, direction, swing.phase, peak2Quality);
       }
 
       // ── RSI 1h gate ───────────────────────────────────────────────────────
@@ -620,7 +681,7 @@ export class RsiPatternFilter
               `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
           );
           process.stdout.write(
-            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} thr=${effectiveShortMin} reason=oversold\n`,
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} gate_min=${effectiveShortMin} reason=oversold\n`,
           );
           return {
             pass: false,
@@ -651,7 +712,7 @@ export class RsiPatternFilter
               `${R1H}└───────────────────────────────────────────────────────┘${RST1H}\n`,
           );
           process.stdout.write(
-            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} sma4h=${rsi1hSma4.toFixed(1)} thr=${dynamicShortMax} reason=uptrend\n`,
+            `ALERT:COLIBRI:RSI1H_GATE sym=${symbol} dir=SHORT rsi1h=${rsiNow1h.toFixed(1)} sma4h=${rsi1hSma4.toFixed(1)} gate_max=${dynamicShortMax} reason=uptrend\n`,
           );
           return {
             pass: false,
@@ -660,34 +721,98 @@ export class RsiPatternFilter
           };
         }
 
-        // Log RSI 1h + CLV quality para análisis post-hoc
+        // ── Tags para OK log ─────────────────────────────────────────────────
+        // Peak1: CLV + SC/BC flag
         const clvTag = !isNaN(peak1Clv)
           ? direction === 'SHORT'
             ? peak1Clv > CLV_SC_THRESHOLD
-              ? `  clv=${peak1Clv.toFixed(2)} ⚠️SC`
-              : `  clv=${peak1Clv.toFixed(2)}`
+              ? `  peak1_clv=${peak1Clv.toFixed(2)} ⚠️SC_absorcion`
+              : `  peak1_clv=${peak1Clv.toFixed(2)}`
             : peak1Clv < -CLV_SC_THRESHOLD
-              ? `  clv=${peak1Clv.toFixed(2)} ⚠️BC`
-              : `  clv=${peak1Clv.toFixed(2)}`
+              ? `  peak1_clv=${peak1Clv.toFixed(2)} ⚠️BC_sin_absorcion`
+              : `  peak1_clv=${peak1Clv.toFixed(2)}`
           : '';
+        // Peak1 quality summary (score + razón breve)
+        const p1qTag = `  p1_score=${peak1Quality.score}${peak1Quality.requirePeak2 ? ' ⚠️req_peak2' : ''}`;
+        // Peak2 vol ratio (informativo)
         const volTag = !isNaN(peak2VolRatio)
-          ? `  vol2=${peak2VolRatio.toFixed(2)}x`
+          ? `  peak2_vol=${peak2VolRatio.toFixed(2)}x`
           : '';
+
+        // ── Entry candle — análisis de la vela trigger (15m cerrada) ────────────
+        // Lee la vela que disparó PULLBACK_FOUND: pullback magnitude, vol, CLV relacional.
+        // Puramente informacional — no bloquea ni modifica la decisión.
+        // requirePeak2Override desactivado hasta validar con 30+ trades reales.
+        let freshTag = '';
+        let freshResult: ReturnType<typeof evaluateFreshCandle> | null = null;
+        try {
+          const triggerCandle = closedBuf.at(-1);
+          const prevCandleRaw = closedBuf.length >= 2 ? closedBuf.at(-2) : undefined;
+          const pullbackMagnitude =
+            !isNaN(swing.extremum1) && !isNaN(swing.currentRsi)
+              ? swing.extremum1 - swing.currentRsi
+              : NaN;
+          if (triggerCandle && !isNaN(pullbackMagnitude)) {
+            const triggerSpreadRatio =
+              triggerCandle && avgSpread > 0
+                ? (triggerCandle.high - triggerCandle.low) / avgSpread
+                : NaN;
+            const freshInput: FreshCandleInput = {
+              direction,
+              triggerCandle: {
+                high: triggerCandle.high,
+                low: triggerCandle.low,
+                close: triggerCandle.close,
+                volume: triggerCandle.volume,
+              },
+              prevCandle: prevCandleRaw
+                ? {
+                    high: prevCandleRaw.high,
+                    low: prevCandleRaw.low,
+                    close: prevCandleRaw.close,
+                    volume: prevCandleRaw.volume,
+                  }
+                : undefined,
+              pullbackPts: pullbackMagnitude,
+              vol20avg,
+              triggerSpreadRatio,
+            };
+            freshResult = evaluateFreshCandle(freshInput);
+            freshTag = `  candle_quality=${freshResult.confidence}(${freshResult.score})`;
+            if (freshResult.score !== 0) {
+              process.stdout.write(
+                `\x1b[2m[${symbol}] entry_candle: ${freshResult.reason}\x1b[0m\n`,
+              );
+            }
+          }
+        } catch {
+          // no bloquear si falla
+        }
+
+        // Log del peak1 quality (siempre, no solo cuando hay señal)
+        process.stdout.write(
+          `\x1b[2m[${symbol}] peak1_quality: score=${peak1Quality.score} — ${peak1Quality.reason}\x1b[0m\n`,
+        );
+
         process.stdout.write(
           `${G}┌─ ✅ RSI PATTERN [15m] OK ───────────────────────────┐${RST}\n` +
-            `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  failure swing ${swing.phase}\n` +
-            `${G}|${RST}  ${DIM}peak1=${swing.extremum1.toFixed(1)}  pullback=${pullbackPts}pts  rsiNow=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}${clvTag}${volTag}  adj=+${SCORE_ADJ}${RST}\n` +
+            `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  phase=${swing.phase}\n` +
+            `${G}|${RST}  ${DIM}peak1_rsi=${swing.extremum1.toFixed(1)}  pullback=${pullbackPts}pts  rsi_now=${swing.currentRsi.toFixed(1)}  rsi_1h=${rsiNow1h.toFixed(1)}${RST}\n` +
+            `${G}|${RST}  ${DIM}${clvTag.trim()}${p1qTag}${volTag}${freshTag}${RST}\n` +
             `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: true,
           tag: 'PASS',
-          reason: `rsiPattern: ${swing.phase} peak1=${swing.extremum1.toFixed(1)} pullback=${pullbackPts}pts rsi=${swing.currentRsi.toFixed(1)} rsi1h=${rsiNow1h.toFixed(1)}${clvTag}${volTag}`,
+          reason: `rsiPattern: ${swing.phase} peak1_rsi=${swing.extremum1.toFixed(1)} pullback=${pullbackPts}pts rsi_now=${swing.currentRsi.toFixed(1)} rsi_1h=${rsiNow1h.toFixed(1)}${clvTag}${p1qTag}${volTag}${freshTag}`,
           meta: {
             swing,
             effectiveScore,
             adj: SCORE_ADJ,
             rsi_phase: swing.phase,
+            vol20avg,
+            entryCandleScore: freshResult?.score,
+            entryCandleConfidence: freshResult?.confidence,
           } satisfies RsiPatternMeta,
         };
       } catch (e) {
@@ -756,109 +881,6 @@ export class RsiPatternFilter
         swing: swing as unknown as Record<string, unknown>,
         effectiveScore,
       },
-    };
-  }
-
-  // ─── Check acelerador 5m ─────────────────────────────────────────────────
-  // BYPASSEADO en producción (backtest validó mejor WR sin gate 5m).
-  // Se mantiene disponible para reactivación futura.
-
-  async check5mDecline(
-    symbol: string,
-    direction: 'SHORT' | 'LONG',
-  ): Promise<{
-    confirmed: boolean;
-    path: 'A' | 'B' | null;
-    rsi3: number;
-    rsi2: number;
-    rsi1: number;
-    rsiFresh: number;
-    freshGap: number;
-    volRatio: number;
-    bbPct5m: number;
-    btcRsi5m: number;
-  }> {
-    const empty = {
-      confirmed: false,
-      path: null as null,
-      rsi3: 0,
-      rsi2: 0,
-      rsi1: 0,
-      rsiFresh: 0,
-      freshGap: 0,
-      volRatio: 0,
-      bbPct5m: 0,
-      btcRsi5m: 0,
-    };
-
-    const [klines, btcRsi5m] = await Promise.all([
-      this.fetchKlines5m(symbol, 30),
-      this.fetchBtcRsi5m(),
-    ]);
-
-    if (klines.length < RSI_PERIOD + 4) return empty;
-
-    const closes = klines.map((k) => k.close);
-    const rsiSeries = this.computeRsiSeries(closes);
-
-    const fresh = rsiSeries[rsiSeries.length - 1];
-    const c1 = rsiSeries[rsiSeries.length - 2];
-    const c2 = rsiSeries[rsiSeries.length - 3];
-    const c3 = rsiSeries[rsiSeries.length - 4];
-
-    const freshGap = direction === 'SHORT' ? c1 - fresh : fresh - c1;
-
-    const pathA =
-      direction === 'SHORT' ? c1 < c2 && c2 < c3 : c1 > c2 && c2 > c3;
-    const pathB =
-      direction === 'SHORT'
-        ? fresh < c1 && c1 < c2 && freshGap > 2
-        : fresh > c1 && c1 > c2 && freshGap > 2;
-
-    const n = klines.length;
-    const baselineVols = klines.slice(n - 14, n - 4).map((k) => k.volume);
-    const avgBaselineVol =
-      baselineVols.reduce((a, b) => a + b, 0) / (baselineVols.length || 1);
-    const continuationVols = pathA
-      ? [klines[n - 3].volume, klines[n - 2].volume]
-      : [klines[n - 2].volume, klines[n - 1].volume];
-    const avgContinuationVol = continuationVols.reduce((a, b) => a + b, 0) / 2;
-    const volRatio =
-      avgBaselineVol > 0
-        ? +(avgContinuationVol / avgBaselineVol).toFixed(2)
-        : 0;
-
-    const bbCloses = closes.slice(-20);
-    const bbMid = bbCloses.reduce((a, b) => a + b, 0) / bbCloses.length;
-    const bbStd = Math.sqrt(
-      bbCloses.reduce((s, v) => s + (v - bbMid) ** 2, 0) / bbCloses.length,
-    );
-    const bbUpper = bbMid + 2 * bbStd;
-    const bbLower = bbMid - 2 * bbStd;
-    const lastClose = closes[closes.length - 2];
-    const bbPct5m =
-      bbStd > 0
-        ? +Math.max(
-            0,
-            Math.min(1, (lastClose - bbLower) / (bbUpper - bbLower)),
-          ).toFixed(2)
-        : 0.5;
-
-    const volThreshold = pathA ? 0.4 : 0.6;
-    const volConfirmed = volRatio >= volThreshold;
-    const confirmed = (pathA || pathB) && volConfirmed;
-
-    return {
-      confirmed,
-      path: pathA ? 'A' : pathB ? 'B' : null,
-      rsi3: +c3.toFixed(1),
-      rsi2: +c2.toFixed(1),
-      rsi1: +c1.toFixed(1),
-      rsiFresh: +fresh.toFixed(1),
-      freshGap: +freshGap.toFixed(1),
-      volRatio,
-      bbPct5m,
-      btcRsi5m,
     };
   }
 
@@ -966,39 +988,66 @@ export class RsiPatternFilter
     });
   }
 
-  // ─── Helpers para check5mDecline ─────────────────────────────────────────
+  // ─── Helpers públicos para FormingCandleWorker ────────────────────────────
 
-  private fetchKlines5m(
+  /** Vol promedio de las últimas 20 velas 15m cerradas del símbolo. */
+  getVol20avg(symbol: string): number {
+    const closed = (this.buffer.get(symbol) ?? []).filter((c) => !c.fresh);
+    if (closed.length === 0) return 0;
+    return (
+      closed.slice(-20).reduce((s, c) => s + c.volume, 0) /
+      Math.min(closed.length, 20)
+    );
+  }
+
+  /** Persiste resultado de peak2 quality en JSONL diario por símbolo. */
+  private appendPeak2Log(
     symbol: string,
-    limit: number,
-  ): Promise<{ close: number; volume: number }[]> {
-    return new Promise((resolve, reject) => {
-      const url = `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=5m&limit=${limit}`;
-      https
-        .get(url, (res) => {
-          let raw = '';
-          res.on('data', (d: Buffer) => (raw += d.toString()));
-          res.on('end', () => {
-            try {
-              const rows = JSON.parse(raw) as (string | number)[][];
-              resolve(
-                rows.map((r) => ({
-                  close: parseFloat(r[4] as string),
-                  volume: parseFloat(r[5] as string),
-                })),
-              );
-            } catch (e) {
-              reject(e instanceof Error ? e : new Error(String(e)));
-            }
-          });
-        })
-        .on('error', reject);
-    });
+    direction: string,
+    phase: string,
+    result: import('./peak2/peak2-quality.types').Peak2Result,
+  ): void {
+    try {
+      const date = new Date().toISOString().slice(0, 10);
+      const dayDir = path.join(PEAK2_LOG_DIR, date);
+      if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
+      const line = {
+        ts: new Date().toISOString(),
+        symbol,
+        direction,
+        phase,
+        score: result.score,
+        requireConfirmed: result.requireConfirmed,
+        noDemand: result.conditions.noDemand.score,
+        distribution: result.conditions.distributionConfirm.score,
+        rsiDiv: result.conditions.rsiDivergenceDepth.score,
+        reason: result.reason,
+      };
+      fs.appendFileSync(
+        path.join(dayDir, `${symbol}.jsonl`),
+        JSON.stringify(line) + '\n',
+        'utf8',
+      );
+    } catch {
+      // no bloquear el flujo de trading
+    }
   }
 
-  private fetchBtcRsi5m(): Promise<number> {
+  /**
+   * Datos OHLCV de la vela 15m actualmente en formación.
+   * Incluye minutesElapsed desde el inicio del slot 15m actual.
+   * Fetch directo a Binance para asegurar datos frescos (no depende del buffer de 60s).
+   */
+  async getFreshCandleOhlcv(symbol: string): Promise<{
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    volume: number;
+    minutesElapsed: number;
+  } | null> {
     return new Promise((resolve) => {
-      const url = `${BASE_FAPI}/fapi/v1/klines?symbol=BTCUSDT&interval=5m&limit=20`;
+      const url = `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=15m&limit=2`;
       https
         .get(url, (res) => {
           let raw = '';
@@ -1006,37 +1055,62 @@ export class RsiPatternFilter
           res.on('end', () => {
             try {
               const rows = JSON.parse(raw) as (string | number)[][];
-              const closes = rows.map((r) => parseFloat(r[4] as string));
-              const rsiSeries = this.computeRsiSeries(closes);
-              resolve(+rsiSeries[rsiSeries.length - 2].toFixed(1));
+              const fresh = rows[rows.length - 1];
+              const openTime = parseInt(fresh[0] as string);
+              const minutesElapsed = (Date.now() - openTime) / 60_000;
+              resolve({
+                open: parseFloat(fresh[1] as string),
+                high: parseFloat(fresh[2] as string),
+                low: parseFloat(fresh[3] as string),
+                close: parseFloat(fresh[4] as string),
+                volume: parseFloat(fresh[5] as string),
+                minutesElapsed,
+              });
             } catch {
-              resolve(50);
+              resolve(null);
             }
           });
         })
-        .on('error', () => resolve(50));
+        .on('error', () => resolve(null));
     });
   }
 
-  private computeRsiSeries(closes: number[]): number[] {
-    const result = new Array<number>(closes.length).fill(50);
-    if (closes.length < RSI_PERIOD + 1) return result;
-    let ag = 0,
-      al = 0;
-    for (let i = 1; i <= RSI_PERIOD; i++) {
-      const d = closes[i] - closes[i - 1];
-      if (d > 0) ag += d;
-      else al -= d;
-    }
-    ag /= RSI_PERIOD;
-    al /= RSI_PERIOD;
-    result[RSI_PERIOD] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
-    for (let i = RSI_PERIOD + 1; i < closes.length; i++) {
-      const d = closes[i] - closes[i - 1];
-      ag = (ag * (RSI_PERIOD - 1) + Math.max(d, 0)) / RSI_PERIOD;
-      al = (al * (RSI_PERIOD - 1) + Math.max(-d, 0)) / RSI_PERIOD;
-      result[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
-    }
-    return result;
+  // ─── Helpers ──────────────────────────────────────────────────────────────
+
+  /**
+   * OB ratio fresco — bid_vol / ask_vol del depth actual.
+   * Llamado desde colibri.service.ts en evalPending para reemplazar el
+   * obRatio congelado del signal original.
+   * Endpoint público — no requiere API key.
+   */
+  async fetchObRatio(symbol: string): Promise<number> {
+    return new Promise((resolve) => {
+      const url = `${BASE_FAPI}/fapi/v1/depth?symbol=${symbol}&limit=20`;
+      https
+        .get(url, (res) => {
+          let raw = '';
+          res.on('data', (d: Buffer) => (raw += d.toString()));
+          res.on('end', () => {
+            try {
+              const book = JSON.parse(raw) as {
+                bids: [string, string][];
+                asks: [string, string][];
+              };
+              const bidVol = book.bids.reduce(
+                (s, [, q]) => s + parseFloat(q),
+                0,
+              );
+              const askVol = book.asks.reduce(
+                (s, [, q]) => s + parseFloat(q),
+                0,
+              );
+              resolve(askVol > 0 ? bidVol / askVol : 1.0);
+            } catch {
+              resolve(1.0); // neutral si falla
+            }
+          });
+        })
+        .on('error', () => resolve(1.0));
+    });
   }
 }
