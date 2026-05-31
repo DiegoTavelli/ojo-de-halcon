@@ -2,7 +2,7 @@
 
 > Documento de investigación post-implementación — 2026-05-31
 > Motivación: ¿puede el sistema detectar cambios de contexto?
-> Cambios implementados: Gates A, B, C, D en rsi-pattern.filter.ts y lpsy.evaluator.ts
+> Cambios implementados: Gates A–F + Q, evidence bundle, highest peak, peak1 persistence
 
 ---
 
@@ -288,12 +288,147 @@ Después de estos gates: **más vivo**. El sistema ahora lee:
 - Profundidad del drop antes de evaluar LPSY
 
 **Lo que el sistema todavía no hace** (próxima iteración con datos reales):
-- Detectar si el pivot cruzó 50 (vs threshold fijo de 18pts)
+- Detectar si el pivot cruzó 50 (capturado en PivotSnapshot.crossedBelow50 y en confidence score, pero no como gate duro)
 - Correlacionar peak1CandlesAgo con WR real en M3
 - Validar fresh score ≥ 3 vs 2 como threshold en gate A
+- Ajustar thresholds de confidence score (workerMinConfirmations) con datos empíricos
+
+---
+
+## Gate E — M1: OB dominante en peak1 → requirePeak2
+
+### Implementación
+```typescript
+// peak1-quality.evaluator.ts
+const OB_DOMINANT_SHORT = 1.5;
+if (direction === 'SHORT' && obRatio > OB_DOMINANT_SHORT) → requirePeak2
+```
+
+### Razonamiento
+
+OB > 1.5 al momento del peak1 SHORT = 1.5× más bids que asks en el libro.
+Los compradores están activos y dominan el libro de órdenes en ese instante.
+Una distribución en el precio puede ser absorbida por ese flujo comprador —
+el "peak1" es real pero el contexto de libro contradice la entrada directa.
+
+**El libro de órdenes es más inmediato que el CLV** — el CLV describe lo que
+pasó en la última vela cerrada; el OB describe lo que está pasando ahora mismo.
+Un OB dominante es la señal más directa disponible de que compradores activos
+están en el mercado.
+
+**Threshold 1.5×**: simétrico con VOL_HIGH y OB_LONG_MIN en LPSY (1/0.65 ≈ 1.54).
+No tiene validación empírica propia — primer umbral a revisar con 20+ M1 trades.
+
+**Pendiente:** con 20+ M1 trades filtrados por este gate, verificar:
+- ¿Los trades con ob 1.2–1.5 que bloqueó habrían sido ganadores?
+- Si sí → bajar a 2.0. Si no → mantener o subir a 1.5.
+
+---
+
+## Gate F — M2 SUI: CONFIRMED + 4h BULLISH + peak2 débil → ABORT
+
+### Implementación
+```typescript
+// rsi-pattern.filter.ts — bloque phaseConfirmedWithGap → peak2Quality check
+if (swing.phase === 'CONFIRMED' && direction === 'SHORT'
+    && htf4hBias === 'BULLISH' && peak2Quality.score < 1) → ABORT
+```
+
+### Lección SUI 2026-05-31
+
+```
+RSI: peak1=71 → pivot=52 (cruzó bajo 50) → peak2=63 (lower high) → CONFIRMED
+4h bias: BULLISH
+peak2Quality: distribución débil, vol bajo sin convicción
+Resultado esperado sin gate: SHORT entró → upwave nuevo, SL hit
+```
+
+El engine encontró la forma correcta del failure swing (lower high + pivot roto)
+pero el contexto era un upwave nuevo disrazado de distribución.
+
+**Señal de alerta combinada:**
+- `CONFIRMED` = el RSI ya rompió el pivot → la estructura está confirmada
+- `4h BULLISH` = la tendencia de TF mayor es alcista
+- `peak2Quality.score < 1` = el lower high no mostró No Demand ni Distribución real
+
+Los tres juntos = el RSI puede haber confirmado la forma del pattern, pero el
+mercado no está distribuyendo — está corrigiendo dentro de un uptrend.
+
+**Por qué solo en CONFIRMED (no en PEAK2_FOUND):**
+`htf4hBullishRequireConfirmed` ya bloquea PEAK2_FOUND y exige CONFIRMED cuando
+4h es BULLISH. Este gate es la segunda capa: si llegaste a CONFIRMED pero el
+peak2 fue débil, el contexto HTF aún gana.
+
+**Pendiente:** con datos reales, verificar si `peak2Quality.score < 1` es el
+threshold correcto o si debería ser `< 0` (solo bloquear si score negativo).
+
+---
+
+## Gate Q — M3 LPSY: peak1QualityScore < 1 → eleva a 3/3 ejes
+
+### Implementación
+```typescript
+// lpsy.evaluator.ts
+const isWeakPeak1 = peak1QualityScore !== undefined && peak1QualityScore < 1;
+const minAxes = isStale || isWeakPeak1 ? 3 : 2;
+```
+
+### Razonamiento
+
+Un LPSY sobre un peak1 débil (vol bajo, OB sin confirmar) tiene menos respaldo
+estructural. La señal LPSY evalúa "no demand" en el declive — pero si el evento
+original (peak1) era débil, el declive puede ser simplemente quietud de mercado,
+no distribución activa.
+
+**Dos dimensiones ortogonales para el mismo umbral:**
+```
+Gate D (tiempo):   peak1CandlesAgo > 8 → stale  → 3/3
+Gate Q (calidad):  peak1QualityScore < 1 → débil → 3/3
+Ambos OK:          fresco + fuerte       → 2/3
+```
+
+La calidad del peak1 y su antigüedad son independientes — un peak viejo puede
+haber sido fuerte (Gate D activa, Gate Q no), un peak reciente puede ser débil
+(Gate Q activa, Gate D no). La combinación de ambas dimensiones es más precisa
+que cualquiera sola.
+
+**Pendiente:** con 15+ M3 trades, correlacionar peak1QualityScore con WR.
+Si peak1QualityScore=0 con 3/3 tiene WR similar a score=2 con 2/3 → threshold correcto.
+
+---
+
+## RSI Engine — highest peak wins (2026-05-31)
+
+### Cambio
+```typescript
+// rsi-engine.ts — SHORT path, Step 1
+// Antes:
+peak1Val = window[i]; // overwrite → más reciente gana
+// Ahora:
+if (window[i] > peak1Val) { peak1Val = window[i]; } // highest gana
+```
+
+### Razonamiento
+
+El failure swing mide "RSI intentó superar un techo estructural y falló".
+El techo relevante es el más alto desde la señal BB, no el más reciente.
+
+**Caso NEAR 2026-05-31:**
+```
+RSI: 71 (peak real) → 63 (pivot) → 69 (rebound)
+Antes: peak1=69 (sobreescribió 71) → PEAK1_FOUND esperando drop desde 69
+Ahora: peak1=71 (más alto) → pivotDetectado=63 → PEAK2_FOUND con peak2=69
+```
+
+Con la lógica anterior, el M2 estructural (71→63→69) se perdía porque 69
+sobreescribía al techo original y el sistema veía un M1 nuevo desde 69.
+
+**Límite natural:** el window de lookback (20-30 velas / ~5-7h) descarta
+peaks muy viejos automáticamente — no hay riesgo de usar picos de días anteriores.
 
 ---
 
 *Investigación: 2026-05-31*
 *Fuentes: StockCharts, tradewiththepros.com, arongroups.co, stoicfx.com, luxalgo.com, Wyckoff Institute*
-*Ver también: `rsi-failure-swing-gaps.md` | `README.md` | `vsa-wyckoff-library.md`*
+*Sequential Mechanisms for Evidence Acquisition (BU), Macrosynergy signal quality*
+*Ver también: `failure-swing-evidence.md` | `rsi-failure-swing-gaps.md` | `README.md`*
