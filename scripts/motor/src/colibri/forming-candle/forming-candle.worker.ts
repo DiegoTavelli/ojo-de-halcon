@@ -70,6 +70,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       vol20avg: number;
       onConfirmed: (signal: ColibriSignal) => void;
       onExpired: (symbol: string) => void;
+      onDeferToM2: (symbol: string) => void;
     },
   ): void {
     // Si ya hay un worker activo para el símbolo, cancelarlo primero
@@ -106,7 +107,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     process.stdout.write(
       `${C}┌─ 🕯 FORMING WORKER ACTIVADO ────────────────────────┐${RST}\n` +
         `${C}|${RST}  ${B}${symbol}${RST}  ${params.direction}  trigger_candle_score=${params.triggerCandleScore}  vol_baseline=${params.vol20avg.toFixed(0)}\n` +
-        `${C}|${RST}  ${DIM}session=${sessionId}  confirmar ${FORMING_CONFIG.CONFIRM_THRESHOLD}/${FORMING_CONFIG.WINDOW_SIZE} snapshots  ventana min${FORMING_CONFIG.MIN_MINUTES}-max${FORMING_CONFIG.MAX_MINUTES}${RST}\n` +
+        `${C}|${RST}  ${DIM}session=${sessionId}  confirmar ${FORMING_CONFIG.CONFIRM_THRESHOLD}/${FORMING_CONFIG.WINDOW_SIZE} snapshots  ventana min${FORMING_CONFIG.MIN_MINUTES}-max${FORMING_CONFIG.MAX_MINUTES}  [clv/vol → 5m cerrada]${RST}\n` +
         `${C}└───────────────────────────────────────────────────────┘${RST}\n`,
     );
     process.stdout.write(
@@ -179,7 +180,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       process.stdout.write(
         `${G}┌─ ✅ FORMING CONFIRMED — ENTRANDO ──────────────────┐${RST}\n` +
           `${G}|${RST}  ${B}${symbol}${RST}  ${state.direction}  min_actual=${snapshot.minutesElapsed.toFixed(1)}/${FORMING_CONFIG.MAX_MINUTES}\n` +
-          `${G}|${RST}  ${DIM}ob_ratio=${snapshot.obRatio.toFixed(2)}  mid_clv=${snapshot.midClv.toFixed(2)}  vol_pace=${snapshot.volRate.toFixed(2)}  body_dir=${snapshot.bodyBias ? '✓' : '✗'}  snap_score=${snapshot.score}/4${RST}\n` +
+          `${G}|${RST}  ${DIM}ob=${snapshot.obRatio.toFixed(2)}  clv5m=${snapshot.midClv.toFixed(2)}  volR5m=${snapshot.volRate.toFixed(2)}  dry=${snapshot.volDecline ? '✓' : '✗'}  body15m=${snapshot.bodyBias ? '✓' : '✗'}  score=${snapshot.score}/5${RST}\n` +
           `${G}|${RST}  ${DIM}ventana: ${this.windowDetail(state)}  → confirmados ${this.windowScore(state)} ✅  trigger_candle_score=${state.triggerCandleScore}${RST}\n` +
           `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
       );
@@ -211,6 +212,33 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       this.persistSession(state, 'EXPIRED', snapshot.minutesElapsed);
       this.deactivate(symbol, 'expired');
       state.onExpired(symbol);
+      return;
+    }
+
+    if (decision === 'DEFER_TO_M2') {
+      const rsiSnaps = state.snapshots
+        .filter((s) => s.rsiAtSnapshot !== undefined)
+        .map((s) => s.rsiAtSnapshot!);
+      const rsiVelocity =
+        rsiSnaps.length >= 2 ? rsiSnaps.at(-1)! - rsiSnaps[0] : 0;
+      const Y = '\x1b[33m',
+        B = '\x1b[1m',
+        DIM = '\x1b[2m',
+        RST = '\x1b[0m';
+      process.stdout.write(
+        `${Y}┌─ 🔄 FORMING DEFER → M2 ────────────────────────────┐${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${state.direction}  RSI bounce detectado\n` +
+          `${Y}|${RST}  ${DIM}rsi_velocity=${rsiVelocity >= 0 ? '+' : ''}${rsiVelocity.toFixed(1)}pts  rsi_vals=[${rsiSnaps.map((v) => v.toFixed(1)).join(',')}]${RST}\n` +
+          `${Y}|${RST}  ${DIM}RSI pattern retoma control — esperando peak2 (M2 path)${RST}\n` +
+          `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+      );
+      process.stdout.write(
+        `ALERT:COLIBRI:FORMING_DEFER_M2 sym=${symbol} dir=${state.direction} ` +
+          `rsi_velocity=${rsiVelocity.toFixed(1)}\n`,
+      );
+      this.persistSession(state, 'DEFER_TO_M2', snapshot.minutesElapsed);
+      this.deactivate(symbol, 'defer_to_m2');
+      state.onDeferToM2(symbol);
     }
   }
 
@@ -220,39 +248,57 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     symbol: string,
     state: FormingCandleState,
   ): Promise<FormingSnapshot | null> {
-    const [ohlcv, obRatio] = await Promise.all([
+    const [candles5m, ohlcv15m, obRatio, rsiNow] = await Promise.all([
+      this.rsiPatternFilter.getLastClosed5mCandles(symbol, 3),
       this.rsiPatternFilter.getFreshCandleOhlcv(symbol),
       this.rsiPatternFilter.fetchObRatio(symbol),
+      this.rsiPatternFilter.getCurrentRsiValue(symbol),
     ]);
 
-    if (!ohlcv) return null;
+    // Necesitamos al menos la vela 15m para minutesElapsed
+    if (!ohlcv15m) return null;
 
-    const { open, high, low, close, volume, minutesElapsed } = ohlcv;
+    const { open: open15m, close: close15m, minutesElapsed } = ohlcv15m;
     const { direction, vol20avg } = state;
 
-    // CLV mid-candle: dónde está el precio dentro del rango formado hasta ahora
-    const range = high - low;
-    const midClv = range > 0 ? ((close - low) / range) * 2 - 1 : 0;
+    // ── CLV: última vela 5m CERRADA (no repinta, denominador estable) ─────────
+    // VSA: el CLV de una vela cerrada mide dónde cerró el precio en su rango real.
+    // La vela 15m en formación tiene rango en expansión → CLV ruidoso.
+    const c5m = candles5m.at(-1); // última cerrada
+    const range5m = c5m ? c5m.high - c5m.low : 0;
+    const midClv = c5m && range5m > 0 ? ((c5m.close - c5m.low) / range5m) * 2 - 1 : 0;
 
-    // Vol pace: vol acumulado vs lo esperado para este % de vela transcurrida
-    const expectedVol = (minutesElapsed / 15) * vol20avg;
-    const volRate = expectedVol > 0 ? volume / expectedVol : 0;
+    // ── VolRate: última 5m cerrada vs baseline de período 5m ─────────────────
+    // vol20avg es el promedio de velas 15m → dividir por 3 da el expected por período 5m.
+    const vol5mBaseline = vol20avg / 3;
+    const volRate = c5m && vol5mBaseline > 0 ? c5m.volume / vol5mBaseline : 0;
 
-    // Body bias: precio movió en la dirección correcta desde el open
-    const bodyBias = direction === 'SHORT' ? close < open : close > open;
+    // ── Volume Dry-Up: patrón secuencial documentado (ATAS/Wyckoff) ──────────
+    // Comparación direccional entre última y penúltima vela 5m cerrada.
+    // No es un promedio — la DIRECCIÓN del cambio es la señal.
+    const prev5m = candles5m.at(-2);
+    const volDecline =
+      c5m !== undefined &&
+      prev5m !== undefined &&
+      c5m.volume < prev5m.volume;
 
-    // Score del snapshot (0-4, permisivo)
+    // ── Body bias: vela 15m contexto macro (close vs open del 15m) ───────────
+    // Responde "¿la vela 15m en su conjunto va en la dirección?", complementa el 5m.
+    const bodyBias = direction === 'SHORT' ? close15m < open15m : close15m > open15m;
+
+    // ── Score del snapshot (0-4 base + 0-1 bonus volDecline) ─────────────────
     let score = 0;
     // OB: presión direccional (< 0.60 SHORT = más asks que bids)
     if (direction === 'SHORT' ? obRatio < 0.6 : obRatio > 1 / 0.6) score++;
-    // CLV mid-candle en zona correcta
+    // CLV 5m cerrada en zona correcta (señal limpia de cierre)
     if (direction === 'SHORT' ? midClv < -0.1 : midClv > 0.1) score++;
-    // Vol pace razonable (no vela muerta)
+    // VolRate 5m: hay volumen real (no vela fantasma)
     if (volRate > 0.7) score++;
-    // Body bias confirmado + CLV en zona correcta (VSA: body solo es ambiguo sin CLV)
-    // SHORT: cuerpo rojo Y cierra en mitad baja del rango → vendedores dominaron la vela
-    // LONG:  cuerpo verde Y cierra en mitad alta del rango → compradores dominaron
-    if (direction === 'SHORT' ? (bodyBias && midClv < 0) : (bodyBias && midClv > 0)) score++;
+    // Body bias 15m + CLV 5m coherentes (VSA: ambos deben coincidir)
+    if (direction === 'SHORT' ? bodyBias && midClv < 0 : bodyBias && midClv > 0)
+      score++;
+    // Bonus: patrón dry-up confirmado (agotamiento de la presión dominante)
+    if (volDecline) score++;
 
     return {
       ts: Date.now(),
@@ -261,7 +307,9 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       midClv,
       volRate,
       bodyBias,
+      volDecline,
       score,
+      rsiAtSnapshot: rsiNow ?? undefined,
     };
   }
 
@@ -269,19 +317,49 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
 
   private evaluateWindow(
     state: FormingCandleState,
-  ): 'ENTER' | 'WAIT' | 'EXPIRED' {
+  ): 'ENTER' | 'WAIT' | 'EXPIRED' | 'DEFER_TO_M2' {
     const latest = state.snapshots.at(-1);
     if (!latest) return 'WAIT';
 
     if (latest.minutesElapsed > FORMING_CONFIG.MAX_MINUTES) return 'EXPIRED';
     if (latest.minutesElapsed < FORMING_CONFIG.MIN_MINUTES) return 'WAIT';
+
+    // ── RSI velocity — slope entre el primer y último snapshot con RSI ─────────
+    // Simétrico: SHORT=velocity>+1 es bounce (contra), LONG=velocity<-1 es drop (contra)
+    const rsiSnaps = state.snapshots
+      .filter((s) => s.rsiAtSnapshot !== undefined)
+      .map((s) => s.rsiAtSnapshot!);
+    const rsiVelocity =
+      rsiSnaps.length >= 2 ? rsiSnaps.at(-1)! - rsiSnaps[0] : 0;
+
+    const RSI_DEFER_THRESHOLD = 1.0;
+    const rsiGoingAgainst =
+      state.direction === 'SHORT'
+        ? rsiVelocity > RSI_DEFER_THRESHOLD // RSI subiendo → posible M2
+        : rsiVelocity < -RSI_DEFER_THRESHOLD; // RSI bajando → posible M2
+
+    // Solo deferimos si tenemos al menos 2 snaps con RSI (suficiente evidencia)
+    if (rsiGoingAgainst && rsiSnaps.length >= 2) return 'DEFER_TO_M2';
+
     if (state.snapshots.length < FORMING_CONFIG.WINDOW_SIZE) return 'WAIT';
 
     const confirmed = state.snapshots.filter(
       (s) => s.score >= FORMING_CONFIG.SNAPSHOT_CONFIRM_SCORE,
     ).length;
 
-    if (confirmed >= state.confirmThreshold) return 'ENTER';
+    // ── Threshold dinámico por velocity ─────────────────────────────────────
+    // RSI cayendo fuerte en SHORT (o subiendo fuerte en LONG) = momentum claro
+    // → reducir threshold en 1 para entrar más rápido
+    const RSI_FAST_THRESHOLD = 2.0;
+    const rsiCommitted =
+      state.direction === 'SHORT'
+        ? rsiVelocity < -RSI_FAST_THRESHOLD // RSI cayendo rápido → entrada fast
+        : rsiVelocity > RSI_FAST_THRESHOLD; // RSI subiendo rápido → entrada fast
+    const effectiveThreshold = rsiCommitted
+      ? Math.max(1, state.confirmThreshold - 1)
+      : state.confirmThreshold;
+
+    if (confirmed >= effectiveThreshold) return 'ENTER';
     return 'WAIT';
   }
 
@@ -340,7 +418,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
 
   private persistSession(
     state: FormingCandleState,
-    result: 'ENTER' | 'EXPIRED' | 'CANDLE_CLOSE' | 'SHUTDOWN',
+    result: 'ENTER' | 'EXPIRED' | 'CANDLE_CLOSE' | 'SHUTDOWN' | 'DEFER_TO_M2',
     endMinute: number,
   ): void {
     try {
@@ -370,10 +448,12 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
         snapshots: state.snapshots.map((s) => ({
           min: parseFloat(s.minutesElapsed.toFixed(1)),
           ob: parseFloat(s.obRatio.toFixed(3)),
-          clv: parseFloat(s.midClv.toFixed(3)),
-          volRate: parseFloat(s.volRate.toFixed(2)),
-          bias: s.bodyBias,
+          clv5m: parseFloat(s.midClv.toFixed(3)),
+          volR5m: parseFloat(s.volRate.toFixed(2)),
+          volDecline: s.volDecline,
+          body15m: s.bodyBias,
           score: s.score,
+          rsi: s.rsiAtSnapshot !== undefined ? parseFloat(s.rsiAtSnapshot.toFixed(2)) : undefined,
         })),
       };
 
@@ -392,17 +472,19 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     s: FormingSnapshot,
     state: FormingCandleState,
   ): void {
+    const maxScore = 5; // 4 base + 1 bonus volDecline
     const C =
       s.score >= 2 ? '\x1b[32m' : s.score === 1 ? '\x1b[33m' : '\x1b[2m';
     const RST = '\x1b[0m';
     process.stdout.write(
       `${C}[${symbol}] forming ${direction}` +
         `  min=${s.minutesElapsed.toFixed(1)}` +
-        `  ob_ratio=${s.obRatio.toFixed(2)}` +
-        `  mid_clv=${s.midClv.toFixed(2)}` +
-        `  vol_pace=${s.volRate.toFixed(2)}` +
-        `  body_dir=${s.bodyBias ? '✓' : '✗'}` +
-        `  snap_score=${s.score}/4` +
+        `  ob=${s.obRatio.toFixed(2)}` +
+        `  clv5m=${s.midClv.toFixed(2)}` +
+        `  volR5m=${s.volRate.toFixed(2)}` +
+        `  dry=${s.volDecline ? '✓' : '✗'}` +
+        `  body15m=${s.bodyBias ? '✓' : '✗'}` +
+        `  score=${s.score}/${maxScore}` +
         `  ventana=${this.windowDetail(state)}${RST}\n`,
     );
   }

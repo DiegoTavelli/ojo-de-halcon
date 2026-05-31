@@ -1565,6 +1565,47 @@ export class RsiPatternFilter
     });
   }
 
+  /**
+   * Últimas N velas 5m CERRADAS para el worker de ejecución.
+   * Devuelve las barras [-limit-1 .. -2] de la respuesta (excluye la formándose).
+   * Uso típico: limit=3 → 3 velas cerradas para CLV, volRate y patrón dry-up.
+   */
+  async getLastClosed5mCandles(
+    symbol: string,
+    limit = 3,
+  ): Promise<
+    { open: number; high: number; low: number; close: number; volume: number }[]
+  > {
+    return new Promise((resolve) => {
+      // limit+1 para tener la formándose al final y descartar solo esa
+      const url = `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=5m&limit=${limit + 1}`;
+      https
+        .get(url, (res) => {
+          let raw = '';
+          res.on('data', (d: Buffer) => (raw += d.toString()));
+          res.on('end', () => {
+            try {
+              const rows = JSON.parse(raw) as (string | number)[][];
+              // Descartar la última fila (vela 5m en formación)
+              const closed = rows.slice(0, -1);
+              resolve(
+                closed.map((r) => ({
+                  open: parseFloat(r[1] as string),
+                  high: parseFloat(r[2] as string),
+                  low: parseFloat(r[3] as string),
+                  close: parseFloat(r[4] as string),
+                  volume: parseFloat(r[5] as string),
+                })),
+              );
+            } catch {
+              resolve([]);
+            }
+          });
+        })
+        .on('error', () => resolve([]));
+    });
+  }
+
   // ─── Helpers ──────────────────────────────────────────────────────────────
 
   /**
@@ -1573,6 +1614,33 @@ export class RsiPatternFilter
    * obRatio congelado del signal original.
    * Endpoint público — no requiere API key.
    */
+  /**
+   * RSI 15m actual para el símbolo — usado por FormingCandleWorker para
+   * calcular rsiVelocity (slope entre sus propios snapshots).
+   * Usa la cache del RsiService — no genera un call extra si ya está en cache.
+   */
+  /**
+   * RSI 15m para velocity en FormingCandleWorker.
+   * Usa liveCandle=true para incluir la vela en formación — sin esto, el RSI
+   * no cambia entre snapshots del worker (todos dentro de la misma vela 15m cerrada)
+   * y la velocity sería siempre 0.
+   * NOTA: NO usar para swing detection — la vela forming es ruidosa para el engine.
+   */
+  async getCurrentRsiValue(symbol: string): Promise<number | null> {
+    try {
+      const result = await this.rsiService.getRsiSeries({
+        symbol,
+        interval: '15m',
+        period: RSI_PERIOD,
+        limit: 20,
+        liveCandle: true,
+      });
+      return result?.current ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   async fetchObRatio(symbol: string): Promise<number> {
     return new Promise((resolve) => {
       const url = `${BASE_FAPI}/fapi/v1/depth?symbol=${symbol}&limit=20`;

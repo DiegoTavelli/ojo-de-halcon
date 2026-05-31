@@ -15,11 +15,15 @@ export interface FormingSnapshot {
   minutesElapsed: number;
   // Señales del snapshot
   obRatio: number; // bid/ask — fresco cada 20s
-  midClv: number; // CLV mid-candle: dónde está el precio dentro del rango formado
-  volRate: number; // pace: vol_acumulado / (minutesElapsed/15 × vol20avg)
-  bodyBias: boolean; // precio se movió en la dirección correcta desde el open
-  // Score del snapshot: 0-4
+  midClv: number; // CLV de última vela 5m cerrada: dónde cerró el precio en su rango
+  volRate: number; // vol última vela 5m cerrada / (vol20avg/3) — baseline por período 5m
+  bodyBias: boolean; // vela 15m: precio se movió en la dirección correcta desde el open
+  // Patrón secuencial documentado (Volume Dry-Up — ATAS/Wyckoff)
+  volDecline: boolean; // vol última 5m < vol penúltima 5m → agotamiento direccional
+  // Score del snapshot: 0-4 (base) + bonus 0-1 por volDecline
   score: number;
+  // RSI en el momento del snapshot — para calcular velocity entre snaps
+  rsiAtSnapshot?: number;
 }
 
 export interface FormingCandleState {
@@ -44,6 +48,12 @@ export interface FormingCandleState {
   activatedAt: number; // Date.now() al activar
   onConfirmed: (signal: ColibriSignal) => void;
   onExpired: (symbol: string) => void;
+  /**
+   * Worker detectó RSI moviéndose contra la dirección del trade (M2 formándose).
+   * El worker se apaga y devuelve el control al RSI pattern engine.
+   * El pending signal sigue vivo — el orquestador reanuda el tracking de M2.
+   */
+  onDeferToM2: (symbol: string) => void;
 }
 
 // Parámetros del algoritmo de ventana deslizante

@@ -143,12 +143,14 @@ interface ColibriParamsFile {
 const PENDING_RETRY_MS = 60_000; // re-evaluar cada 60s
 
 // ── Timeouts contextuales ──────────────────────────────────────────────────────
-// Se aplican dinámicamente según el contexto detectado en evalPending.
-// El timeout se extiende (nunca se reduce) cuando se detecta el contexto relevante.
-const PENDING_MAX_MS = 90 * 60_000; // default — sin contexto especial (6 velas 15m)
-const PENDING_MAX_MS_PEAK2 = 4 * 60 * 60_000; // SHORT requirePeak2 — peak2 puede tardar 2-3h en 15m
-const PENDING_MAX_MS_LONG = 3 * 60 * 60_000; // LONG normal — trough2 + failure swing en acumulación
-const PENDING_MAX_MS_PLATEAU = 2 * 60 * 60_000; // LONG con plateau+SC — PULLBACK_FOUND alcanza, ventana más corta
+// El timeout inicial se asigna en el enqueue según dirección conocida.
+// SHORT sin context especial: 90min (6 velas 15m) — setup rápido o no es el momento.
+// LONG: 3h desde el enqueue — la acumulación lleva más tiempo (trough2 + failure swing).
+// SHORT requirePeak2: se extiende a 4h en el primer eval, cuando se detecta el contexto.
+// Hard cap absoluto: 6h desde enqueuedAt — ninguna señal vive más de eso.
+const PENDING_MAX_MS = 90 * 60_000; // SHORT default — 6 velas 15m
+const PENDING_MAX_MS_PEAK2 = 4 * 60 * 60_000; // SHORT requirePeak2 — extendido en primer eval
+const PENDING_MAX_MS_LONG = 3 * 60 * 60_000; // LONG — asignado al encolar
 const PENDING_HARD_CAP_MS = 6 * 60 * 60_000; // límite absoluto — ninguna señal vive más de 6h
 
 interface PendingSignal {
@@ -201,6 +203,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   // Cola de señales esperando confirmación de RSI pattern
   // Un solo pending por símbolo — señal nueva con score ≥ reemplaza; score < hace shutdown
   private pendingSignals = new Map<string, PendingSignal>();
+  // Símbolos con FormingCandleWorker activo — evalPending los salta para no
+  // re-evaluar RSI mientras el worker tiene el control de entrada.
+  // Se limpia en onExpired, onConfirmed y onDeferToM2.
+  private workerActiveSymbols = new Set<string>();
 
   // Cooldown post-ejecución: bloquea re-enqueue 2min después de PENDING_EXECUTE
   // Evita el loop execute → re-enqueue → execute mientras el 15m RSI sigue en abort
@@ -735,7 +741,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
             ? (existing?.runningExtreme ?? signal.entry)
             : signal.entry,
           direction,
-          expiresAt: Date.now() + PENDING_MAX_MS,
+          expiresAt:
+            Date.now() +
+            (direction === 'LONG' ? PENDING_MAX_MS_LONG : PENDING_MAX_MS),
           filterScore: newScore,
           filterThreshold: Number(filter.threshold),
           pendingId: `${symbol}-${Date.now()}`,
@@ -749,10 +757,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         };
         this.pendingSignals.set(symbol, pending);
         this.persistPending();
+        const pendingMaxLabel = direction === 'LONG' ? '3h' : '90min';
         const msg = !replaced
-          ? `RsiPattern ABORT → señal encolada (pending queue, max 30min)`
+          ? `RsiPattern ABORT → señal encolada (pending queue, max ${pendingMaxLabel})`
           : sameDirection
-            ? `RsiPattern ABORT → señal BB+SMC pisa pending anterior (max 30min)`
+            ? `RsiPattern ABORT → señal BB+SMC pisa pending anterior (max ${pendingMaxLabel})`
             : `RsiPattern ABORT → dirección flip ${existingDir}→${direction} con mayor convicción (${newScore} > ${existing?.filterScore})`;
         this.logger.log(`[${symbol}] ${msg}`);
         process.stdout.write(
@@ -1159,6 +1168,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     symbol: string,
     pending: PendingSignal,
   ): Promise<void> {
+    // 0. Worker activo — el FormingCandleWorker tiene control de entrada para este símbolo.
+    // No re-evaluar el RSI pattern mientras el worker está corriendo.
+    // El worker llama onExpired/onConfirmed/onDeferToM2 cuando termina.
+    if (this.workerActiveSymbols.has(symbol)) return;
+
     // 1. Hard cap — límite absoluto (6h). Ninguna señal vive más que esto independientemente del contexto.
     if (Date.now() > pending.enqueuedAt + PENDING_HARD_CAP_MS) {
       this.pendingSignals.delete(symbol);
@@ -1298,29 +1312,24 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     (pending as any)._ctxSnap = pendingCtxSnap;
     (pending as any)._requirePeak2 = requirePeak2;
 
-    // ── Timeout contextual — extiende expiresAt una sola vez cuando se detecta el contexto ──
-    // Nunca reduce: si ya fue extendido, no se toca.
-    // SHORT requirePeak2: 4h (peak2 en 15m puede tardar 2-3h)
-    // LONG: 3h general | 2h si plateau+SC detectado (PULLBACK_FOUND alcanza, entra antes)
-    const ctxMaxMs = requirePeak2
-      ? PENDING_MAX_MS_PEAK2
-      : pending.direction === 'LONG'
-        ? PENDING_MAX_MS_LONG
-        : PENDING_MAX_MS;
-    const ctxExpiry = pending.enqueuedAt + ctxMaxMs;
-    if (ctxExpiry > pending.expiresAt) {
-      const prevMin = Math.round(
-        (pending.expiresAt - pending.enqueuedAt) / 60_000,
-      );
-      const newMin = Math.round(ctxMaxMs / 60_000);
-      pending.expiresAt = ctxExpiry;
-      this.persistPending();
-      const Y = '\x1b[33m',
-        RST = '\x1b[0m';
-      process.stdout.write(
-        `${Y}[${symbol}] ⏱ Timeout extendido: ${prevMin}min → ${newMin}min` +
-          ` (${requirePeak2 ? 'requirePeak2' : 'LONG acumulación'})${RST}\n`,
-      );
+    // ── Timeout contextual — extiende expiresAt solo para SHORT requirePeak2 ──────
+    // LONG ya recibe 3h al encolar (PENDING_MAX_MS_LONG).
+    // SHORT sin requirePeak2: 90min al encolar — no se extiende.
+    // SHORT requirePeak2: se detecta aquí en el primer eval → extiende a 4h.
+    if (requirePeak2 && pending.direction === 'SHORT') {
+      const ctxExpiry = pending.enqueuedAt + PENDING_MAX_MS_PEAK2;
+      if (ctxExpiry > pending.expiresAt) {
+        const prevMin = Math.round(
+          (pending.expiresAt - pending.enqueuedAt) / 60_000,
+        );
+        pending.expiresAt = ctxExpiry;
+        this.persistPending();
+        const Y = '\x1b[33m',
+          RST = '\x1b[0m';
+        process.stdout.write(
+          `${Y}[${symbol}] ⏱ Timeout extendido: ${prevMin}min → 240min (SHORT requirePeak2)${RST}\n`,
+        );
+      }
     }
 
     // ── Check de expiración con timeout contextual ya aplicado ──────────────────
@@ -1383,7 +1392,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     }
 
     // 5. RSI confirmó — activar FormingCandleWorker para timing intra-vela
-    this.pendingSignals.delete(symbol);
+    // El pending signal se MANTIENE vivo — el worker puede hacer DEFER_TO_M2
+    // y devolver el control al RSI pattern sin perder el contexto.
+    // workerActiveSymbols bloquea re-evaluación de RSI mientras worker corre.
+    this.workerActiveSymbols.add(symbol);
     this.persistPending();
 
     const rsiMeta = currentEval.meta as RsiPatternMeta | undefined;
@@ -1427,6 +1439,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       confirmThreshold,
       vol20avg,
       onConfirmed: (sig: ColibriSignal) => {
+        // Worker confirmó entrada — limpiar estado y ejecutar
+        this.workerActiveSymbols.delete(symbol);
+        this.pendingSignals.delete(symbol);
+        this.persistPending();
         this.executionCooldown.set(
           symbol,
           Date.now() + this.EXECUTION_COOLDOWN_MS,
@@ -1440,22 +1456,29 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           enqueuedAt: pending.enqueuedAt,
           ctxSnap,
           requirePeak2: requirePeak2Ext,
-          // HH (SHORT) / LL (LONG) acumulado durante el ciclo de pending.
-          // Más preciso que sig.entry (BB touch original) para el stale check.
           runningExtreme: pending.runningExtreme,
         });
       },
       onExpired: (sym: string) => {
-        // Vela cerró sin confirmar → re-enqueue para que el próximo tick
-        // de 60s lo evalúe con la nueva vela cerrada como trigger.
+        // Vela cerró sin confirmar → pending ya está vivo, solo liberar el lock
+        // para que evalPending retome en el próximo tick con la nueva vela cerrada.
+        this.workerActiveSymbols.delete(sym);
         this.logger.log(
-          `[${sym}] FormingCandle expiró — re-encolando para re-análisis`,
+          `[${sym}] FormingCandle expiró — RSI pattern retoma con nueva vela`,
         );
         process.stdout.write(
           `ALERT:COLIBRI:FORMING_REQUEUE sym=${sym} dir=${pending.direction}\n`,
         );
-        this.pendingSignals.set(sym, pending);
         this.persistPending();
+      },
+      onDeferToM2: (sym: string) => {
+        // Worker detectó RSI bounce — devuelve control al RSI pattern para track M2.
+        // El pending signal sigue vivo — evalPending retomará en el próximo tick.
+        this.workerActiveSymbols.delete(sym);
+        this.logger.log(
+          `[${sym}] Worker DEFER_TO_M2 — RSI pattern retoma control (M2 path activo)`,
+        );
+        // pendingSignal ya existe → evalPending lo evaluará en el próximo ciclo de 60s
       },
     });
   }
