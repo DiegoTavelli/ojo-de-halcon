@@ -1,605 +1,1192 @@
 {
-  "SUIUSDT": {
+  "NEARUSDT": {
     "signal": {
-      "symbol": "SUIUSDT",
+      "symbol": "NEARUSDT",
       "direction": "SHORT",
       "score": 0,
-      "entry": 0.9137,
-      "tp": 0.904563,
-      "sl": 0.922837,
-      "volRatio": 2.169454661171201,
-      "mechaPct": 32.45614035087664,
+      "entry": 2.303,
+      "tp": 2.27997,
+      "sl": 2.32603,
+      "volRatio": 0.4358518250618047,
+      "mechaPct": 9.999999999999112,
       "btcBias": "BEARISH",
-      "rsi15m": 54.10793283439086,
-      "rsi1h": 55.021253469279536,
-      "hourUTC": 2,
+      "rsi15m": 63.318830973141296,
+      "rsi1h": 44.609892855955046,
+      "hourUTC": 4,
       "monthUTC": 5,
-      "funding": 0.0007469999999999999,
-      "bb_pct": 0.366,
-      "obRatio": 0.875,
+      "funding": -0.007674,
+      "bb_pct": 1.377,
+      "obRatio": 2.033,
       "smcContext": {
         "smc1h": {
-          "swingBias": "BEARISH",
-          "internalBias": "BULLISH",
+          "swingBias": "BULLISH",
+          "internalBias": "BEARISH",
           "trailingHigh": {
-            "price": 1.101,
-            "time": 1779570000000,
-            "label": "Strong High"
+            "price": 2.978,
+            "time": 1779793200000,
+            "label": "Weak High"
           },
           "trailingLow": {
-            "price": 0.8906,
-            "time": 1780113600000,
-            "label": "Weak Low"
+            "price": 1.462,
+            "time": 1779058800000,
+            "label": "Strong Low"
           },
           "swingHigh": {
-            "price": 1.101,
-            "time": 1779570000000,
+            "price": 2.978,
+            "time": 1779793200000,
             "crossed": false
           },
           "swingLow": {
-            "price": 0.9813,
-            "time": 1779519600000,
-            "crossed": true
+            "price": 1.462,
+            "time": 1779058800000,
+            "crossed": false
           },
           "internalHigh": {
-            "price": 0.9194,
-            "time": 1780106400000,
-            "crossed": true
+            "price": 2.443,
+            "time": 1780135200000,
+            "crossed": false
           },
           "internalLow": {
-            "price": 0.895,
-            "time": 1780138800000,
+            "price": 2.223,
+            "time": 1780182000000,
             "crossed": false
           },
           "internalOrderBlocks": [
             {
-              "high": 0.9092,
-              "low": 0.8906,
-              "time": 1780113600000,
+              "high": 2.632,
+              "low": 2.532,
+              "time": 1780070400000,
+              "bias": "BEARISH",
+              "distPct": -11.969
+            },
+            {
+              "high": 2.672,
+              "low": 2.586,
+              "time": 1779912000000,
+              "bias": "BEARISH",
+              "distPct": -14.007
+            },
+            {
+              "high": 2.85,
+              "low": 2.978,
+              "time": 1779793200000,
+              "bias": "BEARISH",
+              "distPct": -26.366
+            },
+            {
+              "high": 2.075,
+              "low": 2.016,
+              "time": 1779519600000,
               "bias": "BULLISH",
-              "distPct": 2.238
+              "distPct": 11.297
             },
             {
-              "high": 1.0155,
-              "low": 0.9937,
-              "time": 1779883200000,
-              "bias": "BEARISH",
-              "distPct": -9.136
-            },
-            {
-              "high": 1.0573,
-              "low": 1.0341,
-              "time": 1779804000000,
-              "bias": "BEARISH",
-              "distPct": -13.601
-            },
-            {
-              "high": 1.0632,
-              "low": 1.0538,
-              "time": 1779728400000,
-              "bias": "BEARISH",
-              "distPct": -14.992
-            },
-            {
-              "high": 1.0705,
-              "low": 1.0583,
-              "time": 1779616800000,
-              "bias": "BEARISH",
-              "distPct": -15.633
+              "high": 1.756,
+              "low": 1.721,
+              "time": 1779368400000,
+              "bias": "BULLISH",
+              "distPct": 24.61
             }
           ],
           "swingOrderBlocks": [
             {
-              "high": 1.101,
-              "low": 1.0711,
-              "time": 1779570000000,
-              "bias": "BEARISH",
-              "distPct": -17.985
-            },
-            {
-              "high": 1.1641,
-              "low": 1.1356,
-              "time": 1779386400000,
-              "bias": "BEARISH",
-              "distPct": -24.916
-            },
-            {
-              "high": 1.414,
-              "low": 1.3571,
-              "time": 1778439600000,
-              "bias": "BEARISH",
-              "distPct": -50.521
+              "high": 1.516,
+              "low": 1.462,
+              "time": 1779058800000,
+              "bias": "BULLISH",
+              "distPct": 35.429
             }
           ],
           "recentStructure": [
             {
               "type": "BOS",
-              "bias": "BEARISH",
-              "price": 1.0089,
-              "time": 1779519600000,
-              "internal": false
-            },
-            {
-              "type": "BOS",
-              "bias": "BEARISH",
-              "price": 1.052,
-              "time": 1779627600000,
-              "internal": true
-            },
-            {
-              "type": "CHoCH",
               "bias": "BULLISH",
-              "price": 1.0499,
+              "price": 2.509,
               "time": 1779714000000,
               "internal": true
             },
             {
               "type": "CHoCH",
               "bias": "BEARISH",
-              "price": 1.0342,
-              "time": 1779753600000,
-              "internal": true
-            },
-            {
-              "type": "BOS",
-              "bias": "BEARISH",
-              "price": 1.0161,
-              "time": 1779814800000,
-              "internal": true
-            },
-            {
-              "type": "BOS",
-              "bias": "BEARISH",
-              "price": 0.9813,
-              "time": 1779901200000,
-              "internal": false
-            },
-            {
-              "type": "BOS",
-              "bias": "BEARISH",
-              "price": 0.9837,
-              "time": 1779901200000,
+              "price": 2.703,
+              "time": 1779757200000,
               "internal": true
             },
             {
               "type": "CHoCH",
               "bias": "BULLISH",
-              "price": 0.9268,
-              "time": 1779987600000,
+              "price": 2.806,
+              "time": 1779789600000,
               "internal": true
             },
             {
               "type": "CHoCH",
               "bias": "BEARISH",
-              "price": 0.9217,
-              "time": 1780020000000,
+              "price": 2.677,
+              "time": 1779818400000,
               "internal": true
             },
             {
               "type": "CHoCH",
               "bias": "BULLISH",
-              "price": 0.9194,
-              "time": 1780192800000,
+              "price": 2.579,
+              "time": 1779904800000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BEARISH",
+              "price": 2.45,
+              "time": 1779930000000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 2.363,
+              "time": 1779969600000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BULLISH",
+              "price": 2.426,
+              "time": 1780002000000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BULLISH",
+              "price": 2.575,
+              "time": 1780070400000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BEARISH",
+              "price": 2.404,
+              "time": 1780088400000,
               "internal": true
             }
           ],
-          "currentPrice": 0.9205,
-          "distToTrailingHighPct": 19.609,
-          "distToTrailingLowPct": 3.248,
+          "currentPrice": 2.306,
+          "distToTrailingHighPct": 29.141,
+          "distToTrailingLowPct": 36.6,
           "lastChoch": {
             "type": "CHoCH",
-            "bias": "BULLISH",
-            "price": 0.9194,
-            "time": 1780192800000,
+            "bias": "BEARISH",
+            "price": 2.404,
+            "time": 1780088400000,
             "internal": true
           },
           "nearestBullishOB": {
-            "high": 0.9092,
-            "low": 0.8906,
-            "time": 1780113600000,
+            "high": 2.075,
+            "low": 2.016,
+            "time": 1779519600000,
             "bias": "BULLISH",
-            "distPct": 2.238
+            "distPct": 11.297
           },
           "nearestBearishOB": {
-            "high": 1.0155,
-            "low": 0.9937,
-            "time": 1779883200000,
+            "high": 2.632,
+            "low": 2.532,
+            "time": 1780070400000,
             "bias": "BEARISH",
-            "distPct": -9.136
+            "distPct": -11.969
           },
-          "symbol": "SUIUSDT",
+          "symbol": "NEARUSDT",
           "interval": "1h",
           "candlesUsed": 500,
-          "calculatedAt": 1780194154021
+          "calculatedAt": 1780202074636
         },
         "smc4h": {
           "swingBias": "BULLISH",
           "internalBias": "BEARISH",
           "trailingHigh": {
-            "price": 1.414,
-            "time": 1778428800000,
+            "price": 2.978,
+            "time": 1779782400000,
             "label": "Weak High"
           },
           "trailingLow": {
-            "price": 0.881,
-            "time": 1777478400000,
+            "price": 1.244,
+            "time": 1777881600000,
             "label": "Strong Low"
           },
           "swingHigh": {
-            "price": 1.414,
-            "time": 1778428800000,
-            "crossed": false
+            "price": 1.432,
+            "time": 1777046400000,
+            "crossed": true
           },
           "swingLow": {
-            "price": 0.881,
-            "time": 1777478400000,
+            "price": 1.244,
+            "time": 1777881600000,
             "crossed": false
           },
           "internalHigh": {
-            "price": 1.0632,
-            "time": 1779724800000,
+            "price": 2.632,
+            "time": 1780070400000,
             "crossed": false
           },
           "internalLow": {
-            "price": 0.8906,
-            "time": 1780113600000,
-            "crossed": false
+            "price": 2.269,
+            "time": 1779969600000,
+            "crossed": true
           },
           "internalOrderBlocks": [
             {
-              "high": 1.0632,
-              "low": 1.0468,
-              "time": 1779724800000,
+              "high": 2.549,
+              "low": 2.474,
+              "time": 1780041600000,
               "bias": "BEARISH",
-              "distPct": -14.624
+              "distPct": -9.006
             },
             {
-              "high": 1.1504,
-              "low": 1.1087,
-              "time": 1779393600000,
+              "high": 2.805,
+              "low": 2.716,
+              "time": 1779739200000,
               "bias": "BEARISH",
-              "distPct": -22.724
+              "distPct": -19.813
             },
             {
-              "high": 1.2312,
-              "low": 1.1885,
-              "time": 1778760000000,
-              "bias": "BEARISH",
-              "distPct": -31.448
-            },
-            {
-              "high": 1.3153,
-              "low": 1.2837,
-              "time": 1778529600000,
-              "bias": "BEARISH",
-              "distPct": -41.189
-            },
-            {
-              "high": 0.8731,
-              "low": 0.8583,
-              "time": 1775563200000,
+              "high": 2.137,
+              "low": 2.066,
+              "time": 1779494400000,
               "bias": "BULLISH",
-              "distPct": 5.943
+              "distPct": 8.789
+            },
+            {
+              "high": 1.509,
+              "low": 1.476,
+              "time": 1778976000000,
+              "bias": "BULLISH",
+              "distPct": 35.221
+            },
+            {
+              "high": 1.472,
+              "low": 1.451,
+              "time": 1778184000000,
+              "bias": "BULLISH",
+              "distPct": 36.567
             }
           ],
           "swingOrderBlocks": [
             {
-              "high": 0.9099,
-              "low": 0.881,
-              "time": 1777478400000,
+              "high": 1.285,
+              "low": 1.244,
+              "time": 1777881600000,
               "bias": "BULLISH",
-              "distPct": 2.711
+              "distPct": 45.117
             }
           ],
           "recentStructure": [
             {
-              "type": "BOS",
+              "type": "CHoCH",
               "bias": "BULLISH",
-              "price": 0.9583,
-              "time": 1777982400000,
+              "price": 1.341,
+              "time": 1778040000000,
               "internal": true
             },
             {
               "type": "CHoCH",
               "bias": "BULLISH",
-              "price": 1.0428,
-              "time": 1778284800000,
+              "price": 1.432,
+              "time": 1778054400000,
               "internal": false
             },
             {
               "type": "BOS",
               "bias": "BULLISH",
-              "price": 1.0337,
-              "time": 1778284800000,
+              "price": 1.546,
+              "time": 1778227200000,
               "internal": true
             },
             {
               "type": "BOS",
               "bias": "BULLISH",
-              "price": 1.1057,
-              "time": 1778400000000,
+              "price": 1.617,
+              "time": 1778428800000,
               "internal": true
             },
             {
               "type": "CHoCH",
               "bias": "BEARISH",
-              "price": 1.2456,
-              "time": 1778572800000,
-              "internal": true
-            },
-            {
-              "type": "BOS",
-              "bias": "BEARISH",
-              "price": 1.1839,
-              "time": 1778803200000,
-              "internal": true
-            },
-            {
-              "type": "BOS",
-              "bias": "BEARISH",
-              "price": 1.0357,
-              "time": 1779076800000,
+              "price": 1.537,
+              "time": 1778846400000,
               "internal": true
             },
             {
               "type": "CHoCH",
               "bias": "BULLISH",
-              "price": 1.1034,
-              "time": 1779321600000,
+              "price": 1.633,
+              "time": 1779163200000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BULLISH",
+              "price": 2.336,
+              "time": 1779552000000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BULLISH",
+              "price": 2.509,
+              "time": 1779710400000,
               "internal": true
             },
             {
               "type": "CHoCH",
               "bias": "BEARISH",
-              "price": 1.0284,
-              "time": 1779508800000,
+              "price": 2.332,
+              "time": 1779969600000,
               "internal": true
             },
             {
               "type": "BOS",
               "bias": "BEARISH",
-              "price": 1.0061,
-              "time": 1779825600000,
+              "price": 2.269,
+              "time": 1780171200000,
               "internal": true
             }
           ],
-          "currentPrice": 0.9204,
-          "distToTrailingHighPct": 53.629,
-          "distToTrailingLowPct": 4.281,
+          "currentPrice": 2.304,
+          "distToTrailingHighPct": 29.253,
+          "distToTrailingLowPct": 46.007,
           "lastChoch": {
             "type": "CHoCH",
             "bias": "BEARISH",
-            "price": 1.0284,
-            "time": 1779508800000,
+            "price": 2.332,
+            "time": 1779969600000,
             "internal": true
           },
           "nearestBullishOB": {
-            "high": 0.9099,
-            "low": 0.881,
-            "time": 1777478400000,
+            "high": 2.137,
+            "low": 2.066,
+            "time": 1779494400000,
             "bias": "BULLISH",
-            "distPct": 2.711
+            "distPct": 8.789
           },
           "nearestBearishOB": {
-            "high": 1.0632,
-            "low": 1.0468,
-            "time": 1779724800000,
+            "high": 2.549,
+            "low": 2.474,
+            "time": 1780041600000,
             "bias": "BEARISH",
-            "distPct": -14.624
+            "distPct": -9.006
           },
-          "symbol": "SUIUSDT",
+          "symbol": "NEARUSDT",
           "interval": "4h",
           "candlesUsed": 500,
-          "calculatedAt": 1780194154037
+          "calculatedAt": 1780202074647
         },
         "smc15m": {
           "swingBias": "BEARISH",
           "internalBias": "BULLISH",
           "trailingHigh": {
-            "price": 0.9377,
-            "time": 1780068600000,
+            "price": 2.443,
+            "time": 1780135200000,
             "label": "Strong High"
           },
           "trailingLow": {
-            "price": 0.8906,
-            "time": 1780114500000,
+            "price": 2.223,
+            "time": 1780184700000,
             "label": "Weak Low"
           },
           "swingHigh": {
-            "price": 0.9377,
-            "time": 1780068600000,
+            "price": 2.443,
+            "time": 1780135200000,
             "crossed": false
           },
           "swingLow": {
-            "price": 0.8906,
-            "time": 1780114500000,
-            "crossed": false
+            "price": 2.245,
+            "time": 1780115400000,
+            "crossed": true
           },
           "internalHigh": {
-            "price": 0.9158,
-            "time": 1780176600000,
+            "price": 2.274,
+            "time": 1780193700000,
             "crossed": true
           },
           "internalLow": {
-            "price": 0.9008,
-            "time": 1780180200000,
+            "price": 2.244,
+            "time": 1780194600000,
             "crossed": false
           },
           "internalOrderBlocks": [
             {
-              "high": 0.9067,
-              "low": 0.9008,
-              "time": 1780180200000,
+              "high": 2.26,
+              "low": 2.244,
+              "time": 1780194600000,
               "bias": "BULLISH",
-              "distPct": 1.509
+              "distPct": 2.215
             },
             {
-              "high": 0.8987,
-              "low": 0.895,
-              "time": 1780139700000,
-              "bias": "BULLISH",
-              "distPct": 2.261
-            },
-            {
-              "high": 0.9297,
-              "low": 0.9182,
-              "time": 1780072200000,
+              "high": 2.324,
+              "low": 2.303,
+              "time": 1780171200000,
               "bias": "BEARISH",
-              "distPct": -0.692
+              "distPct": -0.456
             },
             {
-              "high": 0.9563,
-              "low": 0.9511,
-              "time": 1779932700000,
+              "high": 2.361,
+              "low": 2.34,
+              "time": 1780156800000,
               "bias": "BEARISH",
-              "distPct": -3.934
+              "distPct": -2.063
             },
             {
-              "high": 0.9623,
-              "low": 0.9552,
-              "time": 1779927300000,
+              "high": 2.416,
+              "low": 2.386,
+              "time": 1780148700000,
               "bias": "BEARISH",
-              "distPct": -4.485
+              "distPct": -4.255
+            },
+            {
+              "high": 2.632,
+              "low": 2.589,
+              "time": 1780073100000,
+              "bias": "BEARISH",
+              "distPct": -13.352
             }
           ],
           "swingOrderBlocks": [
             {
-              "high": 0.9461,
-              "low": 0.9401,
-              "time": 1779992100000,
+              "high": 2.443,
+              "low": 2.415,
+              "time": 1780135200000,
               "bias": "BEARISH",
-              "distPct": -2.779
+              "distPct": -5.471
             },
             {
-              "high": 1.0573,
-              "low": 1.0456,
-              "time": 1779804900000,
+              "high": 2.738,
+              "low": 2.666,
+              "time": 1779910200000,
               "bias": "BEARISH",
-              "distPct": -14.587
+              "distPct": -17.325
+            },
+            {
+              "high": 2.978,
+              "low": 2.85,
+              "time": 1779795900000,
+              "bias": "BEARISH",
+              "distPct": -26.531
             }
           ],
           "recentStructure": [
             {
               "type": "CHoCH",
               "bias": "BULLISH",
-              "price": 0.9247,
-              "time": 1779986700000,
+              "price": 2.549,
+              "time": 1780069500000,
               "internal": true
             },
             {
               "type": "CHoCH",
               "bias": "BEARISH",
-              "price": 0.9228,
-              "time": 1780022700000,
+              "price": 2.404,
+              "time": 1780091100000,
               "internal": true
             },
             {
               "type": "BOS",
               "bias": "BEARISH",
-              "price": 0.915,
-              "time": 1780039800000,
+              "price": 2.362,
+              "time": 1780101900000,
               "internal": true
             },
             {
               "type": "BOS",
               "bias": "BEARISH",
-              "price": 0.9133,
-              "time": 1780055100000,
-              "internal": true
-            },
-            {
-              "type": "BOS",
-              "bias": "BEARISH",
-              "price": 0.902,
-              "time": 1780059600000,
-              "internal": false
-            },
-            {
-              "type": "BOS",
-              "bias": "BEARISH",
-              "price": 0.9151,
-              "time": 1780078500000,
+              "price": 2.353,
+              "time": 1780113600000,
               "internal": true
             },
             {
               "type": "CHoCH",
               "bias": "BULLISH",
-              "price": 0.9086,
-              "time": 1780102800000,
-              "internal": true
-            },
-            {
-              "type": "BOS",
-              "bias": "BULLISH",
-              "price": 0.903,
-              "time": 1780150500000,
+              "price": 2.399,
+              "time": 1780131600000,
               "internal": true
             },
             {
               "type": "CHoCH",
               "bias": "BEARISH",
-              "price": 0.9071,
+              "price": 2.383,
+              "time": 1780155000000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 2.33,
+              "time": 1780162200000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 2.289,
               "time": 1780179300000,
               "internal": true
             },
             {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 2.245,
+              "time": 1780183800000,
+              "internal": false
+            },
+            {
               "type": "CHoCH",
               "bias": "BULLISH",
-              "price": 0.9158,
-              "time": 1780192800000,
+              "price": 2.274,
+              "time": 1780199100000,
               "internal": true
             }
           ],
-          "currentPrice": 0.9176,
-          "distToTrailingHighPct": 2.19,
-          "distToTrailingLowPct": 2.942,
+          "currentPrice": 2.303,
+          "distToTrailingHighPct": 6.079,
+          "distToTrailingLowPct": 3.474,
           "lastChoch": {
             "type": "CHoCH",
             "bias": "BULLISH",
-            "price": 0.9158,
-            "time": 1780192800000,
+            "price": 2.274,
+            "time": 1780199100000,
             "internal": true
           },
           "nearestBullishOB": {
-            "high": 0.9067,
-            "low": 0.9008,
-            "time": 1780180200000,
+            "high": 2.26,
+            "low": 2.244,
+            "time": 1780194600000,
             "bias": "BULLISH",
-            "distPct": 1.509
+            "distPct": 2.215
           },
           "nearestBearishOB": {
-            "high": 0.9297,
-            "low": 0.9182,
-            "time": 1780072200000,
+            "high": 2.324,
+            "low": 2.303,
+            "time": 1780171200000,
             "bias": "BEARISH",
-            "distPct": -0.692
+            "distPct": -0.456
           },
-          "symbol": "SUIUSDT",
+          "symbol": "NEARUSDT",
           "interval": "15m",
           "candlesUsed": 500,
-          "calculatedAt": 1780194393954
+          "calculatedAt": 1780202314660
         }
       }
     },
-    "signalPrice": 0.9137,
-    "originalSignalPrice": 0.9159,
-    "runningExtreme": 0.9208,
+    "signalPrice": 2.303,
+    "originalSignalPrice": 2.306,
+    "runningExtreme": 2.317,
     "direction": "SHORT",
-    "expiresAt": 1780208914455,
-    "filterScore": 4,
-    "filterThreshold": 4,
-    "pendingId": "SUIUSDT-1780194573866",
-    "tradeId": "COL-20260531-SUIUSDT-SHORT-4455",
-    "enqueuedAt": 1780194514455,
+    "expiresAt": 1780216475622,
+    "filterScore": 6,
+    "filterThreshold": 3,
+    "pendingId": "NEARUSDT-1780202434626",
+    "tradeId": "COL-20260531-NEARUSDT-SHORT-5622",
+    "enqueuedAt": 1780202075622,
     "_ctxSnap": {
       "label": "AGAINST",
       "score": -2,
       "oversoldPlateau": false,
       "oversoldPlateauCandles": 0,
       "choch1h": null,
-      "nearestBullishObDist": null,
-      "rsi1hDelta3c": 7.73
+      "nearestBullishObDist": 11.718,
+      "rsi1hDelta3c": 17.36
     },
     "_requirePeak2": false
+  },
+  "AVAXUSDT": {
+    "signal": {
+      "symbol": "AVAXUSDT",
+      "direction": "SHORT",
+      "score": 0,
+      "entry": 9.04,
+      "tp": 8.9496,
+      "sl": 9.1304,
+      "volRatio": 4.6610987642813955,
+      "mechaPct": 19.230769230772385,
+      "btcBias": "BEARISH",
+      "rsi15m": 62.99416974292964,
+      "rsi1h": 64.03514416180906,
+      "hourUTC": 5,
+      "monthUTC": 5,
+      "funding": 0.0075959999999999995,
+      "bb_pct": 0.869,
+      "obRatio": 0.868,
+      "smcContext": {
+        "smc1h": {
+          "swingBias": "BEARISH",
+          "internalBias": "BULLISH",
+          "trailingHigh": {
+            "price": 9.505,
+            "time": 1779721200000,
+            "label": "Strong High"
+          },
+          "trailingLow": {
+            "price": 8.648,
+            "time": 1780063200000,
+            "label": "Weak Low"
+          },
+          "swingHigh": {
+            "price": 9.505,
+            "time": 1779721200000,
+            "crossed": false
+          },
+          "swingLow": {
+            "price": 9.061,
+            "time": 1779656400000,
+            "crossed": true
+          },
+          "internalHigh": {
+            "price": 9.045,
+            "time": 1780110000000,
+            "crossed": false
+          },
+          "internalLow": {
+            "price": 8.879,
+            "time": 1780131600000,
+            "crossed": false
+          },
+          "internalOrderBlocks": [
+            {
+              "high": 8.87,
+              "low": 8.767,
+              "time": 1780081200000,
+              "bias": "BULLISH",
+              "distPct": 2.385
+            },
+            {
+              "high": 9.288,
+              "low": 9.162,
+              "time": 1779894000000,
+              "bias": "BEARISH",
+              "distPct": -2.114
+            },
+            {
+              "high": 9.435,
+              "low": 9.376,
+              "time": 1779793200000,
+              "bias": "BEARISH",
+              "distPct": -4.112
+            },
+            {
+              "high": 9.599,
+              "low": 9.488,
+              "time": 1779454800000,
+              "bias": "BEARISH",
+              "distPct": -5.64
+            },
+            {
+              "high": 9.851,
+              "low": 9.732,
+              "time": 1778828400000,
+              "bias": "BEARISH",
+              "distPct": -8.385
+            }
+          ],
+          "swingOrderBlocks": [
+            {
+              "high": 9.505,
+              "low": 9.409,
+              "time": 1779721200000,
+              "bias": "BEARISH",
+              "distPct": -4.682
+            },
+            {
+              "high": 9.599,
+              "low": 9.488,
+              "time": 1779454800000,
+              "bias": "BEARISH",
+              "distPct": -5.64
+            }
+          ],
+          "recentStructure": [
+            {
+              "type": "CHoCH",
+              "bias": "BEARISH",
+              "price": 9.452,
+              "time": 1779458400000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 8.932,
+              "time": 1779519600000,
+              "internal": false
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 9.101,
+              "time": 1779519600000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BULLISH",
+              "price": 9.209,
+              "time": 1779559200000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BEARISH",
+              "price": 9.161,
+              "time": 1779818400000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 9.061,
+              "time": 1779915600000,
+              "internal": false
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 9.038,
+              "time": 1779919200000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 8.885,
+              "time": 1780020000000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 8.827,
+              "time": 1780059600000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BULLISH",
+              "price": 9,
+              "time": 1780106400000,
+              "internal": true
+            }
+          ],
+          "currentPrice": 9.034,
+          "distToTrailingHighPct": 5.214,
+          "distToTrailingLowPct": 4.273,
+          "lastChoch": {
+            "type": "CHoCH",
+            "bias": "BULLISH",
+            "price": 9,
+            "time": 1780106400000,
+            "internal": true
+          },
+          "nearestBullishOB": {
+            "high": 8.87,
+            "low": 8.767,
+            "time": 1780081200000,
+            "bias": "BULLISH",
+            "distPct": 2.385
+          },
+          "nearestBearishOB": {
+            "high": 9.288,
+            "low": 9.162,
+            "time": 1779894000000,
+            "bias": "BEARISH",
+            "distPct": -2.114
+          },
+          "symbol": "AVAXUSDT",
+          "interval": "1h",
+          "candlesUsed": 500,
+          "calculatedAt": 1780206575089
+        },
+        "smc4h": {
+          "swingBias": "BEARISH",
+          "internalBias": "BEARISH",
+          "trailingHigh": {
+            "price": 10.483,
+            "time": 1778428800000,
+            "label": "Strong High"
+          },
+          "trailingLow": {
+            "price": 8.648,
+            "time": 1780056000000,
+            "label": "Weak Low"
+          },
+          "swingHigh": {
+            "price": 10.483,
+            "time": 1778428800000,
+            "crossed": false
+          },
+          "swingLow": {
+            "price": 8.908,
+            "time": 1777478400000,
+            "crossed": true
+          },
+          "internalHigh": {
+            "price": 9.045,
+            "time": 1780099200000,
+            "crossed": false
+          },
+          "internalLow": {
+            "price": 8.815,
+            "time": 1780113600000,
+            "crossed": false
+          },
+          "internalOrderBlocks": [
+            {
+              "high": 9.505,
+              "low": 9.359,
+              "time": 1779710400000,
+              "bias": "BEARISH",
+              "distPct": -4.394
+            },
+            {
+              "high": 9.599,
+              "low": 9.364,
+              "time": 1779451200000,
+              "bias": "BEARISH",
+              "distPct": -4.942
+            },
+            {
+              "high": 10.133,
+              "low": 9.927,
+              "time": 1778774400000,
+              "bias": "BEARISH",
+              "distPct": -11.013
+            },
+            {
+              "high": 10.152,
+              "low": 9.926,
+              "time": 1778659200000,
+              "bias": "BEARISH",
+              "distPct": -11.112
+            },
+            {
+              "high": 10.268,
+              "low": 10.134,
+              "time": 1778515200000,
+              "bias": "BEARISH",
+              "distPct": -12.905
+            }
+          ],
+          "swingOrderBlocks": [
+            {
+              "high": 10.268,
+              "low": 10.134,
+              "time": 1778515200000,
+              "bias": "BEARISH",
+              "distPct": -12.905
+            },
+            {
+              "high": 10.543,
+              "low": 10.272,
+              "time": 1773705600000,
+              "bias": "BEARISH",
+              "distPct": -15.191
+            }
+          ],
+          "recentStructure": [
+            {
+              "type": "CHoCH",
+              "bias": "BULLISH",
+              "price": 9.673,
+              "time": 1778054400000,
+              "internal": false
+            },
+            {
+              "type": "BOS",
+              "bias": "BULLISH",
+              "price": 9.774,
+              "time": 1778241600000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BULLISH",
+              "price": 10.118,
+              "time": 1778414400000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BEARISH",
+              "price": 9.966,
+              "time": 1778572800000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 9.669,
+              "time": 1778673600000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 9.626,
+              "time": 1778846400000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BULLISH",
+              "price": 9.314,
+              "time": 1779278400000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BEARISH",
+              "price": 9.015,
+              "time": 1779508800000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BEARISH",
+              "price": 8.908,
+              "time": 1779523200000,
+              "internal": false
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 9.061,
+              "time": 1779912000000,
+              "internal": true
+            }
+          ],
+          "currentPrice": 9.035,
+          "distToTrailingHighPct": 16.027,
+          "distToTrailingLowPct": 4.283,
+          "lastChoch": {
+            "type": "CHoCH",
+            "bias": "BEARISH",
+            "price": 8.908,
+            "time": 1779523200000,
+            "internal": false
+          },
+          "nearestBullishOB": null,
+          "nearestBearishOB": {
+            "high": 9.505,
+            "low": 9.359,
+            "time": 1779710400000,
+            "bias": "BEARISH",
+            "distPct": -4.394
+          },
+          "symbol": "AVAXUSDT",
+          "interval": "4h",
+          "candlesUsed": 500,
+          "calculatedAt": 1780206575108
+        },
+        "smc15m": {
+          "swingBias": "BULLISH",
+          "internalBias": "BULLISH",
+          "trailingHigh": {
+            "price": 9.081,
+            "time": 1780205400000,
+            "label": "Weak High"
+          },
+          "trailingLow": {
+            "price": 8.815,
+            "time": 1780115400000,
+            "label": "Strong Low"
+          },
+          "swingHigh": {
+            "price": 9.045,
+            "time": 1780110000000,
+            "crossed": true
+          },
+          "swingLow": {
+            "price": 8.815,
+            "time": 1780115400000,
+            "crossed": false
+          },
+          "internalHigh": {
+            "price": 9.037,
+            "time": 1780193700000,
+            "crossed": true
+          },
+          "internalLow": {
+            "price": 8.969,
+            "time": 1780194600000,
+            "crossed": false
+          },
+          "internalOrderBlocks": [
+            {
+              "high": 9.002,
+              "low": 8.969,
+              "time": 1780194600000,
+              "bias": "BULLISH",
+              "distPct": 0.493
+            },
+            {
+              "high": 8.927,
+              "low": 8.911,
+              "time": 1780183800000,
+              "bias": "BULLISH",
+              "distPct": 1.229
+            },
+            {
+              "high": 8.93,
+              "low": 8.902,
+              "time": 1780140600000,
+              "bias": "BULLISH",
+              "distPct": 1.262
+            },
+            {
+              "high": 8.841,
+              "low": 8.784,
+              "time": 1780091100000,
+              "bias": "BULLISH",
+              "distPct": 2.409
+            },
+            {
+              "high": 9.218,
+              "low": 9.177,
+              "time": 1779912900000,
+              "bias": "BEARISH",
+              "distPct": -1.855
+            }
+          ],
+          "swingOrderBlocks": [
+            {
+              "high": 8.866,
+              "low": 8.815,
+              "time": 1780115400000,
+              "bias": "BULLISH",
+              "distPct": 2.099
+            },
+            {
+              "high": 9.288,
+              "low": 9.226,
+              "time": 1779895800000,
+              "bias": "BEARISH",
+              "distPct": -2.514
+            },
+            {
+              "high": 9.488,
+              "low": 9.425,
+              "time": 1779804900000,
+              "bias": "BEARISH",
+              "distPct": -4.723
+            }
+          ],
+          "recentStructure": [
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 8.705,
+              "time": 1780065000000,
+              "internal": false
+            },
+            {
+              "type": "BOS",
+              "bias": "BEARISH",
+              "price": 8.852,
+              "time": 1780080300000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BULLISH",
+              "price": 8.877,
+              "time": 1780102800000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BULLISH",
+              "price": 8.93,
+              "time": 1780146900000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BULLISH",
+              "price": 8.992,
+              "time": 1780165800000,
+              "internal": true
+            },
+            {
+              "type": "BOS",
+              "bias": "BULLISH",
+              "price": 9.005,
+              "time": 1780176600000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BEARISH",
+              "price": 8.959,
+              "time": 1780178400000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BULLISH",
+              "price": 9.013,
+              "time": 1780192800000,
+              "internal": true
+            },
+            {
+              "type": "CHoCH",
+              "bias": "BULLISH",
+              "price": 9.045,
+              "time": 1780205400000,
+              "internal": false
+            },
+            {
+              "type": "BOS",
+              "bias": "BULLISH",
+              "price": 9.037,
+              "time": 1780205400000,
+              "internal": true
+            }
+          ],
+          "currentPrice": 9.03,
+          "distToTrailingHighPct": 0.565,
+          "distToTrailingLowPct": 2.381,
+          "lastChoch": {
+            "type": "CHoCH",
+            "bias": "BULLISH",
+            "price": 9.045,
+            "time": 1780205400000,
+            "internal": false
+          },
+          "nearestBullishOB": {
+            "high": 9.002,
+            "low": 8.969,
+            "time": 1780194600000,
+            "bias": "BULLISH",
+            "distPct": 0.493
+          },
+          "nearestBearishOB": {
+            "high": 9.218,
+            "low": 9.177,
+            "time": 1779912900000,
+            "bias": "BEARISH",
+            "distPct": -1.855
+          },
+          "symbol": "AVAXUSDT",
+          "interval": "15m",
+          "candlesUsed": 500,
+          "calculatedAt": 1780206815047
+        }
+      }
+    },
+    "signalPrice": 9.04,
+    "originalSignalPrice": 9.037,
+    "runningExtreme": 9.048,
+    "direction": "SHORT",
+    "expiresAt": 1780211435633,
+    "filterScore": 13,
+    "filterThreshold": 4,
+    "pendingId": "AVAXUSDT-1780206935633",
+    "tradeId": "COL-20260531-AVAXUSDT-SHORT-6284",
+    "enqueuedAt": 1780206396284
   }
 }

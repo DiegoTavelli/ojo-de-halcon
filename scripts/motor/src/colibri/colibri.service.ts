@@ -1390,6 +1390,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     const vol20avg =
       rsiMeta?.vol20avg ?? this.rsiPatternFilter.getVol20avg(symbol);
     const triggerCandleScore = rsiMeta?.entryCandleScore ?? 0;
+    // Setup débil (NONE/LOW) → exige 3/4 confirmaciones en el worker
+    // Setup sólido (MEDIUM/HIGH, score ≥ 2) → umbral estándar 2/4
+    const confirmThreshold = triggerCandleScore >= 2 ? 2 : 3;
 
     // _ctxSnap y _requirePeak2 son campos dinámicos adjuntados en evalPending
     type CtxSnap = {
@@ -1420,6 +1423,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       ctxSnap: ctxSnap as Record<string, unknown> | null, // FormingCandleState usa Record genérico
       requirePeak2: requirePeak2Ext,
       triggerCandleScore,
+      confirmThreshold,
       vol20avg,
       onConfirmed: (sig: ColibriSignal) => {
         this.executionCooldown.set(

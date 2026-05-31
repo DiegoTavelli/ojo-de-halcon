@@ -66,6 +66,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       ctxSnap: Record<string, unknown> | null;
       requirePeak2: boolean;
       triggerCandleScore: number;
+      confirmThreshold: number;
       vol20avg: number;
       onConfirmed: (signal: ColibriSignal) => void;
       onExpired: (symbol: string) => void;
@@ -200,7 +201,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       process.stdout.write(
         `${Y}┌─ ⏱ FORMING EXPIRADO — RE-ENCOLANDO ────────────────┐${RST}\n` +
           `${Y}|${RST}  ${B}${symbol}${RST}  ${state.direction}  min_actual=${snapshot.minutesElapsed.toFixed(1)} sin confirmar\n` +
-          `${Y}|${RST}  ${DIM}ventana: ${this.windowDetail(state)}  → confirmados ${this.windowScore(state)} de ${FORMING_CONFIG.CONFIRM_THRESHOLD} requeridos${RST}\n` +
+          `${Y}|${RST}  ${DIM}ventana: ${this.windowDetail(state)}  → confirmados ${this.windowScore(state)} de ${state.confirmThreshold} requeridos${RST}\n` +
           `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
       );
       process.stdout.write(
@@ -248,8 +249,10 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     if (direction === 'SHORT' ? midClv < -0.1 : midClv > 0.1) score++;
     // Vol pace razonable (no vela muerta)
     if (volRate > 0.7) score++;
-    // Body bias confirmado
-    if (bodyBias) score++;
+    // Body bias confirmado + CLV en zona correcta (VSA: body solo es ambiguo sin CLV)
+    // SHORT: cuerpo rojo Y cierra en mitad baja del rango → vendedores dominaron la vela
+    // LONG:  cuerpo verde Y cierra en mitad alta del rango → compradores dominaron
+    if (direction === 'SHORT' ? (bodyBias && midClv < 0) : (bodyBias && midClv > 0)) score++;
 
     return {
       ts: Date.now(),
@@ -278,7 +281,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       (s) => s.score >= FORMING_CONFIG.SNAPSHOT_CONFIRM_SCORE,
     ).length;
 
-    if (confirmed >= FORMING_CONFIG.CONFIRM_THRESHOLD) return 'ENTER';
+    if (confirmed >= state.confirmThreshold) return 'ENTER';
     return 'WAIT';
   }
 

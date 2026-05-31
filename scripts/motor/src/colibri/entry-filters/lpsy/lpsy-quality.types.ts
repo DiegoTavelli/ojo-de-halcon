@@ -27,6 +27,12 @@ export interface LpsyInput {
   rsiDropFromPeak1: number;
   /** OB ratio actual (bid_vol / ask_vol) — Eje 3: contexto externo */
   obRatio: number;
+  /**
+   * Velas 15m transcurridas desde peak1 hasta la evaluación actual.
+   * Calculado como (windowSize - 1) - peak1WinIdx en rsi-pattern.filter.ts.
+   * > 8 velas (2h) → patrón "stale" → LPSY exige 3/3 ejes VSA.
+   */
+  peak1CandlesAgo?: number;
 }
 
 export interface LpsyAxes {

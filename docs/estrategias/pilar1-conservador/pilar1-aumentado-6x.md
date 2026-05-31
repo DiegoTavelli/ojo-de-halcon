@@ -50,14 +50,14 @@ El rango no se define simétricamente desde el precio actual. Se define desde lo
 
 ### ¿Por qué 6x y no 3x?
 
-A 3x con $1,000: notional $3,000, profit/ciclo ~$0.24. 
+A 3x con $1,000: notional $3,000, profit/ciclo ~$0.24.
 A 6x con $1,000: notional $6,000, profit/ciclo ~$0.49. El doble con el mismo capital.
 
 La liquidación a 6x sigue siendo cómoda (46.6% bajo el piso) porque el capital mayor absorbe el unrealized PnL de las BUYs acumuladas. Con monitoreo diario y cierre al 10% sobre el piso, el riesgo real es manejable.
 
 ### ¿Por qué aritmético y no geométrico?
 
-Aritmético = spacing fijo en USD. Geométrico = spacing fijo en %. 
+Aritmético = spacing fijo en USD. Geométrico = spacing fijo en %.
 
 Para rangos <40% y precio en zona media ($74–$103 con SOL en $84), la diferencia es <5% en profit. Aritmético es más simple, más predecible, y el cálculo de liquidación es exacto.
 
@@ -96,12 +96,12 @@ Insight clave (derivado matemáticamente):
 Funding SOL al activar: -0.0087% por 4h (favorable — recibís funding)
 Con posición net LONG (acumulada por BUYs):
   -0.0087% × 6 pagos/día × $6,000 notional = +$3.13/día adicional (favorable)
-  
+
 ⚠️ El funding fluctúa. Escenarios:
   Neutral (0%):     $0/día — sin impacto
   Bull fuerte (+0.03%/4h): -$10.8/día — supera el profit del grid
   Bear (actual, -0.009%):  +$3.2/día — bonificación
-  
+
 → Monitorear funding si supera +0.01% sostenido por 48h+
 ```
 
@@ -148,41 +148,35 @@ Anual:         ~$1,198 (+119.8% del capital)
 
 Con funding favorable actual:
   +$3.1/día adicional → ~$6.4/día total → ~$193/mes
-  
+
 ⚠️ El funding es variable. No proyectar con el valor actual.
    Usar $3.28/día como base conservadora.
 
-Compounding — estrategia operativa real (más eficiente que el trigger del doc):
-  Threshold: ~$30 de PnL acumulado
-  Timing:    esperar momento "frío" del bot — sin órdenes abiertas o con una sola
-             con valor residual mínimo ($0.20–$0.89). Costo de cierre negligible.
-  Ventaja:   compoundear cada ~9 días vs cada 30 días a $100. La diferencia en
-             crecimiento exponencial supera ampliamente el costo de cerrar.
-  Acción:    cerrar bot → reabrir con capital + $30 acumulados en el mismo rango.
-  Nota:      el backtest validó "cuanto más frecuente el compound, mejor" —
-             esperar el cold moment NO retrasa; ocurre múltiples veces por día
-             con ATR $3.21 y spacing $0.48.
+Compounding ($100 trigger, no $50 porque el capital es el doble):
+  A $1,100 → cerrar y reabrir con nuevo capital
+  (misma regla del backtest, escalada proporcionalmente)
 ```
 
 ---
 
 ## Comparación vs configuraciones anteriores
 
-| Métrica | Legacy 3x (anterior) | **6x Config C (activo)** |
-|---------|----------------------|--------------------------|
-| Capital | $1,500–4,500 | $1,000 |
-| Leverage | 3x | **6x** |
-| Rango | 40% simétrico | **31% ($74–$103) basado en mercado** |
-| Spacing | 0.68% | **0.55%** |
-| Lower actual SOL | ~$67 | **$74** (más alto = más seguro) |
-| Upper actual SOL | ~$100 | **$103** (captura ruptura) |
-| Profit/ciclo neto | $0.17 | **$0.49** (2.9×) |
-| Profit/día estimado | ~$1.64 | **~$3.28** |
-| Liq buffer vs piso | 62.5% | **46.6%** |
-| Pérdida al 10% del piso | -5.6% | **-0.7%** |
-| Monitoreo requerido | Diario | **Diario (igual)** |
+| Métrica                 | Legacy 3x (anterior) | **6x Config C (activo)**             |
+| ----------------------- | -------------------- | ------------------------------------ |
+| Capital                 | $1,500–4,500         | $1,000                               |
+| Leverage                | 3x                   | **6x**                               |
+| Rango                   | 40% simétrico        | **31% ($74–$103) basado en mercado** |
+| Spacing                 | 0.68%                | **0.55%**                            |
+| Lower actual SOL        | ~$67                 | **$74** (más alto = más seguro)      |
+| Upper actual SOL        | ~$100                | **$103** (captura ruptura)           |
+| Profit/ciclo neto       | $0.17                | **$0.49** (2.9×)                     |
+| Profit/día estimado     | ~$1.64               | **~$3.28**                           |
+| Liq buffer vs piso      | 62.5%                | **46.6%**                            |
+| Pérdida al 10% del piso | -5.6%                | **-0.7%**                            |
+| Monitoreo requerido     | Diario               | **Diario (igual)**                   |
 
 **Conclusión del upgrade:**
+
 - 2.9× más profit por ciclo con el mismo monitoreo
 - Liq buffer reducido (62% → 47%) pero sigue siendo muy seguro
 - Rango mejor calibrado al mercado real vs fórmula simétrica
@@ -193,6 +187,7 @@ Compounding — estrategia operativa real (más eficiente que el trigger del doc
 ## Operatoria
 
 **Checklist diario:**
+
 ```
 □ BinanceCustomFuturesBotStatus → precio actual + % en rango
 □ ¿Precio > 85% del rango ($98.7)? + ¿BTC 7d > +5%? → evaluar shift arriba

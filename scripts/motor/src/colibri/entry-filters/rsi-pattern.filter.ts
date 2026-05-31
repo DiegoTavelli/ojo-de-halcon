@@ -488,8 +488,39 @@ export class RsiPatternFilter
           spreadRatioPeak2,
         })
       : null;
+    // ── Profundidad del pullback RSI — distingue distribución de corrección completa ──
+    // peak1 - pivot: cuánto cayó el RSI entre peak1 y el mínimo antes de peak2.
+    // < 12pts: distribución normal → PEAK2_FOUND suficiente
+    // 12-18pts: zona ambigua (posible corrección profunda) → exigir CONFIRMED
+    // > 18pts: corrección completa, nuevo ciclo empezando → invalidar setup
+    const pullbackDepth =
+      !isNaN(swing.extremum1) && !isNaN(swing.pivot)
+        ? swing.extremum1 - swing.pivot
+        : 0;
+    const PULLBACK_ABORT_THRESHOLD = 18; // > 18pts → corrección completa
+    const PULLBACK_CONFIRMED_THRESHOLD = 12; // 12-18pts → exigir CONFIRMED
+
+    const deepPullbackAbort =
+      pullbackDepth > PULLBACK_ABORT_THRESHOLD &&
+      (swing.phase === 'PEAK2_FOUND' || swing.phase === 'CONFIRMED');
+
+    const deepPullbackRequireConfirmed =
+      pullbackDepth >= PULLBACK_CONFIRMED_THRESHOLD &&
+      pullbackDepth <= PULLBACK_ABORT_THRESHOLD &&
+      swing.phase === 'PEAK2_FOUND';
+
+    // ── 4h BULLISH → exigir CONFIRMED (evidencia: -19% WR contra tendencia HTF) ──
+    // No es un veto duro — es requerir confirmación más sólida del failure swing.
+    // Con 4h alcista, el price action puede confundir correcciones con reversiones.
+    const htf4hBullishRequireConfirmed =
+      ctx?.smcContext?.smc4h?.swingBias === 'BULLISH' &&
+      swing.phase === 'PEAK2_FOUND' &&
+      direction === 'SHORT';
+
     const effectiveRequireConfirmed =
-      peak2Quality?.requireConfirmed === true && swing.phase === 'PEAK2_FOUND';
+      (peak2Quality?.requireConfirmed === true && swing.phase === 'PEAK2_FOUND') ||
+      deepPullbackRequireConfirmed ||
+      htf4hBullishRequireConfirmed;
 
     // ── RSI drop desde peak1 — disponible en LPSY y en logs PENDING ─────────────
     const rsiDropFromPeak1 =
@@ -497,10 +528,33 @@ export class RsiPatternFilter
         ? swing.extremum1 - swing.currentRsi
         : 0;
 
+    // ── Abort por pullback demasiado profundo ────────────────────────────────────
+    if (deepPullbackAbort) {
+      process.stdout.write(
+        `${Y}┌─ 🚫 PULLBACK PROFUNDO — CORRECCIÓN COMPLETA ─────────┐${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  pullback=${pullbackDepth.toFixed(1)}pts > ${PULLBACK_ABORT_THRESHOLD}pts\n` +
+          `${Y}|${RST}  ${DIM}peak1_rsi=${swing.extremum1.toFixed(1)}  pivot=${swing.pivot.toFixed(1)} — nuevo ciclo, no reversión${RST}\n` +
+          `${Y}└────────────────────────────────────────────────────────┘${RST}\n`,
+      );
+      return {
+        pass: false,
+        tag: 'ABORT',
+        reason: `rsiPattern: pullback ${pullbackDepth.toFixed(1)}pts > ${PULLBACK_ABORT_THRESHOLD}pts — corrección completa, no distribución`,
+      };
+    }
+
     // ── LPSY — Mecanismo 3 (Wyckoff Fase D) ─────────────────────────────────────
     // Evalúa cuando effectiveRequirePeak2=true y aún no hay peak2 formal.
     // Si los 3 ejes VSA confirman "no demand" → entrada sin esperar peak2.
     let lpsyResult: LpsyResult | null = null;
+    // ── Peak1 staleness — cuántas velas cerradas desde peak1 hasta ahora ────────
+    // peak1WinIdx es la posición de peak1 dentro del window RSI (0=oldest, windowSize-1=newest).
+    // Velas transcurridas = (windowSize - 1) - peak1WinIdx.
+    const peak1CandlesAgo =
+      !isNaN(swing.peak1WinIdx ?? NaN) && swing.windowSize > 0
+        ? swing.windowSize - 1 - (swing.peak1WinIdx ?? 0)
+        : undefined;
+
     if (effectiveRequirePeak2 && swing.phase === 'PULLBACK_FOUND') {
       lpsyResult = evaluateLpsy({
         direction,
@@ -509,6 +563,7 @@ export class RsiPatternFilter
         avgSpread,
         rsiDropFromPeak1,
         obRatio: ctx?.obRatio ?? 1.0,
+        peak1CandlesAgo,
       });
       this.appendLpsyLog(
         symbol,
@@ -829,6 +884,66 @@ export class RsiPatternFilter
         const isMech2 =
           !isMech3 &&
           (swing.phase === 'PEAK2_FOUND' || swing.phase === 'CONFIRMED');
+        const isMech1 = !isMech3 && !isMech2;
+
+        // ── Gate C — RSI zone exit para M1 ──────────────────────────────────────
+        // M1 entra sin peak2. El mínimo de 7pts de caída no garantiza que el RSI
+        // haya salido de la zona extendida. Exigir que el RSI haya cruzado el umbral
+        // de zona antes de comprometer capital (SHORT < 62 | LONG > 38).
+        // Zona 60-62 = límite entre "momentum alcista" y "zona neutral" (literatura RSI).
+        // Si peak1=65 → 7pt drop → RSI=58 ✓. Si peak1=72 → 7pt drop → RSI=65 → ABORT.
+        const RSI_ZONE_EXIT_SHORT = 62;
+        const RSI_ZONE_EXIT_LONG = 38;
+        if (isMech1) {
+          const rsiZoneVeto =
+            direction === 'SHORT'
+              ? swing.currentRsi >= RSI_ZONE_EXIT_SHORT
+              : swing.currentRsi <= RSI_ZONE_EXIT_LONG;
+          if (rsiZoneVeto) {
+            const zoneThreshold =
+              direction === 'SHORT' ? RSI_ZONE_EXIT_SHORT : RSI_ZONE_EXIT_LONG;
+            const zoneOp = direction === 'SHORT' ? '<' : '>';
+            process.stdout.write(
+              `${Y}┌─ 🚫 M1 ZONE EXIT [${direction}] ─────────────────────────┐${RST}\n` +
+                `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  rsi=${swing.currentRsi.toFixed(1)} no salió zona (${zoneOp}${zoneThreshold} requerido)\n` +
+                `${Y}|${RST}  ${DIM}peak1=${swing.extremum1.toFixed(1)} drop=${rsiDropFromPeak1.toFixed(1)}pts — precio puede re-extenderse${RST}\n` +
+                `${Y}└────────────────────────────────────────────────────────┘${RST}\n`,
+            );
+            return {
+              pass: false,
+              tag: 'ABORT',
+              reason: `M1 zone exit: rsi=${swing.currentRsi.toFixed(1)} no cruzó ${zoneOp}${zoneThreshold} — RSI en zona alta, re-extensión posible`,
+            };
+          }
+        }
+
+        // ── Gate A — 4h BULLISH context para M1 SHORT ────────────────────────────
+        // M1 entra rápido (sin worker) — si la estructura 4h es BULLISH, el mercado
+        // puede absorber distribución puntual y continuar subiendo.
+        // Evidencia: -19% WR contra tendencia HTF (misma que justificó el gate en M2).
+        // Solución: exigir fresh candle quality score ≥ 3 (HIGH) antes de M1 SHORT
+        // cuando el 4h apunta arriba. No es veto duro — es bar más alto de confirmación.
+        if (
+          isMech1 &&
+          direction === 'SHORT' &&
+          ctx?.smcContext?.smc4h?.swingBias === 'BULLISH'
+        ) {
+          const minFreshScore = 3;
+          const currentFreshScore = freshResult?.score ?? 0;
+          if (currentFreshScore < minFreshScore) {
+            process.stdout.write(
+              `${Y}┌─ 🚫 M1 4H CONTEXT [SHORT] ──────────────────────────────┐${RST}\n` +
+                `${Y}|${RST}  ${B}${symbol}${RST}  SHORT  4h=BULLISH → exige fresh_score≥${minFreshScore} (tiene ${currentFreshScore})\n` +
+                `${Y}|${RST}  ${DIM}estructura 4h alcista absorbe distribución 15m — -19% WR sin confirmación${RST}\n` +
+                `${Y}└────────────────────────────────────────────────────────┘${RST}\n`,
+            );
+            return {
+              pass: false,
+              tag: 'ABORT',
+              reason: `M1 4h context: 4h BULLISH + fresh_score=${currentFreshScore} < ${minFreshScore} — bar insuficiente contra tendencia HTF`,
+            };
+          }
+        }
         const mechLabel = isMech3
           ? 'M3 LPSY  '
           : isMech2

@@ -30,6 +30,12 @@ export interface FormingCandleState {
   ctxSnap: Record<string, unknown> | null;
   requirePeak2: boolean;
   triggerCandleScore: number; // score de la vela cerrada que disparó el signal
+  /**
+   * Umbral dinámico de confirmaciones requeridas en la ventana.
+   * NONE/LOW (score 0-1) → 3/4  (setup débil, exige más confirmación)
+   * MEDIUM/HIGH (score 2+) → 2/4 (setup sólido, umbral estándar)
+   */
+  confirmThreshold: number;
   vol20avg: number;
   snapshots: FormingSnapshot[];
   candleSlot: number; // slot 15m actual (Math.floor(ms/900_000))
