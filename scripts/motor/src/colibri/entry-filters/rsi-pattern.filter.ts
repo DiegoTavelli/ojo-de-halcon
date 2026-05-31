@@ -46,6 +46,25 @@ const PEAK2_LOG_DIR = path.resolve(
   '../../../data/live-operations/colibri/peak2-quality',
 );
 
+// Persiste el snapshot del peak1 (OB, vol, CLV) al momento de su primera detección.
+// Resuelve el problema de que ctx.obRatio en ticks posteriores ya no es el OB del peak1.
+// Clave: `${symbol}-${direction}` → se actualiza solo cuando el rsiPeak1 cambia.
+const PEAK1_CONTEXT_DIR = path.resolve(
+  __dirname,
+  '../../../data/live-operations/colibri/peak1-context',
+);
+
+interface Peak1ContextCache {
+  rsiPeak1: number;
+  obRatio: number;
+  volRatio: number;
+  clv: number;
+  priceHigh: number;
+  htf4hBias: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+  rsi1h: number;
+  ts: string;
+}
+
 // Velas 15m a mantener en buffer de precio (warm-up ATR + ventana BB)
 const CLOSED_SIZE = 40; // ampliado de 20: peak1 puede ser hasta 40 velas atrás (10h en 15m)
 // Refrescar buffer de precio cada 60s
@@ -166,10 +185,14 @@ export class RsiPatternFilter
   private lastHourBySymbol = new Map<string, number>();
   // symbol → último slot 15m visto (Math.floor(ms/900_000)) — detecta cierre de vela 15m
   private last15mSlotBySymbol = new Map<string, number>();
+  // `${symbol}-${direction}` → snapshot del peak1 en el momento de su primera detección
+  // Persiste en disco para sobrevivir reinicios del motor entre peak1 y peak2/M3
+  private peak1ContextCache = new Map<string, Peak1ContextCache>();
 
   constructor(private readonly rsiService: RsiService) {}
 
   onModuleInit(): void {
+    this.loadPeak1ContextCache();
     void Promise.allSettled(
       Object.keys(COLIBRI_SYMBOLS).map((s) => this.refreshSymbol(s)),
     );
@@ -178,6 +201,51 @@ export class RsiPatternFilter
 
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
+  }
+
+  // ─── Peak1 context cache — persiste OB/vol/CLV del momento exacto del peak1 ──
+
+  private loadPeak1ContextCache(): void {
+    try {
+      if (!fs.existsSync(PEAK1_CONTEXT_DIR)) return;
+      for (const file of fs.readdirSync(PEAK1_CONTEXT_DIR)) {
+        if (!file.endsWith('.json')) continue;
+        const key = file.replace('.json', '');
+        const raw = fs.readFileSync(path.join(PEAK1_CONTEXT_DIR, file), 'utf8');
+        this.peak1ContextCache.set(key, JSON.parse(raw) as Peak1ContextCache);
+      }
+    } catch {
+      // non-fatal — cache starts empty, se reconstruye en el primer tick
+    }
+  }
+
+  private savePeak1Context(
+    symbol: string,
+    direction: string,
+    ctx: Peak1ContextCache,
+  ): void {
+    try {
+      if (!fs.existsSync(PEAK1_CONTEXT_DIR))
+        fs.mkdirSync(PEAK1_CONTEXT_DIR, { recursive: true });
+      const key = `${symbol}-${direction}`;
+      fs.writeFileSync(
+        path.join(PEAK1_CONTEXT_DIR, `${key}.json`),
+        JSON.stringify(ctx, null, 2),
+      );
+    } catch {
+      // non-fatal
+    }
+  }
+
+  private clearPeak1Context(symbol: string, direction: string): void {
+    const key = `${symbol}-${direction}`;
+    this.peak1ContextCache.delete(key);
+    try {
+      const file = path.join(PEAK1_CONTEXT_DIR, `${key}.json`);
+      if (fs.existsSync(file)) fs.unlinkSync(file);
+    } catch {
+      // non-fatal
+    }
   }
 
   // ─── API pública ──────────────────────────────────────────────────────────
@@ -501,13 +569,45 @@ export class RsiPatternFilter
           spreadRatioPeak2,
         })
       : null;
-    // ── Evidence bundle — acumula contexto desde peak1 hacia M2/M3 ───────────
-    // Viaja a calculateConfidence() para ajustar umbrales de worker y LPSY.
+    // ── Peak1 context cache — guarda OB/vol/CLV del momento exacto del peak1 ──
+    // El OB al momento del peak1 es el dato más valioso para calcular obDelta.
+    // Si el sistema re-evalúa en ticks posteriores, ctx.obRatio ya no es el peak1 OB.
+    // Solución: guardar en JSON cuando peak1 se detecta por primera vez, leer después.
     const htf4hBiasRaw = ctx?.smcContext?.smc4h?.swingBias;
     const htf4hBias: 'BULLISH' | 'BEARISH' | 'NEUTRAL' =
       htf4hBiasRaw === 'BULLISH' || htf4hBiasRaw === 'BEARISH'
         ? htf4hBiasRaw
         : 'NEUTRAL';
+
+    const cacheKey = `${symbol}-${direction}`;
+    if (swing.phase === 'NONE') {
+      // Peak reseteó — limpiar contexto guardado
+      if (this.peak1ContextCache.has(cacheKey)) {
+        this.clearPeak1Context(symbol, direction);
+      }
+    } else if (!isNaN(swing.extremum1)) {
+      const cached = this.peak1ContextCache.get(cacheKey);
+      // Guardar si: no hay cache, o el peak1 cambió (nuevo pico detectado)
+      if (!cached || Math.abs(cached.rsiPeak1 - swing.extremum1) > 0.5) {
+        const snap: Peak1ContextCache = {
+          rsiPeak1: swing.extremum1,
+          obRatio: ctx?.obRatio ?? 1.0,
+          volRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
+          clv: peak1Clv,
+          priceHigh: p1Candle?.high ?? NaN,
+          htf4hBias,
+          rsi1h: rsiNow1hEarly ?? NaN,
+          ts: new Date().toISOString(),
+        };
+        this.peak1ContextCache.set(cacheKey, snap);
+        this.savePeak1Context(symbol, direction, snap);
+      }
+    }
+    const peak1Cached = this.peak1ContextCache.get(cacheKey);
+
+    // ── Evidence bundle — acumula contexto desde peak1 hacia M2/M3 ───────────
+    // peak1ObRatio usa el OB persistido (momento exacto del peak1), no el OB actual.
+    // Esto hace que obDelta sea el delta real entre peaks, no siempre 0.
     const evidenceBundle: FailureSwingEvidenceBundle = buildEvidenceBundle({
       direction,
       rsiPeak1: swing.extremum1,
@@ -515,12 +615,13 @@ export class RsiPatternFilter
       peak1RequirePeak2Reason: peak1Quality.requirePeak2
         ? peak1Quality.reason
         : null,
-      peak1VolRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
-      peak1ObRatio: ctx?.obRatio ?? 1.0,
-      peak1Clv: peak1Clv,
-      peak1PriceHigh: p1Candle?.high ?? NaN,
-      htf4hBias,
-      rsi1h: rsiNow1hEarly ?? NaN,
+      peak1VolRatio:
+        peak1Cached?.volRatio ?? (isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio),
+      peak1ObRatio: peak1Cached?.obRatio ?? ctx?.obRatio ?? 1.0,
+      peak1Clv: peak1Cached?.clv ?? peak1Clv,
+      peak1PriceHigh: peak1Cached?.priceHigh ?? p1Candle?.high ?? NaN,
+      htf4hBias: peak1Cached?.htf4hBias ?? htf4hBias,
+      rsi1h: peak1Cached?.rsi1h ?? rsiNow1hEarly ?? NaN,
       pivotRsi: swing.pivot,
       peak2:
         hasPeak2 && p2Candle !== null
@@ -661,6 +762,32 @@ export class RsiPatternFilter
         }
         // Persistir para análisis posterior
         this.appendPeak2Log(symbol, direction, swing.phase, peak2Quality);
+
+        // ── Gate F — M2 SUI gate: CONFIRMED + 4h BULLISH → peak2 debe ser sólido ──
+        // Lección SUI 2026-05-31: el engine encontró M2 correcto (peak1→pivot→peak2)
+        // pero el contexto era un upwave nuevo, no distribución real.
+        // Con 4h BULLISH, permitir CONFIRMED solo si peak2Quality.score ≥ 1:
+        // esto exige que el lower high muestre No Demand o Distribución confirmada.
+        // Si peak2 fue débil (score ≤ 0) contra 4h alcista → la estructura puede
+        // ser una corrección temporal dentro del uptrend, no un failure swing real.
+        if (
+          swing.phase === 'CONFIRMED' &&
+          direction === 'SHORT' &&
+          htf4hBias === 'BULLISH' &&
+          peak2Quality.score < 1
+        ) {
+          process.stdout.write(
+            `${Y}┌─ ⚠️  M2 SUI GATE ───────────────────────────────────────┐${RST}\n` +
+              `${Y}|${RST}  ${B}${symbol}${RST}  SHORT  CONFIRMED + 4h BULLISH + peak2_score=${peak2Quality.score}\n` +
+              `${Y}|${RST}  ${DIM}peak2 débil contra tendencia HTF — posible upwave, no distribución${RST}\n` +
+              `${Y}└────────────────────────────────────────────────────────┘${RST}\n`,
+          );
+          return {
+            pass: false,
+            tag: 'ABORT',
+            reason: `M2 SUI gate: CONFIRMED + 4h BULLISH + peak2_score=${peak2Quality.score} < 1 — peak2 no confirmó distribución`,
+          };
+        }
       }
 
       // ── RSI 1h gate ───────────────────────────────────────────────────────
