@@ -53,6 +53,8 @@ export function evaluateLpsy(input: LpsyInput): LpsyResult {
     obRatio,
     peak1CandlesAgo,
     peak1QualityScore,
+    obSustained,
+    obAvg,
   } = input;
 
   if (recentCandles.length === 0 || vol20avg <= 0) {
@@ -101,9 +103,12 @@ export function evaluateLpsy(input: LpsyInput): LpsyResult {
     direction === 'SHORT' ? avgClv < -CLV_CONFIRM : avgClv > CLV_CONFIRM;
 
   // ── Eje 3 — Contexto ─────────────────────────────────────────────────────────
-  // Presión de libro actual — externo a las velas
+  // Usa obAvg (suavizado 8 min) si disponible, snapshot si no.
+  // Literatura: OB tiene señal en 1-5 min. obAvg filtra spikes de 1 tick.
+  // obSustained ≥ 3 = presión institucional sostenida (bonus en reason log).
+  const obEval = obAvg !== undefined ? obAvg : obRatio;
   const contextAxis =
-    direction === 'SHORT' ? obRatio < OB_SHORT_MAX : obRatio > OB_LONG_MIN;
+    direction === 'SHORT' ? obEval < OB_SHORT_MAX : obEval > OB_LONG_MIN;
 
   const vsaAxesCount = [volumeAxis, resultAxis, contextAxis].filter(Boolean)
     .length as 0 | 1 | 2 | 3;
@@ -118,17 +123,25 @@ export function evaluateLpsy(input: LpsyInput): LpsyResult {
   //
   // Gate D (tiempo): peak1 > 8 velas → patrón stale → las velas recientes pueden
   // ser lateralización de sesión, no distribución. Exige 3/3.
+  //   → NO tiene override: staleness es una preocupación temporal válida siempre.
   //
-  // Gate quality: peak1QualityScore < 1 → peak débil (vol bajo, OB sin confirmar).
-  // Un LPSY sobre un peak débil tiene menos respaldo estructural. Exige 3/3
-  // para compensar con evidencia VSA completa.
+  // Gate quality: peak1QualityScore < 1 → peak débil. Exige 3/3.
+  //   → TIENE override: si OB en tiempo real es extremo (sellers/buyers ≥ 2.5×),
+  //     la señal de libro actual compensa el peak débil. Se reduce a 2/3.
+  //     Lección AVAXUSDT 2026-05-31: OB=0.29 (sellers 3.4×) + 2/3 → SHORT correcto.
   //
-  // Si NINGUNO aplica (peak fresco + peak fuerte) → 2/3 es suficiente.
+  // OB extremo: SHORT ob<0.40 | LONG ob>2.50 (= 1/0.40)
+  const OB_EXTREME_SHORT = 0.4;
+  const OB_EXTREME_LONG = 2.5;
   const isStale =
     peak1CandlesAgo !== undefined && peak1CandlesAgo > LPSY_STALE_CANDLES;
   const isWeakPeak1 =
     peak1QualityScore !== undefined && peak1QualityScore < 1;
-  const minAxes = isStale || isWeakPeak1 ? 3 : 2;
+  const obExtreme =
+    direction === 'SHORT' ? obRatio < OB_EXTREME_SHORT : obRatio > OB_EXTREME_LONG;
+  // Gate Q se relaja si OB es extremo; Gate D es inamovible
+  const qualityGateActive = isWeakPeak1 && !obExtreme;
+  const minAxes = isStale || qualityGateActive ? 3 : 2;
 
   // Confirmado si ejes suficientes + RSI drop suficiente
   const confirmed = vsaAxesCount >= minAxes && rsiDropFromPeak1 >= minRsiDrop;
@@ -138,14 +151,20 @@ export function evaluateLpsy(input: LpsyInput): LpsyResult {
 
   const staleTag = isStale
     ? ` [stale=${peak1CandlesAgo}v>8→3/3]`
-    : isWeakPeak1
+    : qualityGateActive
       ? ` [weak_p1q=${peak1QualityScore}→3/3]`
-      : peak1CandlesAgo !== undefined
-        ? ` [fresh=${peak1CandlesAgo}v p1q=${peak1QualityScore ?? '?'}]`
-        : '';
+      : obExtreme && isWeakPeak1
+        ? ` [ob_extreme_override p1q=${peak1QualityScore}→2/3]`
+        : peak1CandlesAgo !== undefined
+          ? ` [fresh=${peak1CandlesAgo}v p1q=${peak1QualityScore ?? '?'}]`
+          : '';
+  const obTag =
+    obAvg !== undefined
+      ? ` ob_avg=${obAvg.toFixed(2)} ob_snap=${obRatio.toFixed(2)} ob_sus=${obSustained ?? '?'}`
+      : ` ob=${obRatio.toFixed(2)}`;
   const reason = confirmed
-    ? `LPSY ${vsaAxesCount}/3 ejes ${dir}: ${axTag} rsi_drop=${rsiDropFromPeak1.toFixed(1)}pts≥${minRsiDrop}${staleTag}`
-    : `no-LPSY ${vsaAxesCount}/${minAxes} ejes ${dir}: ${axTag}` +
+    ? `LPSY ${vsaAxesCount}/3 ejes ${dir}: vol=${avgVolRatio.toFixed(2)}x nti=${avgNti.toFixed(2)} clv=${avgClv.toFixed(2)}${obTag} rsi_drop=${rsiDropFromPeak1.toFixed(1)}pts≥${minRsiDrop}${staleTag}`
+    : `no-LPSY ${vsaAxesCount}/${minAxes} ejes ${dir}: vol=${avgVolRatio.toFixed(2)}x nti=${avgNti.toFixed(2)} clv=${avgClv.toFixed(2)}${obTag}` +
       `${!volumeAxis ? ' [vol/nti_fail]' : ''}` +
       `${!resultAxis ? ' [clv_fail]' : ''}` +
       `${!contextAxis ? ' [ob_fail]' : ''}` +

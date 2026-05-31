@@ -39,6 +39,19 @@ export interface LpsyInput {
    * ≥ 1 → peak con respaldo → 2/3 ejes son suficientes si no es stale.
    */
   peak1QualityScore?: number;
+  /**
+   * Cuántos de los últimos 8 ticks (~8 min) tuvieron OB en zona de supply/demand.
+   * SHORT: ticks con obRatio < 0.65 | LONG: ticks con obRatio > 1.54
+   * ≥ 3 ticks = presión sostenida (señal institucional real).
+   * 1 tick = spike momentáneo (posible ruido de HFT/market maker).
+   * Literatura: OB tiene señal en 1-5 min, decae >30 min (arxiv 2211.13777).
+   */
+  obSustained?: number;
+  /**
+   * Promedio de OB ratio en los últimos 8 ticks — valor suavizado.
+   * Más robusto que el snapshot único para decidir si el eje 3 (contexto) es real.
+   */
+  obAvg?: number;
 }
 
 export interface LpsyAxes {

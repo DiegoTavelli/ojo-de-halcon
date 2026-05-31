@@ -166,24 +166,83 @@ porque cada eje mide algo estructuralmente diferente (fuente de datos independie
 | **Wyckoff** | Fase C directa | Fase C (UTAD full) | Fase D (LPSY) |
 | **Velocidad** | Más rápido | Más lento | Intermedio |
 | **Confianza** | Alta (peak1 fuerte) | Más alta (doble peak) | Alta (multi-eje) |
-| **Implementado** | ✅ | ✅ | ⏳ pendiente |
+| **Implementado** | ✅ | ✅ | ✅ |
 
 ---
 
+## Evidence Bundle — contexto compartido entre mecanismos
+
+La evidencia del peak1 no se descarta cuando M1 no entra — viaja a M2 y M3
+y ajusta sus umbrales de confirmación. Ver `failure-swing-evidence.md`.
+
+```
+peak1 detectado
+    │
+    ├─ Peak1ContextCache → guarda OB/vol/CLV en JSON (cross-restart)
+    │
+    └─ FailureSwingEvidenceBundle
+           ├─ Peak1Snapshot  (rsi, qualityScore, obRatio, clv, htf4hBias)
+           ├─ PivotSnapshot  (rsi, depth, crossedBelow50)
+           └─ Peak2Snapshot  (rsi, obDelta, volDivergence, rsiMarginBelowPeak1)
+                    ↓
+           calculateConfidence() → score 0–10
+                    ↓
+           workerMinConfirmations (1/2/3) → FormingCandleWorker M2
+           lpsyMinAxes (2/3)              → evaluateLpsy M3
+```
+
+**obDelta** es el dato más valioso: `peak1.obRatio - peak2.obRatio`.
+Si OB pasó de 3.12 → 0.7 entre peaks, los compradores se fueron — señal fuerte.
+
 ---
 
-## Gates de contexto activos (implementados 2026-05-31)
+## RSI Engine — highest peak wins (2026-05-31)
+
+El engine busca el peak1 **más alto** en el window, no el más reciente.
+
+```
+Antes: overwrite → último peak local ≥ threshold gana
+Ahora: keep max  → el techo estructural desde la señal BB es la referencia
+```
+
+**Por qué**: el failure swing mide "RSI intentó superar un techo y falló".
+El techo relevante es el más alto desde la señal, no el más reciente.
+Si el RSI hizo 71 → bajó a 63 → rebotó a 69, el techo es 71, no 69.
+Con la lógica anterior, 69 sobreescribía a 71 y el M2 (71→63→69) se perdía.
+
+El window de lookback limita la antigüedad naturalmente — si el peak viejo
+cayó fuera del window (>20-30 velas / ~5-7h), ya no aplica.
+
+---
+
+## Gates de contexto activos
 
 | Gate | Mecanismo | Condición | Efecto |
 |------|-----------|-----------|--------|
-| A | M1 SHORT | 4h BULLISH + fresh_score < 3 | ABORT — estructura HTF absorbe distribución 15m |
+| A | M1 SHORT | 4h BULLISH + fresh_score < 3 | ABORT — HTF absorbe distribución 15m |
 | B | M3 LPSY | rsiDropFromPeak1 > 15pts | ABORT — caída directa, no rally fallido |
-| C | M1 | SHORT: RSI ≥ 62 / LONG: RSI ≤ 38 al entrar | ABORT — precio aún en zona extendida |
-| D | M3 LPSY | peak1CandlesAgo > 8 velas | Eleva bar a 3/3 VSA axes (vs 2/3 normal) |
+| C | M1 | SHORT: RSI ≥ 62 / LONG: RSI ≤ 38 | ABORT — RSI aún en zona extendida |
+| D | M3 LPSY | peak1CandlesAgo > 8 velas | Eleva bar a 3/3 VSA (stale) |
+| E | M1 SHORT | peak1 obRatio > 1.5 | requirePeak2 — libro comprador en peak1 |
+| F | M2 SHORT | CONFIRMED + 4h BULLISH + peak2Quality < 1 | ABORT — upwave disfrazado (lección SUI) |
+| Q | M3 LPSY | peak1QualityScore < 1 | Eleva bar a 3/3 VSA (peak débil) |
 
-→ Evidencia, razonamiento y pendientes: `m1-m3-pivot-validation.md`
+**Dimensiones cubiertas por los gates:**
+
+| Dimensión | Gate(s) |
+|---|---|
+| Estructura HTF (4h) | A, F |
+| RSI zona / posición | C |
+| Profundidad del evento | B |
+| Tiempo / staleness | D |
+| OB en peak1 | E |
+| Calidad del peak1 | Q |
+| Peak2 vs HTF | F |
+
+→ Evidencia y razonamiento detallado: `m1-m3-pivot-validation.md`
+→ Evidence bundle y confidence score: `failure-swing-evidence.md`
 
 ---
 
-*Última actualización: 2026-05-31 — gates de contexto M1/M3 + investigación de literatura*
-*Investigación de base: sesiones 2026-05-30 y 2026-05-31, análisis APTUSDT + SUIUSDT*
+*Última actualización: 2026-05-31 — Gates E/F/Q + evidence bundle + highest peak + RSI engine*
+*Sesiones: 2026-05-30 (APTUSDT/SUIUSDT) · 2026-05-31 (NEARUSDT, arquitectura evidence)*

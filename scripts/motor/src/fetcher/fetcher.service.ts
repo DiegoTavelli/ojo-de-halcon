@@ -72,6 +72,38 @@ export class FetcherService {
     };
   }
 
+  /**
+   * Últimos N períodos de funding liquidados (GET /fapi/v1/fundingRate).
+   * A diferencia de premiumIndex.lastFundingRate (solo el último),
+   * esto devuelve el historial de pagos cerrados para calcular slope/tendencia.
+   * Orden: más antiguo primero, más reciente último.
+   */
+  async symFundingHistory(
+    symbol: string,
+    limit = 3,
+  ): Promise<{ fundingRate: number; fundingTime: number }[]> {
+    const data = await this.get<
+      { fundingRate: string; fundingTime: number }[]
+    >(`${BASE_FAPI}/fapi/v1/fundingRate?symbol=${symbol}&limit=${limit}`);
+    return data.map((d) => ({
+      fundingRate: parseFloat(d.fundingRate) * 100,
+      fundingTime: d.fundingTime,
+    }));
+  }
+
+  /**
+   * Slope del funding entre los últimos períodos liquidados.
+   * Positivo = funding subiendo (longs acumulándose, potencial climax).
+   * Negativo = funding bajando (longs cerrando, distribución activa).
+   * Retorna 0 si no hay suficientes datos.
+   */
+  async symFundingSlope(symbol: string): Promise<number> {
+    const history = await this.symFundingHistory(symbol, 3);
+    if (history.length < 2) return 0;
+    // Slope simple: último - primero (en puntos de %)
+    return history[history.length - 1].fundingRate - history[0].fundingRate;
+  }
+
   async symOiCurrent(symbol: string): Promise<number> {
     const data = await this.get<{ openInterest: string }>(
       `${BASE_FAPI}/fapi/v1/openInterest?symbol=${symbol}`,
