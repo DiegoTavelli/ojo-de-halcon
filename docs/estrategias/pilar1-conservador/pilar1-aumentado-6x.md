@@ -152,9 +152,16 @@ Con funding favorable actual:
 ⚠️ El funding es variable. No proyectar con el valor actual.
    Usar $3.28/día como base conservadora.
 
-Compounding ($100 trigger, no $50 porque el capital es el doble):
-  A $1,100 → cerrar y reabrir con nuevo capital
-  (misma regla del backtest, escalada proporcionalmente)
+Compounding — estrategia operativa real (más eficiente que el trigger del doc):
+  Threshold: ~$30 de PnL acumulado
+  Timing:    esperar momento "frío" del bot — sin órdenes abiertas o con una sola
+             con valor residual mínimo ($0.20–$0.89). Costo de cierre negligible.
+  Ventaja:   compoundear cada ~9 días vs cada 30 días a $100. La diferencia en
+             crecimiento exponencial supera ampliamente el costo de cerrar.
+  Acción:    cerrar bot → reabrir con capital + $30 acumulados en el mismo rango.
+  Nota:      el backtest validó "cuanto más frecuente el compound, mejor" —
+             esperar el cold moment NO retrasa; ocurre múltiples veces por día
+             con ATR $3.21 y spacing $0.48.
 ```
 
 ---
