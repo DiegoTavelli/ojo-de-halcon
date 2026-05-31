@@ -714,6 +714,7 @@ export class RsiPatternFilter
         rsiDropFromPeak1,
         obRatio: ctx?.obRatio ?? 1.0,
         peak1CandlesAgo,
+        peak1QualityScore: peak1Quality.score,
       });
       this.appendLpsyLog(
         symbol,

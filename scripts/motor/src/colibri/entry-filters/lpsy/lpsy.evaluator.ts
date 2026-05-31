@@ -52,6 +52,7 @@ export function evaluateLpsy(input: LpsyInput): LpsyResult {
     rsiDropFromPeak1,
     obRatio,
     peak1CandlesAgo,
+    peak1QualityScore,
   } = input;
 
   if (recentCandles.length === 0 || vol20avg <= 0) {
@@ -113,13 +114,21 @@ export function evaluateLpsy(input: LpsyInput): LpsyResult {
   const minRsiDrop: 5 | 6 | 7 =
     vsaAxesCount >= 3 ? 5 : vsaAxesCount >= 2 ? 6 : 7;
 
-  // ── Gate D: staleness — peak1 lejano eleva el bar a 3/3 ejes ────────────────
-  // Si peak1 ocurrió hace > 8 velas (2h en 15m), las últimas 3 velas pueden
-  // reflejar lateralización de sesión, no distribución del evento peak1.
-  // Con patrón "stale", exigir 3/3 ejes para evitar señales de baja actividad.
+  // ── Gates D + quality: determinan el mínimo de ejes VSA requeridos ──────────
+  //
+  // Gate D (tiempo): peak1 > 8 velas → patrón stale → las velas recientes pueden
+  // ser lateralización de sesión, no distribución. Exige 3/3.
+  //
+  // Gate quality: peak1QualityScore < 1 → peak débil (vol bajo, OB sin confirmar).
+  // Un LPSY sobre un peak débil tiene menos respaldo estructural. Exige 3/3
+  // para compensar con evidencia VSA completa.
+  //
+  // Si NINGUNO aplica (peak fresco + peak fuerte) → 2/3 es suficiente.
   const isStale =
     peak1CandlesAgo !== undefined && peak1CandlesAgo > LPSY_STALE_CANDLES;
-  const minAxes = isStale ? 3 : 2;
+  const isWeakPeak1 =
+    peak1QualityScore !== undefined && peak1QualityScore < 1;
+  const minAxes = isStale || isWeakPeak1 ? 3 : 2;
 
   // Confirmado si ejes suficientes + RSI drop suficiente
   const confirmed = vsaAxesCount >= minAxes && rsiDropFromPeak1 >= minRsiDrop;
@@ -129,9 +138,11 @@ export function evaluateLpsy(input: LpsyInput): LpsyResult {
 
   const staleTag = isStale
     ? ` [stale=${peak1CandlesAgo}v>8→3/3]`
-    : peak1CandlesAgo !== undefined
-      ? ` [fresh=${peak1CandlesAgo}v]`
-      : '';
+    : isWeakPeak1
+      ? ` [weak_p1q=${peak1QualityScore}→3/3]`
+      : peak1CandlesAgo !== undefined
+        ? ` [fresh=${peak1CandlesAgo}v p1q=${peak1QualityScore ?? '?'}]`
+        : '';
   const reason = confirmed
     ? `LPSY ${vsaAxesCount}/3 ejes ${dir}: ${axTag} rsi_drop=${rsiDropFromPeak1.toFixed(1)}pts≥${minRsiDrop}${staleTag}`
     : `no-LPSY ${vsaAxesCount}/${minAxes} ejes ${dir}: ${axTag}` +

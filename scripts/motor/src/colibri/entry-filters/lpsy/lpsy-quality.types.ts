@@ -33,6 +33,12 @@ export interface LpsyInput {
    * > 8 velas (2h) → patrón "stale" → LPSY exige 3/3 ejes VSA.
    */
   peak1CandlesAgo?: number;
+  /**
+   * Score de calidad del peak1 (de peak1-quality.evaluator).
+   * < 1 → peak débil (vol bajo, OB no confirmó) → LPSY exige 3/3 ejes.
+   * ≥ 1 → peak con respaldo → 2/3 ejes son suficientes si no es stale.
+   */
+  peak1QualityScore?: number;
 }
 
 export interface LpsyAxes {
