@@ -21,6 +21,8 @@ import { evaluatePeak1Quality } from './peak1/peak1-quality.evaluator';
 import { evaluatePeak2Quality } from './peak2/peak2-quality.evaluator';
 import { evaluateFreshCandle } from './fresh-candle/fresh-candle.evaluator';
 import type { FreshCandleInput } from './fresh-candle/fresh-candle.types';
+import { evaluateLpsy } from './lpsy/lpsy.evaluator';
+import type { LpsyResult } from './lpsy/lpsy-quality.types';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -124,6 +126,8 @@ interface PriceCandle {
   low: number;
   close: number;
   volume: number;
+  /** Volumen de compra taker — para NTI en evaluateLpsy */
+  takerBuyVol: number;
   fresh: boolean;
 }
 
@@ -483,28 +487,35 @@ export class RsiPatternFilter
     const effectiveRequireConfirmed =
       peak2Quality?.requireConfirmed === true && swing.phase === 'PEAK2_FOUND';
 
+    // ── RSI drop desde peak1 — disponible en LPSY y en logs PENDING ─────────────
+    const rsiDropFromPeak1 =
+      !isNaN(swing.extremum1) && !isNaN(swing.currentRsi)
+        ? swing.extremum1 - swing.currentRsi
+        : 0;
+
+    // ── LPSY — Mecanismo 3 (Wyckoff Fase D) ─────────────────────────────────────
+    // Evalúa cuando effectiveRequirePeak2=true y aún no hay peak2 formal.
+    // Si los 3 ejes VSA confirman "no demand" → entrada sin esperar peak2.
+    let lpsyResult: LpsyResult | null = null;
+    if (effectiveRequirePeak2 && swing.phase === 'PULLBACK_FOUND') {
+      lpsyResult = evaluateLpsy({
+        direction,
+        recentCandles: closedBuf.slice(-3),
+        vol20avg,
+        avgSpread,
+        rsiDropFromPeak1,
+        obRatio: ctx?.obRatio ?? 1.0,
+      });
+    }
+
     const phaseConfirmedWithGap =
       (swing.phase === 'PULLBACK_FOUND' && !effectiveRequirePeak2) ||
+      (swing.phase === 'PULLBACK_FOUND' && lpsyResult?.confirmed === true) ||
       (swing.phase === 'PEAK2_FOUND' && !effectiveRequireConfirmed) ||
       (swing.phase === 'CONFIRMED' && hasConfirmGap);
 
-    if (effectiveRequirePeak2 && swing.phase === 'PULLBACK_FOUND') {
-      const clvNote = scDetectedFromClv
-        ? `CLV peak1=${peak1Clv.toFixed(2)} > ${CLV_SC_THRESHOLD} (SC detectado)`
-        : bcDetectedFromClv
-          ? `CLV trough1=${peak1Clv.toFixed(2)} < -${CLV_SC_THRESHOLD} (BC detectado — sin absorción)`
-          : 'recovery context activo';
-      const waitingFor =
-        direction === 'SHORT'
-          ? 'PEAK2_FOUND o CONFIRMED'
-          : 'TROUGH2_FOUND o CONFIRMED';
-      process.stdout.write(
-        `${Y}┌─ ⏳ ${direction === 'SHORT' ? 'PEAK2' : 'TROUGH2'} REQUERIDO ──────────────────────────────┐${RST}\n` +
-          `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  PULLBACK_FOUND insuficiente — ${clvNote}\n` +
-          `${Y}|${RST}  ${DIM}esperando ${waitingFor} para entrada válida${RST}\n` +
-          `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
-      );
-    }
+    // Nota: el log de "peak2 requerido + LPSY intento" se muestra en el bloque
+    // PENDING unificado al final del filtro — no se duplica aquí.
 
     if (phaseConfirmedWithGap) {
       const pullbackPts = isNaN(swing.pivot)
@@ -722,6 +733,12 @@ export class RsiPatternFilter
         }
 
         // ── Tags para OK log ─────────────────────────────────────────────────
+        // LPSY tag — si la entrada viene por Mecanismo 3
+        const lpsyTag =
+          lpsyResult?.confirmed === true
+            ? `  peak2_type=LPSY(${lpsyResult.vsaAxesCount}/3)`
+            : '';
+
         // Peak1: CLV + SC/BC flag
         const clvTag = !isNaN(peak1Clv)
           ? direction === 'SHORT'
@@ -790,22 +807,50 @@ export class RsiPatternFilter
           // no bloquear si falla
         }
 
-        // Log del peak1 quality (siempre, no solo cuando hay señal)
+        // Log del peak1 quality (dim — detalle interno)
         process.stdout.write(
           `\x1b[2m[${symbol}] peak1_quality: score=${peak1Quality.score} — ${peak1Quality.reason}\x1b[0m\n`,
         );
 
+        // ── OK box — diferenciado por mecanismo ──────────────────────────────────
+        const dirArrow = direction === 'SHORT' ? '▼' : '▲';
+        const isMech3 = lpsyResult?.confirmed === true;
+        const isMech2 =
+          !isMech3 &&
+          (swing.phase === 'PEAK2_FOUND' || swing.phase === 'CONFIRMED');
+        const mechLabel = isMech3
+          ? 'M3 LPSY  '
+          : isMech2
+            ? 'M2 SWING '
+            : 'M1 DIRECT';
+
+        // Línea 2: datos específicos del mecanismo
+        let okLine2: string;
+        if (isMech3 && lpsyResult) {
+          const m = lpsyResult.metrics;
+          const obR = (ctx?.obRatio ?? 0).toFixed(2);
+          okLine2 =
+            `ejes ${lpsyResult.vsaAxesCount}/3:` +
+            `  vol=${m.avgVolRatio.toFixed(2)}x ${lpsyResult.axes.volume ? '✓' : '✗'}` +
+            `  nti=${m.avgNti.toFixed(2)} ${lpsyResult.axes.volume ? '✓' : '✗'}` +
+            `  clv=${m.avgClv.toFixed(2)} ${lpsyResult.axes.result ? '✓' : '✗'}` +
+            `  ob=${obR} ${lpsyResult.axes.context ? '✓' : '✗'}`;
+        } else if (isMech2) {
+          okLine2 = `${clvTag.trim()}${p1qTag}${volTag}${freshTag}`;
+        } else {
+          okLine2 = `${clvTag.trim()}${p1qTag}${freshTag}`;
+        }
+
         process.stdout.write(
-          `${G}┌─ ✅ RSI PATTERN [15m] OK ───────────────────────────┐${RST}\n` +
-            `${G}|${RST}  ${B}${symbol}${RST}  ${direction}  phase=${swing.phase}\n` +
-            `${G}|${RST}  ${DIM}peak1_rsi=${swing.extremum1.toFixed(1)}  pullback=${pullbackPts}pts  rsi_now=${swing.currentRsi.toFixed(1)}  rsi_1h=${rsiNow1h.toFixed(1)}${RST}\n` +
-            `${G}|${RST}  ${DIM}${clvTag.trim()}${p1qTag}${volTag}${freshTag}${RST}\n` +
-            `${G}└───────────────────────────────────────────────────────┘${RST}\n`,
+          `${G}┌─ ✅ RSI ─────────────────────────────────────────────┐${RST}\n` +
+            `${G}|${RST}  ${B}${mechLabel}${RST}  ${B}${symbol}${RST}  ${dirArrow} ${direction}  peak1=${swing.extremum1.toFixed(1)}  drop=${pullbackPts}pts  rsi=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}\n` +
+            `${G}|${RST}  ${DIM}${okLine2}${RST}\n` +
+            `${G}└────────────────────────────────────────────────────────┘${RST}\n`,
         );
         return {
           pass: true,
           tag: 'PASS',
-          reason: `rsiPattern: ${swing.phase} peak1_rsi=${swing.extremum1.toFixed(1)} pullback=${pullbackPts}pts rsi_now=${swing.currentRsi.toFixed(1)} rsi_1h=${rsiNow1h.toFixed(1)}${clvTag}${p1qTag}${volTag}${freshTag}`,
+          reason: `rsiPattern: ${swing.phase} peak1_rsi=${swing.extremum1.toFixed(1)} pullback=${pullbackPts}pts rsi_now=${swing.currentRsi.toFixed(1)} rsi_1h=${rsiNow1h.toFixed(1)}${clvTag}${p1qTag}${volTag}${freshTag}${lpsyTag}`,
           meta: {
             swing,
             effectiveScore,
@@ -843,11 +888,12 @@ export class RsiPatternFilter
 
     // CONFIRMED sin gap suficiente → tratar como PEAK2_FOUND (pendiente, no abort)
     if (swing.phase === 'CONFIRMED' && !hasConfirmGap) {
+      const dirArrow = direction === 'SHORT' ? '▼' : '▲';
       process.stdout.write(
-        `${Y}┌─ ⏳ RSI PATTERN [15m] GAP INSUFICIENTE ─────────────┐${RST}\n` +
-          `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  CONFIRMED pero gap=${Math.abs(swing.currentRsi - swing.pivot).toFixed(1)}pts < ${CONFIRM_GAP}pts mínimo\n` +
-          `${Y}|${RST}  ${DIM}pivot=${swing.pivot.toFixed(1)}  rsiNow=${swing.currentRsi.toFixed(1)} — esperando momentum  ${rsi1hLabel}${RST}\n` +
-          `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+        `${Y}┌─ ⏳ RSI ─────────────────────────────────────────────┐${RST}\n` +
+          `${Y}|${RST}  ○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  GAP_INSUF  gap=${Math.abs(swing.currentRsi - swing.pivot).toFixed(1)}pts (min ${CONFIRM_GAP})\n` +
+          `${Y}|${RST}  ${DIM}pivot=${swing.pivot.toFixed(1)}  rsi_now=${swing.currentRsi.toFixed(1)}  ${rsi1hLabel}${RST}\n` +
+          `${Y}└────────────────────────────────────────────────────────┘${RST}\n`,
       );
       return {
         pass: false,
@@ -860,35 +906,19 @@ export class RsiPatternFilter
       };
     }
 
-    // PEAK1_FOUND o NONE → esperando agotamiento
-    const waitDetail =
-      swing.phase === 'PEAK1_FOUND'
-        ? `peak1_rsi=${swing.extremum1.toFixed(1)}  caída=${(swing.extremum1 - swing.currentRsi).toFixed(1)}pts (min 7pts)`
-        : swing.phase === 'PULLBACK_FOUND'
-          ? `peak1_rsi=${swing.extremum1.toFixed(1)}  pivot=${swing.pivot.toFixed(1)}  rsi_now=${swing.currentRsi.toFixed(1)} — esperando peak2`
-          : `sin peak ≥${direction === 'SHORT' ? 60 : 40}  rsi_now=${swing.currentRsi.toFixed(1)}`;
+    // ── PENDING unificado — 3 sub-casos según la fase ────────────────────────────
+    const dirArrow = direction === 'SHORT' ? '▼' : '▲';
+    let pendingLine1: string;
+    let pendingLine2: string;
+    let pendingAlertDetail: string;
 
-    // ── Snapshot de vela en formación — solo en PEAK1_FOUND ──────────────────
-    // Captura OB y CLV de la vela 15m en curso mientras el RSI aún no llegó a 7pts.
-    // No se usa para decisiones — se loguea para análisis post-hoc:
-    // ¿cuántos casos de 5-7pts drop tenían buena calidad de vela?
-    // Esto informará si vale la pena un dynamic pivot threshold en el futuro.
-    let formingSnapLine = '';
-    let formingSnapAlert = '';
     if (swing.phase === 'PEAK1_FOUND') {
+      // Sub-caso 1: RSI llegó al techo pero aún no cayó 7pts — mostrar forming snap
+      const missingPts = 7 - rsiDropFromPeak1;
+      pendingLine1 = `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  PEAK1_FOUND  peak1=${swing.extremum1.toFixed(1)}  drop=${rsiDropFromPeak1.toFixed(1)}pts (faltan ${missingPts.toFixed(1)})`;
       const freshCandle = series.find((c) => c.fresh);
       const formingClv = freshCandle ? clv(freshCandle) : null;
       const obVal = ctx?.obRatio;
-      const dropPts = swing.extremum1 - swing.currentRsi;
-      const missingPts = 7 - dropPts;
-      const parts: string[] = [`faltan ${missingPts.toFixed(1)}pts`];
-      if (obVal !== undefined && !isNaN(obVal)) {
-        parts.push(`ob_ratio=${obVal.toFixed(2)}`);
-      }
-      if (formingClv !== null && !isNaN(formingClv)) {
-        parts.push(`forming_clv=${formingClv.toFixed(2)}`);
-      }
-      // Señal si ya parece prometedor (OB vendedor + CLV bajo para SHORT)
       const looksGood =
         direction === 'SHORT'
           ? obVal !== undefined &&
@@ -899,25 +929,55 @@ export class RsiPatternFilter
             obVal > 1.67 &&
             formingClv !== null &&
             formingClv > 0.1;
-      const qualityTag = looksGood ? ' 👀 calidad_ok' : '';
-      formingSnapLine = `\n${Y}|${RST}  ${DIM}forming_snap: ${parts.join('  ')}${qualityTag}${RST}`;
-      formingSnapAlert = ` ob=${obVal?.toFixed(2) ?? 'N/A'} forming_clv=${
-        formingClv?.toFixed(2) ?? 'N/A'
-      }${looksGood ? ' quality_ok=true' : ''}`;
+      const snapParts: string[] = [];
+      if (obVal !== undefined) snapParts.push(`ob=${obVal.toFixed(2)}`);
+      if (formingClv !== null) snapParts.push(`clv=${formingClv.toFixed(2)}`);
+      if (looksGood) snapParts.push('👀 calidad_ok');
+      pendingLine2 = `forming: ${snapParts.join('  ')}    ${rsi1hLabel}`;
+      pendingAlertDetail = ` ob=${obVal?.toFixed(2) ?? 'N/A'} forming_clv=${formingClv?.toFixed(2) ?? 'N/A'}${looksGood ? ' quality_ok=true' : ''}`;
+    } else if (
+      swing.phase === 'PULLBACK_FOUND' &&
+      effectiveRequirePeak2 &&
+      lpsyResult !== null
+    ) {
+      // Sub-caso 2: peak2 requerido — mostrar intento LPSY
+      const scReason = scDetectedFromClv
+        ? `SC peak1_clv=${peak1Clv.toFixed(2)}`
+        : bcDetectedFromClv
+          ? `BC trough1_clv=${peak1Clv.toFixed(2)}`
+          : 'ctx';
+      pendingLine1 = `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  PEAK2_REQ(${scReason})  peak1=${swing.extremum1.toFixed(1)}  drop=${rsiDropFromPeak1.toFixed(1)}pts`;
+      const m = lpsyResult.metrics;
+      const obR = (ctx?.obRatio ?? 0).toFixed(2);
+      pendingLine2 =
+        `lpsy ${lpsyResult.vsaAxesCount}/3:` +
+        `  vol=${m.avgVolRatio.toFixed(2)}x ${lpsyResult.axes.volume ? '✓' : '✗'}` +
+        `  nti=${m.avgNti.toFixed(2)} ${lpsyResult.axes.volume ? '✓' : '✗'}` +
+        `  clv=${m.avgClv.toFixed(2)} ${lpsyResult.axes.result ? '✓' : '✗'}` +
+        `  ob=${obR} ${lpsyResult.axes.context ? '✓' : '✗'}` +
+        `    ${rsi1hLabel}`;
+      pendingAlertDetail = ` lpsy=${lpsyResult.vsaAxesCount}/3 ${lpsyResult.reason}`;
+    } else {
+      // Sub-caso 3: NONE o sin peak aún
+      const noPeakThr = direction === 'SHORT' ? 60 : 40;
+      pendingLine1 = `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  ${swing.phase}`;
+      pendingLine2 =
+        swing.phase === 'PULLBACK_FOUND'
+          ? `peak1=${swing.extremum1.toFixed(1)}  pivot=${swing.pivot.toFixed(1)}  rsi_now=${swing.currentRsi.toFixed(1)}  esperando peak2    ${rsi1hLabel}`
+          : `sin peak ≥${noPeakThr}  rsi_now=${swing.currentRsi.toFixed(1)}    ${rsi1hLabel}`;
+      pendingAlertDetail = ` phase=${swing.phase} rsi_now=${swing.currentRsi.toFixed(1)}`;
     }
 
     process.stdout.write(
-      `${Y}┌─ ⏳ RSI PATTERN [15m] PENDING ──────────────────────┐${RST}\n` +
-        `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  ${swing.phase} — esperando agotamiento\n` +
-        `${Y}|${RST}  ${DIM}${waitDetail}  ${rsi1hLabel}${RST}` +
-        formingSnapLine +
-        '\n' +
-        `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+      `${Y}┌─ ⏳ RSI ─────────────────────────────────────────────┐${RST}\n` +
+        `${Y}|${RST}  ${pendingLine1}\n` +
+        `${Y}|${RST}  ${DIM}${pendingLine2}${RST}\n` +
+        `${Y}└────────────────────────────────────────────────────────┘${RST}\n`,
     );
     return {
       pass: false,
       tag: 'ABORT',
-      reason: `rsiPattern: ${swing.phase} — ${waitDetail}${formingSnapAlert}`,
+      reason: `rsiPattern: ${swing.phase}${pendingAlertDetail}`,
       meta: {
         swing: swing as unknown as Record<string, unknown>,
         effectiveScore,
@@ -1016,6 +1076,7 @@ export class RsiPatternFilter
                 low: parseFloat(r[3] as string),
                 close: parseFloat(r[4] as string),
                 volume: parseFloat(r[5] as string),
+                takerBuyVol: parseFloat(r[9] as string),
                 fresh: i === rows.length - 1,
               }));
               this.atrPctBySymbol.set(symbol, this.computeAtrPct(ohlc));

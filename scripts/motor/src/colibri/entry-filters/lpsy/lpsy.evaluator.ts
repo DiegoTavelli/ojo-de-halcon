@@ -1,0 +1,119 @@
+// ─── lpsy.evaluator.ts ───────────────────────────────────────────────────────
+// Detecta LPSY (Last Point of Supply) sobre las últimas velas cerradas.
+// Wyckoff Fase D: rally fallido en bajo volumen = sin compradores para defender.
+//
+// Los 3 ejes VSA deben confirmarse juntos:
+//   Eje 1 — Volumen:   vol < 0.70x baseline + NTI < -0.15 (SHORT) o > +0.15 (LONG)
+//   Eje 2 — Resultado: CLV promedio < -0.20 (SHORT) o > +0.20 (LONG)
+//   Eje 3 — Contexto:  OB ratio < 0.65 (SHORT) o > 1.54 (LONG)
+//
+// Referencia: docs/arquitectura/colibri/entry-mechanisms/README.md
+//             docs/arquitectura/colibri/vsa-wyckoff-library.md
+// ─────────────────────────────────────────────────────────────────────────────
+
+import type { LpsyInput, LpsyResult } from './lpsy-quality.types';
+
+// ─── Thresholds ───────────────────────────────────────────────────────────────
+
+/** Vol bajo: < 70% del baseline = no demand / no supply */
+const VOL_LOW = 0.7;
+/** NTI mínimo para confirmar dirección del flujo taker */
+const NTI_CONFIRM = 0.15;
+/** CLV mínimo para confirmar dirección del cierre */
+const CLV_CONFIRM = 0.2;
+/** OB bearish para SHORT: más asks que bids */
+const OB_SHORT_MAX = 0.65;
+/** OB bullish para LONG: inverso de 0.65 */
+const OB_LONG_MIN = 1.54; // 1 / 0.65
+
+// ─── Evaluador ────────────────────────────────────────────────────────────────
+
+export function evaluateLpsy(input: LpsyInput): LpsyResult {
+  const { direction, recentCandles, vol20avg, rsiDropFromPeak1, obRatio } =
+    input;
+
+  if (recentCandles.length === 0 || vol20avg <= 0) {
+    return noLpsy('sin velas o baseline insuficiente');
+  }
+
+  // Promedio de las últimas 2-3 velas — suaviza ruido de vela única
+  const candles = recentCandles.slice(-3);
+
+  // ── Métricas promediadas ────────────────────────────────────────────────────
+  let sumVol = 0,
+    sumNti = 0,
+    sumClv = 0;
+  for (const c of candles) {
+    sumVol += c.volume;
+    const nti = c.volume > 0 ? (2 * c.takerBuyVol - c.volume) / c.volume : 0;
+    sumNti += nti;
+    const range = c.high - c.low;
+    const clv = range > 0 ? ((c.close - c.low) / range) * 2 - 1 : 0;
+    sumClv += clv;
+  }
+  const n = candles.length;
+  const avgVolRatio = sumVol / n / vol20avg;
+  const avgNti = sumNti / n;
+  const avgClv = sumClv / n;
+
+  // ── Eje 1 — Volumen ─────────────────────────────────────────────────────────
+  // Vol bajo (sin convicción compradora) + NTI confirma dirección del flujo
+  const volumeAxis =
+    avgVolRatio < VOL_LOW &&
+    (direction === 'SHORT' ? avgNti < -NTI_CONFIRM : avgNti > NTI_CONFIRM);
+
+  // ── Eje 2 — Resultado ────────────────────────────────────────────────────────
+  // Cierre en zona adversa = sellers/buyers ganaron las velas
+  const resultAxis =
+    direction === 'SHORT' ? avgClv < -CLV_CONFIRM : avgClv > CLV_CONFIRM;
+
+  // ── Eje 3 — Contexto ─────────────────────────────────────────────────────────
+  // Presión de libro actual — externo a las velas
+  const contextAxis =
+    direction === 'SHORT' ? obRatio < OB_SHORT_MAX : obRatio > OB_LONG_MIN;
+
+  const vsaAxesCount = [volumeAxis, resultAxis, contextAxis].filter(Boolean)
+    .length as 0 | 1 | 2 | 3;
+
+  // ── Gate RSI dinámico ────────────────────────────────────────────────────────
+  // Desde PULLBACK_FOUND (rsiDrop ≥ 7) siempre se cumple.
+  // Diseñado para extensión futura desde PEAK1_FOUND (5-6pts).
+  const minRsiDrop: 5 | 6 | 7 =
+    vsaAxesCount >= 3 ? 5 : vsaAxesCount >= 2 ? 6 : 7;
+
+  // Confirmado si ≥ 2 ejes + RSI drop suficiente
+  const confirmed = vsaAxesCount >= 2 && rsiDropFromPeak1 >= minRsiDrop;
+
+  const dir = direction === 'SHORT' ? '↓' : '↑';
+  const axTag = `vol=${avgVolRatio.toFixed(2)}x nti=${avgNti.toFixed(2)} clv=${avgClv.toFixed(2)} ob=${obRatio.toFixed(2)}`;
+
+  const reason = confirmed
+    ? `LPSY ${vsaAxesCount}/3 ejes ${dir}: ${axTag} rsi_drop=${rsiDropFromPeak1.toFixed(1)}pts≥${minRsiDrop}`
+    : `no-LPSY ${vsaAxesCount}/3 ejes ${dir}: ${axTag}` +
+      `${!volumeAxis ? ' [vol/nti_fail]' : ''}` +
+      `${!resultAxis ? ' [clv_fail]' : ''}` +
+      `${!contextAxis ? ' [ob_fail]' : ''}` +
+      ` rsi_drop=${rsiDropFromPeak1.toFixed(1)}pts (min=${minRsiDrop})`;
+
+  return {
+    confirmed,
+    vsaAxesCount,
+    minRsiDrop,
+    axes: { volume: volumeAxis, result: resultAxis, context: contextAxis },
+    metrics: { avgVolRatio, avgNti, avgClv },
+    reason,
+  };
+}
+
+// ─── Helper ───────────────────────────────────────────────────────────────────
+
+function noLpsy(reason: string): LpsyResult {
+  return {
+    confirmed: false,
+    vsaAxesCount: 0,
+    minRsiDrop: 7,
+    axes: { volume: false, result: false, context: false },
+    metrics: { avgVolRatio: 1, avgNti: 0, avgClv: 0 },
+    reason,
+  };
+}
