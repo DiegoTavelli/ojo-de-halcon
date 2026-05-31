@@ -734,7 +734,7 @@ export class RsiPatternFilter
         vol20avg,
         avgSpread,
         rsiDropFromPeak1,
-        obRatio: obAvg,
+        obRatio: ctx?.obRatio ?? 1.0,
         peak1CandlesAgo,
         peak1QualityScore: peak1Quality.score,
         obSustained,
