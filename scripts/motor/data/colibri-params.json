@@ -1,5 +1,6 @@
 {
   "_comment": "Parámetros operativos de Colibrí. Editar a mano — el motor los lee en cada señal sin restart.",
+  "_note_pressure": "pressure_1m eliminado — configuración dinámica por mecanismo (M1/M2/M3) via buildPressureConfig()",
   "global": {
     "enabled": true,
     "long_enabled": true
@@ -13,16 +14,7 @@
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
-      "pressure_1m": {
-        "exit_score_threshold": 5,
-        "loss_zone_pct": 0.3,
-        "cvd_adverse_threshold": -0.8,
-        "no_progress_minutes": 15,
-        "no_progress_min_move_pct": 0.2,
-        "use_5m_filter": true,
-        "consecutive_exit_candles": 3
-      }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
     },
     "NEARUSDT": {
       "enabled": true,
@@ -32,16 +24,7 @@
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
-      "pressure_1m": {
-        "exit_score_threshold": 5,
-        "loss_zone_pct": 0.3,
-        "cvd_adverse_threshold": -0.8,
-        "no_progress_minutes": 15,
-        "no_progress_min_move_pct": 0.2,
-        "use_5m_filter": true,
-        "consecutive_exit_candles": 3
-      }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
     },
     "AVAXUSDT": {
       "enabled": true,
@@ -51,16 +34,7 @@
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
-      "pressure_1m": {
-        "exit_score_threshold": 5,
-        "loss_zone_pct": 0.3,
-        "cvd_adverse_threshold": -0.8,
-        "no_progress_minutes": 15,
-        "no_progress_min_move_pct": 0.2,
-        "use_5m_filter": true,
-        "consecutive_exit_candles": 3
-      }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
     },
     "DOTUSDT": {
       "enabled": true,
@@ -70,16 +44,7 @@
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
-      "pressure_1m": {
-        "exit_score_threshold": 5,
-        "loss_zone_pct": 0.3,
-        "cvd_adverse_threshold": -0.8,
-        "no_progress_minutes": 15,
-        "no_progress_min_move_pct": 0.2,
-        "use_5m_filter": true,
-        "consecutive_exit_candles": 3
-      }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
     },
     "LINKUSDT": {
       "enabled": true,
@@ -89,16 +54,7 @@
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
-      "pressure_1m": {
-        "exit_score_threshold": 5,
-        "loss_zone_pct": 0.3,
-        "cvd_adverse_threshold": -0.8,
-        "no_progress_minutes": 15,
-        "no_progress_min_move_pct": 0.2,
-        "use_5m_filter": true,
-        "consecutive_exit_candles": 3
-      }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
     },
     "APTUSDT": {
       "enabled": true,
@@ -108,16 +64,7 @@
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
-      "pressure_1m": {
-        "exit_score_threshold": 5,
-        "loss_zone_pct": 0.3,
-        "cvd_adverse_threshold": -0.8,
-        "no_progress_minutes": 15,
-        "no_progress_min_move_pct": 0.2,
-        "use_5m_filter": true,
-        "consecutive_exit_candles": 3
-      }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
     },
     "SUIUSDT": {
       "enabled": true,
@@ -127,16 +74,7 @@
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
-      "pressure_1m": {
-        "exit_score_threshold": 5,
-        "loss_zone_pct": 0.3,
-        "cvd_adverse_threshold": -0.8,
-        "no_progress_minutes": 15,
-        "no_progress_min_move_pct": 0.2,
-        "use_5m_filter": true,
-        "consecutive_exit_candles": 3
-      }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
     }
   }
 }

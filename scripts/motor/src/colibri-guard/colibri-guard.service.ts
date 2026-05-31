@@ -293,6 +293,7 @@ export class ColibriGuardService implements OnModuleInit {
       symbol: cfg.symbol,
       direction: cfg.side,
       entryPrice: cfg.entry,
+      leverage: cfg.leverage,
       tradeId: cfg.tradeId,
       exitScoreThreshold: cfg.pressureExitScoreThreshold,
       lossZonePct: cfg.pressureLossZonePct,

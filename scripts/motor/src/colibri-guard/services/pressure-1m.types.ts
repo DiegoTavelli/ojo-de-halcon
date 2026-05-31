@@ -26,6 +26,8 @@ export interface Pressure1mConfig {
   direction: 'LONG' | 'SHORT';
   entryPrice: number;
   tradeId?: string;
+  /** Leverage de la posición — para calcular PnL real en logs de salida */
+  leverage?: number;
 
   // ── Mecanismo clásico (loss zone) ──────────────────────────────────────────
   /** Score mínimo de velas adversas para disparar cierre. Default: 5 */

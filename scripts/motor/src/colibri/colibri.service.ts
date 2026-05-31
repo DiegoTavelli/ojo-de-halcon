@@ -8,12 +8,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ExecutorService } from '../executor/executor.service';
 import { ColibriGuardService } from '../colibri-guard/colibri-guard.service';
+import { buildPressureConfig } from '../colibri-guard/services/pressure-config.builder';
 import { CapitalStateService } from '../capital/capital-state.service';
 import {
   TradeLogService,
   type TradeLogEntry,
 } from '../capital/trade-log.service';
 import { EntryFilterService } from './entry-filters/entry-filter.service';
+import { type MechanismTag } from './entry-filters/entry-filter.interface';
 import {
   RsiPatternFilter,
   type RsiPatternMeta,
@@ -347,6 +349,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const params = paramsFile.symbols[symbol];
       if (!params) continue;
 
+      // Recovery startup: mecanismo desconocido → M2 (estándar)
+      const startupPressure = buildPressureConfig('M2', 1.0);
       this.colibriGuard.start({
         symbol,
         side: pos.direction!,
@@ -363,15 +367,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         profitLockFloorPct: params.profit_lock?.floor_pct,
         dangerTriggerPct: params.danger_check?.trigger_pct,
         dangerPressureFailsafePct: params.danger_check?.pressure_failsafe_pct,
-        pressureExitScoreThreshold: params.pressure_1m?.exit_score_threshold,
-        pressureLossZonePct: params.pressure_1m?.loss_zone_pct,
-        pressureCvdAdverseThreshold: params.pressure_1m?.cvd_adverse_threshold,
-        pressureNoProgressMinutes: params.pressure_1m?.no_progress_minutes,
-        pressureNoProgressMinMovePct:
-          params.pressure_1m?.no_progress_min_move_pct,
-        pressureUse5mFilter: params.pressure_1m?.use_5m_filter,
-        pressureConsecutiveExitCandles:
-          params.pressure_1m?.consecutive_exit_candles,
+        pressureExitScoreThreshold: startupPressure.exitScoreThreshold,
+        pressureLossZonePct: startupPressure.lossZonePct,
+        pressureCvdAdverseThreshold: startupPressure.cvdAdverseThreshold,
+        pressureNoProgressMinutes: startupPressure.noProgressMinutes,
+        pressureNoProgressMinMovePct: startupPressure.noProgressMinMovePct,
+        pressureUse5mFilter: startupPressure.use5mFilter,
+        pressureConsecutiveExitCandles: startupPressure.consecutiveExitCandles,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
@@ -905,6 +907,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       });
 
       // 7. Activar ColibriGuard + PressureMonitor
+      // Calibrar presión según mecanismo de entrada (M1/M2/M3) + vol de entry candle.
+      // Presión calibrada dinámicamente por mecanismo — buildPressureConfig() es la única fuente.
+      const entryRsiMeta = entryEval.meta as RsiPatternMeta | undefined;
+      const pressureOverride = buildPressureConfig(
+        (entryRsiMeta?.mechanismTag as MechanismTag | undefined) ?? 'M2',
+        Number(entryRsiMeta?.entryCandleVolRatio ?? 1.0),
+      );
+
       this.colibriGuard.start({
         symbol,
         side: direction,
@@ -921,15 +931,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         profitLockFloorPct: params.profit_lock?.floor_pct,
         dangerTriggerPct: params.danger_check?.trigger_pct,
         dangerPressureFailsafePct: params.danger_check?.pressure_failsafe_pct,
-        pressureExitScoreThreshold: params.pressure_1m?.exit_score_threshold,
-        pressureLossZonePct: params.pressure_1m?.loss_zone_pct,
-        pressureCvdAdverseThreshold: params.pressure_1m?.cvd_adverse_threshold,
-        pressureNoProgressMinutes: params.pressure_1m?.no_progress_minutes,
-        pressureNoProgressMinMovePct:
-          params.pressure_1m?.no_progress_min_move_pct,
-        pressureUse5mFilter: params.pressure_1m?.use_5m_filter,
-        pressureConsecutiveExitCandles:
-          params.pressure_1m?.consecutive_exit_candles,
+        pressureExitScoreThreshold: pressureOverride.exitScoreThreshold,
+        pressureLossZonePct: pressureOverride.lossZonePct,
+        pressureCvdAdverseThreshold: pressureOverride.cvdAdverseThreshold,
+        pressureNoProgressMinutes: pressureOverride.noProgressMinutes,
+        pressureNoProgressMinMovePct: pressureOverride.noProgressMinMovePct,
+        pressureUse5mFilter: pressureOverride.use5mFilter,
+        pressureConsecutiveExitCandles: pressureOverride.consecutiveExitCandles,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
@@ -1062,6 +1070,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
             };
             this.state[symbol] = pos;
             this.persistState();
+            // Recovery path: mecanismo desconocido → default M2 (estándar)
+            const recoveryPressure = buildPressureConfig('M2', 1.0);
             this.colibriGuard.start({
               symbol,
               side,
@@ -1078,9 +1088,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
               dangerTriggerPct: params.danger_check?.trigger_pct,
               dangerPressureFailsafePct:
                 params.danger_check?.pressure_failsafe_pct,
-              pressureExitScoreThreshold:
-                params.pressure_1m?.exit_score_threshold,
-              pressureLossZonePct: params.pressure_1m?.loss_zone_pct,
+              pressureExitScoreThreshold: recoveryPressure.exitScoreThreshold,
+              pressureLossZonePct: recoveryPressure.lossZonePct,
+              pressureCvdAdverseThreshold: recoveryPressure.cvdAdverseThreshold,
+              pressureNoProgressMinutes: recoveryPressure.noProgressMinutes,
+              pressureConsecutiveExitCandles:
+                recoveryPressure.consecutiveExitCandles,
+              pressureUse5mFilter: recoveryPressure.use5mFilter,
               onClose: (exitPrice, outcome) =>
                 void this.onClose(symbol, exitPrice, outcome),
               onBeSet: (newSlAlgoId) =>

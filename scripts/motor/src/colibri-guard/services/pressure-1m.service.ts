@@ -271,7 +271,20 @@ export class Pressure1mService implements OnModuleDestroy {
 
       if (cfg.onExit && !state.exitFired) {
         state.exitFired = true;
-        this.logger.warn(`[${symbol}] ${exitTag} EXIT ACTIVO — ${reason}`);
+        const R = '\x1b[0m', B = '\x1b[1m', RED = '\x1b[31m', DIM = '\x1b[2m';
+        const dirArrow = cfg.direction === 'SHORT' ? '▼' : '▲';
+        const lev = cfg.leverage ?? 1;
+        const rawPct = cfg.direction === 'SHORT'
+          ? (cfg.entryPrice - candle.price) / cfg.entryPrice * 100
+          : (candle.price - cfg.entryPrice) / cfg.entryPrice * 100;
+        const pnlTag = `pnl=${rawPct.toFixed(2)}%  pnl_real=${(rawPct * lev).toFixed(2)}% (${lev}x)`;
+        process.stdout.write(
+          `${RED}┌─ 🔴 PRESSURE EXIT ───────────────────────────────────┐${R}\n` +
+          `${RED}|${R}  ${B}${exitTag}${R}  ${B}${symbol}${R}  ${dirArrow} ${cfg.direction}  min=${candle.t}  price=${candle.price}  entry=${cfg.entryPrice}\n` +
+          `${RED}|${R}  ${DIM}exitScore=${candle.exitScore.toFixed(1)}  cvd=${state.cvdRunning.toFixed(2)}  ${pnlTag}${R}\n` +
+          `${RED}|${R}  ${DIM}${reason}${R}\n` +
+          `${RED}└────────────────────────────────────────────────────────┘${R}\n`,
+        );
         process.stdout.write(
           `ALERT:PRESSURE:EXIT_ACTIVE sym=${symbol} tag=${exitTag} t=${candle.t} ${reason}\n`,
         );

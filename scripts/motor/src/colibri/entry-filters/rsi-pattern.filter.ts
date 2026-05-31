@@ -119,6 +119,10 @@ export interface RsiPatternMeta {
   vol20avg?: number;
   entryCandleScore?: number;
   entryCandleConfidence?: string;
+  /** Mecanismo de entrada — fluye a buildPressureConfig() en colibri.service.ts */
+  mechanismTag?: import('./entry-filter.interface').MechanismTag;
+  /** Vol de la vela de entrada / vol20avg — contexto de volatilidad para presión */
+  entryCandleVolRatio?: number;
 }
 
 interface PriceCandle {
@@ -506,6 +510,13 @@ export class RsiPatternFilter
         rsiDropFromPeak1,
         obRatio: ctx?.obRatio ?? 1.0,
       });
+      this.appendLpsyLog(
+        symbol,
+        direction,
+        rsiDropFromPeak1,
+        swing.extremum1,
+        lpsyResult,
+      );
     }
 
     const phaseConfirmedWithGap =
@@ -841,12 +852,23 @@ export class RsiPatternFilter
           okLine2 = `${clvTag.trim()}${p1qTag}${freshTag}`;
         }
 
+        // Línea 1: M2 muestra failure swing (peak1→pivot→now), M1/M3 muestran drop total
+        const okLine1Rsi = isMech2
+          ? `peak1=${swing.extremum1.toFixed(1)}  pivot=${swing.pivot.toFixed(1)}  rsi=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}`
+          : `peak1=${swing.extremum1.toFixed(1)}  drop=${pullbackPts}pts  rsi=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}`;
+
         process.stdout.write(
           `${G}┌─ ✅ RSI ─────────────────────────────────────────────┐${RST}\n` +
-            `${G}|${RST}  ${B}${mechLabel}${RST}  ${B}${symbol}${RST}  ${dirArrow} ${direction}  peak1=${swing.extremum1.toFixed(1)}  drop=${pullbackPts}pts  rsi=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}\n` +
+            `${G}|${RST}  ${B}${mechLabel}${RST}  ${B}${symbol}${RST}  ${dirArrow} ${direction}  ${okLine1Rsi}\n` +
             `${G}|${RST}  ${DIM}${okLine2}${RST}\n` +
             `${G}└────────────────────────────────────────────────────────┘${RST}\n`,
         );
+        const mechanismTag = isMech3 ? 'M3' : isMech2 ? 'M2' : 'M1';
+        const entryCandleVolRatio =
+          closedBuf.at(-1) && vol20avg > 0
+            ? closedBuf.at(-1)!.volume / vol20avg
+            : 1.0;
+
         return {
           pass: true,
           tag: 'PASS',
@@ -859,6 +881,8 @@ export class RsiPatternFilter
             vol20avg,
             entryCandleScore: freshResult?.score,
             entryCandleConfidence: freshResult?.confidence,
+            mechanismTag,
+            entryCandleVolRatio,
           } satisfies RsiPatternMeta,
         };
       } catch (e) {
@@ -1100,6 +1124,44 @@ export class RsiPatternFilter
       closed.slice(-20).reduce((s, c) => s + c.volume, 0) /
       Math.min(closed.length, 20)
     );
+  }
+
+  /** Persiste intento LPSY en JSONL diario — para análisis post-op de M3. */
+  appendLpsyLog(
+    symbol: string,
+    direction: string,
+    rsiDrop: number,
+    peak1Rsi: number,
+    result: LpsyResult,
+  ): void {
+    try {
+      const date = new Date().toISOString().slice(0, 10);
+      const dayDir = path.join(PEAK2_LOG_DIR, '..', 'lpsy', date);
+      if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
+      const line = {
+        ts: new Date().toISOString(),
+        symbol,
+        direction,
+        peak1_rsi: peak1Rsi,
+        rsi_drop: rsiDrop,
+        confirmed: result.confirmed,
+        axes_count: result.vsaAxesCount,
+        vol: result.metrics.avgVolRatio,
+        nti: result.metrics.avgNti,
+        clv: result.metrics.avgClv,
+        ax_vol: result.axes.volume,
+        ax_result: result.axes.result,
+        ax_ctx: result.axes.context,
+        reason: result.reason,
+      };
+      fs.appendFileSync(
+        path.join(dayDir, `${symbol}.jsonl`),
+        JSON.stringify(line) + '\n',
+        'utf8',
+      );
+    } catch {
+      // no bloquear el flujo de trading
+    }
   }
 
   /** Persiste resultado de peak2 quality en JSONL diario por símbolo. */

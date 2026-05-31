@@ -39,3 +39,11 @@ export interface IEntryFilter {
 }
 
 export const ENTRY_FILTERS_TOKEN = 'ENTRY_FILTERS';
+
+/**
+ * Mecanismo de entrada detectado por RsiPatternFilter.
+ *   M1 = PULLBACK_FOUND directo (peak1 con sell pressure fuerte)
+ *   M2 = Failure Swing (peak2 confirmado)
+ *   M3 = LPSY — Last Point of Supply (Wyckoff Fase D, sin peak2 formal)
+ */
+export type MechanismTag = 'M1' | 'M2' | 'M3';
