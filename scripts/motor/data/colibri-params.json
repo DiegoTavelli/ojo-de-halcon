@@ -104,7 +104,7 @@
       "enabled": true,
       "capital": 300,
       "leverage": 10,
-      "tp_pct": 1.0,
+      "tp_pct": 1.2,
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
