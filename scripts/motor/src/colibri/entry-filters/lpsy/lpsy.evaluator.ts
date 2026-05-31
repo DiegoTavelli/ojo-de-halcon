@@ -26,14 +26,47 @@ const OB_SHORT_MAX = 0.65;
 /** OB bullish para LONG: inverso de 0.65 */
 const OB_LONG_MIN = 1.54; // 1 / 0.65
 
+/**
+ * Límite superior de RSI drop para LPSY válido.
+ * Si peak1 - currentRsi > 15pts → corrección estructural completa, no LPSY.
+ * LPSY Wyckoff = rally fallido en bajo volumen (drop pequeño desde peak1).
+ * Drop > 15pts indica que el mercado ya se resetó — las velas recientes
+ * muestran lateralización post-corrección, no "no demand" de distribución.
+ */
+const LPSY_MAX_RSI_DROP = 15;
+
+/**
+ * Staleness threshold: si peak1 ocurrió hace más de N velas, el patrón es
+ * "viejo" — las velas VSA recientes pueden no relacionarse con la distribución.
+ * > 8 velas (2 horas en 15m) → exigir 3/3 ejes en lugar de 2/3.
+ */
+const LPSY_STALE_CANDLES = 8;
+
 // ─── Evaluador ────────────────────────────────────────────────────────────────
 
 export function evaluateLpsy(input: LpsyInput): LpsyResult {
-  const { direction, recentCandles, vol20avg, rsiDropFromPeak1, obRatio } =
-    input;
+  const {
+    direction,
+    recentCandles,
+    vol20avg,
+    rsiDropFromPeak1,
+    obRatio,
+    peak1CandlesAgo,
+    peak1QualityScore,
+  } = input;
 
   if (recentCandles.length === 0 || vol20avg <= 0) {
     return noLpsy('sin velas o baseline insuficiente');
+  }
+
+  // ── Gate B: RSI drop demasiado profundo → corrección completa, no LPSY ───
+  // LPSY ocurre cuando el precio intenta rebotar pero falla en bajo volumen.
+  // Si el RSI ya cayó > 15pts desde peak1, el mercado se reseteó — las velas
+  // recientes son lateralización post-corrección, no distribución activa.
+  if (rsiDropFromPeak1 > LPSY_MAX_RSI_DROP) {
+    return noLpsy(
+      `rsi_drop=${rsiDropFromPeak1.toFixed(1)}pts > ${LPSY_MAX_RSI_DROP}pts — corrección completa, no LPSY`,
+    );
   }
 
   // Promedio de las últimas 2-3 velas — suaviza ruido de vela única
@@ -81,19 +114,42 @@ export function evaluateLpsy(input: LpsyInput): LpsyResult {
   const minRsiDrop: 5 | 6 | 7 =
     vsaAxesCount >= 3 ? 5 : vsaAxesCount >= 2 ? 6 : 7;
 
-  // Confirmado si ≥ 2 ejes + RSI drop suficiente
-  const confirmed = vsaAxesCount >= 2 && rsiDropFromPeak1 >= minRsiDrop;
+  // ── Gates D + quality: determinan el mínimo de ejes VSA requeridos ──────────
+  //
+  // Gate D (tiempo): peak1 > 8 velas → patrón stale → las velas recientes pueden
+  // ser lateralización de sesión, no distribución. Exige 3/3.
+  //
+  // Gate quality: peak1QualityScore < 1 → peak débil (vol bajo, OB sin confirmar).
+  // Un LPSY sobre un peak débil tiene menos respaldo estructural. Exige 3/3
+  // para compensar con evidencia VSA completa.
+  //
+  // Si NINGUNO aplica (peak fresco + peak fuerte) → 2/3 es suficiente.
+  const isStale =
+    peak1CandlesAgo !== undefined && peak1CandlesAgo > LPSY_STALE_CANDLES;
+  const isWeakPeak1 =
+    peak1QualityScore !== undefined && peak1QualityScore < 1;
+  const minAxes = isStale || isWeakPeak1 ? 3 : 2;
+
+  // Confirmado si ejes suficientes + RSI drop suficiente
+  const confirmed = vsaAxesCount >= minAxes && rsiDropFromPeak1 >= minRsiDrop;
 
   const dir = direction === 'SHORT' ? '↓' : '↑';
   const axTag = `vol=${avgVolRatio.toFixed(2)}x nti=${avgNti.toFixed(2)} clv=${avgClv.toFixed(2)} ob=${obRatio.toFixed(2)}`;
 
+  const staleTag = isStale
+    ? ` [stale=${peak1CandlesAgo}v>8→3/3]`
+    : isWeakPeak1
+      ? ` [weak_p1q=${peak1QualityScore}→3/3]`
+      : peak1CandlesAgo !== undefined
+        ? ` [fresh=${peak1CandlesAgo}v p1q=${peak1QualityScore ?? '?'}]`
+        : '';
   const reason = confirmed
-    ? `LPSY ${vsaAxesCount}/3 ejes ${dir}: ${axTag} rsi_drop=${rsiDropFromPeak1.toFixed(1)}pts≥${minRsiDrop}`
-    : `no-LPSY ${vsaAxesCount}/3 ejes ${dir}: ${axTag}` +
+    ? `LPSY ${vsaAxesCount}/3 ejes ${dir}: ${axTag} rsi_drop=${rsiDropFromPeak1.toFixed(1)}pts≥${minRsiDrop}${staleTag}`
+    : `no-LPSY ${vsaAxesCount}/${minAxes} ejes ${dir}: ${axTag}` +
       `${!volumeAxis ? ' [vol/nti_fail]' : ''}` +
       `${!resultAxis ? ' [clv_fail]' : ''}` +
       `${!contextAxis ? ' [ob_fail]' : ''}` +
-      ` rsi_drop=${rsiDropFromPeak1.toFixed(1)}pts (min=${minRsiDrop})`;
+      ` rsi_drop=${rsiDropFromPeak1.toFixed(1)}pts (min=${minRsiDrop})${staleTag}`;
 
   return {
     confirmed,

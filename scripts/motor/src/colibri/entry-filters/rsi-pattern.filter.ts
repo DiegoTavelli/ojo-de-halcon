@@ -23,6 +23,15 @@ import { evaluateFreshCandle } from './fresh-candle/fresh-candle.evaluator';
 import type { FreshCandleInput } from './fresh-candle/fresh-candle.types';
 import { evaluateLpsy } from './lpsy/lpsy.evaluator';
 import type { LpsyResult } from './lpsy/lpsy-quality.types';
+import {
+  buildEvidenceBundle,
+  calculateConfidence,
+  evidenceLogLine,
+} from './failure-swing-evidence';
+import type {
+  FailureSwingEvidenceBundle,
+  FailureSwingConfidence,
+} from './failure-swing-evidence.types';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -36,6 +45,25 @@ const PEAK2_LOG_DIR = path.resolve(
   __dirname,
   '../../../data/live-operations/colibri/peak2-quality',
 );
+
+// Persiste el snapshot del peak1 (OB, vol, CLV) al momento de su primera detección.
+// Resuelve el problema de que ctx.obRatio en ticks posteriores ya no es el OB del peak1.
+// Clave: `${symbol}-${direction}` → se actualiza solo cuando el rsiPeak1 cambia.
+const PEAK1_CONTEXT_DIR = path.resolve(
+  __dirname,
+  '../../../data/live-operations/colibri/peak1-context',
+);
+
+interface Peak1ContextCache {
+  rsiPeak1: number;
+  obRatio: number;
+  volRatio: number;
+  clv: number;
+  priceHigh: number;
+  htf4hBias: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+  rsi1h: number;
+  ts: string;
+}
 
 // Velas 15m a mantener en buffer de precio (warm-up ATR + ventana BB)
 const CLOSED_SIZE = 40; // ampliado de 20: peak1 puede ser hasta 40 velas atrás (10h en 15m)
@@ -123,6 +151,10 @@ export interface RsiPatternMeta {
   mechanismTag?: import('./entry-filter.interface').MechanismTag;
   /** Vol de la vela de entrada / vol20avg — contexto de volatilidad para presión */
   entryCandleVolRatio?: number;
+  /** Score de confianza acumulado del failure swing (0–10) — ajusta umbral del worker */
+  swingConfidenceScore?: number;
+  /** Umbral de confirmaciones que debe alcanzar el FormingCandleWorker (1–3) */
+  workerMinConfirmations?: 1 | 2 | 3;
 }
 
 interface PriceCandle {
@@ -153,10 +185,14 @@ export class RsiPatternFilter
   private lastHourBySymbol = new Map<string, number>();
   // symbol → último slot 15m visto (Math.floor(ms/900_000)) — detecta cierre de vela 15m
   private last15mSlotBySymbol = new Map<string, number>();
+  // `${symbol}-${direction}` → snapshot del peak1 en el momento de su primera detección
+  // Persiste en disco para sobrevivir reinicios del motor entre peak1 y peak2/M3
+  private peak1ContextCache = new Map<string, Peak1ContextCache>();
 
   constructor(private readonly rsiService: RsiService) {}
 
   onModuleInit(): void {
+    this.loadPeak1ContextCache();
     void Promise.allSettled(
       Object.keys(COLIBRI_SYMBOLS).map((s) => this.refreshSymbol(s)),
     );
@@ -165,6 +201,51 @@ export class RsiPatternFilter
 
   onModuleDestroy(): void {
     if (this.timer) clearInterval(this.timer);
+  }
+
+  // ─── Peak1 context cache — persiste OB/vol/CLV del momento exacto del peak1 ──
+
+  private loadPeak1ContextCache(): void {
+    try {
+      if (!fs.existsSync(PEAK1_CONTEXT_DIR)) return;
+      for (const file of fs.readdirSync(PEAK1_CONTEXT_DIR)) {
+        if (!file.endsWith('.json')) continue;
+        const key = file.replace('.json', '');
+        const raw = fs.readFileSync(path.join(PEAK1_CONTEXT_DIR, file), 'utf8');
+        this.peak1ContextCache.set(key, JSON.parse(raw) as Peak1ContextCache);
+      }
+    } catch {
+      // non-fatal — cache starts empty, se reconstruye en el primer tick
+    }
+  }
+
+  private savePeak1Context(
+    symbol: string,
+    direction: string,
+    ctx: Peak1ContextCache,
+  ): void {
+    try {
+      if (!fs.existsSync(PEAK1_CONTEXT_DIR))
+        fs.mkdirSync(PEAK1_CONTEXT_DIR, { recursive: true });
+      const key = `${symbol}-${direction}`;
+      fs.writeFileSync(
+        path.join(PEAK1_CONTEXT_DIR, `${key}.json`),
+        JSON.stringify(ctx, null, 2),
+      );
+    } catch {
+      // non-fatal
+    }
+  }
+
+  private clearPeak1Context(symbol: string, direction: string): void {
+    const key = `${symbol}-${direction}`;
+    this.peak1ContextCache.delete(key);
+    try {
+      const file = path.join(PEAK1_CONTEXT_DIR, `${key}.json`);
+      if (fs.existsSync(file)) fs.unlinkSync(file);
+    } catch {
+      // non-fatal
+    }
   }
 
   // ─── API pública ──────────────────────────────────────────────────────────
@@ -488,8 +569,108 @@ export class RsiPatternFilter
           spreadRatioPeak2,
         })
       : null;
+    // ── Peak1 context cache — guarda OB/vol/CLV del momento exacto del peak1 ──
+    // El OB al momento del peak1 es el dato más valioso para calcular obDelta.
+    // Si el sistema re-evalúa en ticks posteriores, ctx.obRatio ya no es el peak1 OB.
+    // Solución: guardar en JSON cuando peak1 se detecta por primera vez, leer después.
+    const htf4hBiasRaw = ctx?.smcContext?.smc4h?.swingBias;
+    const htf4hBias: 'BULLISH' | 'BEARISH' | 'NEUTRAL' =
+      htf4hBiasRaw === 'BULLISH' || htf4hBiasRaw === 'BEARISH'
+        ? htf4hBiasRaw
+        : 'NEUTRAL';
+
+    const cacheKey = `${symbol}-${direction}`;
+    if (swing.phase === 'NONE') {
+      // Peak reseteó — limpiar contexto guardado
+      if (this.peak1ContextCache.has(cacheKey)) {
+        this.clearPeak1Context(symbol, direction);
+      }
+    } else if (!isNaN(swing.extremum1)) {
+      const cached = this.peak1ContextCache.get(cacheKey);
+      // Guardar si: no hay cache, o el peak1 cambió (nuevo pico detectado)
+      if (!cached || Math.abs(cached.rsiPeak1 - swing.extremum1) > 0.5) {
+        const snap: Peak1ContextCache = {
+          rsiPeak1: swing.extremum1,
+          obRatio: ctx?.obRatio ?? 1.0,
+          volRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
+          clv: peak1Clv,
+          priceHigh: p1Candle?.high ?? NaN,
+          htf4hBias,
+          rsi1h: rsiNow1hEarly ?? NaN,
+          ts: new Date().toISOString(),
+        };
+        this.peak1ContextCache.set(cacheKey, snap);
+        this.savePeak1Context(symbol, direction, snap);
+      }
+    }
+    const peak1Cached = this.peak1ContextCache.get(cacheKey);
+
+    // ── Evidence bundle — acumula contexto desde peak1 hacia M2/M3 ───────────
+    // peak1ObRatio usa el OB persistido (momento exacto del peak1), no el OB actual.
+    // Esto hace que obDelta sea el delta real entre peaks, no siempre 0.
+    const evidenceBundle: FailureSwingEvidenceBundle = buildEvidenceBundle({
+      direction,
+      rsiPeak1: swing.extremum1,
+      peak1QualityScore: peak1Quality.score,
+      peak1RequirePeak2Reason: peak1Quality.requirePeak2
+        ? peak1Quality.reason
+        : null,
+      peak1VolRatio:
+        peak1Cached?.volRatio ?? (isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio),
+      peak1ObRatio: peak1Cached?.obRatio ?? ctx?.obRatio ?? 1.0,
+      peak1Clv: peak1Cached?.clv ?? peak1Clv,
+      peak1PriceHigh: peak1Cached?.priceHigh ?? p1Candle?.high ?? NaN,
+      htf4hBias: peak1Cached?.htf4hBias ?? htf4hBias,
+      rsi1h: peak1Cached?.rsi1h ?? rsiNow1hEarly ?? NaN,
+      pivotRsi: swing.pivot,
+      peak2:
+        hasPeak2 && p2Candle !== null
+          ? {
+              rsi: swing.extremum2,
+              volRatio: isNaN(peak2VolRatio) ? 1.0 : peak2VolRatio,
+              obRatio: ctx?.obRatio ?? 1.0,
+              clv: p2Candle ? clv(p2Candle) : NaN,
+              priceHigh: p2Candle?.high ?? NaN,
+            }
+          : null,
+    });
+    const swingConfidence: FailureSwingConfidence =
+      calculateConfidence(evidenceBundle);
+
+    // ── Profundidad del pullback RSI — distingue distribución de corrección completa ──
+    // peak1 - pivot: cuánto cayó el RSI entre peak1 y el mínimo antes de peak2.
+    // < 12pts: distribución normal → PEAK2_FOUND suficiente
+    // 12-18pts: zona ambigua (posible corrección profunda) → exigir CONFIRMED
+    // > 18pts: corrección completa, nuevo ciclo empezando → invalidar setup
+    const pullbackDepth =
+      !isNaN(swing.extremum1) && !isNaN(swing.pivot)
+        ? swing.extremum1 - swing.pivot
+        : 0;
+    const PULLBACK_ABORT_THRESHOLD = 18; // > 18pts → corrección completa
+    const PULLBACK_CONFIRMED_THRESHOLD = 12; // 12-18pts → exigir CONFIRMED
+
+    const deepPullbackAbort =
+      pullbackDepth > PULLBACK_ABORT_THRESHOLD &&
+      (swing.phase === 'PEAK2_FOUND' || swing.phase === 'CONFIRMED');
+
+    const deepPullbackRequireConfirmed =
+      pullbackDepth >= PULLBACK_CONFIRMED_THRESHOLD &&
+      pullbackDepth <= PULLBACK_ABORT_THRESHOLD &&
+      swing.phase === 'PEAK2_FOUND';
+
+    // ── 4h BULLISH → exigir CONFIRMED (evidencia: -19% WR contra tendencia HTF) ──
+    // No es un veto duro — es requerir confirmación más sólida del failure swing.
+    // Con 4h alcista, el price action puede confundir correcciones con reversiones.
+    const htf4hBullishRequireConfirmed =
+      ctx?.smcContext?.smc4h?.swingBias === 'BULLISH' &&
+      swing.phase === 'PEAK2_FOUND' &&
+      direction === 'SHORT';
+
     const effectiveRequireConfirmed =
-      peak2Quality?.requireConfirmed === true && swing.phase === 'PEAK2_FOUND';
+      (peak2Quality?.requireConfirmed === true &&
+        swing.phase === 'PEAK2_FOUND') ||
+      deepPullbackRequireConfirmed ||
+      htf4hBullishRequireConfirmed;
 
     // ── RSI drop desde peak1 — disponible en LPSY y en logs PENDING ─────────────
     const rsiDropFromPeak1 =
@@ -497,10 +678,33 @@ export class RsiPatternFilter
         ? swing.extremum1 - swing.currentRsi
         : 0;
 
+    // ── Abort por pullback demasiado profundo ────────────────────────────────────
+    if (deepPullbackAbort) {
+      process.stdout.write(
+        `${Y}┌─ 🚫 PULLBACK PROFUNDO — CORRECCIÓN COMPLETA ─────────┐${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  pullback=${pullbackDepth.toFixed(1)}pts > ${PULLBACK_ABORT_THRESHOLD}pts\n` +
+          `${Y}|${RST}  ${DIM}peak1_rsi=${swing.extremum1.toFixed(1)}  pivot=${swing.pivot.toFixed(1)} — nuevo ciclo, no reversión${RST}\n` +
+          `${Y}└────────────────────────────────────────────────────────┘${RST}\n`,
+      );
+      return {
+        pass: false,
+        tag: 'ABORT',
+        reason: `rsiPattern: pullback ${pullbackDepth.toFixed(1)}pts > ${PULLBACK_ABORT_THRESHOLD}pts — corrección completa, no distribución`,
+      };
+    }
+
     // ── LPSY — Mecanismo 3 (Wyckoff Fase D) ─────────────────────────────────────
     // Evalúa cuando effectiveRequirePeak2=true y aún no hay peak2 formal.
     // Si los 3 ejes VSA confirman "no demand" → entrada sin esperar peak2.
     let lpsyResult: LpsyResult | null = null;
+    // ── Peak1 staleness — cuántas velas cerradas desde peak1 hasta ahora ────────
+    // peak1WinIdx es la posición de peak1 dentro del window RSI (0=oldest, windowSize-1=newest).
+    // Velas transcurridas = (windowSize - 1) - peak1WinIdx.
+    const peak1CandlesAgo =
+      !isNaN(swing.peak1WinIdx ?? NaN) && swing.windowSize > 0
+        ? swing.windowSize - 1 - (swing.peak1WinIdx ?? 0)
+        : undefined;
+
     if (effectiveRequirePeak2 && swing.phase === 'PULLBACK_FOUND') {
       lpsyResult = evaluateLpsy({
         direction,
@@ -509,6 +713,8 @@ export class RsiPatternFilter
         avgSpread,
         rsiDropFromPeak1,
         obRatio: ctx?.obRatio ?? 1.0,
+        peak1CandlesAgo,
+        peak1QualityScore: peak1Quality.score,
       });
       this.appendLpsyLog(
         symbol,
@@ -557,6 +763,32 @@ export class RsiPatternFilter
         }
         // Persistir para análisis posterior
         this.appendPeak2Log(symbol, direction, swing.phase, peak2Quality);
+
+        // ── Gate F — M2 SUI gate: CONFIRMED + 4h BULLISH → peak2 debe ser sólido ──
+        // Lección SUI 2026-05-31: el engine encontró M2 correcto (peak1→pivot→peak2)
+        // pero el contexto era un upwave nuevo, no distribución real.
+        // Con 4h BULLISH, permitir CONFIRMED solo si peak2Quality.score ≥ 1:
+        // esto exige que el lower high muestre No Demand o Distribución confirmada.
+        // Si peak2 fue débil (score ≤ 0) contra 4h alcista → la estructura puede
+        // ser una corrección temporal dentro del uptrend, no un failure swing real.
+        if (
+          swing.phase === 'CONFIRMED' &&
+          direction === 'SHORT' &&
+          htf4hBias === 'BULLISH' &&
+          peak2Quality.score < 1
+        ) {
+          process.stdout.write(
+            `${Y}┌─ ⚠️  M2 SUI GATE ───────────────────────────────────────┐${RST}\n` +
+              `${Y}|${RST}  ${B}${symbol}${RST}  SHORT  CONFIRMED + 4h BULLISH + peak2_score=${peak2Quality.score}\n` +
+              `${Y}|${RST}  ${DIM}peak2 débil contra tendencia HTF — posible upwave, no distribución${RST}\n` +
+              `${Y}└────────────────────────────────────────────────────────┘${RST}\n`,
+          );
+          return {
+            pass: false,
+            tag: 'ABORT',
+            reason: `M2 SUI gate: CONFIRMED + 4h BULLISH + peak2_score=${peak2Quality.score} < 1 — peak2 no confirmó distribución`,
+          };
+        }
       }
 
       // ── RSI 1h gate ───────────────────────────────────────────────────────
@@ -829,6 +1061,66 @@ export class RsiPatternFilter
         const isMech2 =
           !isMech3 &&
           (swing.phase === 'PEAK2_FOUND' || swing.phase === 'CONFIRMED');
+        const isMech1 = !isMech3 && !isMech2;
+
+        // ── Gate C — RSI zone exit para M1 ──────────────────────────────────────
+        // M1 entra sin peak2. El mínimo de 7pts de caída no garantiza que el RSI
+        // haya salido de la zona extendida. Exigir que el RSI haya cruzado el umbral
+        // de zona antes de comprometer capital (SHORT < 62 | LONG > 38).
+        // Zona 60-62 = límite entre "momentum alcista" y "zona neutral" (literatura RSI).
+        // Si peak1=65 → 7pt drop → RSI=58 ✓. Si peak1=72 → 7pt drop → RSI=65 → ABORT.
+        const RSI_ZONE_EXIT_SHORT = 62;
+        const RSI_ZONE_EXIT_LONG = 38;
+        if (isMech1) {
+          const rsiZoneVeto =
+            direction === 'SHORT'
+              ? swing.currentRsi >= RSI_ZONE_EXIT_SHORT
+              : swing.currentRsi <= RSI_ZONE_EXIT_LONG;
+          if (rsiZoneVeto) {
+            const zoneThreshold =
+              direction === 'SHORT' ? RSI_ZONE_EXIT_SHORT : RSI_ZONE_EXIT_LONG;
+            const zoneOp = direction === 'SHORT' ? '<' : '>';
+            process.stdout.write(
+              `${Y}┌─ 🚫 M1 ZONE EXIT [${direction}] ─────────────────────────┐${RST}\n` +
+                `${Y}|${RST}  ${B}${symbol}${RST}  ${direction}  rsi=${swing.currentRsi.toFixed(1)} no salió zona (${zoneOp}${zoneThreshold} requerido)\n` +
+                `${Y}|${RST}  ${DIM}peak1=${swing.extremum1.toFixed(1)} drop=${rsiDropFromPeak1.toFixed(1)}pts — precio puede re-extenderse${RST}\n` +
+                `${Y}└────────────────────────────────────────────────────────┘${RST}\n`,
+            );
+            return {
+              pass: false,
+              tag: 'ABORT',
+              reason: `M1 zone exit: rsi=${swing.currentRsi.toFixed(1)} no cruzó ${zoneOp}${zoneThreshold} — RSI en zona alta, re-extensión posible`,
+            };
+          }
+        }
+
+        // ── Gate A — 4h BULLISH context para M1 SHORT ────────────────────────────
+        // M1 entra rápido (sin worker) — si la estructura 4h es BULLISH, el mercado
+        // puede absorber distribución puntual y continuar subiendo.
+        // Evidencia: -19% WR contra tendencia HTF (misma que justificó el gate en M2).
+        // Solución: exigir fresh candle quality score ≥ 3 (HIGH) antes de M1 SHORT
+        // cuando el 4h apunta arriba. No es veto duro — es bar más alto de confirmación.
+        if (
+          isMech1 &&
+          direction === 'SHORT' &&
+          ctx?.smcContext?.smc4h?.swingBias === 'BULLISH'
+        ) {
+          const minFreshScore = 3;
+          const currentFreshScore = freshResult?.score ?? 0;
+          if (currentFreshScore < minFreshScore) {
+            process.stdout.write(
+              `${Y}┌─ 🚫 M1 4H CONTEXT [SHORT] ──────────────────────────────┐${RST}\n` +
+                `${Y}|${RST}  ${B}${symbol}${RST}  SHORT  4h=BULLISH → exige fresh_score≥${minFreshScore} (tiene ${currentFreshScore})\n` +
+                `${Y}|${RST}  ${DIM}estructura 4h alcista absorbe distribución 15m — -19% WR sin confirmación${RST}\n` +
+                `${Y}└────────────────────────────────────────────────────────┘${RST}\n`,
+            );
+            return {
+              pass: false,
+              tag: 'ABORT',
+              reason: `M1 4h context: 4h BULLISH + fresh_score=${currentFreshScore} < ${minFreshScore} — bar insuficiente contra tendencia HTF`,
+            };
+          }
+        }
         const mechLabel = isMech3
           ? 'M3 LPSY  '
           : isMech2
@@ -857,10 +1149,12 @@ export class RsiPatternFilter
           ? `peak1=${swing.extremum1.toFixed(1)}  pivot=${swing.pivot.toFixed(1)}  rsi=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}`
           : `peak1=${swing.extremum1.toFixed(1)}  drop=${pullbackPts}pts  rsi=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}`;
 
+        const evidenceLine = evidenceLogLine(evidenceBundle, swingConfidence);
         process.stdout.write(
           `${G}┌─ ✅ RSI ─────────────────────────────────────────────┐${RST}\n` +
             `${G}|${RST}  ${B}${mechLabel}${RST}  ${B}${symbol}${RST}  ${dirArrow} ${direction}  ${okLine1Rsi}\n` +
             `${G}|${RST}  ${DIM}${okLine2}${RST}\n` +
+            `${G}|${RST}  ${DIM}${evidenceLine}${RST}\n` +
             `${G}└────────────────────────────────────────────────────────┘${RST}\n`,
         );
         const mechanismTag = isMech3 ? 'M3' : isMech2 ? 'M2' : 'M1';
@@ -883,6 +1177,9 @@ export class RsiPatternFilter
             entryCandleConfidence: freshResult?.confidence,
             mechanismTag,
             entryCandleVolRatio,
+            swingConfidenceScore: swingConfidence.score,
+            workerMinConfirmations:
+              swingConfidence.thresholds.workerMinConfirmations,
           } satisfies RsiPatternMeta,
         };
       } catch (e) {
@@ -970,7 +1267,12 @@ export class RsiPatternFilter
         : bcDetectedFromClv
           ? `BC trough1_clv=${peak1Clv.toFixed(2)}`
           : 'ctx';
-      pendingLine1 = `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  PEAK2_REQ(${scReason})  peak1=${swing.extremum1.toFixed(1)}  drop=${rsiDropFromPeak1.toFixed(1)}pts`;
+      const pivotStr = !isNaN(swing.pivot) ? swing.pivot.toFixed(1) : '—';
+      const peak2Target =
+        direction === 'SHORT'
+          ? `<${swing.extremum1.toFixed(1)}`
+          : `>${swing.extremum1.toFixed(1)}`;
+      pendingLine1 = `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  PEAK2_REQ(${scReason})  peak1=${swing.extremum1.toFixed(1)}  pivot=${pivotStr}  rsi_now=${swing.currentRsi.toFixed(1)}  (esperando peak2 ${peak2Target})`;
       const m = lpsyResult.metrics;
       const obR = (ctx?.obRatio ?? 0).toFixed(2);
       pendingLine2 =

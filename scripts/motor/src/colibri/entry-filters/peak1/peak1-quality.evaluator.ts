@@ -35,16 +35,34 @@ export function evaluatePeak1Quality(input: Peak1Input): Peak1Result {
       ? input.clvPeak1 > 0.3 // vol alto + cierre alto → absorción, no distribución
       : input.clvPeak1 < -0.3); // vol alto + cierre bajo → distribución, no acumulación
 
+  // ── Lógica cruzada — OB dominante contradice la dirección del peak ─────────
+  // OB > 1.5 para SHORT = compradores 1.5x vendedores en el libro AHORA.
+  // Un libro de órdenes dominado por compradores al momento del peak1 SHORT
+  // indica que el flujo institucional está del lado contrario — la "distribución"
+  // que muestra el patrón de vela puede ser absorbida por el flujo comprador activo.
+  // El peak puede ser real pero el contexto de libro contradice la entrada directa.
+  // Threshold 1.5x: simétrico con VOL_HIGH y OB_LONG_MIN en LPSY (1/0.65 ≈ 1.54).
+  const OB_DOMINANT_SHORT = 1.5;
+  const OB_DOMINANT_LONG = 1 / OB_DOMINANT_SHORT; // ~0.67
+  const obDominantContradiction =
+    !isNaN(input.obRatio) &&
+    (input.direction === 'SHORT'
+      ? input.obRatio > OB_DOMINANT_SHORT // libro comprador dominante → distribución no confirmada
+      : input.obRatio < OB_DOMINANT_LONG); // libro vendedor dominante → acumulación no confirmada
+
   const requirePeak2 =
     volObAggressive.requirePeak2 ||
     bidWithdrawal.requirePeak2 ||
     clvConfirm.requirePeak2 ||
     volHighClvContradiction ||
+    obDominantContradiction ||
     score < 0;
 
   const contradictionReason = volHighClvContradiction
     ? `vol=${input.volRatio.toFixed(2)}x alto + CLV=${input.clvPeak1.toFixed(2)} comprador → absorción, peak falso`
-    : '';
+    : obDominantContradiction
+      ? `ob=${input.obRatio.toFixed(2)} ${input.direction === 'SHORT' ? '>' : '<'} ${input.direction === 'SHORT' ? OB_DOMINANT_SHORT : OB_DOMINANT_LONG.toFixed(2)} → libro ${input.direction === 'SHORT' ? 'comprador' : 'vendedor'} dominante, peak2 requerido`
+      : '';
 
   // Razón consolidada: prioriza condiciones activas
   const reasons = [

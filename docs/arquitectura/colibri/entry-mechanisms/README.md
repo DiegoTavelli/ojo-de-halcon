@@ -170,5 +170,20 @@ porque cada eje mide algo estructuralmente diferente (fuente de datos independie
 
 ---
 
-*Última actualización: 2026-05-30 — diseño post-análisis APTUSDT*
-*Investigación de base: sesión 2026-05-30, análisis APTUSDT 15m*
+---
+
+## Gates de contexto activos (implementados 2026-05-31)
+
+| Gate | Mecanismo | Condición | Efecto |
+|------|-----------|-----------|--------|
+| A | M1 SHORT | 4h BULLISH + fresh_score < 3 | ABORT — estructura HTF absorbe distribución 15m |
+| B | M3 LPSY | rsiDropFromPeak1 > 15pts | ABORT — caída directa, no rally fallido |
+| C | M1 | SHORT: RSI ≥ 62 / LONG: RSI ≤ 38 al entrar | ABORT — precio aún en zona extendida |
+| D | M3 LPSY | peak1CandlesAgo > 8 velas | Eleva bar a 3/3 VSA axes (vs 2/3 normal) |
+
+→ Evidencia, razonamiento y pendientes: `m1-m3-pivot-validation.md`
+
+---
+
+*Última actualización: 2026-05-31 — gates de contexto M1/M3 + investigación de literatura*
+*Investigación de base: sesiones 2026-05-30 y 2026-05-31, análisis APTUSDT + SUIUSDT*
