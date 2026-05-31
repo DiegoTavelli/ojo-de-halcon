@@ -188,6 +188,9 @@ export class RsiPatternFilter
   // `${symbol}-${direction}` → snapshot del peak1 en el momento de su primera detección
   // Persiste en disco para sobrevivir reinicios del motor entre peak1 y peak2/M3
   private peak1ContextCache = new Map<string, Peak1ContextCache>();
+  // symbol → últimas 8 lecturas de OB ratio (refresh ~60s → ~8 minutos de historia)
+  // Permite calcular obSustained (ticks consecutivos bajo threshold) y obAvg
+  private obHistory = new Map<string, number[]>();
 
   constructor(private readonly rsiService: RsiService) {}
 
@@ -525,6 +528,25 @@ export class RsiPatternFilter
     const bcDetectedFromClv =
       direction === 'LONG' && !isNaN(peak1Clv) && peak1Clv < -CLV_SC_THRESHOLD;
 
+    // ── OB history — buffer de últimas 8 lecturas (~8 min @ refresh 60s) ────────
+    // Calculado ANTES de todos los evaluadores para que obAvg esté disponible
+    // en peak1Quality, peak2Quality, LPSY y freshCandle.
+    // Literatura: OB tiene señal sostenida en 1-5 min, decae a los 30 min.
+    // obSustained distingue presión institucional real de spikes de 1 tick.
+    const obNow = ctx?.obRatio ?? 1.0;
+    const obBuf = this.obHistory.get(symbol) ?? [];
+    obBuf.push(obNow);
+    if (obBuf.length > 8) obBuf.shift();
+    this.obHistory.set(symbol, obBuf);
+    const OB_SUSTAINED_THRESHOLD_SHORT = 0.65;
+    const OB_SUSTAINED_THRESHOLD_LONG = 1 / OB_SUSTAINED_THRESHOLD_SHORT;
+    const obSustained =
+      direction === 'SHORT'
+        ? obBuf.filter((v) => v < OB_SUSTAINED_THRESHOLD_SHORT).length
+        : obBuf.filter((v) => v > OB_SUSTAINED_THRESHOLD_LONG).length;
+    const obAvg =
+      obBuf.length > 0 ? obBuf.reduce((a, b) => a + b, 0) / obBuf.length : 1.0;
+
     // ── Peak1 Quality Engine — socket ────────────────────────────────────────
     // Evalúa mecanismo de caída: Agresivo (vol+OB) o Bid Withdrawal (vacío de bids).
     // Lógica completa en entry-filters/peak1/ — aquí solo se llama y se usa el resultado.
@@ -532,7 +554,7 @@ export class RsiPatternFilter
       p1Candle !== null && vol20avg > 0 ? p1Candle.volume / vol20avg : NaN;
     const peak1Quality = evaluatePeak1Quality({
       volRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
-      obRatio: ctx?.obRatio ?? 1.0,
+      obRatio: obAvg,
       clvPeak1: peak1Clv,
       spreadRatioPeak1,
       direction,
@@ -560,7 +582,7 @@ export class RsiPatternFilter
           direction,
           peak2VolRatio: isNaN(peak2VolRatio) ? 1.0 : peak2VolRatio,
           peak1VolRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
-          obRatio: ctx?.obRatio ?? 1.0,
+          obRatio: obAvg,
           clvPeak2: p2Candle ? clv(p2Candle) : NaN,
           rsiPeak1: swing.extremum1,
           rsiPeak2: swing.extremum2,
@@ -591,7 +613,7 @@ export class RsiPatternFilter
       if (!cached || Math.abs(cached.rsiPeak1 - swing.extremum1) > 0.5) {
         const snap: Peak1ContextCache = {
           rsiPeak1: swing.extremum1,
-          obRatio: ctx?.obRatio ?? 1.0,
+          obRatio: obAvg,
           volRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
           clv: peak1Clv,
           priceHigh: p1Candle?.high ?? NaN,
@@ -628,7 +650,7 @@ export class RsiPatternFilter
           ? {
               rsi: swing.extremum2,
               volRatio: isNaN(peak2VolRatio) ? 1.0 : peak2VolRatio,
-              obRatio: ctx?.obRatio ?? 1.0,
+              obRatio: obAvg,
               clv: p2Candle ? clv(p2Candle) : NaN,
               priceHigh: p2Candle?.high ?? NaN,
             }
@@ -712,9 +734,11 @@ export class RsiPatternFilter
         vol20avg,
         avgSpread,
         rsiDropFromPeak1,
-        obRatio: ctx?.obRatio ?? 1.0,
+        obRatio: obAvg,
         peak1CandlesAgo,
         peak1QualityScore: peak1Quality.score,
+        obSustained,
+        obAvg,
       });
       this.appendLpsyLog(
         symbol,
