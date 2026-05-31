@@ -145,7 +145,7 @@ const PENDING_RETRY_MS = 60_000; // re-evaluar cada 60s
 // ── Timeouts contextuales ──────────────────────────────────────────────────────
 // Se aplican dinámicamente según el contexto detectado en evalPending.
 // El timeout se extiende (nunca se reduce) cuando se detecta el contexto relevante.
-const PENDING_MAX_MS = 75 * 60_000; // default — sin contexto especial (5 velas 15m)
+const PENDING_MAX_MS = 90 * 60_000; // default — sin contexto especial (6 velas 15m)
 const PENDING_MAX_MS_PEAK2 = 4 * 60 * 60_000; // SHORT requirePeak2 — peak2 puede tardar 2-3h en 15m
 const PENDING_MAX_MS_LONG = 3 * 60 * 60_000; // LONG normal — trough2 + failure swing en acumulación
 const PENDING_MAX_MS_PLATEAU = 2 * 60 * 60_000; // LONG con plateau+SC — PULLBACK_FOUND alcanza, ventana más corta
@@ -1390,9 +1390,10 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     const vol20avg =
       rsiMeta?.vol20avg ?? this.rsiPatternFilter.getVol20avg(symbol);
     const triggerCandleScore = rsiMeta?.entryCandleScore ?? 0;
-    // Setup débil (NONE/LOW) → exige 3/4 confirmaciones en el worker
-    // Setup sólido (MEDIUM/HIGH, score ≥ 2) → umbral estándar 2/4
-    const confirmThreshold = triggerCandleScore >= 2 ? 2 : 3;
+    // workerMinConfirmations viene del FailureSwingEvidenceBundle (score acumulado 0–10).
+    // Fallback al criterio previo por triggerCandleScore si el meta no lo trae.
+    const confirmThreshold: 1 | 2 | 3 =
+      rsiMeta?.workerMinConfirmations ?? (triggerCandleScore >= 2 ? 2 : 3);
 
     // _ctxSnap y _requirePeak2 son campos dinámicos adjuntados en evalPending
     type CtxSnap = {

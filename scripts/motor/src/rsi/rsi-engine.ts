@@ -163,9 +163,11 @@ export function detectFailureSwing(
         window[i] > window[i - 1] &&
         window[i] >= window[i + 1]
       ) {
-        // Overwrite → último peak local ≥ threshold gana (más reciente, no el más alto)
-        peak1Val = window[i];
-        peak1Idx = i;
+        // Highest peak wins — el techo estructural desde la señal BB es la referencia del failure swing
+        if (window[i] > peak1Val) {
+          peak1Val = window[i];
+          peak1Idx = i;
+        }
       }
     }
     if (peak1Idx === -1)
@@ -251,9 +253,11 @@ export function detectFailureSwing(
         window[i] < window[i - 1] &&
         window[i] <= window[i + 1]
       ) {
-        // Overwrite → último trough local ≤ threshold gana (más reciente, no el más bajo)
-        trough1Val = window[i];
-        trough1Idx = i;
+        // Lowest trough wins — el piso estructural desde la señal BB es la referencia del failure swing
+        if (window[i] < trough1Val) {
+          trough1Val = window[i];
+          trough1Idx = i;
+        }
       }
     }
     if (trough1Idx === -1)

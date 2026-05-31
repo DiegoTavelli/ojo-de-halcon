@@ -23,6 +23,15 @@ import { evaluateFreshCandle } from './fresh-candle/fresh-candle.evaluator';
 import type { FreshCandleInput } from './fresh-candle/fresh-candle.types';
 import { evaluateLpsy } from './lpsy/lpsy.evaluator';
 import type { LpsyResult } from './lpsy/lpsy-quality.types';
+import {
+  buildEvidenceBundle,
+  calculateConfidence,
+  evidenceLogLine,
+} from './failure-swing-evidence';
+import type {
+  FailureSwingEvidenceBundle,
+  FailureSwingConfidence,
+} from './failure-swing-evidence.types';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -123,6 +132,10 @@ export interface RsiPatternMeta {
   mechanismTag?: import('./entry-filter.interface').MechanismTag;
   /** Vol de la vela de entrada / vol20avg — contexto de volatilidad para presión */
   entryCandleVolRatio?: number;
+  /** Score de confianza acumulado del failure swing (0–10) — ajusta umbral del worker */
+  swingConfidenceScore?: number;
+  /** Umbral de confirmaciones que debe alcanzar el FormingCandleWorker (1–3) */
+  workerMinConfirmations?: 1 | 2 | 3;
 }
 
 interface PriceCandle {
@@ -488,6 +501,41 @@ export class RsiPatternFilter
           spreadRatioPeak2,
         })
       : null;
+    // ── Evidence bundle — acumula contexto desde peak1 hacia M2/M3 ───────────
+    // Viaja a calculateConfidence() para ajustar umbrales de worker y LPSY.
+    const htf4hBiasRaw = ctx?.smcContext?.smc4h?.swingBias;
+    const htf4hBias: 'BULLISH' | 'BEARISH' | 'NEUTRAL' =
+      htf4hBiasRaw === 'BULLISH' || htf4hBiasRaw === 'BEARISH'
+        ? htf4hBiasRaw
+        : 'NEUTRAL';
+    const evidenceBundle: FailureSwingEvidenceBundle = buildEvidenceBundle({
+      direction,
+      rsiPeak1: swing.extremum1,
+      peak1QualityScore: peak1Quality.score,
+      peak1RequirePeak2Reason: peak1Quality.requirePeak2
+        ? peak1Quality.reason
+        : null,
+      peak1VolRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
+      peak1ObRatio: ctx?.obRatio ?? 1.0,
+      peak1Clv: peak1Clv,
+      peak1PriceHigh: p1Candle?.high ?? NaN,
+      htf4hBias,
+      rsi1h: rsiNow1hEarly ?? NaN,
+      pivotRsi: swing.pivot,
+      peak2:
+        hasPeak2 && p2Candle !== null
+          ? {
+              rsi: swing.extremum2,
+              volRatio: isNaN(peak2VolRatio) ? 1.0 : peak2VolRatio,
+              obRatio: ctx?.obRatio ?? 1.0,
+              clv: p2Candle ? clv(p2Candle) : NaN,
+              priceHigh: p2Candle?.high ?? NaN,
+            }
+          : null,
+    });
+    const swingConfidence: FailureSwingConfidence =
+      calculateConfidence(evidenceBundle);
+
     // ── Profundidad del pullback RSI — distingue distribución de corrección completa ──
     // peak1 - pivot: cuánto cayó el RSI entre peak1 y el mínimo antes de peak2.
     // < 12pts: distribución normal → PEAK2_FOUND suficiente
@@ -518,7 +566,8 @@ export class RsiPatternFilter
       direction === 'SHORT';
 
     const effectiveRequireConfirmed =
-      (peak2Quality?.requireConfirmed === true && swing.phase === 'PEAK2_FOUND') ||
+      (peak2Quality?.requireConfirmed === true &&
+        swing.phase === 'PEAK2_FOUND') ||
       deepPullbackRequireConfirmed ||
       htf4hBullishRequireConfirmed;
 
@@ -972,10 +1021,12 @@ export class RsiPatternFilter
           ? `peak1=${swing.extremum1.toFixed(1)}  pivot=${swing.pivot.toFixed(1)}  rsi=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}`
           : `peak1=${swing.extremum1.toFixed(1)}  drop=${pullbackPts}pts  rsi=${swing.currentRsi.toFixed(1)}  rsi1h=${rsiNow1h.toFixed(1)}`;
 
+        const evidenceLine = evidenceLogLine(evidenceBundle, swingConfidence);
         process.stdout.write(
           `${G}┌─ ✅ RSI ─────────────────────────────────────────────┐${RST}\n` +
             `${G}|${RST}  ${B}${mechLabel}${RST}  ${B}${symbol}${RST}  ${dirArrow} ${direction}  ${okLine1Rsi}\n` +
             `${G}|${RST}  ${DIM}${okLine2}${RST}\n` +
+            `${G}|${RST}  ${DIM}${evidenceLine}${RST}\n` +
             `${G}└────────────────────────────────────────────────────────┘${RST}\n`,
         );
         const mechanismTag = isMech3 ? 'M3' : isMech2 ? 'M2' : 'M1';
@@ -998,6 +1049,9 @@ export class RsiPatternFilter
             entryCandleConfidence: freshResult?.confidence,
             mechanismTag,
             entryCandleVolRatio,
+            swingConfidenceScore: swingConfidence.score,
+            workerMinConfirmations:
+              swingConfidence.thresholds.workerMinConfirmations,
           } satisfies RsiPatternMeta,
         };
       } catch (e) {
@@ -1085,7 +1139,12 @@ export class RsiPatternFilter
         : bcDetectedFromClv
           ? `BC trough1_clv=${peak1Clv.toFixed(2)}`
           : 'ctx';
-      pendingLine1 = `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  PEAK2_REQ(${scReason})  peak1=${swing.extremum1.toFixed(1)}  drop=${rsiDropFromPeak1.toFixed(1)}pts`;
+      const pivotStr = !isNaN(swing.pivot) ? swing.pivot.toFixed(1) : '—';
+      const peak2Target =
+        direction === 'SHORT'
+          ? `<${swing.extremum1.toFixed(1)}`
+          : `>${swing.extremum1.toFixed(1)}`;
+      pendingLine1 = `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  PEAK2_REQ(${scReason})  peak1=${swing.extremum1.toFixed(1)}  pivot=${pivotStr}  rsi_now=${swing.currentRsi.toFixed(1)}  (esperando peak2 ${peak2Target})`;
       const m = lpsyResult.metrics;
       const obR = (ctx?.obRatio ?? 0).toFixed(2);
       pendingLine2 =
