@@ -1439,6 +1439,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         // Stale: precio escapó del peak RSI — señal muerta
         // RSI 1h gate: TF mayor contradice — no tiene sentido seguir esperando
         const abortReason = isRsi1hGate ? 'rsi1h_gate' : 'stale';
+        this.appendPendingHistory(pending, 'CANCELLED', abortReason);
+        this.appendEvent(pending.tradeId, 'PENDING_ABORTED', {
+          symbol,
+          direction: pending.direction,
+          reason: abortReason,
+          filter: currentEval.filterName ?? 'rsi1h',
+          detail: currentEval.reason,
+        });
         this.pendingSignals.delete(symbol);
         this.persistPending();
         this.logger.log(
@@ -1465,6 +1473,18 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     this.persistPending();
 
     const rsiMeta = currentEval.meta as RsiPatternMeta | undefined;
+
+    // Trazar detección M1_EARLY en el events JSONL (antes del worker)
+    if (rsiMeta?.mechanismTag === 'M1_EARLY') {
+      this.appendEvent(pending.tradeId, 'M1_EARLY_DETECTED', {
+        symbol,
+        direction: pending.direction,
+        peak1_rsi: rsiMeta.m1EarlyPeak1Rsi,
+        live_rsi: rsiMeta.m1EarlyLiveRsi,
+        live_drop: rsiMeta.m1EarlyLiveDrop,
+        delta_rsi: rsiMeta.m1EarlyDeltaRsi,
+      });
+    }
     const vol20avg =
       rsiMeta?.vol20avg ?? this.rsiPatternFilter.getVol20avg(symbol);
     const triggerCandleScore = rsiMeta?.entryCandleScore ?? 0;
@@ -1506,12 +1526,20 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       triggerCandleScore,
       confirmThreshold,
       snapshotConfirmScore,
+      peak1Rsi: rsiMeta?.m1EarlyPeak1Rsi,
       vol20avg,
       onConfirmed: (sig: ColibriSignal) => {
         // Worker confirmó entrada — limpiar estado y ejecutar
         this.appendPendingHistory(pending, 'ENTERED', `trigger=FORMING_15M`);
         this.workerActiveSymbols.delete(symbol);
-        this.pendingSignals.delete(symbol);
+        // M1_EARLY: mantener pendingSignal vivo para continuar tracking post-cierre.
+        // state[symbol].open=true bloquea evalPending mientras la posición está abierta.
+        // Al cerrar → evalPending retoma con el pending existente, stale checks cortan
+        // si el precio salió de rango, o detectan M1_EARLY nuevo / M2 / M3 si sigue válido.
+        const isEarlyConfirm = rsiMeta?.mechanismTag === 'M1_EARLY';
+        if (!isEarlyConfirm) {
+          this.pendingSignals.delete(symbol);
+        }
         this.persistPending();
         this.executionCooldown.set(
           symbol,

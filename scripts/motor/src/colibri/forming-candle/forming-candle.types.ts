@@ -42,6 +42,12 @@ export interface FormingCandleState {
   confirmThreshold: number;
   /** Score mínimo por snapshot para contar como confirmación. Normal=2, M1_EARLY=3. */
   snapshotConfirmScore: number;
+  /**
+   * RSI del peak1 al momento de activación M1_EARLY.
+   * Si definido: el worker chequea en cada snap que el live drop siga ≥ 5pts.
+   * Si recupera (<5pts) → DEFER_TO_M2: tesis rota, engine retoma.
+   */
+  peak1Rsi?: number;
   vol20avg: number;
   snapshots: FormingSnapshot[];
   candleSlot: number; // slot 15m actual (Math.floor(ms/900_000))
