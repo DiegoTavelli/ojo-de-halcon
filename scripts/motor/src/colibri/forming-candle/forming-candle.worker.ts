@@ -442,15 +442,8 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
         state.direction === 'SHORT'
           ? ob2 < OB_BEARISH_THR
           : ob2 > OB_BULLISH_THR;
-      // OB flippeó → señal de ruido, no persistencia → cap en threshold-1
-      if (ob1Directional !== ob2Directional) {
-        const confirmed = state.snapshots.filter(
-          (s) => s.score >= state.snapshotConfirmScore,
-        ).length;
-        if (confirmed < state.confirmThreshold - 1) return 'WAIT';
-        // Si ya alcanzó threshold-1 con OB inconsistente → seguir esperando más snaps
-        return 'WAIT';
-      }
+      // OB flippeó → señal de ruido, no persistencia → no puede alcanzar threshold
+      if (ob1Directional !== ob2Directional) return 'WAIT';
     }
 
     const confirmed = state.snapshots.filter(

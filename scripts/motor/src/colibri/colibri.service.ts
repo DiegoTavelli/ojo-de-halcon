@@ -1512,8 +1512,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     const confirmThreshold: 1 | 2 | 3 = isM1EarlyLong
       ? 3
       : workerCfg.confirmThreshold;
-    const { snapshotConfirmScore, minMinutes, maxMinutes, watchdog } =
-      workerCfg;
+    const { snapshotConfirmScore, maxMinutes, watchdog } = workerCfg;
+    // M2 CONFIRMED: RSI ya rompió el pivot → entrar pronto (min 2).
+    // M2 PEAK2_FOUND: esperar min 8 para ver si el rechazo se sostiene.
+    const minMinutes =
+      mechanism === 'M2' && rsiMeta?.rsi_phase === 'CONFIRMED'
+        ? 2
+        : workerCfg.minMinutes;
 
     // _ctxSnap y _requirePeak2 son campos dinámicos adjuntados en evalPending
     type CtxSnap = {
