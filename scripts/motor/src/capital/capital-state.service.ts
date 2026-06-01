@@ -67,6 +67,10 @@ export interface PreTradeCheckResult {
 @Injectable()
 export class CapitalStateService {
   private readonly logger = new Logger(CapitalStateService.name);
+  // Reservas en memoria: capital comprometido entre preTradeCheck y onOpen/releaseReservation.
+  // Clave: `${strategy}:${symbol}` → monto reservado en USD.
+  private reservations = new Map<string, number>();
+
 
   // Throttle discrepancy alert: timestamp + last diff seen
   private lastDiscrepancyAlert = 0;
@@ -152,8 +156,17 @@ export class CapitalStateService {
       (params.margin_usd * params.leverage * (params.sl_pct / 100)).toFixed(2),
     );
 
+    // Descontar reservas activas de otras órdenes en vuelo para esta estrategia
+    let reservedTotal = 0;
+    for (const [key, amt] of this.reservations.entries()) {
+      if (key.startsWith(`${strategy}:`)) reservedTotal += amt;
+    }
+    const effectiveAvailable = parseFloat(
+      (s.available_usd - reservedTotal).toFixed(2),
+    );
+
     // ① Piso dinámico — nunca entrar si available < min_available
-    if (s.available_usd < s.min_available_usd) {
+    if (effectiveAvailable < s.min_available_usd) {
       return {
         ok: false,
         reason: `Capital disponible $${s.available_usd.toFixed(2)} < piso mínimo $${s.min_available_usd} para ${strategy}`,
@@ -162,16 +175,25 @@ export class CapitalStateService {
       };
     }
 
-    // ② Capital suficiente para el margen requerido.
-    // Si available < margin pero available >= min_available → OK con capital reducido.
-    // El caller usa available_usd como effectiveCapital en ese caso.
-    if (params.margin_usd > s.available_usd) {
+    // ② Capital suficiente para el margen requerido (usando effectiveAvailable).
+    if (params.margin_usd > effectiveAvailable) {
+      if (effectiveAvailable <= s.min_available_usd) {
+        return {
+          ok: false,
+          reason: `Capital insuficiente tras reservas: $${effectiveAvailable.toFixed(2)} disponible (pedido $${params.margin_usd})`,
+          max_loss_usd: max_loss,
+          available_usd: effectiveAvailable,
+        };
+      }
+      // Capital reducido: usar lo que queda
+      const reserveKey = `${strategy}:${params.symbol}`;
+      this.reservations.set(reserveKey, effectiveAvailable);
       return {
         ok: true,
-        reason: `Capital reducido: usando $${s.available_usd.toFixed(2)} disponible (pedido $${params.margin_usd})`,
+        reason: `Capital reducido: usando $${effectiveAvailable.toFixed(2)} disponible (pedido $${params.margin_usd})`,
         max_loss_usd: max_loss,
-        available_usd: s.available_usd,
-        effective_margin_usd: s.available_usd,
+        available_usd: effectiveAvailable,
+        effective_margin_usd: effectiveAvailable,
       };
     }
 
@@ -182,13 +204,11 @@ export class CapitalStateService {
         ok: false,
         reason: `Ya existe posición ${existing.direction} en ${params.symbol} dentro de ${strategy}`,
         max_loss_usd: max_loss,
-        available_usd: s.available_usd,
+        available_usd: effectiveAvailable,
       };
     }
 
-    // ④ Chequeo cross-estrategia: bloquear si otra estrategia ya tiene el mismo símbolo+dirección.
-    // En Hedge Mode, Binance fusiona posiciones del mismo lado — dos estrategias en el mismo
-    // symbol:direction compartirían posición y sus cierres (TP/SL) se pisarían mutuamente.
+    // ④ Chequeo cross-estrategia
     for (const [name, other] of Object.entries(state.strategies)) {
       if (name === strategy) continue;
       const conflict = other.operations.find(
@@ -200,16 +220,32 @@ export class CapitalStateService {
           ok: false,
           reason: `${params.symbol} ${params.direction} ya abierto en estrategia '${name}' — Binance fusionaría posiciones`,
           max_loss_usd: max_loss,
-          available_usd: s.available_usd,
+          available_usd: effectiveAvailable,
         };
       }
     }
 
+    // ✅ Reservar el margen inmediatamente — evita race condition con señales simultáneas
+    const reserveKey = `${strategy}:${params.symbol}`;
+    this.reservations.set(reserveKey, params.margin_usd);
+
     return {
       ok: true,
       max_loss_usd: max_loss,
-      available_usd: s.available_usd,
+      available_usd: effectiveAvailable,
     };
+  }
+
+  /**
+   * Libera la reserva de capital si la orden falló antes de llegar a onOpen().
+   * Llamar desde el catch de ejecutar orden en colibri.service.ts.
+   */
+  releaseReservation(strategy: string, symbol: string): void {
+    const key = `${strategy}:${symbol}`;
+    if (this.reservations.has(key)) {
+      this.reservations.delete(key);
+      this.logger.log(`[${symbol}] Reserva liberada (orden falló) — capital disponible restaurado`);
+    }
   }
 
   /**
@@ -261,6 +297,9 @@ export class CapitalStateService {
 
     this.recalcStrategy(s);
     this.write(state);
+
+    // Limpiar reserva — la posición ya está registrada en operations
+    this.reservations.delete(`${strategy}:${params.symbol}`);
 
     this.logger.log(
       `[${strategy}] onOpen: ${params.symbol} ${params.direction} margin=$${margin_usd} | available=$${s.available_usd}`,

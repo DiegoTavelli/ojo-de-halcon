@@ -244,5 +244,53 @@ cayó fuera del window (>20-30 velas / ~5-7h), ya no aplica.
 
 ---
 
-*Última actualización: 2026-05-31 — Gates E/F/Q + evidence bundle + highest peak + RSI engine*
-*Sesiones: 2026-05-30 (APTUSDT/SUIUSDT) · 2026-05-31 (NEARUSDT, arquitectura evidence)*
+## Gaps arquitectónicos conocidos (2026-06-01)
+
+### 1. executionCooldown no persiste en restart
+`executionCooldown` es un `Map<string, number>` in-memory. En crash/restart se pierde.
+
+**Riesgo:** tras TP_HIT o PRESSURE_EXIT, si el motor se reinicia antes de que expire
+el cooldown (~5min), el sistema puede recibir una nueva señal BB y encollarla de inmediato.
+
+**Mitigación actual:** `sl_gate_active` (persiste) cubre SL_HIT. `m1EarlyConsumed` cubre
+re-entrada M1_EARLY. El gap real es TP/PRESSURE en M1/M2/M3 con restart inmediato.
+
+**Fix posible:** persistir el Map como JSON (`colibri-cooldown.json`) y cargarlo en
+`onModuleInit`. Postergar hasta que haya un incidente real que lo justifique.
+
+### 2. RSI 1h gate evaluado en evalPending, no durante el worker
+El gate se calcula cuando el filtro RSI pasa (cada 60s). Durante los 8-13 minutos que
+corre el worker, el RSI 1h puede cambiar y cruzar el threshold.
+
+**Mitigación actual:** worker verifica RSI 1h cada ~100s (cada 5 snaps) y hace DEFER si
+veta. El check usa thresholds fijos (40-60) sin el threshold dinámico de 65 que se aplica
+cuando sma4h < 52. El dynamic adjustment no está en el worker — acepta un falso DEFER
+en contextos donde RSI 1h = 62 pero sma4h = 48 (legítimo para SHORT).
+
+**Fix posible:** pasar el threshold dinámico computado en el filtro al worker via
+`rsi1hGate.max`. Requiere exponer `dynamicShortMax` desde el filtro al servicio.
+
+### 3. Direction flip con worker activo no cancela inmediatamente
+~~Resuelto en 2026-06-01~~: si llega señal VÁLIDA en dirección contraria mientras el
+worker está activo, el worker se cancela. Ver `onSignal()` en `colibri.service.ts`.
+
+**Lo que falta:** si la señal contraria NO supera el score del pending (mercado ambiguo)
+→ pending se cancela pero el worker sigue (ahora está resuelto, worker sí se cancela).
+Caso edge: si el direction flip tiene score igual o menor → cancela pending Y worker.
+Revisar si este caso extremo necesita tratamiento diferente.
+
+### 4. Worker M2 minMinutes dinámico (parcialmente resuelto)
+Resuelto: `minMinutes=2` cuando `rsi_phase=CONFIRMED`, `minMinutes=8` para PEAK2_FOUND.
+El threshold dinámico de SHORT_MAX (60 vs 65) tampoco viaja al M2 worker por el mismo
+motivo que el punto 2. Baja prioridad.
+
+---
+
+→ Worker config por mecanismo: `forming-candle-config.builder.ts`
+→ Pressure config por mecanismo: `../../../colibri-guard/services/pressure-config.builder.ts`
+
+---
+
+*Última actualización: 2026-06-01 — Worker dinámico M1/M1_EARLY/M2/M3, CLV AND body,
+watchdog dispatch, RSI 1h en worker, direction flip protection, M1_EARLY consumed*
+*Sesiones: 2026-05-30 (APTUSDT/SUIUSDT) · 2026-05-31 (NEARUSDT, evidence) · 2026-06-01 (worker arch)*

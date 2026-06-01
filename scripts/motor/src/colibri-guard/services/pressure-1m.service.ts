@@ -404,7 +404,18 @@ export class Pressure1mService implements OnModuleDestroy {
       volDivergence = raw.volume >= avgFav * 3;
     }
 
-    // ── Threshold dinámico por tramo de profit (M1_EARLY) ────────────────────
+    // ── Threshold dinámico de 2 niveles (M1_EARLY) ───────────────────────────
+    // Nivel 1 — DEFAULT: precio cerca de entry o en ganancia.
+    //   No salir en ruido — dejar que el trade haga su trabajo.
+    //   threshold 4.0 (SHORT) / 4.5 (LONG — rebote necesita más tiempo)
+    //
+    // Nivel 2 — ESTRICTO: pérdida ≥ 0.2% desde entry.
+    //   Con SL en 0.7%, a -0.2% ya se consumió ~28% del margen disponible.
+    //   Si la presión adversa confirma (CLV + CVD), salir antes del SL.
+    //   threshold 3.0 (SHORT) / 3.5 (LONG)
+    //
+    // Por qué ya no 4 tramos: el tramo 1 anterior (threshold 3.5 en +0.001% de ganancia)
+    // era demasiado ansioso — una vela adversa de ruido post-entrada sacaba el trade.
     let exitScoreThreshold =
       cfg.exitScoreThreshold ?? EXIT_SCORE_THRESHOLD_DEFAULT;
     let dynamicTramo = '';
@@ -413,18 +424,16 @@ export class Pressure1mService implements OnModuleDestroy {
         cfg.direction === 'SHORT'
           ? ((cfg.entryPrice - raw.close) / cfg.entryPrice) * 100
           : ((raw.close - cfg.entryPrice) / cfg.entryPrice) * 100;
-      if (pnlPct < 0) {
-        exitScoreThreshold = 3.0;
-        dynamicTramo = `tramo=0(loss) thr=3.0 pnl=${pnlPct.toFixed(2)}%`;
-      } else if (pnlPct < 0.3) {
-        exitScoreThreshold = 3.5;
-        dynamicTramo = `tramo=1(+${pnlPct.toFixed(2)}%) thr=3.5`;
-      } else if (pnlPct < 0.6) {
-        exitScoreThreshold = 4.5;
-        dynamicTramo = `tramo=2(+${pnlPct.toFixed(2)}%) thr=4.5`;
+      const isLong = cfg.direction === 'LONG';
+      const STRICT_LOSS_THRESHOLD = -0.2; // pérdida ≥ 0.2% → nivel estricto
+      if (pnlPct <= STRICT_LOSS_THRESHOLD) {
+        // Nivel 2 — ESTRICTO: perdida significativa, SL ya comprometido
+        exitScoreThreshold = isLong ? 3.5 : 3.0;
+        dynamicTramo = `nivel=ESTRICTO pnl=${pnlPct.toFixed(2)}% thr=${exitScoreThreshold}`;
       } else {
-        exitScoreThreshold = 5.5;
-        dynamicTramo = `tramo=3(+${pnlPct.toFixed(2)}%) thr=5.5`;
+        // Nivel 1 — DEFAULT: zona neutra o ganancia, dejar respirar
+        exitScoreThreshold = isLong ? 4.5 : 4.0;
+        dynamicTramo = `nivel=DEFAULT pnl=${pnlPct.toFixed(2)}% thr=${exitScoreThreshold}`;
       }
     }
     const wouldExit =

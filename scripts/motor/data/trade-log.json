@@ -516,6 +516,20 @@
       "outcome": "SL_HIT",
       "pnl": -9.06,
       "note": "src=binance score=4 conviction=MEDIA"
+    },
+    {
+      "date": "2026-06-01",
+      "symbol": "SOLUSDT",
+      "model": "COLIBRI",
+      "direction": "LONG",
+      "entry": 81.88,
+      "exit_price": 81.83,
+      "qty": 36.63,
+      "margin": 299.93,
+      "leverage": 10,
+      "outcome": "SL_HIT",
+      "pnl": -4.83,
+      "note": "src=binance score=6 conviction=ALTA"
     }
   ]
 }

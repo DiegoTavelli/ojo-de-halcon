@@ -126,3 +126,5 @@
 [2026-05-27T16:15:34.365Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
 [2026-05-27T16:16:34.375Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
 [2026-05-27T16:17:34.414Z] [SL_ALGO_ABS NEARUSDT SHORT] ERROR: Binance error -1102: Mandatory parameter 'quantity' was not sent, was empty/null, or malformed.
+[2026-06-01T05:50:18.049Z] [LIMIT_ENTRY LINKUSDT LONG] ERROR: Binance error -2019: Margin is insufficient.
+[2026-06-01T05:51:55.130Z] [LIMIT_ENTRY LINKUSDT LONG] ERROR: Binance error -2019: Margin is insufficient.
