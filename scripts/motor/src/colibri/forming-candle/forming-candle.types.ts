@@ -52,6 +52,13 @@ export interface FormingCandleState {
    */
   peak1Rsi?: number;
   /**
+   * Gate RSI 1h: rango permitido al momento de entrar.
+   * Si durante el worker el RSI 1h sale de este rango → DEFER.
+   * Evita que la ventana de 8-13 minutos del worker abra una posición
+   * cuando el TF mayor cambió y ahora vetaría la entrada.
+   */
+  rsi1hGate?: { min: number; max: number };
+  /**
    * Configuración del watchdog RSI — determina qué condición cancela el worker.
    * Viene de buildWorkerConfig() según el MechanismTag (M1/M1_EARLY/M2/M3).
    */

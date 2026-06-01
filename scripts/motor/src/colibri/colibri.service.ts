@@ -166,6 +166,12 @@ interface PendingSignal {
   pendingId: string; // ID único del pending — agrupa todos los snapshots 5m del mismo ciclo
   tradeId: string; // ID de trazabilidad — fluye a position, live-op JSON, pressure JSONL y events log
   enqueuedAt: number; // Date.now() al momento del enqueue — para calcular queue_wait_ms
+  /**
+   * M1_EARLY ya se ejecutó en este ciclo de pending (TP, SL o pressure exit).
+   * Bloquea re-activación de M1_EARLY — el momentum de early solo se usa una vez.
+   * El pending sigue vivo para que M1/M2/M3 puedan entrar si el patrón evoluciona.
+   */
+  m1EarlyConsumed?: boolean;
 }
 
 // ─── Paths ────────────────────────────────────────────────────────────────────
@@ -748,6 +754,25 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
             RST = '\x1b[0m',
             B = '\x1b[1m',
             DIM = '\x1b[2m';
+
+          // ── Señal válida en dirección contraria → cancelar worker activo ──────
+          // No se compara score — si el motor marcó la señal contraria como VÁLIDA
+          // (pasó filtros y RSI pattern) es suficiente para cancelar el worker.
+          // El capital no se compromete hasta que el nuevo pending confirme.
+          if (this.formingCandleWorker.hasWorker(symbol)) {
+            this.formingCandleWorker.deactivate(
+              symbol,
+              'direction_flip_valid_signal',
+            );
+            this.workerActiveSymbols.delete(symbol);
+            process.stdout.write(
+              `${Y}[${symbol}] Worker cancelado — señal válida en dirección contraria (${existingDir}→${direction})${RST}\n`,
+            );
+            process.stdout.write(
+              `ALERT:COLIBRI:WORKER_CANCELLED sym=${symbol} reason=direction_flip dir_old=${existingDir} dir_new=${direction}\n`,
+            );
+          }
+
           process.stdout.write(
             `${Y}┌─ 🔄 DIRECTION FLIP EN PENDING ─────────────────────┐${RST}\n` +
               `${Y}|${RST}  ${B}${symbol}${RST}  pending ${existingDir} score=${existing?.filterScore} → nueva señal ${direction} score=${newScore}\n` +
@@ -1478,6 +1503,23 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
     const rsiMeta = currentEval.meta as RsiPatternMeta | undefined;
 
+    // ── M1_EARLY consumed — bloqueo de re-activación ─────────────────────────
+    // M1_EARLY solo se ejecuta UNA VEZ por ciclo de pending (momentum de early).
+    // Después de TP, SL o pressure exit, el pendingSignal sigue vivo pero el early
+    // está consumido — solo M1/M2/M3 pueden activarse en ticks posteriores.
+    if (rsiMeta?.mechanismTag === 'M1_EARLY' && pending.m1EarlyConsumed) {
+      const DIM = '\x1b[2m',
+        RST = '\x1b[0m';
+      process.stdout.write(
+        `${DIM}[${symbol}] M1_EARLY consumed — ya entró una vez en este ciclo. ` +
+          `Esperando M1/M2/M3 para re-entrada${RST}\n`,
+      );
+      process.stdout.write(
+        `ALERT:COLIBRI:M1_EARLY_CONSUMED sym=${symbol} dir=${pending.direction}\n`,
+      );
+      return; // no activar worker, evalPending reintentará en 60s
+    }
+
     // Trazar detección M1_EARLY en el events JSONL (antes del worker)
     if (rsiMeta?.mechanismTag === 'M1_EARLY') {
       this.appendEvent(pending.tradeId, 'M1_EARLY_DETECTED', {
@@ -1555,6 +1597,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       maxMinutes,
       watchdog,
       peak1Rsi: rsiMeta?.m1EarlyPeak1Rsi,
+      // Gate 1h: umbrales fijos por dirección — mismo criterio que rsiPatternFilter
+      // SHORT: 40-60 | LONG: 40-60 (el threshold dinámico de 65 se aplica en evalPending,
+      // aquí usamos el conservador para no abrir contra tendencia 1h durante el worker)
+      rsi1hGate:
+        pending.direction === 'SHORT'
+          ? { min: 40, max: 60 }
+          : { min: 40, max: 60 },
       vol20avg,
       onConfirmed: (sig: ColibriSignal) => {
         // Worker confirmó entrada — limpiar estado y ejecutar
@@ -1563,10 +1612,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         // M1_EARLY: mantener pendingSignal vivo para continuar tracking post-cierre.
         // state[symbol].open=true bloquea evalPending mientras la posición está abierta.
         // Al cerrar → evalPending retoma con el pending existente, stale checks cortan
-        // si el precio salió de rango, o detectan M1_EARLY nuevo / M2 / M3 si sigue válido.
+        // si el precio salió de rango, o detectan M1/M2/M3 si el patrón evoluciona.
+        // M1_EARLY consumed: bloquea re-activación del early — el momentum se usa UNA VEZ.
         const isEarlyConfirm = rsiMeta?.mechanismTag === 'M1_EARLY';
         if (!isEarlyConfirm) {
           this.pendingSignals.delete(symbol);
+        } else {
+          pending.m1EarlyConsumed = true;
+          this.persistPending();
         }
         this.persistPending();
         this.executionCooldown.set(

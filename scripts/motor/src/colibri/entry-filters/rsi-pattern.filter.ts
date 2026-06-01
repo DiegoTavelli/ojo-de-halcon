@@ -1823,6 +1823,26 @@ export class RsiPatternFilter
     }
   }
 
+  /**
+   * RSI 1h actual para el símbolo — usado por FormingCandleWorker para
+   * verificar que el gate 1h no cambió durante la ventana del worker.
+   * Usa velas cerradas (sin liveCandle) — el gate 1h se evalúa sobre cerradas.
+   * El RsiService cachea 10min — no genera calls extra en ticks frecuentes.
+   */
+  async getRsi1hCurrentValue(symbol: string): Promise<number | null> {
+    try {
+      const result = await this.rsiService.getRsiSeries({
+        symbol,
+        interval: '1h',
+        period: RSI_PERIOD,
+        limit: 60,
+      });
+      return result?.current ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   async fetchObRatio(symbol: string): Promise<number> {
     return new Promise((resolve) => {
       const url = `${BASE_FAPI}/fapi/v1/depth?symbol=${symbol}&limit=20`;

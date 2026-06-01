@@ -72,6 +72,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       maxMinutes: number;
       watchdog: import('./forming-candle-config.builder').WatchdogConfig;
       peak1Rsi?: number;
+      rsi1hGate?: { min: number; max: number };
       vol20avg: number;
       onConfirmed: (signal: ColibriSignal) => void;
       onExpired: (symbol: string) => void;
@@ -161,6 +162,52 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     if (currentSlot !== state.candleSlot) {
       this.handleCandleClose(symbol, state, currentSlot);
       return;
+    }
+
+    // ── RSI 1h gate check — cada ~5 snapshots (100s) ───────────────────────
+    // Verifica que el RSI 1h no haya salido del rango permitido durante la ventana.
+    // Si el TF mayor cambió y ahora vetaría la entrada → DEFER → engine RSI retoma.
+    if (
+      state.rsi1hGate &&
+      state.snapshots.length > 0 &&
+      state.snapshots.length % 5 === 0
+    ) {
+      try {
+        const rsi1hNow =
+          await this.rsiPatternFilter.getRsi1hCurrentValue(symbol);
+        if (rsi1hNow !== null) {
+          const { min, max } = state.rsi1hGate;
+          const gateVeto = rsi1hNow < min || rsi1hNow > max;
+          if (gateVeto) {
+            const Y = '\x1b[33m',
+              B = '\x1b[1m',
+              DIM = '\x1b[2m',
+              RST = '\x1b[0m';
+            const side = rsi1hNow < min ? `< min(${min})` : `> max(${max})`;
+            const rsiStr = rsi1hNow.toFixed(1);
+            process.stdout.write(
+              `${Y}┌─ 🔄 FORMING DEFER — RSI 1H GATE ──────────────────────────────────┐${RST}\n` +
+                `${Y}|${RST}  ${B}${symbol}${RST}  ${state.direction}  rsi1h=${rsiStr} ${side} — TF mayor cambió durante worker\n` +
+                `${Y}|${RST}  ${DIM}engine RSI retoma control — si rsi1h vuelve al rango puede reentrar${RST}\n` +
+                `${Y}└─────────────────────────────────────────────────────────────────────┘${RST}\n`,
+            );
+            process.stdout.write(
+              `ALERT:COLIBRI:FORMING_DEFER sym=${symbol} dir=${state.direction} ` +
+                `reason=rsi1h_gate rsi1h=${rsiStr} gate=${min}-${max}\n`,
+            );
+            this.persistSession(
+              state,
+              'DEFER_TO_M2',
+              state.snapshots.at(-1)?.minutesElapsed ?? 0,
+            );
+            this.deactivate(symbol, 'rsi1h_gate_veto');
+            state.onDeferToM2(symbol);
+            return;
+          }
+        }
+      } catch {
+        // no bloquear — si falla el fetch, continuar con el snapshot normal
+      }
     }
 
     // ── Capturar snapshot ───────────────────────────────────────────────────
