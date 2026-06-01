@@ -148,10 +148,10 @@ const PENDING_RETRY_MS = 60_000; // re-evaluar cada 60s
 // LONG: 3h desde el enqueue — la acumulación lleva más tiempo (trough2 + failure swing).
 // SHORT requirePeak2: se extiende a 4h en el primer eval, cuando se detecta el contexto.
 // Hard cap absoluto: 6h desde enqueuedAt — ninguna señal vive más de eso.
-const PENDING_MAX_MS = 90 * 60_000; // SHORT default — 6 velas 15m
-const PENDING_MAX_MS_PEAK2 = 4 * 60 * 60_000; // SHORT requirePeak2 — extendido en primer eval
-const PENDING_MAX_MS_LONG = 3 * 60 * 60_000; // LONG — asignado al encolar
-const PENDING_HARD_CAP_MS = 6 * 60 * 60_000; // límite absoluto — ninguna señal vive más de 6h
+const PENDING_MAX_MS = 3 * 60 * 60_000; // SHORT default — 3h (patrón RSI puede tardar varias horas)
+const PENDING_MAX_MS_PEAK2 = 8 * 60 * 60_000; // SHORT requirePeak2 — peak2 puede tardar 4-6h en 15m
+const PENDING_MAX_MS_LONG = 6 * 60 * 60_000; // LONG — acumulación lenta, ventana generosa
+const PENDING_HARD_CAP_MS = 12 * 60 * 60_000; // límite absoluto — máximo medio día
 
 interface PendingSignal {
   signal: ColibriSignal;
@@ -177,6 +177,13 @@ const STATE_PATH = path.resolve(
 const PENDING_STATE_PATH = path.resolve(
   __dirname,
   '../../../../scripts/motor/data/colibri-pending.json',
+);
+
+// Historial acumulativo de pendings — nunca se pisa, solo se append.
+// Cada línea es un evento de resolución: EXPIRED, ENTERED, CANCELLED, HARD_CAP.
+const PENDING_HISTORY_DIR = path.resolve(
+  __dirname,
+  '../../../../scripts/motor/data/live-operations/colibri/pending-history',
 );
 
 const PARAMS_PATH = path.resolve(
@@ -462,12 +469,50 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Append-only log de resolución de pendings.
+   * No se pisa nunca — acumula trades across restarts.
+   * outcome: 'EXPIRED' | 'HARD_CAP' | 'ENTERED' | 'CANCELLED' | 'DIRECTION_FLIP'
+   */
+  private appendPendingHistory(
+    pending: PendingSignal,
+    outcome: string,
+    detail?: string,
+  ): void {
+    try {
+      if (!fs.existsSync(PENDING_HISTORY_DIR)) {
+        fs.mkdirSync(PENDING_HISTORY_DIR, { recursive: true });
+      }
+      const date = new Date().toISOString().slice(0, 10);
+      const filePath = path.join(PENDING_HISTORY_DIR, `${date}.jsonl`);
+      const livedMin = Math.round((Date.now() - pending.enqueuedAt) / 60_000);
+      const record = {
+        ts: new Date().toISOString(),
+        symbol: pending.signal.symbol,
+        direction: pending.direction,
+        outcome,
+        detail: detail ?? '',
+        enqueuedAt: new Date(pending.enqueuedAt).toISOString(),
+        livedMin,
+        expiresAt: new Date(pending.expiresAt).toISOString(),
+        signalPrice: pending.signalPrice,
+        filterScore: pending.filterScore,
+        tradeId: pending.tradeId,
+      };
+      fs.appendFileSync(filePath, JSON.stringify(record) + '\n', 'utf8');
+    } catch {
+      // no bloquear el flujo principal si falla el historial
+    }
+  }
+
+  /**
    * Cancela el pending de un símbolo en memoria Y en disco.
    * Único punto de verdad para shutdown de tracking — garantiza consistencia.
    * Llamar desde: VETO recibido, señal de baja calidad, endpoint manual.
    */
   shutdownSymbolTracking(symbol: string, reason: string): void {
     const had = this.pendingSignals.has(symbol);
+    const pendingSnap = this.pendingSignals.get(symbol);
+    if (pendingSnap) this.appendPendingHistory(pendingSnap, 'CANCELLED', reason);
     this.pendingSignals.delete(symbol);
     this.persistPending();
     const msg = `ALERT:COLIBRI:TRACKING_SHUTDOWN sym=${symbol} reason=${reason}`;
@@ -1173,12 +1218,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // El worker llama onExpired/onConfirmed/onDeferToM2 cuando termina.
     if (this.workerActiveSymbols.has(symbol)) return;
 
-    // 1. Hard cap — límite absoluto (6h). Ninguna señal vive más que esto independientemente del contexto.
+    // 1. Hard cap — límite absoluto. Ninguna señal vive más que esto independientemente del contexto.
     if (Date.now() > pending.enqueuedAt + PENDING_HARD_CAP_MS) {
+      this.appendPendingHistory(pending, 'HARD_CAP');
       this.pendingSignals.delete(symbol);
       this.persistPending();
       this.logger.log(
-        `[${symbol}] Pending expirado (hard cap 6h) — señal descartada`,
+        `[${symbol}] Pending expirado (hard cap 12h) — señal descartada`,
       );
       process.stdout.write(
         `ALERT:COLIBRI:PENDING_EXPIRED sym=${symbol} dir=${pending.direction} reason=hard_cap\n`,
@@ -1334,6 +1380,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
 
     // ── Check de expiración con timeout contextual ya aplicado ──────────────────
     if (Date.now() > pending.expiresAt) {
+      this.appendPendingHistory(pending, 'EXPIRED');
       this.pendingSignals.delete(symbol);
       this.persistPending();
       this.logger.log(`[${symbol}] Pending expirado — señal descartada`);
@@ -1440,6 +1487,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       vol20avg,
       onConfirmed: (sig: ColibriSignal) => {
         // Worker confirmó entrada — limpiar estado y ejecutar
+        this.appendPendingHistory(pending, 'ENTERED', `trigger=FORMING_15M`);
         this.workerActiveSymbols.delete(symbol);
         this.pendingSignals.delete(symbol);
         this.persistPending();
