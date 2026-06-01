@@ -1,0 +1,25 @@
+[
+  {
+    "ts": "2026-05-04T15:15:00.000Z",
+    "direction": "LONG",
+    "entry": 0.9819,
+    "ema20": 0.979526,
+    "rsi15m": 51.5,
+    "bbPct": 0.528,
+    "ci": 41.55,
+    "btcBias": "BULLISH",
+    "hourUTC": 15,
+    "volRatio": 1.956,
+    "score_ema": 3,
+    "filter": {
+      "decision": "ENTRAR",
+      "conviction": "MEDIA",
+      "score": 4,
+      "reason": "ENTRAR MEDIA (score 4) — ✓ RSI15m 51.5 zona óptima LONG (WR 62-75%) | ✓ RSI1h 51.5 zona premium LONG APT (WR 78.3%) | ✓ Vol 1.96x óptimo LONG (WR 65-67%) — ✗ Mecha 52.8% spike (WR 55%) | Vol 1.96x Mecha 52.8% RSI15m 51.5 RSI1h 51.5 15h"
+    },
+    "result": "SL",
+    "exit": 0.972081,
+    "pnl_pct": -1,
+    "candles_held": 2
+  }
+]

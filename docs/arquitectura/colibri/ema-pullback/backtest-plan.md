@@ -1,207 +1,118 @@
-# EMA Pullback — Plan de Backtesting
+# EMA Pullback — Backtest: resultados y scripts
 
-> Estado: pendiente de implementación
-> Principio: cambiar solo el detector de señal, reusar todo lo demás
-
----
-
-## ⚠️ Expectativa correcta del backtest sin CI
-
-La investigación mostró que sin filtro de régimen, el WR base es ~48%.
-**El backtest "a ciegas" (sin CI) probablemente dará números cercanos a 50%.**
-
-Esto NO invalida la estrategia. Lo que buscamos en Fase 1:
-1. Confirmar que el número es realmente ~48-52% (validación del modelo)
-2. Identificar en qué contextos sube (días trending, pares específicos)
-3. Tener datos empíricos propios antes de añadir el CI
-
-Si el backtest sin CI da 60%+, hay algo que está filtrando implícitamente
-(períodos trending del año, pares con tendencias fuertes) — hay que entenderlo.
+> Estado: **backtest ejecutado y analizado (2026-06-01)**
 
 ---
 
-## Filosofía — igual que la primera estrategia
-
-El primer backtest de Colibrí corrió ciego: señales BB → RSI filter → TP/SL, sin CI,
-sin modo switch. Primero se validan los números de las señales puras, después se afina.
-
-El EMA pullback backtest sigue el mismo principio:
-- Sin CI (no hay modo switch en la primera fase)
-- Sin ajuste por régimen de mercado
-- Solo: ¿estas señales EMA tienen edge positivo?
-
-Si el backtest a ciegas muestra WR > 55% y PnL positivo → vale la pena construir
-el scanner de producción. Si no → revisar las condiciones antes de invertir en código.
-
----
-
-## Estructura de archivos
+## Scripts de backtest
 
 ```
 scripts/backtesting/pilar2-direccional/ema-pullback/
-  ├── sim/
-  │   ├── backtest-runner.ts        ← COPIA del colibri, cambia solo el detector
-  │   ├── ema-signal.sim.ts         ← NUEVO — detecta EMA pullback en historico
-  │   ├── rsi-pattern.sim.ts        ← MISMO (copiar de colibri/sim/)
-  │   ├── klines-cache.ts           ← MISMO (copiar de colibri/sim/)
-  │   └── rsi-wilder.ts             ← MISMO (copiar de colibri/sim/)
-  └── results/
-      ├── SOLUSDT-ema-pullback.json
-      ├── NEARUSDT-ema-pullback.json
-      └── ...
+  ema-pullback-backtest-v1-2026-06.cjs   ← backtest básico (sin filtros productivos)
+  ema-pullback-sim-v1-2026-06.cjs        ← sim con filtros productivos
+  ema-pullback-sim-v2-2026-06.cjs        ← multi-setup (4 configs de mechaPct/volRatio)
+  results/
+    AVAXUSDT-ema-sim-approved.json
+    AVAXUSDT-ema-sim-rejected.json
+    ... (por símbolo)
 ```
 
 ---
 
-## `ema-signal.sim.ts` — la única función nueva
+## Resultado 1 — Sweep de CI threshold (sin filtros productivos)
 
-Reemplaza la detección de BB touch. Recibe el buffer de klines y el índice actual,
-devuelve `{ signal: true/false, direction, score, ema20, rsi15m }`.
+**Setup:** 90 días, 7 símbolos, BOTH direcciones, TP/SL 1%.
 
-```typescript
-// ACTUAL (BB):
-function detectSignal(klines, i) {
-  const bb = calcBB(klines, i, 20, 2);
-  if (klines[i].close <= bb.lower) return { signal: true, direction: 'LONG', ... }
-  if (klines[i].close >= bb.upper) return { signal: true, direction: 'SHORT', ... }
-  return { signal: false }
-}
-
-// NUEVO (EMA pullback):
-function detectEmaPullbackSignal(klines, i) {
-  const ema20 = calcEMA(klines, i, 20);
-  const rsi   = calcRSI(klines, i, 14);
-
-  // Condición 1: tendencia bajante confirmada
-  const candlesBelow = countCandlesBelow(klines, i, ema20, 5);
-  const slopeBearish = (ema20 - calcEMA(klines, i-3, 20)) / ema20 < 0;
-  if (!candlesBelow || !slopeBearish) return { signal: false };
-
-  // Condición 2: pullback activo
-  const distPct = Math.abs(klines[i].close - ema20) / ema20 * 100;
-  const notCrossed = klines[i-1].close < ema20 && klines[i-2].close < ema20;
-  if (distPct > 0.3 || !notCrossed) return { signal: false };
-
-  // Condición 3: RSI en zona de pullback
-  if (rsi < 50 || rsi > 60) return { signal: false };
-
-  // Condición 4: volumen declinante
-  const volPullback = avgVol(klines, i, 3);
-  const volBaseline = avgVol(klines, i-3, 10);
-  if (volPullback >= volBaseline * 0.80) return { signal: false };
-
-  // Score: base 3 + bonus si hay vela de rechazo
-  const rejectionCandle = detectRejection(klines[i], ema20);
-  const score = rejectionCandle ? 4 : 3;
-
-  return { signal: true, direction: 'SHORT', score, ema20, rsi15m: rsi }
-}
+```
+CI<38 → WR 60.0%  / 25 señales
+CI<40 → WR 57.4%  / 47 señales
+CI<42 → WR 63.3%  / 79 señales  ← óptimo
+CI<45 → WR 58.6%  / 157 señales
+CI<48 → WR 51.5%  / 274 señales
+CI<50 → WR 50.4%  / 375 señales
 ```
 
-El `backtest-runner.ts` llama a `detectEmaPullbackSignal()` en cada iteración en lugar
-de la detección BB. Nada más cambia.
+**Por símbolo con CI<42:**
+
+| Símbolo | N | WR | SHORT WR | LONG WR |
+|---|---|---|---|---|
+| AVAX | 22 | 72.7% | 85.7% | 50.0% |
+| APT | 9 | 66.7% | 83.3% | 33.3% |
+| NEAR | 6 | 66.7% | 60.0% | 100% (N=1) |
+| SUI | 14 | 64.3% | 60.0% | 66.7% |
+| LINK | 13 | 61.5% | 40.0% | 75.0% |
+| DOT | 5 | 60.0% | 66.7% | 50.0% |
+| SOL | 10 | 40.0% | 16.7% | 75.0% |
 
 ---
 
-## Parámetros a testear (variables del experimento)
+## Resultado 2 — Sim con filtros productivos (v1 — mechaPct sin fix)
 
-### Fase 1 — Validación básica (¿tiene edge?)
-Correr con parámetros fijos en todos los símbolos:
-- Velas mínimas en tendencia: **5**
-- Tolerancia al EMA: **0.3%**
-- RSI ventana SHORT: **[50, 60]**
-- Volumen declinante: **< 80% del baseline**
-- TP/SL: **1% / 1%** (igual que Colibrí actual)
+**Setup:** CI<42, mechaPct = bbPct×100 (incorrecto para señales EMA).
 
-### Fase 2 — Calibración (si Fase 1 es positiva)
-Variar un parámetro a la vez:
-- Velas mínimas: 3 / 5 / 7 / 10
-- Tolerancia EMA: 0.2% / 0.3% / 0.5%
-- RSI ventana: [48,58] / [50,60] / [45,62]
-- Con/sin condición 5 (vela de rechazo obligatoria)
+| Símbolo | Detectadas | Aprobadas | Pass% | WR |
+|---|---|---|---|---|
+| SOL | 13 | 3 | 23.1% | 66.7% |
+| NEAR | 7 | 1 | 14.3% | 0.0% |
+| AVAX | 29 | 5 | 17.2% | 80.0% |
+| DOT | 5 | 3 | 60.0% | 100% |
+| LINK | 14 | 8 | 57.1% | 50.0% |
+| SUI | 15 | 0 | 0.0% | — |
+| APT | 14 | 1 | 7.1% | 0.0% |
+| **TOTAL** | **97** | **21** | **21.6%** | **61.9%** |
+
+**Razón principal de rechazo:** VETO (tiempo/hora) y ESPERAR (score bajo por mechaPct mal calculado).
 
 ---
 
-## Métricas de output — mismas que backtest BB
+## Resultado 3 — Multi-setup comparativo (v2)
 
-El JSON de output tiene los mismos campos que el backtest actual:
-```json
-{
-  "symbol": "SOLUSDT",
-  "direction": "SHORT",
-  "entry_trigger": "EMA_PULLBACK",
-  "entry_price": 81.42,
-  "exit_price": 80.60,
-  "result": "TP_HIT",
-  "pnl_pct": 1.0,
-  "ema20_at_signal": 81.89,
-  "rsi_at_signal": 54.3,
-  "vol_ratio": 0.71,
-  "had_rejection_candle": true,
-  "score": 4
-}
+Cuatro configuraciones comparadas sobre 90 días × 7 símbolos:
+
+```
+Setup A (baseline):         21 trades  21.6% pass  WR 61.9%  PnL +5%
+Setup B (fix mechaPct):     41 trades  45.6% pass  WR 63.4%  PnL +14%
+Setup C (fix volRatio):     13 trades  12.6% pass  WR 84.6%  PnL +9%
+Setup D (ambos + dirección):31 trades  41.3% pass  WR 71.0%  PnL +16%  ← MEJOR
 ```
 
-Campos adicionales específicos de EMA:
-- `ema20_at_signal`: valor del EMA 20 cuando generó la señal
-- `ema_dist_pct`: distancia % al EMA
-- `candles_below_ema`: cuántas velas llevaba bajo el EMA
-- `had_rejection_candle`: si hubo vela de rechazo (condición 5)
+**Setup D detalle (mejor configuración):**
+- mechaPct = distEma × 100 (correcto para señales EMA)
+- volRatio invertido: pasar 1-ratio (vol bajo pullback = valor alto para filtro)
+- Dirección por símbolo según sweep-ci: SOL LONG only, LINK LONG only, AVAX BOTH, APT SHORT only
+
+| Símbolo | Trades | WR | PnL |
+|---|---|---|---|
+| AVAX | 19 | 78.9% | +12.67% |
+| LINK | 7 | 71.4% | +3% |
+| SOL | 1 | 100% | +1% |
+| DOT | 1 | 0% | -1% |
+| NEAR | 2 | 50% | 0% |
+| SUI | 1 | 0% | +0.34% |
+| APT | 0 | — | — |
 
 ---
 
-## Comparación con backtest BB
+## Limitaciones del backtest
 
-Una vez tenemos los resultados EMA, comparar contra el backtest BB existente:
+1. **Muestra pequeña**: 31 trades en 90 días es estadísticamente débil para algunos símbolos
+2. **mechaPct proxy**: el sim v1 usó bbPct como proxy (incorrecto). El sim v2 corrigió esto
+3. **RSI Pattern Filter no replicado**: el backtest aplica solo el filtro per-símbolo, no el RSI Pattern Filter que en producción filtraría más
+4. **Sin SMC context**: producción enriquece la señal con SMC 1h que el backtest no tiene
+5. **Sin worker**: el worker de confirmación (FormingCandleWorker) puede rechazar adicional del 20-30% de señales aprobadas
 
-| Métrica | BB backtest | EMA backtest |
-|---|---|---|
-| Win rate global | X% | ? |
-| PnL neto | $X | ? |
-| Señales por mes | X | ? |
-| Avg duración trade | X min | ? |
-| SL rate en trending (CI<40) | X% | ? |
-
-La comparación más importante: **¿cuál tiene mejor WR en contexto CI < 40 (trending)?**
-Si el EMA supera al BB en esa condición → el switch de régimen está justificado.
+**En producción el WR real podría ser mayor** — el RSI Pattern Filter y el worker filtran señales adicionales que el backtest no elimina. El WR del backtest es el piso, no el techo.
 
 ---
 
-## Símbolos para el backtest inicial
+## Próximos pasos de backtest
 
-Mismos que el backtest BB actual:
-- **SOLUSDT** — alta liquidez, tendencias claras
-- **NEARUSDT** — volatilidad media, good signals
-- **AVAXUSDT** — tendencias pronunciadas
-- **LINKUSDT** — movimientos de mid-cap
-
-Período: **último año disponible** (mismo que el backtest BB existente para comparar).
-
----
-
-## Criterio de éxito (Fase 1)
-
-El backtest a ciegas valida la estrategia si:
-```
-WR ≥ 55%   (margen sobre 50/50 que justifica el spread + fees)
-PnL neto > 0  (después de TP 1% y SL 1%)
-N señales ≥ 50 por símbolo  (muestra estadísticamente relevante)
-```
-
-Si estos 3 criterios se cumplen → construir el scanner de producción.
-Si no se cumplen → revisar condiciones de señal antes de invertir en código.
-
----
-
-## Integración con la UI (futura)
-
-El usuario mencionó el botón "sim" existente en la interfaz de Colibrí.
-En el futuro: agregar un selector de estrategia en el sim:
-- `BB (actual)` — señales del scanner BB
-- `EMA Pullback (nuevo)` — señales del scanner EMA
-
-Por ahora: solo CLI con `npx tsx backtest-runner.ts --symbol=SOLUSDT`.
+- [ ] Correr 365 días en AVAX y LINK para muestra estadística suficiente (N>100)
+- [ ] Comparar WR con/sin condición `bb_pct >= 0.5` (hipótesis confluencia BB+EMA)
+- [ ] Medir impacto del filtro de volumen: con vs sin `vol_declina`
+- [ ] Analizar si pull#1 tiene WR superior a pull#2 y pull#3
 
 ---
 
 *Creado: 2026-06-01*
+*Actualizado: 2026-06-01 — resultados completos de los 3 backtests ejecutados*

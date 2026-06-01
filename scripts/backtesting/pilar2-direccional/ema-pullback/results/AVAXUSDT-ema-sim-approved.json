@@ -1,0 +1,117 @@
+[
+  {
+    "ts": "2026-03-06T10:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 9.36,
+    "ema20": 9.360078,
+    "rsi15m": 48.54,
+    "bbPct": -0.085,
+    "ci": 41.5,
+    "btcBias": "BEARISH",
+    "hourUTC": 10,
+    "volRatio": 1.074,
+    "score_ema": 3,
+    "filter": {
+      "decision": "ENTRAR",
+      "conviction": "ALTA",
+      "score": 8,
+      "reason": "ENTRAR ALTA (score 8) — ✓ Vol 1.07x moderado | ✓ Mecha 8.5% limpio (WR 64.2%) | ✓ 10h óptimo SHORT AVAX (WR 60-68%) | ✓ BTC BEARISH acompaña SHORT AVAX | Vol 1.07x Mecha 8.5% RSI 48.5 10h BEARISH"
+    },
+    "result": "TP",
+    "exit": 9.2664,
+    "pnl_pct": 1,
+    "candles_held": 5
+  },
+  {
+    "ts": "2026-03-07T14:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 8.989,
+    "ema20": 8.990854,
+    "rsi15m": 48.27,
+    "bbPct": -0.206,
+    "ci": 39.62,
+    "btcBias": "BEARISH",
+    "hourUTC": 14,
+    "volRatio": 2.324,
+    "score_ema": 3,
+    "filter": {
+      "decision": "ENTRAR",
+      "conviction": "ALTA",
+      "score": 7,
+      "reason": "ENTRAR ALTA (score 7) — ✓ Vol 2.32x bueno (WR 58-60%) | ✓ Mecha 20.6% moderada | ✓ 14h óptimo SHORT AVAX (WR 60-68%) | ✓ BTC BEARISH acompaña SHORT AVAX | Vol 2.32x Mecha 20.6% RSI 48.3 14h BEARISH"
+    },
+    "result": "TP",
+    "exit": 8.89911,
+    "pnl_pct": 1,
+    "candles_held": 20
+  },
+  {
+    "ts": "2026-03-22T03:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 9.314,
+    "ema20": 9.320795,
+    "rsi15m": 48.07,
+    "bbPct": 0.081,
+    "ci": 38.63,
+    "btcBias": "BEARISH",
+    "hourUTC": 3,
+    "volRatio": 0.259,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ENTRAR",
+      "conviction": "ALTA",
+      "score": 6,
+      "reason": "ENTRAR ALTA (score 6) — ✓ Mecha 8.1% limpio (WR 64.2%) | ✓ 3h SHORT AVAX ok en todas horas | ✓ BTC BEARISH acompaña SHORT AVAX — ✗ Vol 0.26x bajo (WR 51%) | Vol 0.26x Mecha 8.1% RSI 48.1 3h BEARISH"
+    },
+    "result": "TP",
+    "exit": 9.22086,
+    "pnl_pct": 1,
+    "candles_held": 11
+  },
+  {
+    "ts": "2026-04-05T17:00:00.000Z",
+    "direction": "LONG",
+    "entry": 8.837,
+    "ema20": 8.834071,
+    "rsi15m": 50.84,
+    "bbPct": 0.184,
+    "ci": 40.48,
+    "btcBias": "BULLISH",
+    "hourUTC": 17,
+    "volRatio": 0.705,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ENTRAR",
+      "conviction": "ALTA",
+      "score": 6,
+      "reason": "ENTRAR ALTA (score 6) — ✓ Mecha 18.4% limpio (WR 68%) | ✓ BTC BULLISH acompaña LONG | ✓ RSI 50.8 premium LONG (WR 70%) — ✗ Vol 0.71x bajo (WR 45%) | ✗ 17h sesión europea — AVAX WR 50-54% | Vol 0.71x Mecha 18.4% RSI 50.8 17h BULLISH"
+    },
+    "result": "TP",
+    "exit": 8.92537,
+    "pnl_pct": 1,
+    "candles_held": 23
+  },
+  {
+    "ts": "2026-04-23T19:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 9.285,
+    "ema20": 9.285561,
+    "rsi15m": 48.95,
+    "bbPct": -0.25,
+    "ci": 38.8,
+    "btcBias": "BEARISH",
+    "hourUTC": 19,
+    "volRatio": 0.577,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ENTRAR",
+      "conviction": "MEDIA",
+      "score": 4,
+      "reason": "ENTRAR MEDIA (score 4) — ✓ Mecha 25.0% moderada | ✓ 19h SHORT AVAX ok en todas horas | ✓ BTC BEARISH acompaña SHORT AVAX — ✗ Vol 0.58x bajo (WR 51%) | Vol 0.58x Mecha 25.0% RSI 49.0 19h BEARISH"
+    },
+    "result": "SL",
+    "exit": 9.37785,
+    "pnl_pct": -1,
+    "candles_held": 17
+  }
+]

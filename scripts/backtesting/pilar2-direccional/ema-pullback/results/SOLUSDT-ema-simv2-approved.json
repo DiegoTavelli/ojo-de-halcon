@@ -1,0 +1,22 @@
+[
+  {
+    "ts": "2026-04-05T16:15:00.000Z",
+    "direction": "LONG",
+    "entry": 79.55,
+    "rsi15m": 51.44,
+    "ci": 39.75,
+    "btcBias": "BULLISH",
+    "hourUTC": 16,
+    "volR": 0.756,
+    "distPct": 0.0006,
+    "filter": {
+      "decision": "ENTRAR",
+      "score": 6,
+      "reason": "ENTRAR ALTA (score 6) — ✓ Mecha 0.1% baja | ✓ 16h neutral | ✓ BTC BULLISH acompaña LONG (WR 61%, +$51) | ✓ RSI 51.4 momentum alcista (WR 80%) — ✗ Vol 0.24x muy bajo | Vol 0.24x Mecha 0.1% RSI 51.4 16h BULLISH"
+    },
+    "result": "TP",
+    "exit": 80.3455,
+    "pnl_pct": 1,
+    "candles": 26
+  }
+]

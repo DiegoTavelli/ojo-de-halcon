@@ -1,0 +1,105 @@
+//@version=5
+// ─────────────────────────────────────────────────────────────────────────────
+// Colibrí Métricas Exp v2 — Panel  (limpieza 2026-06-01)
+// Companion: ema-pullback-v2-experimental-overlay.pine
+//
+// DISEÑO LIMPIO — 4 indicadores validados + 1 nuevo (vol):
+//
+//   VERDE grueso  = CI(14) — régimen: <42 trending, >61.8 lateral
+//   AMARILLO fill = BBW% inner  — percentil del ancho de banda (squeeze cuando en piso)
+//   NARANJA fino  = BBW% outer 3σ — si AMBOS squeezan = señal más fuerte
+//   AQUA          = %B inner ×100  — dónde está el precio en BB 2σ
+//                   >80 = sobre-extensión superior, <20 = sobre-extensión inferior
+//   VIOLETA fino  = Volumen ratio ×50  — <50 = vol bajo pullback (score 4)
+//                   >50 = vol alto (pullback con participación, menos limpio)
+//
+// CÓMO LEER JUNTOS:
+//   BBW% baja → squeeze → expansión → mirar CI (¿va a trending?)
+//   CI cae de 42 → fondo verde → buscar señal EMA
+//   %B en 50-60 con EMA roja = pullback llegó al mid-band → señal SHORT óptima
+//   Vol ratio < 50 en el pullback = compradores sin convicción → score 4
+//
+// ELIMINADO vs versión anterior:
+//   ✗ StochRSI — ruido, no aportó conclusiones en 10 imágenes analizadas
+//   ✗ EMA50 slope line — demasiado amplificado, ilegible
+// ─────────────────────────────────────────────────────────────────────────────
+indicator("Colibrí Métricas Exp v2 — Panel", overlay=false)
+
+// ─── INPUTS ──────────────────────────────────────────────────────────────────
+bb_len    = input.int(20,   "BB Período",         group="BB")
+bb_mult1  = input.float(2.0,"BB Inner mult",      group="BB")
+bb_mult2  = input.float(3.0,"BB Outer mult (3σ)", group="BB")
+ci_len_i  = input.int(14,   "CI Período",         group="CI")
+ci_thresh = input.float(42, "CI Trending thr",    group="CI")
+sqz_lb    = input.int(20,   "BBW Lookback",       group="Squeeze")
+sqz_pct   = input.float(15, "Squeeze percentil",  group="Squeeze")
+vol_ma    = input.int(20,   "Vol SMA período",    group="Volumen")
+
+// ─── CÁLCULOS ────────────────────────────────────────────────────────────────
+// CI
+_tr_sum   = math.sum(ta.tr(true), ci_len_i)
+_ci_range = ta.highest(high, ci_len_i) - ta.lowest(low, ci_len_i)
+ci14      = _ci_range > 0 ? math.max(0, math.min(100,
+              100 * math.log10(_tr_sum / _ci_range) / math.log10(ci_len_i))) : 50.0
+
+// BB base compartida
+bb_mid    = ta.sma(close, bb_len)
+bb_dev    = ta.stdev(close, bb_len)
+bb_u1     = bb_mid + bb_mult1 * bb_dev
+bb_l1     = bb_mid - bb_mult1 * bb_dev
+bb_u2     = bb_mid + bb_mult2 * bb_dev
+bb_l2     = bb_mid - bb_mult2 * bb_dev
+
+bb_w1     = (bb_u1 - bb_l1) / bb_mid   // ancho relativo 2σ
+bb_w2     = (bb_u2 - bb_l2) / bb_mid   // ancho relativo 3σ
+bb_pct    = (close - bb_l1) / (bb_u1 - bb_l1)  // %B 0→1
+
+// BBW percentil rank — inner
+bw1_lo    = ta.lowest(bb_w1, sqz_lb)
+bw1_hi    = ta.highest(bb_w1, sqz_lb)
+bbw1_rank = bw1_hi > bw1_lo ? (bb_w1 - bw1_lo) / (bw1_hi - bw1_lo) * 100 : 50.0
+
+// BBW percentil rank — outer 3σ (mismo período, mismo cálculo)
+bw2_lo    = ta.lowest(bb_w2, sqz_lb)
+bw2_hi    = ta.highest(bb_w2, sqz_lb)
+bbw2_rank = bw2_hi > bw2_lo ? (bb_w2 - bw2_lo) / (bw2_hi - bw2_lo) * 100 : 50.0
+
+// Double squeeze: ambas bandas comprimidas
+double_sqz = bbw1_rank <= sqz_pct and bbw2_rank <= sqz_pct
+
+// Volumen ratio — escalado a 0-100
+// vol/sma × 50 → ratio 1.0 → 50 | ratio 0.5 → 25 | ratio 2.0 → 100
+vol_ratio  = volume / ta.sma(volume, vol_ma)
+vol_scaled = math.min(100, vol_ratio * 50)
+
+// ─── FONDOS ──────────────────────────────────────────────────────────────────
+bgcolor(ci14 < ci_thresh ? color.new(color.green,  85) : na, title="CI Trending")
+bgcolor(ci14 > 61.8       ? color.new(color.gray,   88) : na, title="CI Lateral")
+bgcolor(double_sqz        ? color.new(color.yellow, 88) : na, title="Double Squeeze")
+
+// ─── LÍNEAS DE REFERENCIA ────────────────────────────────────────────────────
+hline(ci_thresh, "CI thr 42",   color=color.new(color.green,  40), linestyle=hline.style_dashed)
+hline(61.8,      "CI thr 61.8", color=color.new(color.gray,   40), linestyle=hline.style_dashed)
+hline(80,        "80",          color=color.new(color.red,    60), linestyle=hline.style_dotted)
+hline(50,        "50",          color=color.new(color.white,  75), linestyle=hline.style_dotted)
+hline(sqz_pct,   "Sqz",         color=color.new(color.yellow, 45), linestyle=hline.style_dotted)
+hline(20,        "20",          color=color.new(color.lime,   60), linestyle=hline.style_dotted)
+
+// ─── PLOTS ───────────────────────────────────────────────────────────────────
+// CI — línea gruesa con color dinámico
+ci_col = ci14 < ci_thresh ? color.new(color.green, 10) :
+         ci14 > 61.8       ? color.new(color.gray,  25) :
+                              color.new(color.orange, 20)
+plot(ci14, "CI(14)", color=ci_col, linewidth=2)
+
+// BBW% inner — amarillo fill (el más importante: detecta squeeze)
+plot(bbw1_rank, "BBW% 2σ", color=color.new(color.yellow, 20), linewidth=1, style=plot.style_area)
+
+// BBW% outer 3σ — naranja línea (double squeeze cuando ambos bajos)
+plot(bbw2_rank, "BBW% 3σ", color=color.new(color.orange, 25), linewidth=1)
+
+// %B inner ×100 — aqua (dónde está el precio)
+plot(bb_pct * 100, "%B", color=color.new(color.aqua, 15), linewidth=1)
+
+// Volumen ratio ×50 — violeta (< 50 = vol bajo en pullback = score 4)
+plot(vol_scaled, "Vol ratio", color=color.new(color.purple, 25), linewidth=1)

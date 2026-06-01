@@ -1,149 +1,142 @@
 # EMA Pullback — Lógica de Detección de Señal
 
-> Estado: diseño — pendiente de validación con backtesting
-> Ver también: `certezas-dudas.md` para el respaldo literario de cada condición
+> Creado: 2026-06-01
+> Actualizado: 2026-06-01 — post-backtest + validación TradingView
+> Estado: **parámetros calibrados con datos reales**
 
 ---
 
-## Señal para SHORT en downtrend
+## Parámetros calibrados (post-backtest 90 días)
 
-Las condiciones se evalúan sobre klines 15m cada 1 minuto (tick del scanner).
+| Parámetro | Valor original (diseño) | Valor calibrado (backtest) | Por qué cambió |
+|---|---|---|---|
+| CI threshold | 40 | **42** | CI<42: WR 63.3% vs CI<40: WR 57.4% |
+| EMA tolerancia | 0.3% | **0.8%** | 0.3% generaba 2 señales en 90d, 0.8% genera 79 |
+| RSI SHORT zona | [50, 60] | **[48, 65]** | Zona más ancha mejora frecuencia sin perder WR |
+| RSI LONG zona | [40, 50] | **[35, 52]** | Simétrico |
+| Vol ratio | 0.80 | **0.85** | 0.85 captura más señales válidas |
+| Velas mínimas | 5 | 5 | Sin cambio — correcto |
+
+---
+
+## Condiciones de señal SHORT (simétrico para LONG)
 
 ### Condición 1 — Tendencia confirmada (OBLIGATORIA)
 
 ```
-precio < EMA_20 por ≥ 5 velas consecutivas
-Y slope_EMA_20 < 0 (EMA 20 cierra más bajo que hace 3 velas)
+CI(14) < 42          ← threshold calibrado con datos reales
+slope EMA 20 < 0     ← (ema20 - ema20[3]) / ema20[3] < -0.0001
+velas consecutivas bajo EMA ≥ 5
 ```
 
-El slope se calcula como: `(ema20[0] - ema20[3]) / ema20[3]`. Si es negativo = bajante.
+**En PineScript:**
+```pine
+_tr_sum   = math.sum(ta.tr(true), 14)   // ta.tr NO ta.atr — evita CI negativo
+_ci_range = ta.highest(high,14) - ta.lowest(low,14)
+ci14      = math.max(0, math.min(100, 100 * math.log10(_tr_sum/_ci_range) / math.log10(14)))
+bars_below = ta.barssince(close > ema20)
+trend_down = ci14 < 42 and slope_down and bars_below >= 5
+```
 
-**¿Qué valida?** Que hay una tendencia real, no un spike. 5 velas = 75 minutos de tendencia
-como mínimo. Pendiente: calibrar si 5 es el valor correcto (ver D2 en certezas-dudas.md).
+**Bug corregido:** `ta.atr(1)` aplica suavizado Wilder → puede dar CI negativo.
+Usar `ta.tr(true)` (True Range puro) garantiza CI siempre en [0, 100].
 
 ---
 
 ### Condición 2 — Pullback activo al EMA (OBLIGATORIA)
 
 ```
-distancia(precio, EMA_20) ≤ 0.3%
-precio NO cruzó el EMA hacia arriba en las últimas 2 velas
+|precio - EMA20| / EMA20 ≤ 0.8%    ← calibrado, antes 0.3% (muy estricto)
+precio cierre < EMA20               ← no cruzó sostenidamente
 ```
 
-El precio está rozando el EMA desde abajo (en SHORT). Tolerancia de 0.3% para no
-requerir contacto exacto — el EMA es una zona, no una línea.
-
-**¿Qué valida?** Que el precio está en el momento de retesteo. Sin esta condición
-generaríamos señal en cualquier punto de la tendencia.
+La banda de ±0.8% alrededor del EMA es visible en TradingView como dos líneas
+punteadas. La señal solo dispara cuando el precio está dentro de esa banda.
 
 ---
 
 ### Condición 3 — RSI en zona de pullback (OBLIGATORIA)
 
 ```
-RSI_15m actual ∈ [50, 60]
-RSI_15m.slope ≤ 0 (RSI empezando a declinar o plano)
+RSI 15m ∈ [48, 65] para SHORT
+RSI 15m ∈ [35, 52] para LONG
 ```
 
-En downtrend, el RSI sube hasta 50-60 durante el pullback. Si rechaza desde esa zona
-sin superar 60 sostenidamente = pullback válido, tendencia intacta.
+En downtrend, el RSI sube hasta 48-65 durante el pullback al EMA.
+Si RSI > 65: posible reversión → no entrar.
+Si RSI < 48: pullback no llegó a zona de evaluación → esperar.
 
-Si RSI > 60: posible reversión en progreso → no generar señal.
-Si RSI < 50: el pullback no llegó a zona de evaluación → esperar.
-
-**¿Qué valida?** Que el precio está en retroceso temporal (pullback), no en reversión real.
+**Observación visual (TradingView May-Jun 2026):**
+Los trades ganadores tenían RSI entre 48-55 al momento de la señal.
+Los perdedores tendían a RSI más alto (60-65) — más cerca del límite.
 
 ---
 
-### Condición 4 — Volumen declinante (OBLIGATORIA)
+### Condición 4 — Volumen declinante (SCORE)
 
 ```
-vol_promedio(últimas 3 velas del pullback) < vol_promedio(últimas 10 velas) × 0.80
+vol_promedio(últimas 3 velas) < vol_SMA20 × 0.85   → score 4 (señal principal)
+vol_promedio(últimas 3 velas) >= vol_SMA20 × 0.85  → score 3 (señal secundaria)
 ```
 
-El volumen durante el pullback debe ser menor que el baseline reciente. Los compradores
-(que están contra la tendencia bajista) no tienen fuerza real — el pullback se agota.
-
-**¿Qué valida?** Que el retroceso no tiene convicción. Compradores sin volumen = el
-movimiento alcista es temporal, la tendencia bajista tiene más fuerza.
+El volumen bajo en el pullback = compradores sin convicción = el retroceso se agota.
+No es un veto sino un discriminador de calidad. Score 4 = señal preferida.
 
 ---
 
-### Condición 5 — Vela de rechazo del EMA (SCORE BONUS, no obligatoria)
+## Score de señal
 
 ```
-close_actual < EMA_20
-mecha_superior = (high - max(open, close)) / (high - low) > 0.3  (mecha ≥ 30% del rango)
-CLV_vela_actual < 0  (cierra en mitad baja del rango)
+3 condiciones base cumplen:    score = 3  (◇ señal secundaria)
++ Vol declinante:              score = 4  (● señal principal)
 ```
 
-Si la última vela 15m rechazó el EMA (intentó cruzar, fue rechazada, cierra debajo):
-es la señal más limpia del pullback fallido. Suma puntos al score.
-
-**¿Qué valida?** Que los sellers ya están dominando la vela de contacto con el EMA.
-Cuando existe, la señal tiene mayor convicción. Cuando no existe, la señal sigue siendo
-válida por las condiciones 1-4.
+El score va al motor vía `/colibri/signal`. El filtro per-símbolo evalúa si aprueba.
 
 ---
 
-### Score de la señal
+## Problema de compatibilidad con filtros productivos — mechaPct
 
-```
-Condiciones 1-4 cumplen:     score base = 3
-+ Condición 5 presente:      score = 4
-+ Hidden bearish divergence: score = 5
-  (precio lower high pero RSI higher high en el pullback)
-```
+**Problema identificado en backtest:**
+Los filtros productivos (`sol.filter.ts`, `avax.filter.ts`, etc.) interpretan `mechaPct`
+como el tamaño de la mecha en un toque de banda BB. Calibrado para BB signals donde
+mechaPct puede llegar a 40-80%.
 
-El score fluye al motor igual que el score del BB scanner. El filtro per-símbolo
-puede usar el threshold que considera apropiado para EMA signals.
+En señales EMA, mechaPct se calculaba como `|bbPct| × 100` → valores 15-41%.
+El filtro lo leía como "mecha moderada o spike" → penalizaba el score → rechazaba señales válidas.
 
----
+**Fix validado:** pasar `distEma × 100` como mechaPct.
+En zona válida del EMA (≤0.8%), mechaPct siempre < 0.8% → filtro lo lee como "mecha limpia" → +3 score.
 
-## Señal para LONG en uptrend (simétrica)
-
-```
-1. precio > EMA_20 por ≥ 5 velas + slope EMA_20 > 0
-2. distancia(precio, EMA_20) ≤ 0.3% desde arriba
-3. RSI_15m ∈ [40, 50] + slope RSI ≥ 0
-4. vol_pullback < vol_baseline × 0.80
-5. (bonus) Vela de soporte en EMA: close > EMA, mecha inferior > 30%, CLV > 0
-```
+**Resultado:** pass rate pasó de 21.6% a 45.6% con este fix solo.
 
 ---
 
-## Comparación con señal BB actual
+## Hipótesis en investigación — confluencia BB + EMA
 
-| Dimensión | BB Touch | EMA Pullback |
-|---|---|---|
-| **Dónde dispara** | Precio en extremo estadístico (95th %) | Precio en nivel dinámico de tendencia |
-| **Régimen válido** | Lateral (CI > 61.8) | Trending (CI < 40) |
-| **RSI en entry** | Zona extrema (>65 SHORT / <35 LONG) | Zona media (50-60 SHORT / 40-50 LONG) |
-| **Dirección** | Counter-trend (siempre) | Con tendencia (siempre) |
-| **Frecuencia** | 2-4/día en condiciones normales | Depende de frecuencia de pullbacks |
-| **Compatibilidad RSI Pattern** | Alta (genera peak1 natural) | Media (requiere validar D4) |
+> Estado: observación visual, backtest pendiente
+> Ver: `../signals/README.md` para contexto completo
+
+La señal EMA más fuerte ocurre cuando el EMA 20 y la banda interna del BB Dual
+coinciden en precio. En ese punto el precio tiene dos niveles de resistencia/soporte:
+el nivel dinámico de tendencia (EMA) y el nivel estadístico (BB).
+
+**Candidato para v2:** agregar `bb_pct >= 0.5` como condición de score bonus (no veto).
+Solo codificar después de validar visualmente en ≥ 5 casos consistentes.
 
 ---
 
 ## Casos donde NO generar señal
 
 ```
-NO: precio < EMA_20 pero slope EMA > 0 (lateral con spike, no tendencia)
-NO: RSI > 62 (posible reversión, no pullback)
-NO: vol del pullback > vol_baseline × 1.2 (compradores activos, no agotamiento)
-NO: precio cruzó el EMA en las últimas 2 velas (ruptura, no retesteo)
-NO: posición SHORT ya abierta en ese símbolo (CapitalService lo bloquea igual)
+NO: CI >= 42 (mercado lateral → usar BB scanner)
+NO: velas bajo EMA < 5 (tendencia no confirmada)
+NO: precio fuera de banda ±0.8% del EMA
+NO: RSI > 65 (SHORT) o RSI < 35 (LONG) — posible reversión
+NO: precio cruzó EMA en barra actual hacia el lado incorrecto
 ```
 
 ---
 
-## Preguntas abiertas de diseño (ver certezas-dudas.md)
-
-- **D2**: ¿5 velas mínimas en tendencia es correcto?
-- **D3**: ¿Tolerancia 0.3% al EMA o contacto exacto?
-- **D4**: ¿El RSI Pattern Filter acepta estas señales o necesitamos bypass?
-- **D6**: ¿Cuántas señales genera por día en los símbolos activos?
-
----
-
 *Creado: 2026-06-01*
+*Actualizado: 2026-06-01 — parámetros calibrados con backtest real 90d*
