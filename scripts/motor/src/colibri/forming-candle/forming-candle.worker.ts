@@ -68,6 +68,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       triggerCandleScore: number;
       confirmThreshold: number;
       snapshotConfirmScore: number;
+      peak1Rsi?: number;
       vol20avg: number;
       onConfirmed: (signal: ColibriSignal) => void;
       onExpired: (symbol: string) => void;
@@ -222,20 +223,30 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
         .map((s) => s.rsiAtSnapshot!);
       const rsiVelocity =
         rsiSnaps.length >= 2 ? rsiSnaps.at(-1)! - rsiSnaps[0] : 0;
+      // Distinguir causa del DEFER: tesis M1_EARLY rota vs bounce RSI normal
+      const liveRsiNow = rsiSnaps.at(-1) ?? snapshot.rsiAtSnapshot ?? NaN;
+      const m1EarlyThesisBroke =
+        state.peak1Rsi !== undefined &&
+        !isNaN(liveRsiNow) &&
+        (state.direction === 'SHORT'
+          ? state.peak1Rsi - liveRsiNow < 5.0
+          : liveRsiNow - state.peak1Rsi < 5.0);
+      const deferReason = m1EarlyThesisBroke
+        ? `M1_EARLY tesis rota — live_drop recuperó (peak1=${state.peak1Rsi?.toFixed(1)} rsi_now=${liveRsiNow.toFixed(1)})`
+        : `RSI bounce detectado (velocity=${rsiVelocity >= 0 ? '+' : ''}${rsiVelocity.toFixed(1)}pts)`;
       const Y = '\x1b[33m',
         B = '\x1b[1m',
         DIM = '\x1b[2m',
         RST = '\x1b[0m';
       process.stdout.write(
         `${Y}┌─ 🔄 FORMING DEFER → M2 ────────────────────────────┐${RST}\n` +
-          `${Y}|${RST}  ${B}${symbol}${RST}  ${state.direction}  RSI bounce detectado\n` +
-          `${Y}|${RST}  ${DIM}rsi_velocity=${rsiVelocity >= 0 ? '+' : ''}${rsiVelocity.toFixed(1)}pts  rsi_vals=[${rsiSnaps.map((v) => v.toFixed(1)).join(',')}]${RST}\n` +
-          `${Y}|${RST}  ${DIM}RSI pattern retoma control — esperando peak2 (M2 path)${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${state.direction}  ${deferReason}\n` +
+          `${Y}|${RST}  ${DIM}rsi_vals=[${rsiSnaps.map((v) => v.toFixed(1)).join(',')}]  RSI pattern retoma control${RST}\n` +
           `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
       );
       process.stdout.write(
         `ALERT:COLIBRI:FORMING_DEFER_M2 sym=${symbol} dir=${state.direction} ` +
-          `rsi_velocity=${rsiVelocity.toFixed(1)}\n`,
+          `reason=${m1EarlyThesisBroke ? 'm1early_broke' : 'rsi_bounce'} rsi_velocity=${rsiVelocity.toFixed(1)}\n`,
       );
       this.persistSession(state, 'DEFER_TO_M2', snapshot.minutesElapsed);
       this.deactivate(symbol, 'defer_to_m2');
@@ -324,6 +335,20 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
 
     if (latest.minutesElapsed > FORMING_CONFIG.MAX_MINUTES) return 'EXPIRED';
     if (latest.minutesElapsed < FORMING_CONFIG.MIN_MINUTES) return 'WAIT';
+
+    // ── M1_EARLY watchdog — tesis rota si RSI live recuperó ──────────────────
+    // Si el live drop desde peak1 cayó por debajo de 5pts, la presión ya no está.
+    // Usar DEFER_TO_M2: worker se apaga, pendingSignal vivo, engine retoma.
+    if (state.peak1Rsi !== undefined && latest.rsiAtSnapshot !== undefined) {
+      const M1_EARLY_DROP_MIN = 5.0;
+      const liveDrop =
+        state.direction === 'SHORT'
+          ? state.peak1Rsi - latest.rsiAtSnapshot
+          : latest.rsiAtSnapshot - state.peak1Rsi;
+      if (liveDrop < M1_EARLY_DROP_MIN) {
+        return 'DEFER_TO_M2'; // log se emite en poll() con contexto DEFER
+      }
+    }
 
     // ── RSI velocity — slope entre el primer y último snapshot con RSI ─────────
     // Simétrico: SHORT=velocity>+1 es bounce (contra), LONG=velocity<-1 es drop (contra)
