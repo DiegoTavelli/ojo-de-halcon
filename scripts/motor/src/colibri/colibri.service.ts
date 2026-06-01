@@ -944,6 +944,15 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       };
       this.state[symbol] = pos;
       this.persistState();
+      const mechanism = rsiMeta?.mechanismTag ?? 'M1';
+      const earlyExtra = isEarlyEntry
+        ? {
+            m1early_live_drop: rsiMeta?.m1EarlyLiveDrop,
+            m1early_delta_rsi: rsiMeta?.m1EarlyDeltaRsi,
+            m1early_live_rsi: rsiMeta?.m1EarlyLiveRsi,
+            m1early_peak1_rsi: rsiMeta?.m1EarlyPeak1Rsi,
+          }
+        : {};
       this.appendEvent(tradeId, 'ENTRY_EXECUTED', {
         symbol,
         direction,
@@ -953,6 +962,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         trigger: entryTrigger,
         score: filter.score,
         conviction: filter.conviction,
+        mechanism,
+        ...earlyExtra,
       });
 
       // Registrar en capital central

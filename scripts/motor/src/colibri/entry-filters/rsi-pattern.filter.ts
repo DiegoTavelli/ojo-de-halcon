@@ -163,6 +163,11 @@ export interface RsiPatternMeta {
   workerMinConfirmations?: 1 | 2 | 3;
   /** Score mínimo por snapshot en el worker — M1_EARLY usa 3, normal usa 2 */
   snapshotConfirmScore?: number;
+  // Datos de trigger M1_EARLY — para trazabilidad en ENTRY_EXECUTED event
+  m1EarlyLiveDrop?: number;
+  m1EarlyDeltaRsi?: number;
+  m1EarlyLiveRsi?: number;
+  m1EarlyPeak1Rsi?: number;
 }
 
 interface PriceCandle {
@@ -1341,6 +1346,11 @@ export class RsiPatternFilter
                 snapshotConfirmScore: 3,
                 entryCandleVolRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
                 rsi_phase: 'M1_EARLY',
+                // Datos de trigger M1_EARLY — fluyen al ENTRY_EXECUTED event
+                m1EarlyLiveDrop: parseFloat(liveDrop.toFixed(2)),
+                m1EarlyDeltaRsi: parseFloat(deltaRsiDirectional.toFixed(2)),
+                m1EarlyLiveRsi: parseFloat(liveRsi.toFixed(2)),
+                m1EarlyPeak1Rsi: parseFloat(swing.extremum1.toFixed(2)),
               } satisfies RsiPatternMeta,
             };
           }
