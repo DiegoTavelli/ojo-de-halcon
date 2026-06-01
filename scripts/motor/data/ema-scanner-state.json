@@ -1,0 +1,55 @@
+{
+  "updatedAt": "2026-06-01T19:53:03.170Z",
+  "activations": [
+    {
+      "symbol": "NEARUSDT",
+      "direction": "LONG",
+      "ema20AtActivation": 2.496347175665118,
+      "rsiAtActivation": 78.3913042688308,
+      "ci14AtActivation": 33.56,
+      "candlesInTrend": 29,
+      "activatedAt": 1780343582423,
+      "expiresAt": 1780347182423
+    },
+    {
+      "symbol": "AVAXUSDT",
+      "direction": "LONG",
+      "ema20AtActivation": 8.862901447700683,
+      "rsiAtActivation": 63.02463433206986,
+      "ci14AtActivation": 37.92,
+      "candlesInTrend": 12,
+      "activatedAt": 1780343582423,
+      "expiresAt": 1780347182423
+    },
+    {
+      "symbol": "LINKUSDT",
+      "direction": "LONG",
+      "ema20AtActivation": 9.010423268667076,
+      "rsiAtActivation": 61.22943986854786,
+      "ci14AtActivation": 36.15,
+      "candlesInTrend": 13,
+      "activatedAt": 1780343582423,
+      "expiresAt": 1780347182423
+    },
+    {
+      "symbol": "APTUSDT",
+      "direction": "LONG",
+      "ema20AtActivation": 0.932265310592732,
+      "rsiAtActivation": 64.65684096701366,
+      "ci14AtActivation": 31.71,
+      "candlesInTrend": 13,
+      "activatedAt": 1780343582423,
+      "expiresAt": 1780347182423
+    },
+    {
+      "symbol": "SOLUSDT",
+      "direction": "LONG",
+      "ema20AtActivation": 80.54550528421306,
+      "rsiAtActivation": 58.70842082105559,
+      "ci14AtActivation": 36.92,
+      "candlesInTrend": 11,
+      "activatedAt": 1780343582423,
+      "expiresAt": 1780347182423
+    }
+  ]
+}

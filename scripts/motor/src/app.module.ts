@@ -17,6 +17,7 @@ import { ColibriModule } from './colibri/colibri.module';
 import { PriceModule } from './price/price.module';
 import { SmcModule } from './smc/smc.module';
 import { SignalContextModule } from './signal-context/signal-context.module';
+import { EmaScannerModule } from './ema-scanner/ema-scanner.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { SignalContextModule } from './signal-context/signal-context.module';
     // HalconModule,  // desactivado
     SmcModule,
     SignalContextModule,
+    EmaScannerModule,
   ],
   controllers: [AppController],
 })
