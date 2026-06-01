@@ -68,6 +68,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       triggerCandleScore: number;
       confirmThreshold: number;
       snapshotConfirmScore: number;
+      minMinutes: number;
       peak1Rsi?: number;
       vol20avg: number;
       onConfirmed: (signal: ColibriSignal) => void;
@@ -109,7 +110,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     process.stdout.write(
       `${C}┌─ 🕯 FORMING WORKER ACTIVADO ────────────────────────┐${RST}\n` +
         `${C}|${RST}  ${B}${symbol}${RST}  ${params.direction}  trigger_candle_score=${params.triggerCandleScore}  vol_baseline=${params.vol20avg.toFixed(0)}\n` +
-        `${C}|${RST}  ${DIM}session=${sessionId}  confirmar ${FORMING_CONFIG.CONFIRM_THRESHOLD}/${FORMING_CONFIG.WINDOW_SIZE} snapshots  ventana min${FORMING_CONFIG.MIN_MINUTES}-max${FORMING_CONFIG.MAX_MINUTES}  [clv/vol → 5m cerrada]${RST}\n` +
+        `${C}|${RST}  ${DIM}session=${sessionId}  confirmar ${FORMING_CONFIG.CONFIRM_THRESHOLD}/${FORMING_CONFIG.WINDOW_SIZE} snapshots  ventana min${params.minMinutes}-max${FORMING_CONFIG.MAX_MINUTES}  [clv/vol → 5m cerrada]${RST}\n` +
         `${C}└───────────────────────────────────────────────────────┘${RST}\n`,
     );
     process.stdout.write(
@@ -334,7 +335,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     if (!latest) return 'WAIT';
 
     if (latest.minutesElapsed > FORMING_CONFIG.MAX_MINUTES) return 'EXPIRED';
-    if (latest.minutesElapsed < FORMING_CONFIG.MIN_MINUTES) return 'WAIT';
+    if (latest.minutesElapsed < state.minMinutes) return 'WAIT';
 
     // ── M1_EARLY watchdog — tesis rota si RSI live recuperó ──────────────────
     // Si el live drop desde peak1 cayó por debajo de 5pts, la presión ya no está.

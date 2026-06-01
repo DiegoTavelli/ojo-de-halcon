@@ -42,6 +42,8 @@ export interface FormingCandleState {
   confirmThreshold: number;
   /** Score mínimo por snapshot para contar como confirmación. Normal=2, M1_EARLY=3. */
   snapshotConfirmScore: number;
+  /** Minuto mínimo de la vela 15m para empezar a evaluar. Default=5. LONG M1_EARLY=10. */
+  minMinutes: number;
   /**
    * RSI del peak1 al momento de activación M1_EARLY.
    * Si definido: el worker chequea en cada snap que el live drop siga ≥ 5pts.

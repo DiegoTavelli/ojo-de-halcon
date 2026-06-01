@@ -1493,10 +1493,16 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     const triggerCandleScore = rsiMeta?.entryCandleScore ?? 0;
     // workerMinConfirmations viene del FailureSwingEvidenceBundle (score acumulado 0–10).
     // Fallback al criterio previo por triggerCandleScore si el meta no lo trae.
-    const confirmThreshold: 1 | 2 | 3 =
-      rsiMeta?.workerMinConfirmations ?? (triggerCandleScore >= 2 ? 2 : 3);
-    // M1_EARLY exige score más alto por snapshot (3 vs normal 2)
+    const isM1EarlyLong =
+      rsiMeta?.mechanismTag === 'M1_EARLY' && pending.direction === 'LONG';
+    // LONG M1_EARLY: 3 confirmaciones (necesita 2 velas 5m distintas)
+    // SHORT M1_EARLY / resto: workerMinConfirmations del engine o fallback
+    const confirmThreshold: 1 | 2 | 3 = isM1EarlyLong
+      ? 3
+      : (rsiMeta?.workerMinConfirmations ?? (triggerCandleScore >= 2 ? 2 : 3));
     const snapshotConfirmScore: number = rsiMeta?.snapshotConfirmScore ?? 2;
+    // LONG M1_EARLY espera min 10 para tener 2 velas 5m cerradas; resto: 5
+    const minMinutes = isM1EarlyLong ? 10 : 5;
 
     // _ctxSnap y _requirePeak2 son campos dinámicos adjuntados en evalPending
     type CtxSnap = {
@@ -1529,6 +1535,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       triggerCandleScore,
       confirmThreshold,
       snapshotConfirmScore,
+      minMinutes,
       peak1Rsi: rsiMeta?.m1EarlyPeak1Rsi,
       vol20avg,
       onConfirmed: (sig: ColibriSignal) => {

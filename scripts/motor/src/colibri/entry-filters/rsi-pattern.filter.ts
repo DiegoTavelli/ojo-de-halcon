@@ -670,7 +670,6 @@ export class RsiPatternFilter
         // Log explícito cuando el peak sube a un máximo más alto
         if (isUpgrade) {
           const UP = '\x1b[35m',
-            B = '\x1b[1m',
             RST = '\x1b[0m';
           process.stdout.write(
             `${UP}🔼 PEAK1 UPGRADE ${symbol} ${direction}: ` +
@@ -1417,36 +1416,82 @@ export class RsiPatternFilter
       effectiveRequirePeak2 &&
       lpsyResult !== null
     ) {
-      // Sub-caso 2: peak2 requerido — mostrar intento LPSY
-      const scReason = scDetectedFromClv
-        ? `SC peak1_clv=${peak1Clv.toFixed(2)}`
-        : bcDetectedFromClv
-          ? `BC trough1_clv=${peak1Clv.toFixed(2)}`
-          : 'ctx';
+      // Sub-caso 2: M3 LPSY — entra sin peak2 si 3/3 ejes VSA confirman
       const pivotStr = !isNaN(swing.pivot) ? swing.pivot.toFixed(1) : '—';
-      const peak2Target =
-        direction === 'SHORT'
-          ? `<${swing.extremum1.toFixed(1)}`
-          : `>${swing.extremum1.toFixed(1)}`;
-      pendingLine1 = `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  PEAK2_REQ(${scReason})  peak1=${swing.extremum1.toFixed(1)}  pivot=${pivotStr}  rsi_now=${swing.currentRsi.toFixed(1)}  (esperando peak2 ${peak2Target})`;
+      const p1AgeStr =
+        peak1CandlesAgo !== undefined
+          ? `hace ${peak1CandlesAgo}v/${((peak1CandlesAgo * 15) / 60).toFixed(1)}h`
+          : '';
+      pendingLine1 =
+        `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  M3_LPSY` +
+        `  peak1=${swing.extremum1.toFixed(1)} (${p1AgeStr})` +
+        `  pivot=${pivotStr}` +
+        `  rsi_now=${swing.currentRsi.toFixed(1)}`;
       const m = lpsyResult.metrics;
-      const obR = (ctx?.obRatio ?? 0).toFixed(2);
       pendingLine2 =
-        `lpsy ${lpsyResult.vsaAxesCount}/3:` +
+        `lpsy ${lpsyResult.vsaAxesCount}/3 — entrada si 3/3:` +
         `  vol=${m.avgVolRatio.toFixed(2)}x ${lpsyResult.axes.volume ? '✓' : '✗'}` +
-        `  nti=${m.avgNti.toFixed(2)} ${lpsyResult.axes.volume ? '✓' : '✗'}` +
+        `  nti=${m.avgNti.toFixed(2)} [eje vol]` +
         `  clv=${m.avgClv.toFixed(2)} ${lpsyResult.axes.result ? '✓' : '✗'}` +
-        `  ob=${obR} ${lpsyResult.axes.context ? '✓' : '✗'}` +
+        `  ob_avg=${obAvg.toFixed(2)} ob_sus=${obSustained}/8 ${lpsyResult.axes.context ? '✓' : '✗'}` +
         `    ${rsi1hLabel}`;
       pendingAlertDetail = ` lpsy=${lpsyResult.vsaAxesCount}/3 ${lpsyResult.reason}`;
+    } else if (
+      (swing.phase === 'PEAK2_FOUND' || swing.phase === 'CONFIRMED') &&
+      effectiveRequireConfirmed
+    ) {
+      // Sub-caso 3: M2 esperando CONFIRMED — RSI debe romper pivot con ≥2pts
+      const pivotStr = !isNaN(swing.pivot) ? swing.pivot.toFixed(1) : '—';
+      const peak2Str = !isNaN(swing.extremum2)
+        ? swing.extremum2.toFixed(1)
+        : '—';
+      const targetRsi = !isNaN(swing.pivot) ? swing.pivot - CONFIRM_GAP : NaN;
+      const targetStr = !isNaN(targetRsi)
+        ? direction === 'SHORT'
+          ? `≤${targetRsi.toFixed(1)}`
+          : `≥${targetRsi.toFixed(1)}`
+        : '—';
+      const ptsNeeded = !isNaN(targetRsi)
+        ? direction === 'SHORT'
+          ? Math.max(0, swing.currentRsi - targetRsi)
+          : Math.max(0, targetRsi - swing.currentRsi)
+        : NaN;
+      const ptsStr = !isNaN(ptsNeeded)
+        ? `faltan ${ptsNeeded.toFixed(1)}pts`
+        : '';
+      const reqReason = htf4hBullishRequireConfirmed
+        ? '4h_bullish'
+        : deepPullbackRequireConfirmed
+          ? `pullback_profundo(${pullbackDepth.toFixed(1)}pts)`
+          : peak2Quality?.requireConfirmed === true
+            ? 'peak2_absorcion'
+            : '?';
+      pendingLine1 =
+        `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  M2_WAIT_CONFIRMED` +
+        `  peak1=${swing.extremum1.toFixed(1)} → pivot=${pivotStr} → peak2=${peak2Str}` +
+        `  rsi_now=${swing.currentRsi.toFixed(1)}`;
+      pendingLine2 =
+        `entrada en RSI ${targetStr}  ${ptsStr}` +
+        `  req_confirmed: ${reqReason}` +
+        `  peak2_score=${peak2Quality?.score ?? '?'}` +
+        `    ${rsi1hLabel}`;
+      pendingAlertDetail = ` M2_WAIT_CONFIRMED peak2=${peak2Str} pivot=${pivotStr} target=${targetStr} ${ptsStr}`;
     } else {
-      // Sub-caso 3: NONE o sin peak aún
+      // Sub-caso 4: NONE / PULLBACK sin LPSY / casos residuales
       const noPeakThr = direction === 'SHORT' ? 60 : 40;
       pendingLine1 = `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  ${swing.phase}`;
-      pendingLine2 =
-        swing.phase === 'PULLBACK_FOUND'
-          ? `peak1=${swing.extremum1.toFixed(1)}  pivot=${swing.pivot.toFixed(1)}  rsi_now=${swing.currentRsi.toFixed(1)}  esperando peak2    ${rsi1hLabel}`
-          : `sin peak ≥${noPeakThr}  rsi_now=${swing.currentRsi.toFixed(1)}    ${rsi1hLabel}`;
+      if (swing.phase === 'PULLBACK_FOUND') {
+        const pivotStr = !isNaN(swing.pivot) ? swing.pivot.toFixed(1) : '—';
+        pendingLine2 = `peak1=${swing.extremum1.toFixed(1)}  pivot=${pivotStr}  rsi_now=${swing.currentRsi.toFixed(1)}  esperando rebote → peak2    ${rsi1hLabel}`;
+      } else if (swing.phase === 'PEAK2_FOUND') {
+        const pivotStr = !isNaN(swing.pivot) ? swing.pivot.toFixed(1) : '—';
+        const peak2Str = !isNaN(swing.extremum2)
+          ? swing.extremum2.toFixed(1)
+          : '—';
+        pendingLine2 = `peak1=${swing.extremum1.toFixed(1)}  pivot=${pivotStr}  peak2=${peak2Str}  rsi_now=${swing.currentRsi.toFixed(1)}  esperando CONFIRMED    ${rsi1hLabel}`;
+      } else {
+        pendingLine2 = `sin peak ≥${noPeakThr}  rsi_now=${swing.currentRsi.toFixed(1)}    ${rsi1hLabel}`;
+      }
       pendingAlertDetail = ` phase=${swing.phase} rsi_now=${swing.currentRsi.toFixed(1)}`;
     }
 
