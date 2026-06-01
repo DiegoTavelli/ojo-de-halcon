@@ -168,6 +168,8 @@ export interface RsiPatternMeta {
   m1EarlyDeltaRsi?: number;
   m1EarlyLiveRsi?: number;
   m1EarlyPeak1Rsi?: number;
+  /** RSI del peak2 (swing.extremum2) — watchdog de M2: si RSI sube por encima → DEFER */
+  peak2Rsi?: number;
 }
 
 interface PriceCandle {
@@ -1259,6 +1261,9 @@ export class RsiPatternFilter
             swingConfidenceScore: swingConfidence.score,
             workerMinConfirmations:
               swingConfidence.thresholds.workerMinConfirmations,
+            // M2 watchdog: RSI del lower high — si RSI sube por encima → rebote no falló
+            peak2Rsi:
+              isMech2 && !isNaN(swing.extremum2) ? swing.extremum2 : undefined,
           } satisfies RsiPatternMeta,
         };
       } catch (e) {

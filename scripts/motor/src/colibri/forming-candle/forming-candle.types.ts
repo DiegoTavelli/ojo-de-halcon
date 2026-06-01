@@ -4,11 +4,13 @@
 // Ciclo de vida:
 //   activate()  → filters passed, worker toma el control de la entrada
 //   polling 20s → captura snapshots, evalúa ventana deslizante
-//   ENTER       → 2/4 snapshots confirman en minuto 5-12 → ejecutar orden
-//   EXPIRED     → llegó al minuto 12+ sin confirmar → re-analizar vela cerrada
+//   ENTER       → M/N snapshots confirman en minuto minMinutes-maxMinutes → ejecutar orden
+//   EXPIRED     → llegó al maxMinutes sin confirmar → re-analizar vela cerrada
+//   DEFER       → watchdog RSI detectó condición adversa → devuelve control al engine
 //   deactivate()→ posición abierta o signal cancelado externamente
 
 import type { ColibriSignal } from '../colibri.config';
+import type { WatchdogConfig } from './forming-candle-config.builder';
 
 export interface FormingSnapshot {
   ts: number;
@@ -46,10 +48,19 @@ export interface FormingCandleState {
   minMinutes: number;
   /**
    * RSI del peak1 al momento de activación M1_EARLY.
-   * Si definido: el worker chequea en cada snap que el live drop siga ≥ 5pts.
-   * Si recupera (<5pts) → DEFER_TO_M2: tesis rota, engine retoma.
+   * Mantenido por compatibilidad — el watchdog unificado usa watchdog.referenceRsi.
    */
   peak1Rsi?: number;
+  /**
+   * Configuración del watchdog RSI — determina qué condición cancela el worker.
+   * Viene de buildWorkerConfig() según el MechanismTag (M1/M1_EARLY/M2/M3).
+   */
+  watchdog: WatchdogConfig;
+  /**
+   * Minuto máximo de la vela 15m antes de expirar.
+   * Configurable por mecanismo: M1/M1_EARLY=12, M2=13, M3=8.
+   */
+  maxMinutes: number;
   vol20avg: number;
   snapshots: FormingSnapshot[];
   candleSlot: number; // slot 15m actual (Math.floor(ms/900_000))
@@ -66,13 +77,10 @@ export interface FormingCandleState {
   onDeferToM2: (symbol: string) => void;
 }
 
-// Parámetros del algoritmo de ventana deslizante
+// Parámetros fijos del algoritmo de ventana deslizante
+// confirmThreshold, snapshotConfirmScore, minMinutes y maxMinutes
+// son ahora dinámicos por mecanismo — vienen de FormingCandleState.
 export const FORMING_CONFIG = {
-  POLL_MS: 20_000, // polling cada 20s
-  WINDOW_SIZE: 4, // ventana de N snapshots
-  CONFIRM_THRESHOLD: 2, // M/N confirmaciones para entrada (laxo — ajustar con datos)
-  MIN_MINUTES: 5, // mínimo tiempo en la vela antes de entrar
-  MAX_MINUTES: 12, // después de este minuto → no entrar, esperar cierre
-  // Score mínimo de snapshot para contar como confirmación
-  SNAPSHOT_CONFIRM_SCORE: 2,
+  POLL_MS: 20_000, // polling cada 20s — fijo para todos los mecanismos
+  WINDOW_SIZE: 4, // ventana de N snapshots — fijo
 } as const;

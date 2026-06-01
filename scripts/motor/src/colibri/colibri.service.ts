@@ -24,6 +24,7 @@ import { SmcService } from '../smc/smc.service';
 import { MarketRegimeService } from '../market-regime/market-regime.service';
 import { SignalContextService } from '../signal-context/signal-context.service';
 import { FormingCandleWorkerService } from './forming-candle/forming-candle.worker';
+import { buildWorkerConfig } from './forming-candle/forming-candle-config.builder';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -1491,18 +1492,28 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     const vol20avg =
       rsiMeta?.vol20avg ?? this.rsiPatternFilter.getVol20avg(symbol);
     const triggerCandleScore = rsiMeta?.entryCandleScore ?? 0;
-    // workerMinConfirmations viene del FailureSwingEvidenceBundle (score acumulado 0–10).
-    // Fallback al criterio previo por triggerCandleScore si el meta no lo trae.
+
+    // ── Worker config por mecanismo — mismo patrón que pressure-config.builder ──
+    // buildWorkerConfig() retorna confirmThreshold, snapshotConfirmScore,
+    // minMinutes, maxMinutes y watchdog calibrados para M1/M1_EARLY/M2/M3.
+    // Para M1_EARLY LONG: override a 3 confirmaciones (2 velas 5m distintas).
+    const mechanism: MechanismTag = rsiMeta?.mechanismTag ?? 'M1';
+    const referenceRsi =
+      mechanism === 'M1_EARLY'
+        ? rsiMeta?.m1EarlyPeak1Rsi
+        : mechanism === 'M2'
+          ? rsiMeta?.peak2Rsi
+          : undefined;
+    const workerCfg = buildWorkerConfig(mechanism, referenceRsi);
+
     const isM1EarlyLong =
-      rsiMeta?.mechanismTag === 'M1_EARLY' && pending.direction === 'LONG';
-    // LONG M1_EARLY: 3 confirmaciones (necesita 2 velas 5m distintas)
-    // SHORT M1_EARLY / resto: workerMinConfirmations del engine o fallback
+      mechanism === 'M1_EARLY' && pending.direction === 'LONG';
+    // LONG M1_EARLY necesita 3 confirmaciones (2 velas 5m distintas) — override puntual
     const confirmThreshold: 1 | 2 | 3 = isM1EarlyLong
       ? 3
-      : (rsiMeta?.workerMinConfirmations ?? (triggerCandleScore >= 2 ? 2 : 3));
-    const snapshotConfirmScore: number = rsiMeta?.snapshotConfirmScore ?? 2;
-    // LONG M1_EARLY espera min 10 para tener 2 velas 5m cerradas; resto: 5
-    const minMinutes = isM1EarlyLong ? 10 : 5;
+      : workerCfg.confirmThreshold;
+    const { snapshotConfirmScore, minMinutes, maxMinutes, watchdog } =
+      workerCfg;
 
     // _ctxSnap y _requirePeak2 son campos dinámicos adjuntados en evalPending
     type CtxSnap = {
@@ -1536,6 +1547,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       confirmThreshold,
       snapshotConfirmScore,
       minMinutes,
+      maxMinutes,
+      watchdog,
       peak1Rsi: rsiMeta?.m1EarlyPeak1Rsi,
       vol20avg,
       onConfirmed: (sig: ColibriSignal) => {
