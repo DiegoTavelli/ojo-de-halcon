@@ -161,6 +161,8 @@ export interface RsiPatternMeta {
   swingConfidenceScore?: number;
   /** Umbral de confirmaciones que debe alcanzar el FormingCandleWorker (1–3) */
   workerMinConfirmations?: 1 | 2 | 3;
+  /** Score mínimo por snapshot en el worker — M1_EARLY usa 3, normal usa 2 */
+  snapshotConfirmScore?: number;
 }
 
 interface PriceCandle {
@@ -1285,6 +1287,67 @@ export class RsiPatternFilter
           effectiveScore,
         },
       };
+    }
+
+    // ── M1_EARLY — entrada anticipada por Delta-RSI ──────────────────────────────
+    // Condiciones: PEAK1_FOUND + live RSI drop ≥ 5pts desde peak1 + Delta-RSI < -1.0
+    // RSI engine usa solo velas cerradas — aquí añadimos check con dato live.
+    // Si pasa → PASS con mechanismTag M1_EARLY, TP 0.6% SL 0.7%, pressure dinámico.
+    // pendingSignal sigue vivo para M2/M3 estructural posterior.
+    if (swing.phase === 'PEAK1_FOUND' && !isNaN(swing.extremum1)) {
+      const EARLY_LIVE_DROP_MIN = 5.0; // pts mínimos de caída en vela formándose
+      const EARLY_DELTA_RSI_MAX = -1.0; // Delta-RSI: qué tan negativo confirma dirección
+
+      try {
+        const liveRsi = await this.getCurrentRsiValue(symbol);
+        if (liveRsi !== null) {
+          const liveDrop =
+            direction === 'SHORT'
+              ? swing.extremum1 - liveRsi
+              : liveRsi - swing.extremum1;
+          // Delta-RSI: diferencia entre RSI live actual y RSI de última vela cerrada
+          const deltaRsi = liveRsi - swing.currentRsi;
+          const deltaRsiDirectional =
+            direction === 'SHORT' ? deltaRsi : -deltaRsi;
+
+          if (
+            liveDrop >= EARLY_LIVE_DROP_MIN &&
+            deltaRsiDirectional <= EARLY_DELTA_RSI_MAX
+          ) {
+            const M = '\x1b[35m',
+              B = '\x1b[1m',
+              DIM = '\x1b[2m',
+              RST = '\x1b[0m';
+            process.stdout.write(
+              `${M}┌─ ⚡ M1_EARLY — ENTRADA ANTICIPADA ─────────────────────────────────┐${RST}\n` +
+                `${M}|${RST}  ${B}${symbol}${RST}  ${direction === 'SHORT' ? '▼' : '▲'} ${direction}  peak1=${swing.extremum1.toFixed(1)}  live_drop=${liveDrop.toFixed(1)}pts  delta_rsi=${deltaRsiDirectional.toFixed(2)}\n` +
+                `${M}|${RST}  ${DIM}p1_score=${peak1Quality.score}  ob=${(ctx?.obRatio ?? 1).toFixed(2)}  rsi1h=${rsiNow1hEarly?.toFixed(1) ?? '?'}  TP=0.6% SL=0.7% pressure=DYNAMIC${RST}\n` +
+                `${M}└─────────────────────────────────────────────────────────────────────┘${RST}\n`,
+            );
+            process.stdout.write(
+              `ALERT:COLIBRI:M1_EARLY sym=${symbol} dir=${direction} ` +
+                `peak1=${swing.extremum1.toFixed(1)} live_drop=${liveDrop.toFixed(1)} delta_rsi=${deltaRsiDirectional.toFixed(2)}\n`,
+            );
+            return {
+              pass: true,
+              tag: 'PASS',
+              reason: `rsiPattern: M1_EARLY live_drop=${liveDrop.toFixed(1)}pts delta_rsi=${deltaRsiDirectional.toFixed(2)}`,
+              meta: {
+                swing,
+                effectiveScore,
+                adj: SCORE_ADJ,
+                mechanismTag: 'M1_EARLY',
+                workerMinConfirmations: 2,
+                snapshotConfirmScore: 3,
+                entryCandleVolRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
+                rsi_phase: 'M1_EARLY',
+              } satisfies RsiPatternMeta,
+            };
+          }
+        }
+      } catch {
+        // No bloquear si falla el fetch live — seguir al WAIT normal
+      }
     }
 
     // ── PENDING unificado — 3 sub-casos según la fase ────────────────────────────

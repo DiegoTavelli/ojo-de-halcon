@@ -35,6 +35,16 @@ export interface PressureConfigOverride {
 // ─── Base por mecanismo ───────────────────────────────────────────────────────
 
 const BASE: Record<MechanismTag, PressureConfigOverride> = {
+  // Entrada anticipada — pressure muy agresivo, los tramos dinámicos ajustan en runtime
+  M1_EARLY: {
+    exitScoreThreshold: 3,
+    cvdAdverseThreshold: -0.5,
+    noProgressMinutes: 5,
+    consecutiveExitCandles: 2,
+    lossZonePct: 0.002,
+    noProgressMinMovePct: 0.2,
+    use5mFilter: true,
+  },
   M1: {
     exitScoreThreshold: 5,
     cvdAdverseThreshold: -0.9,

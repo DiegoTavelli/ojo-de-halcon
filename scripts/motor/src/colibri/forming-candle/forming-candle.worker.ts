@@ -67,6 +67,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       requirePeak2: boolean;
       triggerCandleScore: number;
       confirmThreshold: number;
+      snapshotConfirmScore: number;
       vol20avg: number;
       onConfirmed: (signal: ColibriSignal) => void;
       onExpired: (symbol: string) => void;
@@ -344,7 +345,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
     if (state.snapshots.length < FORMING_CONFIG.WINDOW_SIZE) return 'WAIT';
 
     const confirmed = state.snapshots.filter(
-      (s) => s.score >= FORMING_CONFIG.SNAPSHOT_CONFIRM_SCORE,
+      (s) => s.score >= state.snapshotConfirmScore,
     ).length;
 
     // ── Threshold dinámico por velocity ─────────────────────────────────────
@@ -365,7 +366,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
 
   private windowScore(state: FormingCandleState): string {
     const confirmed = state.snapshots.filter(
-      (s) => s.score >= FORMING_CONFIG.SNAPSHOT_CONFIRM_SCORE,
+      (s) => s.score >= state.snapshotConfirmScore,
     ).length;
     return `${confirmed}/${state.snapshots.length}`;
   }
@@ -373,7 +374,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
   /** Detalle visual de la ventana: [4,3,2,3] con ✓ en los que confirman */
   private windowDetail(state: FormingCandleState): string {
     const scores = state.snapshots.map((s) => {
-      const ok = s.score >= FORMING_CONFIG.SNAPSHOT_CONFIRM_SCORE;
+      const ok = s.score >= state.snapshotConfirmScore;
       return ok ? `\x1b[32m${s.score}\x1b[0m` : `\x1b[2m${s.score}\x1b[0m`;
     });
     // Pad con _ si la ventana no está llena aún
@@ -429,7 +430,7 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
       if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
 
       const confirmed = state.snapshots.filter(
-        (s) => s.score >= FORMING_CONFIG.SNAPSHOT_CONFIRM_SCORE,
+        (s) => s.score >= state.snapshotConfirmScore,
       ).length;
 
       const payload = {

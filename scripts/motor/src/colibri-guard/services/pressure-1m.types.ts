@@ -51,6 +51,15 @@ export interface Pressure1mConfig {
   /** Velas adversas consecutivas requeridas (con vol+CLV). Default: 3 */
   consecutiveExitCandles?: number;
 
+  /**
+   * Activa threshold dinámico por tramo de profit para M1_EARLY.
+   * Tramo 0 (<0%): threshold 3.0, consecutive 2
+   * Tramo 1 (0-0.3%): threshold 3.5, consecutive 2
+   * Tramo 2 (0.3-0.6%): threshold 4.5, consecutive 2
+   * Tramo 3 (>0.6%): threshold 5.5, consecutive 3 — deja correr
+   */
+  dynamicPressure?: boolean;
+
   onExit?: (reason: string) => void;
 }
 

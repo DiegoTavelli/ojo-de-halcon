@@ -849,6 +849,13 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     const meta = entryEval.meta as EntryMeta | undefined;
     const rsiMeta = meta;
 
+    // M1_EARLY: override de TP/SL — trade rápido con menor objetivo y mayor protección
+    const isEarlyEntry =
+      (rsiMeta as { mechanismTag?: string } | undefined)?.mechanismTag ===
+      'M1_EARLY';
+    const effectiveTpPct = isEarlyEntry ? 0.6 : params.tp_pct;
+    const effectiveSlPct = isEarlyEntry ? 0.7 : params.sl_pct;
+
     // Régimen de mercado — fire-and-forget, nunca bloquea la entrada
     const regimeSnap = await this.marketRegime.getSnapshot().catch(() => null);
 
@@ -858,8 +865,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         side: direction,
         capital: effectiveCapital,
         leverage: params.leverage,
-        sl_pct: params.sl_pct,
-        tp_pct: params.tp_pct,
+        sl_pct: effectiveSlPct,
+        tp_pct: effectiveTpPct,
         monitor_params: {
           ob_high: null,
           ob_low: null,
@@ -992,6 +999,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         pressureNoProgressMinMovePct: pressureOverride.noProgressMinMovePct,
         pressureUse5mFilter: pressureOverride.use5mFilter,
         pressureConsecutiveExitCandles: pressureOverride.consecutiveExitCandles,
+        pressureDynamic: isEarlyEntry,
         onClose: (exitPrice, outcome) =>
           void this.onClose(symbol, exitPrice, outcome),
         onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
@@ -1005,7 +1013,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const dirIcon = direction === 'LONG' ? '▲' : '▼';
       const entryBox = [
         `${GREEN}┌─ ✅ ENTRADA EJECUTADA ${'─'.repeat(W - 20)}┐${R}`,
-        `${GREEN}|${R}  ${B}${symbol}${R}  ${GREEN}${dirIcon} ${direction}${R}  entry=${B}${pos.entry?.toFixed(4)}${R}  tp=${GREEN}${pos.tp?.toFixed(4)}${R}  sl=\x1b[31m${pos.sl?.toFixed(4)}${R}`,
+        `${GREEN}|${R}  ${B}${symbol}${R}  ${GREEN}${dirIcon} ${direction}${R}  entry=${B}${pos.entry?.toFixed(4)}${R}  tp=${GREEN}${pos.tp?.toFixed(4)}${R}  sl=\x1b[31m${pos.sl?.toFixed(4)}${R}${isEarlyEntry ? `  \x1b[35m[M1_EARLY TP=0.6% SL=0.7% pressure=DYNAMIC]\x1b[0m` : ''}`,
         `${GREEN}|${R}  ${DIM}RSI15m ${signal.rsi15m.toFixed(1)}  RSI1h ${signal.rsi1h.toFixed(1)}  fund ${(signal.funding * 100).toFixed(4)}%  score=${filter.score} conviction=${filter.conviction}${R}`,
         `${GREEN}└${sep}┘${R}`,
         `${DIM}  ALERT:COLIBRI:ENTRY sym=${symbol} dir=${direction} entry=${pos.entry?.toFixed(4)} tp=${pos.tp?.toFixed(4)} sl=${pos.sl?.toFixed(4)} score=${filter.score} conviction=${filter.conviction}${R}`,
@@ -1453,6 +1461,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     // Fallback al criterio previo por triggerCandleScore si el meta no lo trae.
     const confirmThreshold: 1 | 2 | 3 =
       rsiMeta?.workerMinConfirmations ?? (triggerCandleScore >= 2 ? 2 : 3);
+    // M1_EARLY exige score más alto por snapshot (3 vs normal 2)
+    const snapshotConfirmScore: number = rsiMeta?.snapshotConfirmScore ?? 2;
 
     // _ctxSnap y _requirePeak2 son campos dinámicos adjuntados en evalPending
     type CtxSnap = {
@@ -1484,6 +1494,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       requirePeak2: requirePeak2Ext,
       triggerCandleScore,
       confirmThreshold,
+      snapshotConfirmScore,
       vol20avg,
       onConfirmed: (sig: ColibriSignal) => {
         // Worker confirmó entrada — limpiar estado y ejecutar
