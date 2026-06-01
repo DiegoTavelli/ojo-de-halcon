@@ -413,15 +413,18 @@ export class Pressure1mService implements OnModuleDestroy {
         cfg.direction === 'SHORT'
           ? ((cfg.entryPrice - raw.close) / cfg.entryPrice) * 100
           : ((raw.close - cfg.entryPrice) / cfg.entryPrice) * 100;
+      const isLong = cfg.direction === 'LONG';
+      // LONG: tramos más pacientes — el rebote necesita tiempo para formarse
+      // SHORT: tramos agresivos — momentum activo desde entrada
       if (pnlPct < 0) {
-        exitScoreThreshold = 3.0;
-        dynamicTramo = `tramo=0(loss) thr=3.0 pnl=${pnlPct.toFixed(2)}%`;
+        exitScoreThreshold = isLong ? 4.0 : 3.0;
+        dynamicTramo = `tramo=0(loss) thr=${exitScoreThreshold} pnl=${pnlPct.toFixed(2)}%`;
       } else if (pnlPct < 0.3) {
-        exitScoreThreshold = 3.5;
-        dynamicTramo = `tramo=1(+${pnlPct.toFixed(2)}%) thr=3.5`;
+        exitScoreThreshold = isLong ? 4.5 : 3.5;
+        dynamicTramo = `tramo=1(+${pnlPct.toFixed(2)}%) thr=${exitScoreThreshold}`;
       } else if (pnlPct < 0.6) {
-        exitScoreThreshold = 4.5;
-        dynamicTramo = `tramo=2(+${pnlPct.toFixed(2)}%) thr=4.5`;
+        exitScoreThreshold = isLong ? 5.0 : 4.5;
+        dynamicTramo = `tramo=2(+${pnlPct.toFixed(2)}%) thr=${exitScoreThreshold}`;
       } else {
         exitScoreThreshold = 5.5;
         dynamicTramo = `tramo=3(+${pnlPct.toFixed(2)}%) thr=5.5`;

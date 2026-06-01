@@ -1,14 +1,18 @@
 // ─── pressure-config.builder.ts ──────────────────────────────────────────────
-// Calibra los parámetros del monitor de presión 1m según el mecanismo de entrada
-// y el contexto de volumen al momento de entrar.
+// Calibra los parámetros del monitor de presión 1m según el mecanismo de entrada,
+// dirección y contexto de volumen al momento de entrar.
 //
-// Fundamento: el riesgo post-entrada es distinto según cómo se detectó la señal:
-//   M1 (peak1 directo):   entramos en el techo → mejor precio → más margen de paciencia
-//   M2 (failure swing):   entramos post-peak2 → precio ya bajó algo → parámetros medios
-//   M3 (LPSY Wyckoff):   entrada más arriesgada sin confirmación peak2 → salida más rápida
+// noProgressMinutes / noProgressMinMovePct:
+//   Cuánto tiempo sin avance mínimo antes de considerar el trade "muerto".
+//   Threshold: 0.10% para todos — si en N minutos no se movió 0.10% a favor,
+//   el trade está genuinamente estancado. Los demás mecanismos (COND-A, COND-C,
+//   SL) ya cubren los casos de reversión real.
 //
-// Modificador de volumen: si el vol de la vela de entrada era ≥ 2x baseline,
-// el mercado estaba en lucha real → mayor volatilidad → salida más rápida.
+// Escala de paciencia por confirmación del patrón:
+//   M1_EARLY (especulativo)   → 20 min
+//   M1 (pullback directo)     → 25 min
+//   M3 (LPSY sin peak2)       → 20 min
+//   M2 (failure swing full)   → 30 min  ← más confirmado = más paciencia
 //
 // Referencia: docs/arquitectura/colibri/entry-mechanisms/README.md
 // ─────────────────────────────────────────────────────────────────────────────
@@ -26,7 +30,7 @@ export interface PressureConfigOverride {
   consecutiveExitCandles: number;
   /** % bajo entry que define zona de pérdida. */
   lossZonePct: number;
-  /** % mínimo de movimiento favorable para resetear time stop (fijo 0.20). */
+  /** % mínimo de movimiento favorable para resetear time stop. */
   noProgressMinMovePct: number;
   /** Activar filtro estructural 5m en condición A (siempre true). */
   use5mFilter: boolean;
@@ -35,63 +39,85 @@ export interface PressureConfigOverride {
 // ─── Base por mecanismo ───────────────────────────────────────────────────────
 
 const BASE: Record<MechanismTag, PressureConfigOverride> = {
-  // Entrada anticipada — pressure muy agresivo, los tramos dinámicos ajustan en runtime
+  // Entrada anticipada SHORT — momentum activo, 0.6% TP
   M1_EARLY: {
     exitScoreThreshold: 3,
     cvdAdverseThreshold: -0.5,
-    noProgressMinutes: 5,
+    noProgressMinutes: 20,
     consecutiveExitCandles: 2,
     lossZonePct: 0.002,
-    noProgressMinMovePct: 0.2,
+    noProgressMinMovePct: 0.1,
     use5mFilter: true,
   },
+  // Pullback directo confirmado — 1% TP
   M1: {
     exitScoreThreshold: 5,
     cvdAdverseThreshold: -0.9,
-    noProgressMinutes: 20,
+    noProgressMinutes: 25,
     consecutiveExitCandles: 3,
     lossZonePct: 0.003,
-    noProgressMinMovePct: 0.2,
+    noProgressMinMovePct: 0.1,
     use5mFilter: true,
   },
+  // Failure swing completo — el más confirmado, más paciencia
   M2: {
     exitScoreThreshold: 5,
     cvdAdverseThreshold: -0.8,
-    noProgressMinutes: 15,
+    noProgressMinutes: 30,
     consecutiveExitCandles: 3,
     lossZonePct: 0.003,
-    noProgressMinMovePct: 0.2,
+    noProgressMinMovePct: 0.1,
     use5mFilter: true,
   },
+  // LPSY Wyckoff sin peak2 formal — riesgo mayor, igual tiempo que M1_EARLY
   M3: {
     exitScoreThreshold: 4,
     cvdAdverseThreshold: -0.6,
-    noProgressMinutes: 10,
+    noProgressMinutes: 20,
     consecutiveExitCandles: 2,
     lossZonePct: 0.002,
-    noProgressMinMovePct: 0.2,
+    noProgressMinMovePct: 0.1,
     use5mFilter: true,
   },
+};
+
+// ─── Override para M1_EARLY LONG ─────────────────────────────────────────────
+// LONG espera que aparezca el rebote — no tiene momentum activo desde entrada.
+// Mismos tiempos que SHORT EARLY pero umbrales de score más pacientes.
+const M1_EARLY_LONG: PressureConfigOverride = {
+  exitScoreThreshold: 4,
+  cvdAdverseThreshold: -0.8,
+  noProgressMinutes: 20,
+  consecutiveExitCandles: 3,
+  lossZonePct: 0.003,
+  noProgressMinMovePct: 0.1,
+  use5mFilter: true,
 };
 
 // ─── Builder ─────────────────────────────────────────────────────────────────
 
 /**
- * Retorna los parámetros de presión calibrados para el mecanismo y contexto de vol.
+ * Retorna los parámetros de presión calibrados para el mecanismo, dirección y vol.
  *
- * @param mechanism   Mecanismo de entrada detectado por RsiPatternFilter
+ * @param mechanism      Mecanismo de entrada detectado por RsiPatternFilter
  * @param entryVolRatio  Vol de la vela de entrada / vol20avg. ≥ 2.0 = climax
+ * @param direction      Dirección del trade — M1_EARLY LONG tiene config más paciente
  */
 export function buildPressureConfig(
   mechanism: MechanismTag,
   entryVolRatio: number,
+  direction: 'SHORT' | 'LONG' = 'SHORT',
 ): PressureConfigOverride {
-  const cfg = { ...BASE[mechanism] };
+  const base =
+    mechanism === 'M1_EARLY' && direction === 'LONG'
+      ? M1_EARLY_LONG
+      : BASE[mechanism];
+  const cfg = { ...base };
 
-  // Modificador vol climax: mercado en lucha real → salida más rápida
+  // Vol climax: mercado en lucha real → salida más rápida
   if (entryVolRatio >= 2.0) {
     cfg.exitScoreThreshold = Math.max(3, cfg.exitScoreThreshold - 1);
-    cfg.noProgressMinutes = Math.max(7, cfg.noProgressMinutes - 3);
+    cfg.noProgressMinutes = Math.max(10, cfg.noProgressMinutes - 5);
   }
 
   return cfg;

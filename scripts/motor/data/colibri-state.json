@@ -1,6 +1,8 @@
 {
   "SOLUSDT": {
-    "open": false
+    "open": false,
+    "sl_gate_active": true,
+    "sl_gate_direction": "LONG"
   },
   "NEARUSDT": {
     "open": false

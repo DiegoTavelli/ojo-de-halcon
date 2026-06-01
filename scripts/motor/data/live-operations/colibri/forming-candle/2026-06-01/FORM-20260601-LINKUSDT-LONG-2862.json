@@ -1,0 +1,56 @@
+{
+  "sessionId": "FORM-20260601-LINKUSDT-LONG-2862",
+  "symbol": "LINKUSDT",
+  "direction": "LONG",
+  "tradeId": "COL-20260601-LINKUSDT-LONG-8795",
+  "triggerCandleScore": 0,
+  "vol20avg": 122682,
+  "activatedAt": "2026-06-01T05:50:32.862Z",
+  "result": "ENTER",
+  "endMinute": 6.9,
+  "totalSnapshots": 4,
+  "confirmedSnapshots": 4,
+  "windowScore": "4/4",
+  "snapshots": [
+    {
+      "min": 5.9,
+      "ob": 0.582,
+      "clv5m": 0.419,
+      "volR5m": 0.63,
+      "volDecline": true,
+      "body15m": true,
+      "score": 3,
+      "rsi": 47.39
+    },
+    {
+      "min": 6.2,
+      "ob": 0.736,
+      "clv5m": 0.419,
+      "volR5m": 0.63,
+      "volDecline": true,
+      "body15m": true,
+      "score": 3,
+      "rsi": 46.58
+    },
+    {
+      "min": 6.6,
+      "ob": 0.75,
+      "clv5m": 0.419,
+      "volR5m": 0.63,
+      "volDecline": true,
+      "body15m": true,
+      "score": 3,
+      "rsi": 46.58
+    },
+    {
+      "min": 6.9,
+      "ob": 0.736,
+      "clv5m": 0.419,
+      "volR5m": 0.63,
+      "volDecline": true,
+      "body15m": true,
+      "score": 3,
+      "rsi": 46.58
+    }
+  ]
+}

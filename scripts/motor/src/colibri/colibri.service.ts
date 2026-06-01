@@ -985,6 +985,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       const pressureOverride = buildPressureConfig(
         (entryRsiMeta?.mechanismTag as MechanismTag | undefined) ?? 'M2',
         Number(entryRsiMeta?.entryCandleVolRatio ?? 1.0),
+        direction,
       );
 
       this.colibriGuard.start({
@@ -1054,6 +1055,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         if (!hasPos) {
           this.state[symbol] = { open: false };
           this.persistState();
+          // Liberar reserva de capital — la orden no entró
+          this.capitalState.releaseReservation('colibri', symbol);
           this.logger.warn(
             `[${symbol}] Error en execute + sin posición en Binance — lock liberado`,
           );

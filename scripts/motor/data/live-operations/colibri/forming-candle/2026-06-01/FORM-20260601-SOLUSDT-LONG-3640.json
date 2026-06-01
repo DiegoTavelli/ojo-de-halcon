@@ -1,0 +1,56 @@
+{
+  "sessionId": "FORM-20260601-SOLUSDT-LONG-3640",
+  "symbol": "SOLUSDT",
+  "direction": "LONG",
+  "tradeId": "COL-20260601-SOLUSDT-LONG-8510",
+  "triggerCandleScore": 0,
+  "vol20avg": 166980,
+  "activatedAt": "2026-06-01T05:47:33.640Z",
+  "result": "ENTER",
+  "endMinute": 5.2,
+  "totalSnapshots": 4,
+  "confirmedSnapshots": 3,
+  "windowScore": "3/4",
+  "snapshots": [
+    {
+      "min": 4.2,
+      "ob": 1.255,
+      "clv5m": 0.818,
+      "volR5m": 0.37,
+      "volDecline": true,
+      "body15m": true,
+      "score": 3,
+      "rsi": 44.87
+    },
+    {
+      "min": 4.6,
+      "ob": 1.127,
+      "clv5m": 0.818,
+      "volR5m": 0.37,
+      "volDecline": true,
+      "body15m": true,
+      "score": 3,
+      "rsi": 44.87
+    },
+    {
+      "min": 4.9,
+      "ob": 0.996,
+      "clv5m": 0.818,
+      "volR5m": 0.37,
+      "volDecline": true,
+      "body15m": true,
+      "score": 3,
+      "rsi": 45.75
+    },
+    {
+      "min": 5.2,
+      "ob": 1.004,
+      "clv5m": 0.412,
+      "volR5m": 0.4,
+      "volDecline": false,
+      "body15m": true,
+      "score": 2,
+      "rsi": 45.75
+    }
+  ]
+}
