@@ -34,12 +34,23 @@ export interface PressureConfigOverride {
   noProgressMinMovePct: number;
   /** Activar filtro estructural 5m en condición A (siempre true). */
   use5mFilter: boolean;
+  /**
+   * CLV mínimo de la vela 5m adversa para disparar Condición A.
+   * Distingue presión real (cierra en parte alta del rango) de absorción (cierra cerca del mid).
+   * Escala por confirmación del setup — menos confirmado = threshold más bajo = salida más rápida:
+   *   M1_EARLY / M3: 0.20 — salida rápida, tesis más frágil
+   *   M1:            0.25 — moderado
+   *   M2:            0.30 — más confirmado, necesita evidencia más clara (threshold natural VSA)
+   */
+  clvAdverseThreshold: number;
 }
 
 // ─── Base por mecanismo ───────────────────────────────────────────────────────
 
 const BASE: Record<MechanismTag, PressureConfigOverride> = {
-  // Entrada anticipada SHORT — momentum activo, 0.6% TP
+  // Entrada anticipada SHORT — momentum activo, 0.6% TP.
+  // CLV 0.20: salida rápida — threshold bajo porque el setup es frágil.
+  // Si el mercado muestra presión real (close en top 60% del rango), salir.
   M1_EARLY: {
     exitScoreThreshold: 3,
     cvdAdverseThreshold: -0.5,
@@ -48,8 +59,11 @@ const BASE: Record<MechanismTag, PressureConfigOverride> = {
     lossZonePct: 0.002,
     noProgressMinMovePct: 0.1,
     use5mFilter: true,
+    clvAdverseThreshold: 0.2,
   },
-  // Pullback directo confirmado — 1% TP
+  // Pullback directo confirmado — 1% TP.
+  // CLV 0.25: un poco más de paciencia que M1_EARLY.
+  // Vela adversa con close en top 62.5%+ = presión real.
   M1: {
     exitScoreThreshold: 5,
     cvdAdverseThreshold: -0.9,
@@ -58,8 +72,11 @@ const BASE: Record<MechanismTag, PressureConfigOverride> = {
     lossZonePct: 0.003,
     noProgressMinMovePct: 0.1,
     use5mFilter: true,
+    clvAdverseThreshold: 0.25,
   },
-  // Failure swing completo — el más confirmado, más paciencia
+  // Failure swing completo — el más confirmado, más paciencia.
+  // CLV 0.30: threshold natural de literatura VSA (close en top 65% del rango).
+  // Necesita evidencia más clara para no salir en absorción de alta vol.
   M2: {
     exitScoreThreshold: 5,
     cvdAdverseThreshold: -0.8,
@@ -68,8 +85,10 @@ const BASE: Record<MechanismTag, PressureConfigOverride> = {
     lossZonePct: 0.003,
     noProgressMinMovePct: 0.1,
     use5mFilter: true,
+    clvAdverseThreshold: 0.3,
   },
-  // LPSY Wyckoff sin peak2 formal — riesgo mayor, igual tiempo que M1_EARLY
+  // LPSY Wyckoff sin peak2 formal — riesgo mayor, igual tiempo que M1_EARLY.
+  // CLV 0.20: mismo que M1_EARLY — sin confirmación estructural, salir rápido.
   M3: {
     exitScoreThreshold: 4,
     cvdAdverseThreshold: -0.6,
@@ -78,6 +97,7 @@ const BASE: Record<MechanismTag, PressureConfigOverride> = {
     lossZonePct: 0.002,
     noProgressMinMovePct: 0.1,
     use5mFilter: true,
+    clvAdverseThreshold: 0.2,
   },
 };
 
@@ -92,6 +112,7 @@ const M1_EARLY_LONG: PressureConfigOverride = {
   lossZonePct: 0.003,
   noProgressMinMovePct: 0.1,
   use5mFilter: true,
+  clvAdverseThreshold: 0.2, // simétrico con SHORT M1_EARLY
 };
 
 // ─── Builder ─────────────────────────────────────────────────────────────────

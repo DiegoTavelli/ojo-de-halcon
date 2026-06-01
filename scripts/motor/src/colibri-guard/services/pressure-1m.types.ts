@@ -40,6 +40,14 @@ export interface Pressure1mConfig {
   use5mFilter?: boolean;
   /** Umbral CVD acumulado adverso (Σnet desde entry). Default: -0.8 */
   cvdAdverseThreshold?: number;
+  /**
+   * CLV mínimo de la vela 5m adversa para contar como presión real (Condición A).
+   * Filtra absorción: vela alcista grande que cierra cerca del mid (CLV < threshold)
+   * = sellers absorbieron → no salir. Cierre en parte alta (CLV ≥ threshold) = presión real.
+   * Literatura VSA (Tom Williams): CLV ≈ 0 = absorción, CLV ≥ 0.3 = bulls ganaron la vela.
+   * Default: 0.25 | M1_EARLY/M3: 0.20 (salida rápida) | M2: 0.30 (más confirmado)
+   */
+  clvAdverseThreshold?: number;
 
   // ── Condición B: no follow-through / time stop ────────────────────────────
   /** Minutos sin avance favorable para disparar time stop. Default: 15 */

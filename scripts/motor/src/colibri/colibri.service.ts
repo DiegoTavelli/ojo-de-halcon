@@ -1618,8 +1618,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         if (!isEarlyConfirm) {
           this.pendingSignals.delete(symbol);
         } else {
+          // m1EarlyConsumed persiste en colibri-pending.json vía persistPending()
+          // El campo opcional es serializado por JSON.stringify → sobrevive restart.
           pending.m1EarlyConsumed = true;
-          this.persistPending();
         }
         this.persistPending();
         this.executionCooldown.set(
