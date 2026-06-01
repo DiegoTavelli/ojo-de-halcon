@@ -234,30 +234,47 @@ export class FormingCandleWorkerService implements OnModuleDestroy {
         .map((s) => s.rsiAtSnapshot!);
       const rsiVelocity =
         rsiSnaps.length >= 2 ? rsiSnaps.at(-1)! - rsiSnaps[0] : 0;
-      // Distinguir causa del DEFER: tesis M1_EARLY rota vs bounce RSI normal
       const liveRsiNow = rsiSnaps.at(-1) ?? snapshot.rsiAtSnapshot ?? NaN;
-      const m1EarlyThesisBroke =
-        state.peak1Rsi !== undefined &&
-        !isNaN(liveRsiNow) &&
-        (state.direction === 'SHORT'
-          ? state.peak1Rsi - liveRsiNow < 5.0
-          : liveRsiNow - state.peak1Rsi < 5.0);
-      const deferReason = m1EarlyThesisBroke
-        ? `M1_EARLY tesis rota — live_drop recuperó (peak1=${state.peak1Rsi?.toFixed(1)} rsi_now=${liveRsiNow.toFixed(1)})`
-        : `RSI bounce detectado (velocity=${rsiVelocity >= 0 ? '+' : ''}${rsiVelocity.toFixed(1)}pts)`;
+      const wd = state.watchdog;
+      const velSign = rsiVelocity >= 0 ? '+' : '';
+
+      // ── Causa y reason del DEFER según watchdog activo ───────────────────────
+      let deferCause: string;
+      let alertReason: string;
+      if (wd.type === 'peak1_drop' && wd.referenceRsi !== undefined) {
+        const liveDrop =
+          state.direction === 'SHORT'
+            ? wd.referenceRsi - liveRsiNow
+            : liveRsiNow - wd.referenceRsi;
+        deferCause = `M1_EARLY tesis rota — drop recuperó a ${liveDrop.toFixed(1)}pts (min=${wd.threshold}) peak1=${wd.referenceRsi.toFixed(1)} rsi_now=${liveRsiNow.toFixed(1)}`;
+        alertReason = 'm1early_broke';
+      } else if (
+        wd.type === 'peak2_recovery' &&
+        wd.referenceRsi !== undefined
+      ) {
+        deferCause = `M2 rebote sobre peak2 — rsi_now=${liveRsiNow.toFixed(1)} superó peak2=${wd.referenceRsi.toFixed(1)}+${wd.threshold}pts → CONFIRMED path`;
+        alertReason = 'm2_peak2_recovery';
+      } else if (wd.type === 'rsi_velocity') {
+        deferCause = `M3 RSI velocity adversa — subió ${velSign}${rsiVelocity.toFixed(1)}pts (threshold=${wd.threshold}) → compradores activos`;
+        alertReason = 'm3_rsi_velocity';
+      } else {
+        deferCause = `RSI bounce — velocity=${velSign}${rsiVelocity.toFixed(1)}pts`;
+        alertReason = 'rsi_bounce';
+      }
+
       const Y = '\x1b[33m',
         B = '\x1b[1m',
         DIM = '\x1b[2m',
         RST = '\x1b[0m';
       process.stdout.write(
-        `${Y}┌─ 🔄 FORMING DEFER → M2 ────────────────────────────┐${RST}\n` +
-          `${Y}|${RST}  ${B}${symbol}${RST}  ${state.direction}  ${deferReason}\n` +
-          `${Y}|${RST}  ${DIM}rsi_vals=[${rsiSnaps.map((v) => v.toFixed(1)).join(',')}]  RSI pattern retoma control${RST}\n` +
-          `${Y}└───────────────────────────────────────────────────────┘${RST}\n`,
+        `${Y}┌─ 🔄 FORMING DEFER ─────────────────────────────────────────────────┐${RST}\n` +
+          `${Y}|${RST}  ${B}${symbol}${RST}  ${state.direction}  ${deferCause}\n` +
+          `${Y}|${RST}  ${DIM}rsi_vals=[${rsiSnaps.map((v) => v.toFixed(1)).join(',')}]  watchdog=${wd.type}  engine RSI retoma control${RST}\n` +
+          `${Y}└─────────────────────────────────────────────────────────────────────┘${RST}\n`,
       );
       process.stdout.write(
-        `ALERT:COLIBRI:FORMING_DEFER_M2 sym=${symbol} dir=${state.direction} ` +
-          `reason=${m1EarlyThesisBroke ? 'm1early_broke' : 'rsi_bounce'} rsi_velocity=${rsiVelocity.toFixed(1)}\n`,
+        `ALERT:COLIBRI:FORMING_DEFER sym=${symbol} dir=${state.direction} ` +
+          `reason=${alertReason} rsi_velocity=${velSign}${rsiVelocity.toFixed(1)} rsi_now=${isNaN(liveRsiNow) ? 'N/A' : liveRsiNow.toFixed(1)}\n`,
       );
       this.persistSession(state, 'DEFER_TO_M2', snapshot.minutesElapsed);
       this.deactivate(symbol, 'defer_to_m2');
