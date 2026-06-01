@@ -42,8 +42,10 @@ export const ENTRY_FILTERS_TOKEN = 'ENTRY_FILTERS';
 
 /**
  * Mecanismo de entrada detectado por RsiPatternFilter.
- *   M1 = PULLBACK_FOUND directo (peak1 con sell pressure fuerte)
+ *   M1_EARLY = Entrada anticipada: PEAK1_FOUND + Delta-RSI < -1.0 + live drop ≥ 5pts
+ *              TP 0.6% / SL 0.7% / pressure dinámico. pendingSignal sigue vivo para M1/M2/M3.
+ *   M1 = PULLBACK_FOUND directo (peak1 con sell pressure fuerte, 7pts drop en velas cerradas)
  *   M2 = Failure Swing (peak2 confirmado)
  *   M3 = LPSY — Last Point of Supply (Wyckoff Fase D, sin peak2 formal)
  */
-export type MechanismTag = 'M1' | 'M2' | 'M3';
+export type MechanismTag = 'M1_EARLY' | 'M1' | 'M2' | 'M3';

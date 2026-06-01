@@ -40,6 +40,8 @@ export interface FormingCandleState {
    * MEDIUM/HIGH (score 2+) → 2/4 (setup sólido, umbral estándar)
    */
   confirmThreshold: number;
+  /** Score mínimo por snapshot para contar como confirmación. Normal=2, M1_EARLY=3. */
+  snapshotConfirmScore: number;
   vol20avg: number;
   snapshots: FormingSnapshot[];
   candleSlot: number; // slot 15m actual (Math.floor(ms/900_000))

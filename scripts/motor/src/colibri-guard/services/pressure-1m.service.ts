@@ -404,8 +404,29 @@ export class Pressure1mService implements OnModuleDestroy {
       volDivergence = raw.volume >= avgFav * 3;
     }
 
-    const exitScoreThreshold =
+    // ── Threshold dinámico por tramo de profit (M1_EARLY) ────────────────────
+    let exitScoreThreshold =
       cfg.exitScoreThreshold ?? EXIT_SCORE_THRESHOLD_DEFAULT;
+    let dynamicTramo = '';
+    if (cfg.dynamicPressure && cfg.entryPrice > 0) {
+      const pnlPct =
+        cfg.direction === 'SHORT'
+          ? ((cfg.entryPrice - raw.close) / cfg.entryPrice) * 100
+          : ((raw.close - cfg.entryPrice) / cfg.entryPrice) * 100;
+      if (pnlPct < 0) {
+        exitScoreThreshold = 3.0;
+        dynamicTramo = `tramo=0(loss) thr=3.0 pnl=${pnlPct.toFixed(2)}%`;
+      } else if (pnlPct < 0.3) {
+        exitScoreThreshold = 3.5;
+        dynamicTramo = `tramo=1(+${pnlPct.toFixed(2)}%) thr=3.5`;
+      } else if (pnlPct < 0.6) {
+        exitScoreThreshold = 4.5;
+        dynamicTramo = `tramo=2(+${pnlPct.toFixed(2)}%) thr=4.5`;
+      } else {
+        exitScoreThreshold = 5.5;
+        dynamicTramo = `tramo=3(+${pnlPct.toFixed(2)}%) thr=5.5`;
+      }
+    }
     const wouldExit =
       inLossZone && (exitScore >= exitScoreThreshold || volDivergence);
 
@@ -423,6 +444,7 @@ export class Pressure1mService implements OnModuleDestroy {
       exitScore,
       cvdRunning: parseFloat((state.cvdRunning + net).toFixed(3)), // snapshot post-vela
       wouldExit,
+      ...(dynamicTramo ? { dynamic: dynamicTramo } : {}),
     };
   }
 

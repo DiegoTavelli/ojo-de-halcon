@@ -54,7 +54,7 @@ const PEAK1_CONTEXT_DIR = path.resolve(
   '../../../data/live-operations/colibri/peak1-context',
 );
 
-interface Peak1ContextCache {
+interface Peak1Snapshot {
   rsiPeak1: number;
   obRatio: number;
   volRatio: number;
@@ -63,6 +63,12 @@ interface Peak1ContextCache {
   htf4hBias: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
   rsi1h: number;
   ts: string;
+  replacedBy?: 'higher_peak' | 'reset'; // por qué dejó de ser current
+}
+
+interface Peak1ContextCache {
+  current: Peak1Snapshot;
+  history: Peak1Snapshot[]; // últimos 5 peaks anteriores
 }
 
 // Velas 15m a mantener en buffer de precio (warm-up ATR + ventana BB)
@@ -155,6 +161,13 @@ export interface RsiPatternMeta {
   swingConfidenceScore?: number;
   /** Umbral de confirmaciones que debe alcanzar el FormingCandleWorker (1–3) */
   workerMinConfirmations?: 1 | 2 | 3;
+  /** Score mínimo por snapshot en el worker — M1_EARLY usa 3, normal usa 2 */
+  snapshotConfirmScore?: number;
+  // Datos de trigger M1_EARLY — para trazabilidad en ENTRY_EXECUTED event
+  m1EarlyLiveDrop?: number;
+  m1EarlyDeltaRsi?: number;
+  m1EarlyLiveRsi?: number;
+  m1EarlyPeak1Rsi?: number;
 }
 
 interface PriceCandle {
@@ -215,7 +228,16 @@ export class RsiPatternFilter
         if (!file.endsWith('.json')) continue;
         const key = file.replace('.json', '');
         const raw = fs.readFileSync(path.join(PEAK1_CONTEXT_DIR, file), 'utf8');
-        this.peak1ContextCache.set(key, JSON.parse(raw) as Peak1ContextCache);
+        const parsed = JSON.parse(raw) as Peak1ContextCache | Peak1Snapshot;
+        // Compatibilidad con formato viejo (sin current/history)
+        if ('current' in parsed) {
+          this.peak1ContextCache.set(key, parsed as Peak1ContextCache);
+        } else {
+          this.peak1ContextCache.set(key, {
+            current: parsed as Peak1Snapshot,
+            history: [],
+          });
+        }
       }
     } catch {
       // non-fatal — cache starts empty, se reconstruye en el primer tick
@@ -609,9 +631,12 @@ export class RsiPatternFilter
       }
     } else if (!isNaN(swing.extremum1)) {
       const cached = this.peak1ContextCache.get(cacheKey);
-      // Guardar si: no hay cache, o el peak1 cambió (nuevo pico detectado)
-      if (!cached || Math.abs(cached.rsiPeak1 - swing.extremum1) > 0.5) {
-        const snap: Peak1ContextCache = {
+      // Guardar si: no hay cache, o el peak1 cambió (nuevo pico detectado, diferencia >0.5pts)
+      if (!cached || Math.abs(cached.current.rsiPeak1 - swing.extremum1) > 0.5) {
+        const isUpgrade =
+          cached !== undefined &&
+          swing.extremum1 > cached.current.rsiPeak1;
+        const newSnap: Peak1Snapshot = {
           rsiPeak1: swing.extremum1,
           obRatio: obAvg,
           volRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
@@ -621,8 +646,26 @@ export class RsiPatternFilter
           rsi1h: rsiNow1hEarly ?? NaN,
           ts: new Date().toISOString(),
         };
-        this.peak1ContextCache.set(cacheKey, snap);
-        this.savePeak1Context(symbol, direction, snap);
+        // Archivar el peak anterior en history antes de pisarlo
+        const prevHistory = cached?.history ?? [];
+        if (cached) {
+          const oldSnap = { ...cached.current, replacedBy: isUpgrade ? ('higher_peak' as const) : ('reset' as const) };
+          prevHistory.unshift(oldSnap);
+          if (prevHistory.length > 5) prevHistory.length = 5; // máx 5 en historial
+        }
+        const newCache: Peak1ContextCache = { current: newSnap, history: prevHistory };
+        this.peak1ContextCache.set(cacheKey, newCache);
+        this.savePeak1Context(symbol, direction, newCache);
+
+        // Log explícito cuando el peak sube a un máximo más alto
+        if (isUpgrade) {
+          const UP = '\x1b[35m', B = '\x1b[1m', RST = '\x1b[0m';
+          process.stdout.write(
+            `${UP}🔼 PEAK1 UPGRADE ${symbol} ${direction}: ` +
+            `${cached!.current.rsiPeak1.toFixed(1)} → ${swing.extremum1.toFixed(1)} ` +
+            `RSI superó peak anterior — reiniciando análisis M1${RST}\n`,
+          );
+        }
       }
     }
     const peak1Cached = this.peak1ContextCache.get(cacheKey);
@@ -638,12 +681,12 @@ export class RsiPatternFilter
         ? peak1Quality.reason
         : null,
       peak1VolRatio:
-        peak1Cached?.volRatio ?? (isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio),
-      peak1ObRatio: peak1Cached?.obRatio ?? ctx?.obRatio ?? 1.0,
-      peak1Clv: peak1Cached?.clv ?? peak1Clv,
-      peak1PriceHigh: peak1Cached?.priceHigh ?? p1Candle?.high ?? NaN,
-      htf4hBias: peak1Cached?.htf4hBias ?? htf4hBias,
-      rsi1h: peak1Cached?.rsi1h ?? rsiNow1hEarly ?? NaN,
+        peak1Cached?.current.volRatio ?? (isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio),
+      peak1ObRatio: peak1Cached?.current.obRatio ?? ctx?.obRatio ?? 1.0,
+      peak1Clv: peak1Cached?.current.clv ?? peak1Clv,
+      peak1PriceHigh: peak1Cached?.current.priceHigh ?? p1Candle?.high ?? NaN,
+      htf4hBias: peak1Cached?.current.htf4hBias ?? htf4hBias,
+      rsi1h: peak1Cached?.current.rsi1h ?? rsiNow1hEarly ?? NaN,
       pivotRsi: swing.pivot,
       peak2:
         hasPeak2 && p2Candle !== null
@@ -1251,6 +1294,72 @@ export class RsiPatternFilter
       };
     }
 
+    // ── M1_EARLY — entrada anticipada por Delta-RSI ──────────────────────────────
+    // Condiciones: PEAK1_FOUND + live RSI drop ≥ 5pts desde peak1 + Delta-RSI < -1.0
+    // RSI engine usa solo velas cerradas — aquí añadimos check con dato live.
+    // Si pasa → PASS con mechanismTag M1_EARLY, TP 0.6% SL 0.7%, pressure dinámico.
+    // pendingSignal sigue vivo para M2/M3 estructural posterior.
+    if (swing.phase === 'PEAK1_FOUND' && !isNaN(swing.extremum1)) {
+      const EARLY_LIVE_DROP_MIN = 5.0; // pts mínimos de caída en vela formándose
+      const EARLY_DELTA_RSI_MAX = -1.0; // Delta-RSI: qué tan negativo confirma dirección
+
+      try {
+        const liveRsi = await this.getCurrentRsiValue(symbol);
+        if (liveRsi !== null) {
+          const liveDrop =
+            direction === 'SHORT'
+              ? swing.extremum1 - liveRsi
+              : liveRsi - swing.extremum1;
+          // Delta-RSI: diferencia entre RSI live actual y RSI de última vela cerrada
+          const deltaRsi = liveRsi - swing.currentRsi;
+          const deltaRsiDirectional =
+            direction === 'SHORT' ? deltaRsi : -deltaRsi;
+
+          if (
+            liveDrop >= EARLY_LIVE_DROP_MIN &&
+            deltaRsiDirectional <= EARLY_DELTA_RSI_MAX
+          ) {
+            const M = '\x1b[35m',
+              B = '\x1b[1m',
+              DIM = '\x1b[2m',
+              RST = '\x1b[0m';
+            process.stdout.write(
+              `${M}┌─ ⚡ M1_EARLY — ENTRADA ANTICIPADA ─────────────────────────────────┐${RST}\n` +
+                `${M}|${RST}  ${B}${symbol}${RST}  ${direction === 'SHORT' ? '▼' : '▲'} ${direction}  peak1=${swing.extremum1.toFixed(1)}  live_drop=${liveDrop.toFixed(1)}pts  delta_rsi=${deltaRsiDirectional.toFixed(2)}\n` +
+                `${M}|${RST}  ${DIM}p1_score=${peak1Quality.score}  ob=${(ctx?.obRatio ?? 1).toFixed(2)}  rsi1h=${rsiNow1hEarly?.toFixed(1) ?? '?'}  TP=0.6% SL=0.7% pressure=DYNAMIC${RST}\n` +
+                `${M}└─────────────────────────────────────────────────────────────────────┘${RST}\n`,
+            );
+            process.stdout.write(
+              `ALERT:COLIBRI:M1_EARLY sym=${symbol} dir=${direction} ` +
+                `peak1=${swing.extremum1.toFixed(1)} live_drop=${liveDrop.toFixed(1)} delta_rsi=${deltaRsiDirectional.toFixed(2)}\n`,
+            );
+            return {
+              pass: true,
+              tag: 'PASS',
+              reason: `rsiPattern: M1_EARLY live_drop=${liveDrop.toFixed(1)}pts delta_rsi=${deltaRsiDirectional.toFixed(2)}`,
+              meta: {
+                swing,
+                effectiveScore,
+                adj: SCORE_ADJ,
+                mechanismTag: 'M1_EARLY',
+                workerMinConfirmations: 2,
+                snapshotConfirmScore: 3,
+                entryCandleVolRatio: isNaN(peak1VolRatio) ? 1.0 : peak1VolRatio,
+                rsi_phase: 'M1_EARLY',
+                // Datos de trigger M1_EARLY — fluyen al ENTRY_EXECUTED event
+                m1EarlyLiveDrop: parseFloat(liveDrop.toFixed(2)),
+                m1EarlyDeltaRsi: parseFloat(deltaRsiDirectional.toFixed(2)),
+                m1EarlyLiveRsi: parseFloat(liveRsi.toFixed(2)),
+                m1EarlyPeak1Rsi: parseFloat(swing.extremum1.toFixed(2)),
+              } satisfies RsiPatternMeta,
+            };
+          }
+        }
+      } catch {
+        // No bloquear si falla el fetch live — seguir al WAIT normal
+      }
+    }
+
     // ── PENDING unificado — 3 sub-casos según la fase ────────────────────────────
     const dirArrow = direction === 'SHORT' ? '▼' : '▲';
     let pendingLine1: string;
@@ -1258,28 +1367,27 @@ export class RsiPatternFilter
     let pendingAlertDetail: string;
 
     if (swing.phase === 'PEAK1_FOUND') {
-      // Sub-caso 1: RSI llegó al techo pero aún no cayó 7pts — mostrar forming snap
-      const missingPts = 7 - rsiDropFromPeak1;
-      pendingLine1 = `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  PEAK1_FOUND  peak1=${swing.extremum1.toFixed(1)}  drop=${rsiDropFromPeak1.toFixed(1)}pts (faltan ${missingPts.toFixed(1)})`;
+      const missingPts = Math.max(0, 7 - rsiDropFromPeak1);
+      const dropDone = missingPts === 0;
       const freshCandle = series.find((c) => c.fresh);
       const formingClv = freshCandle ? clv(freshCandle) : null;
       const obVal = ctx?.obRatio;
-      const looksGood =
-        direction === 'SHORT'
-          ? obVal !== undefined &&
-            obVal < 0.6 &&
-            formingClv !== null &&
-            formingClv < -0.1
-          : obVal !== undefined &&
-            obVal > 1.67 &&
-            formingClv !== null &&
-            formingClv > 0.1;
-      const snapParts: string[] = [];
-      if (obVal !== undefined) snapParts.push(`ob=${obVal.toFixed(2)}`);
-      if (formingClv !== null) snapParts.push(`clv=${formingClv.toFixed(2)}`);
-      if (looksGood) snapParts.push('👀 calidad_ok');
-      pendingLine2 = `forming: ${snapParts.join('  ')}    ${rsi1hLabel}`;
-      pendingAlertDetail = ` ob=${obVal?.toFixed(2) ?? 'N/A'} forming_clv=${formingClv?.toFixed(2) ?? 'N/A'}${looksGood ? ' quality_ok=true' : ''}`;
+      const peak1ScoreLabel = `p1_score=${peak1Quality.score}${peak1Quality.requirePeak2 ? '→req_peak2' : ''}`;
+      const dropIcon = dropDone ? '✅' : '⏳';
+
+      // Cuando el drop ya se completó: mostrar qué falta para M1/M2/M3
+      const waitReason = dropDone
+        ? peak1Quality.requirePeak2
+          ? `drop ✅ — requiere peak2 (${peak1Quality.reason ?? 'p1_score bajo'}) → esperando M2/M3`
+          : `drop ✅ — esperando pivot/bounce → M2, o LPSY → M3`
+        : `drop incompleto — faltan ${missingPts.toFixed(1)}pts`;
+
+      pendingLine1 =
+        `○ WAIT  ${B}${symbol}${RST}  ${dirArrow} ${direction}  PEAK1_FOUND` +
+        `  peak1=${swing.extremum1.toFixed(1)}  rsi_now=${swing.currentRsi.toFixed(1)}` +
+        `  drop=${rsiDropFromPeak1.toFixed(1)}pts ${dropIcon}  ${peak1ScoreLabel}`;
+      pendingLine2 = `${waitReason}    ob=${obVal?.toFixed(2) ?? '?'}  clv=${formingClv?.toFixed(2) ?? '?'}    ${rsi1hLabel}`;
+      pendingAlertDetail = ` ob=${obVal?.toFixed(2) ?? 'N/A'} forming_clv=${formingClv?.toFixed(2) ?? 'N/A'} p1_score=${peak1Quality.score}${dropDone ? ' drop_done=true' : ''}`;
     } else if (
       swing.phase === 'PULLBACK_FOUND' &&
       effectiveRequirePeak2 &&
@@ -1319,10 +1427,10 @@ export class RsiPatternFilter
     }
 
     process.stdout.write(
-      `${Y}┌─ ⏳ RSI ─────────────────────────────────────────────┐${RST}\n` +
+      `${Y}┌─ ⏳ RSI PATTERN ────────────────────────────────────────────────────┐${RST}\n` +
         `${Y}|${RST}  ${pendingLine1}\n` +
         `${Y}|${RST}  ${DIM}${pendingLine2}${RST}\n` +
-        `${Y}└────────────────────────────────────────────────────────┘${RST}\n`,
+        `${Y}└─────────────────────────────────────────────────────────────────────┘${RST}\n`,
     );
     return {
       pass: false,

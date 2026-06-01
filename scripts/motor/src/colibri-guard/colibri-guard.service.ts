@@ -48,6 +48,8 @@ export interface ColibriGuardConfig {
   pressureUse5mFilter?: boolean;
   /** Pressure 1m — velas adversas consecutivas para condición C. Default: 3 */
   pressureConsecutiveExitCandles?: number;
+  /** Pressure 1m — activar threshold dinámico por tramo de profit (M1_EARLY). Default: false */
+  pressureDynamic?: boolean;
   /** Callback cuando la posición se cierra (TP, SL o cierre manual). */
   onClose?: (
     exitPrice: number,
@@ -82,6 +84,7 @@ interface PersistedState {
   pressureNoProgressMinMovePct?: number;
   pressureUse5mFilter?: boolean;
   pressureConsecutiveExitCandles?: number;
+  pressureDynamic?: boolean;
   beSent: boolean;
   beEntrySent: boolean;
   dangerChecked: boolean;
@@ -167,6 +170,7 @@ export class ColibriGuardService implements OnModuleInit {
           pressureNoProgressMinMovePct: s.pressureNoProgressMinMovePct,
           pressureUse5mFilter: s.pressureUse5mFilter,
           pressureConsecutiveExitCandles: s.pressureConsecutiveExitCandles,
+          pressureDynamic: s.pressureDynamic,
         };
         this.startInternal(cfg, {
           beSent: s.beSent,
@@ -302,6 +306,7 @@ export class ColibriGuardService implements OnModuleInit {
       noProgressMinMovePct: cfg.pressureNoProgressMinMovePct,
       use5mFilter: cfg.pressureUse5mFilter,
       consecutiveExitCandles: cfg.pressureConsecutiveExitCandles,
+      dynamicPressure: cfg.pressureDynamic,
       onExit: (reason) => {
         process.stdout.write(
           `ALERT:COLIBRI:PRESSURE_EXIT sym=${cfg.symbol} ${reason}\n`,
@@ -659,6 +664,7 @@ export class ColibriGuardService implements OnModuleInit {
           dangerPressureFailsafePct: s.cfg.dangerPressureFailsafePct,
           pressureExitScoreThreshold: s.cfg.pressureExitScoreThreshold,
           pressureLossZonePct: s.cfg.pressureLossZonePct,
+          pressureDynamic: s.cfg.pressureDynamic,
           beSent: s.beSent,
           beEntrySent: s.beEntrySent,
           dangerChecked: s.dangerChecked,

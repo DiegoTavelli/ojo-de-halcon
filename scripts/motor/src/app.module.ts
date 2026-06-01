@@ -7,13 +7,13 @@ import { TradesModule } from './trades/trades.module';
 import { ExecutorModule } from './executor/executor.module';
 import { MonitorModule } from './monitor/monitor.module';
 import { NotifyModule } from './notify/notify.module';
-import { MantisModule } from './mantis/mantis.module';
+// import { MantisModule } from './mantis/mantis.module'; // desactivado — bug -1102 BE en Halcón + foco en Colibrí
+// import { HalconModule } from './halcon/halcon.module'; // desactivado — bug -1102 BE activo en producción
 import { CapitalModule } from './capital/capital-state.module';
 import { AlertModule } from './alert/alert.module';
 import { BinanceGatewayModule } from './binance-gateway/binance-gateway.module';
 import { ColibriGuardModule } from './colibri-guard/colibri-guard.module';
 import { ColibriModule } from './colibri/colibri.module';
-import { HalconModule } from './halcon/halcon.module';
 import { PriceModule } from './price/price.module';
 import { SmcModule } from './smc/smc.module';
 import { SignalContextModule } from './signal-context/signal-context.module';
@@ -28,13 +28,13 @@ import { SignalContextModule } from './signal-context/signal-context.module';
     ExecutorModule,
     MonitorModule,
     NotifyModule,
-    MantisModule,
+    // MantisModule,  // desactivado
     CapitalModule,
     AlertModule,
     BinanceGatewayModule,
     ColibriGuardModule,
     ColibriModule,
-    HalconModule,
+    // HalconModule,  // desactivado
     SmcModule,
     SignalContextModule,
   ],
