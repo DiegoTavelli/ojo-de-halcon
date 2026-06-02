@@ -765,10 +765,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           : signalPrice * (1 + params.tp_pct / 100),
       smcContext: signal.smcContext,
       obRatio: signal.obRatio,
-      // requirePeak2 del contexto original (oversoldPlateau / CHoCH bullish).
-      // Crítico en FORMING_15M: si el RSI volvió a PULLBACK_FOUND durante el worker,
-      // este flag asegura que el filtro exija peak2 como en el ciclo original.
       requirePeak2: entryMeta?.requirePeak2,
+      signalSource: signal.source,
     });
     if (!entryEval.pass) {
       // RsiPattern contradicts/neutral → encolar para retry en el próximo tick (60s)
@@ -1498,6 +1496,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         smcContext: pending.signal.smcContext,
         requirePeak2,
         obRatio: freshObRatio,
+        signalSource: pending.signal.source,
       },
     );
 

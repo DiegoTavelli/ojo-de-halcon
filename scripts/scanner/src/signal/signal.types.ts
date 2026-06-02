@@ -31,6 +31,8 @@ export interface ScannerSignal {
   funding?:  number;
   obRatio?:  number;
   mechaPct?: number;
+  /** (price - bbMid) / (bbUpper - bbMid). SHORT near 1.0, LONG near -1.0. Used by SL gate in motor. */
+  bbPct?:    number;
 }
 
 /** Shape posted to motor /colibri/signal — extends existing ColibriSignal */

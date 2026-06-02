@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-06-02T15:58:34.274Z",
+  "updatedAt": "2026-06-02T17:19:56.924Z",
   "activations": [
     {
       "symbol": "SOLUSDT",
@@ -8,8 +8,8 @@
       "rsiAtActivation": 23.062503530256265,
       "ci14AtActivation": 33.97,
       "candlesInTrend": 39,
-      "activatedAt": 1780415913516,
-      "expiresAt": 1780419513516
+      "activatedAt": 1780420795853,
+      "expiresAt": 1780424395853
     },
     {
       "symbol": "AVAXUSDT",
@@ -18,8 +18,8 @@
       "rsiAtActivation": 21.06294700917921,
       "ci14AtActivation": 38.28,
       "candlesInTrend": 5,
-      "activatedAt": 1780415913517,
-      "expiresAt": 1780419513517
+      "activatedAt": 1780420795853,
+      "expiresAt": 1780424395853
     },
     {
       "symbol": "APTUSDT",
@@ -28,8 +28,8 @@
       "rsiAtActivation": 24.302775876374113,
       "ci14AtActivation": 34.16,
       "candlesInTrend": 5,
-      "activatedAt": 1780415913517,
-      "expiresAt": 1780419513517
+      "activatedAt": 1780420795853,
+      "expiresAt": 1780424395853
     },
     {
       "symbol": "LINKUSDT",
@@ -38,8 +38,8 @@
       "rsiAtActivation": 21.920733895734557,
       "ci14AtActivation": 38.64,
       "candlesInTrend": 7,
-      "activatedAt": 1780415913517,
-      "expiresAt": 1780419513517
+      "activatedAt": 1780420795853,
+      "expiresAt": 1780424395853
     },
     {
       "symbol": "SUIUSDT",
@@ -48,8 +48,8 @@
       "rsiAtActivation": 26.37434999285911,
       "ci14AtActivation": 39.56,
       "candlesInTrend": 7,
-      "activatedAt": 1780415913517,
-      "expiresAt": 1780419513517
+      "activatedAt": 1780420795853,
+      "expiresAt": 1780424395853
     },
     {
       "symbol": "NEARUSDT",
@@ -58,8 +58,8 @@
       "rsiAtActivation": 24.690716592294876,
       "ci14AtActivation": 39.82,
       "candlesInTrend": 6,
-      "activatedAt": 1780415913517,
-      "expiresAt": 1780419513517
+      "activatedAt": 1780420795853,
+      "expiresAt": 1780424395853
     },
     {
       "symbol": "DOTUSDT",
@@ -68,8 +68,38 @@
       "rsiAtActivation": 24.159447283258714,
       "ci14AtActivation": 38.84,
       "candlesInTrend": 8,
-      "activatedAt": 1780415913517,
-      "expiresAt": 1780419513517
+      "activatedAt": 1780420795853,
+      "expiresAt": 1780424395853
+    },
+    {
+      "symbol": "PENDLEUSDT",
+      "direction": "SHORT",
+      "ema20AtActivation": 1.3596361011402198,
+      "rsiAtActivation": 42.74136392640699,
+      "ci14AtActivation": 39.52,
+      "candlesInTrend": 15,
+      "activatedAt": 1780420796588,
+      "expiresAt": 1780424396588
+    },
+    {
+      "symbol": "ATOMUSDT",
+      "direction": "SHORT",
+      "ema20AtActivation": 1.8455348232743696,
+      "rsiAtActivation": 41.94892198651857,
+      "ci14AtActivation": 37.37,
+      "candlesInTrend": 14,
+      "activatedAt": 1780420796598,
+      "expiresAt": 1780424396598
+    },
+    {
+      "symbol": "LDOUSDT",
+      "direction": "SHORT",
+      "ema20AtActivation": 0.3130052729406658,
+      "rsiAtActivation": 35.60077784138031,
+      "ci14AtActivation": 34.11,
+      "candlesInTrend": 14,
+      "activatedAt": 1780420796616,
+      "expiresAt": 1780424396616
     }
   ]
 }

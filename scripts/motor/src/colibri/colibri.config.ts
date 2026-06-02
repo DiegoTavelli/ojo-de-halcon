@@ -44,6 +44,8 @@ export interface ColibriSignal {
   obRatio?: number; // bid_vol / ask_vol al momento de la señal — <1 más vendedores, >1 más compradores
   /** Contexto SMC enriquecido — disponible para todos los filtros, cada uno consume lo que necesita */
   smcContext?: SmcContext;
+  /** Fuente del scanner: 'T1' | 'ET' (ema-scanner-v2) o undefined (BB dual legacy) */
+  source?: string;
 }
 
 export interface FilterResult {
@@ -102,13 +104,26 @@ import { filterDOT } from './filters/dot.filter';
 import { filterLINK } from './filters/link.filter';
 import { filterSUI } from './filters/sui.filter';
 import { filterAPT } from './filters/apt.filter';
+import { filterDefault } from './filters/default.filter';
 
 export const COLIBRI_SYMBOLS: Record<string, SymbolConfig> = {
-  SOLUSDT: { filter: filterSOL },
-  NEARUSDT: { filter: filterNEAR },
-  AVAXUSDT: { filter: filterAVAX },
-  DOTUSDT: { filter: filterDOT },
-  LINKUSDT: { filter: filterLINK },
-  SUIUSDT: { filter: filterSUI },
-  APTUSDT: { filter: filterAPT },
+  // ── Calibrados con filtro histórico ──────────────────────────────────────
+  SOLUSDT:   { filter: filterSOL },
+  NEARUSDT:  { filter: filterNEAR },
+  AVAXUSDT:  { filter: filterAVAX },
+  DOTUSDT:   { filter: filterDOT },
+  LINKUSDT:  { filter: filterLINK },
+  SUIUSDT:   { filter: filterSUI },
+  APTUSDT:   { filter: filterAPT },
+  // ── Nuevos — filtro genérico hasta calibrar con 30+ trades reales ────────
+  OPUSDT:    { filter: filterDefault },
+  ATOMUSDT:  { filter: filterDefault },
+  ARBUSDT:   { filter: filterDefault },
+  LDOUSDT:   { filter: filterDefault },
+  PENDLEUSDT:{ filter: filterDefault },
+  INJUSDT:   { filter: filterDefault },
+  WLDUSDT:   { filter: filterDefault },
+  SEIUSDT:   { filter: filterDefault },
+  RUNEUSDT:  { filter: filterDefault },
+  TIAUSDT:   { filter: filterDefault },
 };

@@ -392,7 +392,15 @@ export class RsiPatternFilter
     }
 
     // ── Stale favorable ─────────────────────────────────────────────────────
-    if (ctx?.originalSignalPrice && currentClose) {
+    // T1 dispara en precio medio-banda (sqzEnd) — el precio puede moverse 1-3%
+    // en la dirección correcta antes de que el RSI forme el setup. Vetar ese
+    // movimiento como "caducado" eliminaría exactamente los T1 válidos.
+    // ET y BB dual sí anclan el precio en la banda → stale favorable aplica normal.
+    if (
+      ctx?.signalSource !== 'T1' &&
+      ctx?.originalSignalPrice &&
+      currentClose
+    ) {
       const osp = ctx.originalSignalPrice;
       const staleFavorablePct =
         (direction === 'SHORT'

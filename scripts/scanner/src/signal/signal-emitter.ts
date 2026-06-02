@@ -24,10 +24,9 @@ function buildPayload(sig: ScannerSignal): MotorSignalPayload {
     obRatio:   sig.obRatio  ?? 1,
     hourUTC:   now.getUTCHours(),
     monthUTC:  now.getUTCMonth() + 1,
-    // Not computed by scanner — motor RSI engine handles these
     rsi15m:   0,
     rsi1h:    0,
-    bb_pct:   0,
+    bb_pct:   sig.bbPct ?? 0,
     // Extended fields for bb-ema-filter in motor
     source:   sig.source,
     ci14:     sig.ci14,

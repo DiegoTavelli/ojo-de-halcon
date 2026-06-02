@@ -91,7 +91,13 @@ export class SymbolScheduler {
           squeeze.curClose,
         );
 
-        await this.emitter.emit({ ...sig, ...enrichment });
+        // bb_pct: posición del precio relativo a las bandas — usado por SL gate en motor
+        const bbRange = squeeze.bb.upper - squeeze.bb.lower;
+        const bbPct = bbRange > 0
+          ? (sig.price - squeeze.bb.mid) / (bbRange / 2)
+          : 0;
+
+        await this.emitter.emit({ ...sig, ...enrichment, bbPct: +bbPct.toFixed(4) });
       }
 
       const state = squeeze.sqzOn

@@ -17,7 +17,7 @@ import { ColibriModule } from './colibri/colibri.module';
 import { PriceModule } from './price/price.module';
 import { SmcModule } from './smc/smc.module';
 import { SignalContextModule } from './signal-context/signal-context.module';
-import { EmaScannerModule } from './ema-scanner/ema-scanner.module';
+// import { EmaScannerModule } from './ema-scanner/ema-scanner.module'; // reemplazado por ema-scanner-v2 (PM2 externo)
 import { MacdModule } from './macd/macd.module';
 import { SqueezeModule } from './squeeze/squeeze.module';
 
@@ -40,7 +40,7 @@ import { SqueezeModule } from './squeeze/squeeze.module';
     // HalconModule,  // desactivado
     SmcModule,
     SignalContextModule,
-    EmaScannerModule,
+    // EmaScannerModule,  // reemplazado por ema-scanner-v2 (PM2 externo)
     MacdModule,
     SqueezeModule,
   ],
