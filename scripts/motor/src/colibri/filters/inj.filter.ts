@@ -1,17 +1,25 @@
 /**
- * Filtro genérico para símbolos nuevos sin calibración histórica suficiente.
- * Aprueba con score base usando vol y btcBias — sin vetos duros.
- * Pendiente: calibrar con datos reales después de 30+ trades por símbolo.
+ * INJUSDT — Filtro Colibrí v0 (pendiente calibración T1)
+ *
+ * Estado: SIN CALIBRACIÓN con datos T1 reales.
+ * Modelo: T1 exclusivo (solo sqzEnd señales).
+ * Scoring base: vol + btcBias + mecha — sin vetos duros propios aún.
+ *
+ * Backtest T1 13.2m (sin filtro): N=43, WR=65.1%, $+29.5/mes
+ * WR alto — INJ responde bien al modelo T1. Baja prioridad de calibración urgente.
+ * BB dual v1: sin vetos propios registrados (PASS puro).
+ *
+ * Próximos pasos: populate.ts con 30+ trades reales → segmentación.
  */
 import { buildResult } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
-export function filterDefault(s: ColibriSignal): FilterResult {
+export function filterINJ(s: ColibriSignal): FilterResult {
   const { direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias } = s;
+
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
 
-  // Vol — señal de convicción básica
   if (volRatio >= 2.0) {
     checks.push({ label: `Vol ${volRatio.toFixed(2)}x alto`, ok: true });
     score += 3;
@@ -25,7 +33,6 @@ export function filterDefault(s: ColibriSignal): FilterResult {
     checks.push({ label: `Vol ${volRatio.toFixed(2)}x bajo`, ok: false });
   }
 
-  // BTC Bias alineado
   if (direction === 'SHORT' && btcBias === 'BEARISH') {
     checks.push({ label: 'BTC BEAR alineado SHORT', ok: true });
     score += 2;
@@ -40,7 +47,6 @@ export function filterDefault(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  // Mecha alta penaliza
   if (mechaPct >= 60) {
     checks.push({ label: `Mecha ${mechaPct.toFixed(0)}% alta`, ok: false });
     score -= 1;
