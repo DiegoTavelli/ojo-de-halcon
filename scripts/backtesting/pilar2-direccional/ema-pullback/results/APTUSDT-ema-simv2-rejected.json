@@ -1,0 +1,178 @@
+[
+  {
+    "ts": "2026-04-06T15:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 0.8643,
+    "rsi15m": 49.05,
+    "ci": 37.98,
+    "btcBias": "BULLISH",
+    "hourUTC": 15,
+    "volR": 0.506,
+    "distPct": 0.0016,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 1,
+      "reason": "ESPERAR BAJA (score 1) — ✓ Mecha 0.2% limpia (WR 71.4%) | ✓ RSI15m 49.0 zona premium (WR 79.2%) | ✓ RSI1h 49.0 neutro — ✗ Vol 0.49x muy bajo | ✗ Apr SHORT débil (WR 42-44%) | Vol 0.49x Mecha 0.2% RSI15m 49.0 RSI1h 49.0 15h"
+    }
+  },
+  {
+    "ts": "2026-04-08T10:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 0.8692,
+    "rsi15m": 48.1,
+    "ci": 40.02,
+    "btcBias": "BULLISH",
+    "hourUTC": 10,
+    "volR": 0.946,
+    "distPct": 0.0017,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 1,
+      "reason": "ESPERAR BAJA (score 1) — ✓ Mecha 0.2% limpia (WR 71.4%) | ✓ RSI15m 48.1 zona premium (WR 79.2%) | ✓ RSI1h 48.1 neutro — ✗ Vol 0.05x muy bajo | ✗ Apr SHORT débil (WR 42-44%) | Vol 0.05x Mecha 0.2% RSI15m 48.1 RSI1h 48.1 10h"
+    }
+  },
+  {
+    "ts": "2026-04-10T01:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 0.8465,
+    "rsi15m": 49.4,
+    "ci": 35.45,
+    "btcBias": "BULLISH",
+    "hourUTC": 1,
+    "volR": 0.759,
+    "distPct": 0.0005,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 1,
+      "reason": "ESPERAR BAJA (score 1) — ✓ Mecha 0.1% limpia (WR 71.4%) | ✓ RSI15m 49.4 zona premium (WR 79.2%) | ✓ RSI1h 49.4 neutro — ✗ Vol 0.24x muy bajo | ✗ Apr SHORT débil (WR 42-44%) | Vol 0.24x Mecha 0.1% RSI15m 49.4 RSI1h 49.4 1h"
+    }
+  },
+  {
+    "ts": "2026-04-28T08:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 0.9641,
+    "rsi15m": 48.19,
+    "ci": 28.77,
+    "btcBias": "BEARISH",
+    "hourUTC": 8,
+    "volR": 0.407,
+    "distPct": 0.0009,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 2,
+      "reason": "ESPERAR BAJA (score 2) — ✓ Mecha 0.1% limpia (WR 71.4%) | ✓ RSI15m 48.2 zona premium (WR 79.2%) | ✓ RSI1h 48.2 neutro — ✗ Apr SHORT débil (WR 42-44%) | Vol 0.59x Mecha 0.1% RSI15m 48.2 RSI1h 48.2 8h"
+    }
+  },
+  {
+    "ts": "2026-04-28T08:45:00.000Z",
+    "direction": "SHORT",
+    "entry": 0.9646,
+    "rsi15m": 49.12,
+    "ci": 41.74,
+    "btcBias": "BEARISH",
+    "hourUTC": 8,
+    "volR": 0.565,
+    "distPct": 0.0002,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 1,
+      "reason": "ESPERAR BAJA (score 1) — ✓ Mecha 0.0% limpia (WR 71.4%) | ✓ RSI15m 49.1 zona premium (WR 79.2%) | ✓ RSI1h 49.1 neutro — ✗ Vol 0.43x muy bajo | ✗ Apr SHORT débil (WR 42-44%) | Vol 0.43x Mecha 0.0% RSI15m 49.1 RSI1h 49.1 8h"
+    }
+  },
+  {
+    "ts": "2026-05-10T23:00:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.1595,
+    "rsi15m": 49.4,
+    "ci": 40.99,
+    "btcBias": "BULLISH",
+    "hourUTC": 23,
+    "volR": 0.309,
+    "distPct": 0.0017,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — APT SHORT h23h — WR 37.5% (n=8)"
+    }
+  },
+  {
+    "ts": "2026-05-10T23:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.1592,
+    "rsi15m": 49.29,
+    "ci": 40.54,
+    "btcBias": "BULLISH",
+    "hourUTC": 23,
+    "volR": 0.259,
+    "distPct": 0.0027,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — APT SHORT h23h — WR 37.5% (n=8)"
+    }
+  },
+  {
+    "ts": "2026-05-10T23:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.1624,
+    "rsi15m": 50.61,
+    "ci": 39.26,
+    "btcBias": "BULLISH",
+    "hourUTC": 23,
+    "volR": 0.277,
+    "distPct": 0.0012,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — APT SHORT h23h — WR 37.5% (n=8)"
+    }
+  },
+  {
+    "ts": "2026-05-24T00:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 0.9692,
+    "rsi15m": 52.2,
+    "ci": 33.2,
+    "btcBias": "BULLISH",
+    "hourUTC": 0,
+    "volR": 0.333,
+    "distPct": 0.0005,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 3,
+      "reason": "ESPERAR BAJA (score 3) — ✓ Mecha 0.0% limpia (WR 71.4%) | ✓ RSI15m 52.2 zona válida (WR 58-63%) | ✓ RSI1h 52.2 zona buena (WR 64.1%) | Vol 0.67x Mecha 0.0% RSI15m 52.2 RSI1h 52.2 0h"
+    }
+  },
+  {
+    "ts": "2026-05-24T00:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 0.9679,
+    "rsi15m": 50.67,
+    "ci": 35.52,
+    "btcBias": "BULLISH",
+    "hourUTC": 0,
+    "volR": 0.315,
+    "distPct": 0.0017,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 3,
+      "reason": "ESPERAR BAJA (score 3) — ✓ Mecha 0.2% limpia (WR 71.4%) | ✓ RSI15m 50.7 zona válida (WR 58-63%) | ✓ RSI1h 50.7 zona buena (WR 64.1%) | Vol 0.69x Mecha 0.2% RSI15m 50.7 RSI1h 50.7 0h"
+    }
+  },
+  {
+    "ts": "2026-05-24T01:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 0.9673,
+    "rsi15m": 49.62,
+    "ci": 41.4,
+    "btcBias": "BULLISH",
+    "hourUTC": 1,
+    "volR": 0.234,
+    "distPct": 0.0029,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 3,
+      "reason": "ESPERAR BAJA (score 3) — ✓ Mecha 0.3% limpia (WR 71.4%) | ✓ RSI15m 49.6 zona premium (WR 79.2%) | ✓ RSI1h 49.6 neutro | Vol 0.77x Mecha 0.3% RSI15m 49.6 RSI1h 49.6 1h"
+    }
+  }
+]

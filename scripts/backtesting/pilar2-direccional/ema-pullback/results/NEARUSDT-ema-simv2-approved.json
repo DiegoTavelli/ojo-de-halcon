@@ -1,0 +1,42 @@
+[
+  {
+    "ts": "2026-03-13T05:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.373,
+    "rsi15m": 49.01,
+    "ci": 41.86,
+    "btcBias": "BULLISH",
+    "hourUTC": 5,
+    "volR": 0.51,
+    "distPct": 0.0023,
+    "filter": {
+      "decision": "ENTRAR",
+      "score": 4,
+      "reason": "ENTRAR MEDIA (score 4) — ✓ Mecha 0.2% limpia (WR 72.6%) | ✓ 5h asiática tardía (WR 67.5%) — ✗ Vol 0.49x muy bajo | Vol 0.49x Mecha 0.2% RSI 49.0 5h BULLISH"
+    },
+    "result": "TP",
+    "exit": 1.35927,
+    "pnl_pct": 1,
+    "candles": 4
+  },
+  {
+    "ts": "2026-03-30T10:45:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.198,
+    "rsi15m": 49.39,
+    "ci": 40.16,
+    "btcBias": "BULLISH",
+    "hourUTC": 10,
+    "volR": 0.656,
+    "distPct": 0.0024,
+    "filter": {
+      "decision": "ENTRAR",
+      "score": 3,
+      "reason": "ENTRAR MEDIA (score 3) — ✓ Mecha 0.2% limpia (WR 72.6%) | ✓ 10h europea/mañana americana — ✗ Vol 0.34x muy bajo | Vol 0.34x Mecha 0.2% RSI 49.4 10h BULLISH"
+    },
+    "result": "SL",
+    "exit": 1.20998,
+    "pnl_pct": -1,
+    "candles": 2
+  }
+]

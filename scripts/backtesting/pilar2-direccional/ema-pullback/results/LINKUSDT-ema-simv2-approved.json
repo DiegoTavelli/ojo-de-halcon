@@ -1,0 +1,142 @@
+[
+  {
+    "ts": "2026-03-29T04:15:00.000Z",
+    "direction": "LONG",
+    "entry": 8.516,
+    "rsi15m": 51.02,
+    "ci": 36.21,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 4,
+    "volR": 0.729,
+    "distPct": 0.0007,
+    "filter": {
+      "decision": "ENTRAR",
+      "score": 4,
+      "reason": "ENTRAR MEDIA (score 4) — ✓ Mecha 0.1% limpia (WR 68%) | ✓ BTC NEUTRAL — señal premium LINK (WR 86%) | ✓ RSI 51.0 momentum (WR 79%) — ✗ Vol 0.27x muy bajo | ✗ 4h débil LONG LINK (WR 33%) | Vol 0.27x Mecha 0.1% RSI 51.0 4h NEUTRAL"
+    },
+    "result": "SL",
+    "exit": 8.43084,
+    "pnl_pct": -1,
+    "candles": 35
+  },
+  {
+    "ts": "2026-04-16T21:15:00.000Z",
+    "direction": "LONG",
+    "entry": 9.486,
+    "rsi15m": 51.65,
+    "ci": 41.17,
+    "btcBias": "BULLISH",
+    "hourUTC": 21,
+    "volR": 0.61,
+    "distPct": 0.0002,
+    "filter": {
+      "decision": "ENTRAR",
+      "score": 4,
+      "reason": "ENTRAR MEDIA (score 4) — ✓ Mecha 0.0% limpia (WR 68%) | ✓ 21h neutral | ✓ BTC BULLISH acompaña LONG | ✓ RSI 51.6 momentum (WR 79%) — ✗ Vol 0.39x muy bajo | Vol 0.39x Mecha 0.0% RSI 51.6 21h BULLISH"
+    },
+    "result": "TP",
+    "exit": 9.58086,
+    "pnl_pct": 1,
+    "candles": 9
+  },
+  {
+    "ts": "2026-04-21T06:15:00.000Z",
+    "direction": "LONG",
+    "entry": 9.315,
+    "rsi15m": 51.44,
+    "ci": 39.15,
+    "btcBias": "BULLISH",
+    "hourUTC": 6,
+    "volR": 0.731,
+    "distPct": 0.0001,
+    "filter": {
+      "decision": "ENTRAR",
+      "score": 4,
+      "reason": "ENTRAR MEDIA (score 4) — ✓ Mecha 0.0% limpia (WR 68%) | ✓ 6h neutral | ✓ BTC BULLISH acompaña LONG | ✓ RSI 51.4 momentum (WR 79%) — ✗ Vol 0.27x muy bajo | Vol 0.27x Mecha 0.0% RSI 51.4 6h BULLISH"
+    },
+    "result": "TP",
+    "exit": 9.40815,
+    "pnl_pct": 1,
+    "candles": 10
+  },
+  {
+    "ts": "2026-04-23T07:15:00.000Z",
+    "direction": "LONG",
+    "entry": 9.236,
+    "rsi15m": 49.74,
+    "ci": 40.24,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 7,
+    "volR": 0.64,
+    "distPct": 0.0012,
+    "filter": {
+      "decision": "ENTRAR",
+      "score": 5,
+      "reason": "ENTRAR MEDIA (score 5) — ✓ Mecha 0.1% limpia (WR 68%) | ✓ 7h neutral | ✓ BTC NEUTRAL — señal premium LINK (WR 86%) | ✓ RSI 49.7 zona media — ✗ Vol 0.36x muy bajo | Vol 0.36x Mecha 0.1% RSI 49.7 7h NEUTRAL"
+    },
+    "result": "TP",
+    "exit": 9.32836,
+    "pnl_pct": 1,
+    "candles": 30
+  },
+  {
+    "ts": "2026-04-25T23:15:00.000Z",
+    "direction": "LONG",
+    "entry": 9.33,
+    "rsi15m": 50.45,
+    "ci": 41.27,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 23,
+    "volR": 0.954,
+    "distPct": 0.0006,
+    "filter": {
+      "decision": "ENTRAR",
+      "score": 6,
+      "reason": "ENTRAR MEDIA (score 6) — ✓ Mecha 0.1% limpia (WR 68%) | ✓ 23h neutral | ✓ BTC NEUTRAL — señal premium LINK (WR 86%) | ✓ RSI 50.5 momentum (WR 79%) — ✗ Vol 0.05x muy bajo | Vol 0.05x Mecha 0.1% RSI 50.5 23h NEUTRAL"
+    },
+    "result": "TP",
+    "exit": 9.4233,
+    "pnl_pct": 1,
+    "candles": 35
+  },
+  {
+    "ts": "2026-04-29T22:15:00.000Z",
+    "direction": "LONG",
+    "entry": 9.094,
+    "rsi15m": 50.89,
+    "ci": 40.49,
+    "btcBias": "BEARISH",
+    "hourUTC": 22,
+    "volR": 0.251,
+    "distPct": 0.0019,
+    "filter": {
+      "decision": "ENTRAR",
+      "score": 4,
+      "reason": "ENTRAR MEDIA (score 4) — ✓ Mecha 0.2% limpia (WR 68%) | ✓ Vol 0.75x premium LONG (WR 68%) | ✓ RSI 50.9 momentum (WR 79%) — ✗ 22h débil LONG LINK (WR 33%) | ✗ BTC BEARISH contra LONG | Vol 0.75x Mecha 0.2% RSI 50.9 22h BEARISH"
+    },
+    "result": "TP",
+    "exit": 9.18494,
+    "pnl_pct": 1,
+    "candles": 14
+  },
+  {
+    "ts": "2026-05-09T20:00:00.000Z",
+    "direction": "LONG",
+    "entry": 10.408,
+    "rsi15m": 51.95,
+    "ci": 37.14,
+    "btcBias": "BULLISH",
+    "hourUTC": 20,
+    "volR": 0.426,
+    "distPct": 0.001,
+    "filter": {
+      "decision": "ENTRAR",
+      "score": 9,
+      "reason": "ENTRAR ALTA (score 9) — ✓ Mecha 0.1% limpia (WR 68%) | ✓ Vol 0.57x premium LONG (WR 68%) | ✓ 20h neutral | ✓ BTC BULLISH acompaña LONG | ✓ RSI 52.0 momentum (WR 79%) | Vol 0.57x Mecha 0.1% RSI 52.0 20h BULLISH"
+    },
+    "result": "SL",
+    "exit": 10.30392,
+    "pnl_pct": -1,
+    "candles": 21
+  }
+]

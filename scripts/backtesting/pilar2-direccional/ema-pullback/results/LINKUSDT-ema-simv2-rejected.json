@@ -1,0 +1,18 @@
+[
+  {
+    "ts": "2026-05-31T23:30:00.000Z",
+    "direction": "LONG",
+    "entry": 9.105,
+    "rsi15m": 49.84,
+    "ci": 39.98,
+    "btcBias": "BEARISH",
+    "hourUTC": 23,
+    "volR": 1.523,
+    "distPct": 0.0004,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 0,
+      "reason": "ESPERAR BAJA (score 0) — ✓ Mecha 0.0% limpia (WR 68%) | ✓ 23h neutral | ✓ RSI 49.8 zona media — ✗ Vol -0.52x muy bajo | ✗ BTC BEARISH contra LONG | Vol -0.52x Mecha 0.0% RSI 49.8 23h BEARISH"
+    }
+  }
+]

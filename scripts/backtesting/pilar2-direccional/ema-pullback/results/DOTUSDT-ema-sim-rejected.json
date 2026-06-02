@@ -1,0 +1,40 @@
+[
+  {
+    "ts": "2026-03-17T09:30:00.000Z",
+    "direction": "LONG",
+    "entry": 1.615,
+    "ema20": 1.612908,
+    "rsi15m": 51.7,
+    "bbPct": 0.305,
+    "ci": 41.38,
+    "btcBias": "BEARISH",
+    "hourUTC": 9,
+    "volRatio": 1.164,
+    "score_ema": 3,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — LONG DOT hora colapso (9h) — WR 33/14/20%"
+    }
+  },
+  {
+    "ts": "2026-05-05T17:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.266,
+    "ema20": 1.267677,
+    "rsi15m": 48.72,
+    "bbPct": -0.489,
+    "ci": 41.94,
+    "btcBias": "BULLISH",
+    "hourUTC": 17,
+    "volRatio": 0.498,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — DOT vol<0.5x — señal sin convicción, no entrar"
+    }
+  }
+]

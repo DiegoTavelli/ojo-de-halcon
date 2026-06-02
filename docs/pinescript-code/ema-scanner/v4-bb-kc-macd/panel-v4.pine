@@ -1,0 +1,118 @@
+//@version=5
+// ─────────────────────────────────────────────────────────────────────────────
+// Colibrí — Panel v4  (CI + KC squeeze + MACD momentum)
+// Companion: overlay-v4.pine
+//
+// NUEVA PIEZA: MACD histogram como medida de fuerza del impulso
+//   BB = espacio | EMA = dirección | MACD = fuerza del movimiento al expandir
+//   Cuando T1 (squeeze expansion) + MACD histogram en dirección = señal completa
+//
+// Config MACD usada:
+//   Estándar (12,26,9) — bien documentada para 15m, John Carter la usa con TTM
+//   El histogram es lo que importa, no las líneas
+//
+// INDICADORES:
+//   VERDE/NARANJA grueso = CI(14) — régimen
+//   AZUL fill            = Squeeze TTM on/off (BB dentro KC)
+//   VERDE/ROJO histogram = MACD histogram — fuerza y dirección del impulso
+//   BLANCO línea         = BBW/ATR normalizado — squeeze universal (< 20 = comprimido)
+//   AMARILLO fill        = BBW% percentil — referencia histórica local
+// ─────────────────────────────────────────────────────────────────────────────
+indicator("Colibrí Panel v4 — CI+KC+MACD", overlay=false)
+
+// ─── INPUTS ──────────────────────────────────────────────────────────────────
+g_ci     = "CI"
+ci_len   = input.int(14,    "CI Período",         group=g_ci)
+ci_thr   = input.float(42,  "CI trending",        group=g_ci)
+ci_str   = input.float(35,  "CI fuerte",          group=g_ci)
+
+g_bb     = "BB / Squeeze"
+bb_len   = input.int(20,    "BB Período",         group=g_bb)
+bb_mult  = input.float(2.0, "BB mult",            group=g_bb)
+sqz_lb   = input.int(20,    "BBW lookback",       group=g_bb)
+sqz_pct  = input.float(15,  "Squeeze percentil",  group=g_bb)
+
+g_kc     = "Keltner Channel"
+kc_len   = input.int(20,    "KC Período",         group=g_kc)
+kc_mult  = input.float(1.5, "KC mult ATR",        group=g_kc)
+kc_atr   = input.int(20,    "KC ATR período",     group=g_kc)
+
+g_atr    = "ATR"
+atr_len  = input.int(14,    "ATR Período",        group=g_atr)
+atr_sc   = input.float(10,  "BBW/ATR escala ×N",  group=g_atr)
+
+g_macd   = "MACD"
+m_fast   = input.int(12,    "Fast",               group=g_macd)
+m_slow   = input.int(26,    "Slow",               group=g_macd)
+m_sig    = input.int(9,     "Signal",             group=g_macd)
+
+// ─── CI ──────────────────────────────────────────────────────────────────────
+_tr      = math.sum(ta.tr(true), ci_len)
+_rng     = ta.highest(high, ci_len) - ta.lowest(low, ci_len)
+ci14     = _rng > 0 ? math.max(0, math.min(100, 100 * math.log10(_tr / _rng) / math.log10(ci_len))) : 50.0
+is_trend = ci14 < ci_thr
+is_str   = ci14 < ci_str
+is_lat   = ci14 > 61.8
+
+// ─── BB / SQUEEZE PERCENTIL ──────────────────────────────────────────────────
+bb_mid   = ta.sma(close, bb_len)
+bb_dev   = ta.stdev(close, bb_len)
+bb_up    = bb_mid + bb_mult * bb_dev
+bb_dn    = bb_mid - bb_mult * bb_dev
+bb_w     = (bb_up - bb_dn) / bb_mid
+bw_lo    = ta.lowest(bb_w,  sqz_lb)
+bw_hi    = ta.highest(bb_w, sqz_lb)
+bbw_rank = bw_hi > bw_lo ? (bb_w - bw_lo) / (bw_hi - bw_lo) * 100 : 50.0
+
+// ─── KC / SQUEEZE TTM ────────────────────────────────────────────────────────
+kc_mid   = ta.ema(close, kc_len)
+kc_atrv  = ta.atr(kc_atr)
+kc_up    = kc_mid + kc_mult * kc_atrv
+kc_dn    = kc_mid - kc_mult * kc_atrv
+sqz_ttm  = bb_up <= kc_up and bb_dn >= kc_dn   // BB dentro de KC
+
+// ─── ATR / BBW normalizado ───────────────────────────────────────────────────
+atr14    = ta.atr(atr_len)
+bbw_atr  = atr14 > 0 ? (bb_up - bb_dn) / atr14 : 2.0
+bbw_atrs = bbw_atr * atr_sc
+
+// ─── MACD ────────────────────────────────────────────────────────────────────
+[ml, ms, mh] = ta.macd(close, m_fast, m_slow, m_sig)
+// mh = histogram (lo que importa: fuerza y dirección del impulso)
+// Colores: creciendo = más fuerte, bajando = debilitando
+mh_col   = mh >= 0 ? (mh > mh[1] ? color.new(color.lime, 10) : color.new(color.lime, 45)) : (mh < mh[1] ? color.new(color.red, 10) : color.new(color.red, 45))
+
+// ─── FONDOS ──────────────────────────────────────────────────────────────────
+bgcolor(is_str              ? color.new(color.green, 78) : na, title="CI fuerte")
+bgcolor(is_trend and not is_str ? color.new(color.green, 88) : na, title="CI trending")
+bgcolor(is_lat              ? color.new(color.gray,  88) : na, title="CI lateral")
+bgcolor(sqz_ttm             ? color.new(color.blue,  92) : na, title="Squeeze TTM")
+
+// ─── REFERENCIAS ─────────────────────────────────────────────────────────────
+hline(ci_thr,  "CI 42",   color=color.new(color.green,  40), linestyle=hline.style_dashed)
+hline(ci_str,  "CI 35",   color=color.new(color.green,  15), linestyle=hline.style_dashed)
+hline(61.8,    "CI 61.8", color=color.new(color.gray,   40), linestyle=hline.style_dashed)
+hline(sqz_pct, "Sqz%",   color=color.new(color.yellow, 45), linestyle=hline.style_dotted)
+hline(0,       "0",       color=color.new(color.white,  70), linestyle=hline.style_dotted)
+
+// ─── PLOTS ───────────────────────────────────────────────────────────────────
+// CI — protagonista, línea gruesa
+ci_col = is_str ? color.new(color.green, 5) : is_trend ? color.new(color.green, 25) : is_lat ? color.new(color.gray, 25) : color.new(color.orange, 20)
+plot(ci14, "CI(14)", color=ci_col, linewidth=3)
+
+// BBW% percentil — referencia histórica, fill amarillo bajo
+plot(bbw_rank, "BBW% rank", color=color.new(color.yellow, 35), linewidth=1, style=plot.style_area)
+
+// BBW/ATR — squeeze universal cross-symbol
+plot(bbw_atrs,      "BBW/ATR norm", color=color.new(color.white, 20), linewidth=2)
+plot(2.0 * atr_sc,  "BBW/ATR=2 ref",  color=color.new(color.white, 65), linewidth=1, style=plot.style_stepline)
+
+// MACD histogram — barras de fuerza/dirección
+plot(mh * 15, "MACD hist ×15", color=mh_col, style=plot.style_columns)
+// MACD lines como contexto muy tenue (no confundir con CI)
+plot(ml, "MACD line",   color=color.new(color.aqua,   60), linewidth=1)
+plot(ms, "Signal line", color=color.new(color.orange,  60), linewidth=1)
+
+// Marca squeeze TTM en la parte superior
+plotshape(sqz_ttm  and not sqz_ttm[1], "SQZ ON",  shape.circle, location.top, color.new(color.blue, 10),  size=size.tiny)
+plotshape(not sqz_ttm and sqz_ttm[1],  "SQZ OFF", shape.circle, location.top, color.new(color.yellow, 10), size=size.tiny)

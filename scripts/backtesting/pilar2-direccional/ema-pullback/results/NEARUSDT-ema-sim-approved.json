@@ -1,0 +1,25 @@
+[
+  {
+    "ts": "2026-05-19T12:45:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.613,
+    "ema20": 1.615722,
+    "rsi15m": 48.13,
+    "bbPct": -0.219,
+    "ci": 38.93,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 12,
+    "volRatio": 1.085,
+    "score_ema": 3,
+    "filter": {
+      "decision": "ENTRAR",
+      "conviction": "MEDIA",
+      "score": 5,
+      "reason": "ENTRAR MEDIA (score 5) — ✓ Vol 1.08x óptimo NEAR (WR 61%) | ✓ Mecha 21.9% moderada | ✓ 12h europea/mañana americana | Vol 1.08x Mecha 21.9% RSI 48.1 12h NEUTRAL"
+    },
+    "result": "SL",
+    "exit": 1.62913,
+    "pnl_pct": -1,
+    "candles_held": 3
+  }
+]

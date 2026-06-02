@@ -1,0 +1,458 @@
+[
+  {
+    "ts": "2026-03-04T22:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 9.581,
+    "ema20": 9.58738,
+    "rsi15m": 51.96,
+    "bbPct": -0.243,
+    "ci": 41.72,
+    "btcBias": "BULLISH",
+    "hourUTC": 22,
+    "volRatio": 0.675,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 2,
+      "reason": "ESPERAR BAJA (score 2) — ✓ Mecha 24.3% moderada | ✓ 22h SHORT AVAX ok en todas horas | ✓ BTC BULLISH neutral — ✗ Vol 0.67x bajo (WR 51%) | Vol 0.67x Mecha 24.3% RSI 52.0 22h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-03-06T23:45:00.000Z",
+    "direction": "LONG",
+    "entry": 9.012,
+    "ema20": 9.005519,
+    "rsi15m": 49.16,
+    "bbPct": 0.159,
+    "ci": 37.07,
+    "btcBias": "BEARISH",
+    "hourUTC": 23,
+    "volRatio": 0.767,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 1,
+      "reason": "ESPERAR BAJA (score 1) — ✓ Mecha 15.9% limpio (WR 68%) | ✓ 23h neutral | ✓ RSI 49.2 zona óptima — ✗ Vol 0.77x bajo (WR 45%) | ✗ BTC BEARISH contra LONG | Vol 0.77x Mecha 15.9% RSI 49.2 23h BEARISH"
+    }
+  },
+  {
+    "ts": "2026-03-10T20:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 9.64,
+    "ema20": 9.641227,
+    "rsi15m": 48.93,
+    "bbPct": -0.413,
+    "ci": 34.98,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 20,
+    "volRatio": 0.332,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "BAJA",
+      "score": 1,
+      "reason": "SKIP BAJA (score 1) — ✓ 20h SHORT AVAX ok en todas horas | ✓ BTC NEUTRAL neutral — ✗ Vol 0.33x bajo (WR 51%) | ✗ Mecha 41.3% spike 40-60% | Vol 0.33x Mecha 41.3% RSI 48.9 20h NEUTRAL"
+    }
+  },
+  {
+    "ts": "2026-03-16T10:45:00.000Z",
+    "direction": "SHORT",
+    "entry": 10.266,
+    "ema20": 10.309558,
+    "rsi15m": 49.07,
+    "bbPct": -0.461,
+    "ci": 41.24,
+    "btcBias": "BULLISH",
+    "hourUTC": 10,
+    "volRatio": 0.671,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 2,
+      "reason": "ESPERAR BAJA (score 2) — ✓ 10h óptimo SHORT AVAX (WR 60-68%) | ✓ BTC BULLISH neutral — ✗ Vol 0.67x bajo (WR 51%) | ✗ Mecha 46.1% spike 40-60% | Vol 0.67x Mecha 46.1% RSI 49.1 10h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-03-18T23:00:00.000Z",
+    "direction": "LONG",
+    "entry": 9.662,
+    "ema20": 9.652791,
+    "rsi15m": 47.86,
+    "bbPct": 0.078,
+    "ci": 39.04,
+    "btcBias": "BEARISH",
+    "hourUTC": 23,
+    "volRatio": 0.47,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 0,
+      "reason": "ESPERAR BAJA (score 0) — ✓ Mecha 7.8% limpio (WR 68%) | ✓ 23h neutral | ✓ RSI 47.9 zona óptima — ✗ Vol 0.47x muy bajo | ✗ BTC BEARISH contra LONG | Vol 0.47x Mecha 7.8% RSI 47.9 23h BEARISH"
+    }
+  },
+  {
+    "ts": "2026-03-18T23:15:00.000Z",
+    "direction": "LONG",
+    "entry": 9.655,
+    "ema20": 9.652661,
+    "rsi15m": 46.82,
+    "bbPct": -0.033,
+    "ci": 39.51,
+    "btcBias": "BEARISH",
+    "hourUTC": 23,
+    "volRatio": 0.684,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 1,
+      "reason": "ESPERAR BAJA (score 1) — ✓ Mecha 3.3% limpio (WR 68%) | ✓ 23h neutral | ✓ RSI 46.8 zona óptima — ✗ Vol 0.68x bajo (WR 45%) | ✗ BTC BEARISH contra LONG | Vol 0.68x Mecha 3.3% RSI 46.8 23h BEARISH"
+    }
+  },
+  {
+    "ts": "2026-03-28T09:30:00.000Z",
+    "direction": "LONG",
+    "entry": 8.785,
+    "ema20": 8.783526,
+    "rsi15m": 51.31,
+    "bbPct": 0.004,
+    "ci": 41.36,
+    "btcBias": "BEARISH",
+    "hourUTC": 9,
+    "volRatio": 0.635,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 1,
+      "reason": "ESPERAR BAJA (score 1) — ✓ Mecha 0.4% limpio (WR 68%) | ✓ RSI 51.3 premium LONG (WR 70%) — ✗ Vol 0.63x bajo (WR 45%) | ✗ 9h débil LONG AVAX (WR 43.8%) | ✗ BTC BEARISH contra LONG | Vol 0.63x Mecha 0.4% RSI 51.3 9h BEARISH"
+    }
+  },
+  {
+    "ts": "2026-04-01T11:00:00.000Z",
+    "direction": "SHORT",
+    "entry": 9.18,
+    "ema20": 9.18736,
+    "rsi15m": 50.06,
+    "bbPct": -0.513,
+    "ci": 33.57,
+    "btcBias": "BULLISH",
+    "hourUTC": 11,
+    "volRatio": 0.348,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 2,
+      "reason": "ESPERAR BAJA (score 2) — ✓ 11h óptimo SHORT AVAX (WR 60-68%) | ✓ BTC BULLISH neutral — ✗ Vol 0.35x bajo (WR 51%) | ✗ Mecha 51.3% spike 40-60% | Vol 0.35x Mecha 51.3% RSI 50.1 11h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-04-01T11:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 9.181,
+    "ema20": 9.19268,
+    "rsi15m": 50.39,
+    "bbPct": -0.415,
+    "ci": 40.9,
+    "btcBias": "BULLISH",
+    "hourUTC": 11,
+    "volRatio": 0.362,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 2,
+      "reason": "ESPERAR BAJA (score 2) — ✓ 11h óptimo SHORT AVAX (WR 60-68%) | ✓ BTC BULLISH neutral — ✗ Vol 0.36x bajo (WR 51%) | ✗ Mecha 41.5% spike 40-60% | Vol 0.36x Mecha 41.5% RSI 50.4 11h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-04-05T16:45:00.000Z",
+    "direction": "LONG",
+    "entry": 8.841,
+    "ema20": 8.834514,
+    "rsi15m": 51.92,
+    "bbPct": 0.252,
+    "ci": 33.34,
+    "btcBias": "BULLISH",
+    "hourUTC": 16,
+    "volRatio": 0.624,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 2,
+      "reason": "ESPERAR BAJA (score 2) — ✓ BTC BULLISH acompaña LONG | ✓ RSI 51.9 premium LONG (WR 70%) — ✗ Vol 0.62x bajo (WR 45%) | ✗ Mecha 25.2% alta (WR 47%) | ✗ 16h sesión europea — AVAX WR 50-54% | Vol 0.62x Mecha 25.2% RSI 51.9 16h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-04-07T08:30:00.000Z",
+    "direction": "LONG",
+    "entry": 8.693,
+    "ema20": 8.643202,
+    "rsi15m": 51.89,
+    "bbPct": 0.543,
+    "ci": 39.76,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 8,
+    "volRatio": 0.746,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 1,
+      "reason": "ESPERAR BAJA (score 1) — ✓ 8h neutral | ✓ BTC NEUTRAL — AVAX ok (WR 60%) | ✓ RSI 51.9 premium LONG (WR 70%) — ✗ Vol 0.75x bajo (WR 45%) | ✗ Mecha 54.3% spike | Vol 0.75x Mecha 54.3% RSI 51.9 8h NEUTRAL"
+    }
+  },
+  {
+    "ts": "2026-04-07T08:45:00.000Z",
+    "direction": "LONG",
+    "entry": 8.685,
+    "ema20": 8.647395,
+    "rsi15m": 50.49,
+    "bbPct": 0.472,
+    "ci": 37.21,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 8,
+    "volRatio": 0.556,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 1,
+      "reason": "ESPERAR BAJA (score 1) — ✓ 8h neutral | ✓ BTC NEUTRAL — AVAX ok (WR 60%) | ✓ RSI 50.5 premium LONG (WR 70%) — ✗ Vol 0.56x bajo (WR 45%) | ✗ Mecha 47.2% spike | Vol 0.56x Mecha 47.2% RSI 50.5 8h NEUTRAL"
+    }
+  },
+  {
+    "ts": "2026-04-07T09:15:00.000Z",
+    "direction": "LONG",
+    "entry": 8.668,
+    "ema20": 8.654335,
+    "rsi15m": 47.44,
+    "bbPct": 0.312,
+    "ci": 30.04,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 9,
+    "volRatio": 0.635,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "BAJA",
+      "score": -3,
+      "reason": "SKIP BAJA (score -3) — ✓ BTC NEUTRAL — AVAX ok (WR 60%) | ✓ RSI 47.4 zona óptima — ✗ Vol 0.64x bajo (WR 45%) | ✗ Mecha 31.2% alta (WR 47%) | ✗ 9h débil LONG AVAX (WR 43.8%) | Vol 0.64x Mecha 31.2% RSI 47.4 9h NEUTRAL"
+    }
+  },
+  {
+    "ts": "2026-04-07T09:30:00.000Z",
+    "direction": "LONG",
+    "entry": 8.686,
+    "ema20": 8.657009,
+    "rsi15m": 50.57,
+    "bbPct": 0.467,
+    "ci": 30.76,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 9,
+    "volRatio": 0.762,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "BAJA",
+      "score": -1,
+      "reason": "SKIP BAJA (score -1) — ✓ BTC NEUTRAL — AVAX ok (WR 60%) | ✓ RSI 50.6 premium LONG (WR 70%) — ✗ Vol 0.76x bajo (WR 45%) | ✗ Mecha 46.7% spike | ✗ 9h débil LONG AVAX (WR 43.8%) | Vol 0.76x Mecha 46.7% RSI 50.6 9h NEUTRAL"
+    }
+  },
+  {
+    "ts": "2026-04-07T09:45:00.000Z",
+    "direction": "LONG",
+    "entry": 8.688,
+    "ema20": 8.65938,
+    "rsi15m": 50.92,
+    "bbPct": 0.492,
+    "ci": 28.85,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 9,
+    "volRatio": 0.61,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "BAJA",
+      "score": -1,
+      "reason": "SKIP BAJA (score -1) — ✓ BTC NEUTRAL — AVAX ok (WR 60%) | ✓ RSI 50.9 premium LONG (WR 70%) — ✗ Vol 0.61x bajo (WR 45%) | ✗ Mecha 49.2% spike | ✗ 9h débil LONG AVAX (WR 43.8%) | Vol 0.61x Mecha 49.2% RSI 50.9 9h NEUTRAL"
+    }
+  },
+  {
+    "ts": "2026-04-10T02:00:00.000Z",
+    "direction": "SHORT",
+    "entry": 9.34,
+    "ema20": 9.351438,
+    "rsi15m": 48.35,
+    "bbPct": -0.346,
+    "ci": 37.01,
+    "btcBias": "BULLISH",
+    "hourUTC": 2,
+    "volRatio": 0.566,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 2,
+      "reason": "ESPERAR BAJA (score 2) — ✓ Mecha 34.6% moderada | ✓ 2h SHORT AVAX ok en todas horas | ✓ BTC BULLISH neutral — ✗ Vol 0.57x bajo (WR 51%) | Vol 0.57x Mecha 34.6% RSI 48.4 2h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-04-14T03:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 9.456,
+    "ema20": 9.470734,
+    "rsi15m": 48.81,
+    "bbPct": -0.541,
+    "ci": 31.18,
+    "btcBias": "BULLISH",
+    "hourUTC": 3,
+    "volRatio": 0.239,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "BAJA",
+      "score": 1,
+      "reason": "SKIP BAJA (score 1) — ✓ 3h SHORT AVAX ok en todas horas | ✓ BTC BULLISH neutral — ✗ Vol 0.24x bajo (WR 51%) | ✗ Mecha 54.1% spike 40-60% | Vol 0.24x Mecha 54.1% RSI 48.8 3h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-04-29T21:45:00.000Z",
+    "direction": "LONG",
+    "entry": 9.116,
+    "ema20": 9.103179,
+    "rsi15m": 50.45,
+    "bbPct": 0.307,
+    "ci": 32.44,
+    "btcBias": "BEARISH",
+    "hourUTC": 21,
+    "volRatio": 0.416,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "BAJA",
+      "score": -2,
+      "reason": "SKIP BAJA (score -2) — ✓ 21h neutral | ✓ RSI 50.5 premium LONG (WR 70%) — ✗ Vol 0.42x muy bajo | ✗ Mecha 30.7% alta (WR 47%) | ✗ BTC BEARISH contra LONG | Vol 0.42x Mecha 30.7% RSI 50.5 21h BEARISH"
+    }
+  },
+  {
+    "ts": "2026-05-06T15:45:00.000Z",
+    "direction": "SHORT",
+    "entry": 9.612,
+    "ema20": 9.626481,
+    "rsi15m": 48.76,
+    "bbPct": -0.202,
+    "ci": 37,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 15,
+    "volRatio": 0.65,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 3,
+      "reason": "ESPERAR BAJA (score 3) — ✓ Mecha 20.2% moderada | ✓ 15h óptimo SHORT AVAX (WR 60-68%) | ✓ BTC NEUTRAL neutral — ✗ Vol 0.65x bajo (WR 51%) | Vol 0.65x Mecha 20.2% RSI 48.8 15h NEUTRAL"
+    }
+  },
+  {
+    "ts": "2026-05-10T22:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 10.211,
+    "ema20": 10.220648,
+    "rsi15m": 49.14,
+    "bbPct": -0.312,
+    "ci": 34.68,
+    "btcBias": "BULLISH",
+    "hourUTC": 22,
+    "volRatio": 0.753,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 2,
+      "reason": "ESPERAR BAJA (score 2) — ✓ Mecha 31.2% moderada | ✓ 22h SHORT AVAX ok en todas horas | ✓ BTC BULLISH neutral — ✗ Vol 0.75x bajo (WR 51%) | Vol 0.75x Mecha 31.2% RSI 49.1 22h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-05-24T04:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 9.351,
+    "ema20": 9.368295,
+    "rsi15m": 49.1,
+    "bbPct": -0.303,
+    "ci": 41.96,
+    "btcBias": "BULLISH",
+    "hourUTC": 4,
+    "volRatio": 0.781,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 2,
+      "reason": "ESPERAR BAJA (score 2) — ✓ Mecha 30.3% moderada | ✓ 4h SHORT AVAX ok en todas horas | ✓ BTC BULLISH neutral — ✗ Vol 0.78x bajo (WR 51%) | Vol 0.78x Mecha 30.3% RSI 49.1 4h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-05-26T06:15:00.000Z",
+    "direction": "LONG",
+    "entry": 9.268,
+    "ema20": 9.260507,
+    "rsi15m": 50.96,
+    "bbPct": 0.414,
+    "ci": 38.68,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 6,
+    "volRatio": 0.949,
+    "score_ema": 3,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 1,
+      "reason": "ESPERAR BAJA (score 1) — ✓ 6h neutral | ✓ BTC NEUTRAL — AVAX ok (WR 60%) | ✓ RSI 51.0 premium LONG (WR 70%) — ✗ Vol 0.95x bajo (WR 45%) | ✗ Mecha 41.4% spike | Vol 0.95x Mecha 41.4% RSI 51.0 6h NEUTRAL"
+    }
+  },
+  {
+    "ts": "2026-05-30T06:00:00.000Z",
+    "direction": "LONG",
+    "entry": 8.916,
+    "ema20": 8.910849,
+    "rsi15m": 50.31,
+    "bbPct": -0.304,
+    "ci": 34.92,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 6,
+    "volRatio": 0.247,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 0,
+      "reason": "ESPERAR BAJA (score 0) — ✓ 6h neutral | ✓ BTC NEUTRAL — AVAX ok (WR 60%) | ✓ RSI 50.3 premium LONG (WR 70%) — ✗ Vol 0.25x muy bajo | ✗ Mecha 30.4% alta (WR 47%) | Vol 0.25x Mecha 30.4% RSI 50.3 6h NEUTRAL"
+    }
+  },
+  {
+    "ts": "2026-05-31T08:00:00.000Z",
+    "direction": "SHORT",
+    "entry": 9,
+    "ema20": 9.005015,
+    "rsi15m": 48.71,
+    "bbPct": -0.387,
+    "ci": 41.85,
+    "btcBias": "BULLISH",
+    "hourUTC": 8,
+    "volRatio": 0.834,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 2,
+      "reason": "ESPERAR BAJA (score 2) — ✓ Mecha 38.7% moderada | ✓ 8h SHORT AVAX ok en todas horas | ✓ BTC BULLISH neutral — ✗ Vol 0.83x bajo (WR 51%) | Vol 0.83x Mecha 38.7% RSI 48.7 8h BULLISH"
+    }
+  }
+]

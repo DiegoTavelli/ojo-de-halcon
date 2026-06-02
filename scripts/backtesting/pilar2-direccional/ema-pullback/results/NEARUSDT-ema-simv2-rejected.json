@@ -1,0 +1,50 @@
+[
+  {
+    "ts": "2026-03-07T21:00:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.218,
+    "rsi15m": 48.54,
+    "ci": 37.77,
+    "btcBias": "BEARISH",
+    "hourUTC": 21,
+    "volR": 0.768,
+    "distPct": 0,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — NEAR ambas dirs 21h-24h — WR 39.6%, -$26.40/365d (N=53)"
+    }
+  },
+  {
+    "ts": "2026-05-19T12:45:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.613,
+    "rsi15m": 48.13,
+    "ci": 38.93,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 12,
+    "volR": 1.085,
+    "distPct": 0.0017,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — NEAR vol<0.2x — señal fantasma sin participación real"
+    }
+  },
+  {
+    "ts": "2026-05-27T22:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 2.576,
+    "rsi15m": 48.84,
+    "ci": 40.11,
+    "btcBias": "BEARISH",
+    "hourUTC": 22,
+    "volR": 0.524,
+    "distPct": 0.0018,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — NEAR ambas dirs 21h-24h — WR 39.6%, -$26.40/365d (N=53)"
+    }
+  }
+]

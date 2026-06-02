@@ -1,0 +1,226 @@
+[
+  {
+    "ts": "2026-03-06T08:30:00.000Z",
+    "direction": "LONG",
+    "entry": 0.9602,
+    "rsi15m": 51.55,
+    "ci": 39.91,
+    "btcBias": "BEARISH",
+    "hourUTC": 8,
+    "volR": 1.469,
+    "distPct": 0,
+    "filter": {
+      "decision": "SKIP",
+      "score": 0,
+      "reason": "SKIP BAJA (score 0) — ✓ Mecha 0.0% limpia LONG (WR 66.7%) | ✓ 8h UTC buena hora LONG (WR 63-80%) — ✗ RSI 51.5 alto para LONG | ✗ Vol -0.47x muy bajo | Vol -0.47x Mecha 0.0% RSI 51.5 8h"
+    }
+  },
+  {
+    "ts": "2026-03-08T08:15:00.000Z",
+    "direction": "LONG",
+    "entry": 0.8885,
+    "rsi15m": 50.76,
+    "ci": 36.5,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 8,
+    "volR": 1.007,
+    "distPct": 0.0006,
+    "filter": {
+      "decision": "SKIP",
+      "score": 0,
+      "reason": "SKIP BAJA (score 0) — ✓ Mecha 0.1% limpia LONG (WR 66.7%) | ✓ 8h UTC buena hora LONG (WR 63-80%) — ✗ RSI 50.8 alto para LONG | ✗ Vol -0.01x muy bajo | Vol -0.01x Mecha 0.1% RSI 50.8 8h"
+    }
+  },
+  {
+    "ts": "2026-03-18T23:00:00.000Z",
+    "direction": "LONG",
+    "entry": 0.984,
+    "rsi15m": 50.76,
+    "ci": 36.27,
+    "btcBias": "BEARISH",
+    "hourUTC": 23,
+    "volR": 0.463,
+    "distPct": 0.0019,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 3,
+      "reason": "ESPERAR BAJA (score 3) — ✓ Mecha 0.2% limpia LONG (WR 66.7%) | ✓ Vol 0.54x óptimo LONG (WR 61.7%) | ✓ 23h UTC buena hora LONG (WR 63-80%) — ✗ RSI 50.8 alto para LONG | Vol 0.54x Mecha 0.2% RSI 50.8 23h"
+    }
+  },
+  {
+    "ts": "2026-03-20T23:00:00.000Z",
+    "direction": "LONG",
+    "entry": 0.9626,
+    "rsi15m": 50.86,
+    "ci": 40.81,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 23,
+    "volR": 0.577,
+    "distPct": 0.0002,
+    "filter": {
+      "decision": "SKIP",
+      "score": 0,
+      "reason": "SKIP BAJA (score 0) — ✓ Mecha 0.0% limpia LONG (WR 66.7%) | ✓ 23h UTC buena hora LONG (WR 63-80%) — ✗ RSI 50.9 alto para LONG | ✗ Vol 0.42x muy bajo | Vol 0.42x Mecha 0.0% RSI 50.9 23h"
+    }
+  },
+  {
+    "ts": "2026-03-28T09:30:00.000Z",
+    "direction": "LONG",
+    "entry": 0.8809,
+    "rsi15m": 51.87,
+    "ci": 40.55,
+    "btcBias": "BEARISH",
+    "hourUTC": 9,
+    "volR": 0.998,
+    "distPct": 0.0004,
+    "filter": {
+      "decision": "SKIP",
+      "score": -1,
+      "reason": "SKIP BAJA (score -1) — ✓ Mecha 0.0% limpia LONG (WR 66.7%) — ✗ RSI 51.9 alto para LONG | ✗ Vol 0.00x muy bajo | Vol 0.00x Mecha 0.0% RSI 51.9 9h"
+    }
+  },
+  {
+    "ts": "2026-03-31T05:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 0.8709,
+    "rsi15m": 48.34,
+    "ci": 40.12,
+    "btcBias": "BULLISH",
+    "hourUTC": 5,
+    "volR": 0.718,
+    "distPct": 0.0001,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 3,
+      "reason": "ESPERAR BAJA (score 3) — ✓ Mecha 0.0% limpia (WR 82.1%) | ✓ RSI 48.3 moderado (WR 65%) — ✗ Vol 0.28x bajo | Vol 0.28x Mecha 0.0% RSI 48.3 5h"
+    }
+  },
+  {
+    "ts": "2026-04-12T18:45:00.000Z",
+    "direction": "LONG",
+    "entry": 0.9066,
+    "rsi15m": 51.64,
+    "ci": 38.19,
+    "btcBias": "BEARISH",
+    "hourUTC": 18,
+    "volR": 0.379,
+    "distPct": 0.0008,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 3,
+      "reason": "ESPERAR BAJA (score 3) — ✓ Mecha 0.1% limpia LONG (WR 66.7%) | ✓ Vol 0.62x óptimo LONG (WR 61.7%) | ✓ 18h UTC buena hora LONG (WR 63-80%) — ✗ RSI 51.6 alto para LONG | Vol 0.62x Mecha 0.1% RSI 51.6 18h"
+    }
+  },
+  {
+    "ts": "2026-04-13T09:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 0.9027,
+    "rsi15m": 48.64,
+    "ci": 40.55,
+    "btcBias": "BEARISH",
+    "hourUTC": 9,
+    "volR": 0.777,
+    "distPct": 0.0001,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 3,
+      "reason": "ESPERAR BAJA (score 3) — ✓ Mecha 0.0% limpia (WR 82.1%) | ✓ RSI 48.6 moderado (WR 65%) — ✗ Vol 0.22x bajo | Vol 0.22x Mecha 0.0% RSI 48.6 9h"
+    }
+  },
+  {
+    "ts": "2026-04-21T06:00:00.000Z",
+    "direction": "LONG",
+    "entry": 0.9456,
+    "rsi15m": 51.79,
+    "ci": 39.49,
+    "btcBias": "BULLISH",
+    "hourUTC": 6,
+    "volR": 0.783,
+    "distPct": 0.0006,
+    "filter": {
+      "decision": "SKIP",
+      "score": -1,
+      "reason": "SKIP BAJA (score -1) — ✓ Mecha 0.1% limpia LONG (WR 66.7%) — ✗ RSI 51.8 alto para LONG | ✗ Vol 0.22x muy bajo | Vol 0.22x Mecha 0.1% RSI 51.8 6h"
+    }
+  },
+  {
+    "ts": "2026-04-29T22:45:00.000Z",
+    "direction": "LONG",
+    "entry": 0.9053,
+    "rsi15m": 51.67,
+    "ci": 39.68,
+    "btcBias": "BEARISH",
+    "hourUTC": 22,
+    "volR": 0.208,
+    "distPct": 0.0026,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — SUI LONG h22h veto — WR 25-40% (N≥5)"
+    }
+  },
+  {
+    "ts": "2026-05-04T06:15:00.000Z",
+    "direction": "LONG",
+    "entry": 0.9379,
+    "rsi15m": 51.59,
+    "ci": 41.04,
+    "btcBias": "BULLISH",
+    "hourUTC": 6,
+    "volR": 0.417,
+    "distPct": 0.0003,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — SUI LONG May — WR 36.4%, PnL=-$90/365d (N=11)"
+    }
+  },
+  {
+    "ts": "2026-05-04T06:30:00.000Z",
+    "direction": "LONG",
+    "entry": 0.938,
+    "rsi15m": 51.75,
+    "ci": 39.37,
+    "btcBias": "BULLISH",
+    "hourUTC": 6,
+    "volR": 0.472,
+    "distPct": 0.0007,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — SUI LONG May — WR 36.4%, PnL=-$90/365d (N=11)"
+    }
+  },
+  {
+    "ts": "2026-05-19T10:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.0678,
+    "rsi15m": 48.25,
+    "ci": 40.02,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 10,
+    "volR": 0.787,
+    "distPct": 0.0013,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 3,
+      "reason": "ESPERAR BAJA (score 3) — ✓ Mecha 0.1% limpia (WR 82.1%) | ✓ RSI 48.3 moderado (WR 65%) — ✗ Vol 0.21x bajo | Vol 0.21x Mecha 0.1% RSI 48.3 10h"
+    }
+  },
+  {
+    "ts": "2026-05-30T06:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 0.9042,
+    "rsi15m": 48.2,
+    "ci": 41.58,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 6,
+    "volR": 0.403,
+    "distPct": 0.0005,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 3,
+      "reason": "ESPERAR BAJA (score 3) — ✓ Mecha 0.1% limpia (WR 82.1%) | ✓ RSI 48.2 moderado (WR 65%) — ✗ Vol 0.60x bajo | Vol 0.60x Mecha 0.1% RSI 48.2 6h"
+    }
+  }
+]

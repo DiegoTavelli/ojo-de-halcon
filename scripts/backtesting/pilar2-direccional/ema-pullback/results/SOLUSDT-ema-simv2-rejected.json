@@ -1,0 +1,82 @@
+[
+  {
+    "ts": "2026-03-06T19:30:00.000Z",
+    "direction": "LONG",
+    "entry": 85.25,
+    "rsi15m": 49.99,
+    "ci": 40.52,
+    "btcBias": "BEARISH",
+    "hourUTC": 19,
+    "volR": 0.657,
+    "distPct": 0.002,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — LONG SOL BTC BEARISH — WR 33%, -$16/365d (N=24)"
+    }
+  },
+  {
+    "ts": "2026-03-06T19:45:00.000Z",
+    "direction": "LONG",
+    "entry": 85.14,
+    "rsi15m": 48.39,
+    "ci": 39.78,
+    "btcBias": "BEARISH",
+    "hourUTC": 19,
+    "volR": 0.688,
+    "distPct": 0.0008,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — LONG SOL BTC BEARISH — WR 33%, -$16/365d (N=24)"
+    }
+  },
+  {
+    "ts": "2026-04-02T15:15:00.000Z",
+    "direction": "LONG",
+    "entry": 78.67,
+    "rsi15m": 51.39,
+    "ci": 41.42,
+    "btcBias": "BEARISH",
+    "hourUTC": 15,
+    "volR": 1.033,
+    "distPct": 0.0018,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — LONG SOL BTC BEARISH — WR 33%, -$16/365d (N=24)"
+    }
+  },
+  {
+    "ts": "2026-05-26T06:00:00.000Z",
+    "direction": "LONG",
+    "entry": 84.49,
+    "rsi15m": 50.18,
+    "ci": 40.06,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 6,
+    "volR": 1.006,
+    "distPct": 0.0008,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — LONG SOL BTC NEUTRAL — WR 38%, -$8/365d (N=16)"
+    }
+  },
+  {
+    "ts": "2026-05-26T06:15:00.000Z",
+    "direction": "LONG",
+    "entry": 84.46,
+    "rsi15m": 49.27,
+    "ci": 40.29,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 6,
+    "volR": 0.728,
+    "distPct": 0.0005,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — LONG SOL BTC NEUTRAL — WR 38%, -$8/365d (N=16)"
+    }
+  }
+]

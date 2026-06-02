@@ -1,0 +1,192 @@
+[
+  {
+    "ts": "2026-03-06T19:30:00.000Z",
+    "direction": "LONG",
+    "entry": 85.25,
+    "ema20": 85.079498,
+    "rsi15m": 49.99,
+    "bbPct": 0.612,
+    "ci": 40.52,
+    "btcBias": "BEARISH",
+    "hourUTC": 19,
+    "volRatio": 0.657,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — LONG SOL BTC BEARISH — WR 33%, -$16/365d (N=24)"
+    }
+  },
+  {
+    "ts": "2026-03-06T19:45:00.000Z",
+    "direction": "LONG",
+    "entry": 85.14,
+    "ema20": 85.073357,
+    "rsi15m": 48.39,
+    "bbPct": 0.447,
+    "ci": 39.78,
+    "btcBias": "BEARISH",
+    "hourUTC": 19,
+    "volRatio": 0.688,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — LONG SOL BTC BEARISH — WR 33%, -$16/365d (N=24)"
+    }
+  },
+  {
+    "ts": "2026-04-02T15:15:00.000Z",
+    "direction": "LONG",
+    "entry": 78.67,
+    "ema20": 78.529795,
+    "rsi15m": 51.39,
+    "bbPct": 0.289,
+    "ci": 41.42,
+    "btcBias": "BEARISH",
+    "hourUTC": 15,
+    "volRatio": 1.033,
+    "score_ema": 3,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — LONG SOL BTC BEARISH — WR 33%, -$16/365d (N=24)"
+    }
+  },
+  {
+    "ts": "2026-05-02T12:00:00.000Z",
+    "direction": "SHORT",
+    "entry": 83.73,
+    "ema20": 83.738361,
+    "rsi15m": 48.03,
+    "bbPct": -0.232,
+    "ci": 37.68,
+    "btcBias": "BULLISH",
+    "hourUTC": 12,
+    "volRatio": 1.965,
+    "score_ema": 3,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 3,
+      "reason": "ESPERAR BAJA (score 3) — ✓ Mecha 23.2% moderada | ✓ 12h europea/americana | ✓ BTC BULLISH neutral | ✓ RSI 48.0 óptimo — ✗ Vol 1.97x alto | Vol 1.97x Mecha 23.2% RSI 48.0 12h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-05-04T21:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 84.36,
+    "ema20": 84.399097,
+    "rsi15m": 48.42,
+    "bbPct": -0.272,
+    "ci": 39.78,
+    "btcBias": "BULLISH",
+    "hourUTC": 21,
+    "volRatio": 0.8,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — SHORT 21h-24h UTC — WR 39.1%, -$4.66/365d"
+    }
+  },
+  {
+    "ts": "2026-05-04T21:45:00.000Z",
+    "direction": "SHORT",
+    "entry": 84.39,
+    "ema20": 84.40567,
+    "rsi15m": 49.38,
+    "bbPct": -0.212,
+    "ci": 41.78,
+    "btcBias": "BULLISH",
+    "hourUTC": 21,
+    "volRatio": 0.637,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — SHORT 21h-24h UTC — WR 39.1%, -$4.66/365d"
+    }
+  },
+  {
+    "ts": "2026-05-06T14:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 88.61,
+    "ema20": 88.757094,
+    "rsi15m": 48.69,
+    "bbPct": -0.501,
+    "ci": 40.63,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 14,
+    "volRatio": 1.493,
+    "score_ema": 3,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 3,
+      "reason": "ESPERAR BAJA (score 3) — ✓ Vol 1.49x moderado | ✓ 14h europea/americana | ✓ BTC NEUTRAL neutral | ✓ RSI 48.7 óptimo — ✗ Mecha 50.1% spike | Vol 1.49x Mecha 50.1% RSI 48.7 14h NEUTRAL"
+    }
+  },
+  {
+    "ts": "2026-05-10T21:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 95.32,
+    "ema20": 95.327172,
+    "rsi15m": 50.35,
+    "bbPct": -0.345,
+    "ci": 37.61,
+    "btcBias": "BEARISH",
+    "hourUTC": 21,
+    "volRatio": 0.792,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — SHORT 21h-24h UTC — WR 39.1%, -$4.66/365d"
+    }
+  },
+  {
+    "ts": "2026-05-26T06:00:00.000Z",
+    "direction": "LONG",
+    "entry": 84.49,
+    "ema20": 84.420559,
+    "rsi15m": 50.18,
+    "bbPct": 0.558,
+    "ci": 40.06,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 6,
+    "volRatio": 1.006,
+    "score_ema": 3,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — LONG SOL BTC NEUTRAL — WR 38%, -$8/365d (N=16)"
+    }
+  },
+  {
+    "ts": "2026-05-26T06:15:00.000Z",
+    "direction": "LONG",
+    "entry": 84.46,
+    "ema20": 84.42071,
+    "rsi15m": 49.27,
+    "bbPct": 0.467,
+    "ci": 40.29,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 6,
+    "volRatio": 0.728,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — LONG SOL BTC NEUTRAL — WR 38%, -$8/365d (N=16)"
+    }
+  }
+]

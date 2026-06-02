@@ -1,0 +1,71 @@
+[
+  {
+    "ts": "2026-04-05T16:15:00.000Z",
+    "direction": "LONG",
+    "entry": 79.55,
+    "ema20": 79.501207,
+    "rsi15m": 51.44,
+    "bbPct": 0.283,
+    "ci": 39.75,
+    "btcBias": "BULLISH",
+    "hourUTC": 16,
+    "volRatio": 0.756,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ENTRAR",
+      "conviction": "ALTA",
+      "score": 10,
+      "reason": "ENTRAR ALTA (score 10) — ✓ Vol 0.76x óptimo (WR 62%) | ✓ Mecha 28.3% óptima LONG (WR 59%) | ✓ 16h neutral | ✓ BTC BULLISH acompaña LONG (WR 61%, +$51) | ✓ RSI 51.4 momentum alcista (WR 80%) | Vol 0.76x Mecha 28.3% RSI 51.4 16h BULLISH"
+    },
+    "result": "TP",
+    "exit": 80.3455,
+    "pnl_pct": 1,
+    "candles_held": 26
+  },
+  {
+    "ts": "2026-04-14T06:00:00.000Z",
+    "direction": "SHORT",
+    "entry": 85.62,
+    "ema20": 85.886466,
+    "rsi15m": 48.43,
+    "bbPct": -0.717,
+    "ci": 40.36,
+    "btcBias": "BULLISH",
+    "hourUTC": 6,
+    "volRatio": 0.833,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ENTRAR",
+      "conviction": "MEDIA",
+      "score": 4,
+      "reason": "ENTRAR MEDIA (score 4) — ✓ Vol 0.83x óptimo (WR 64%) | ✓ 6h madrugada asiática | ✓ BTC BULLISH neutral | ✓ RSI 48.4 óptimo — ✗ Mecha 71.7% spike | Vol 0.83x Mecha 71.7% RSI 48.4 6h BULLISH"
+    },
+    "result": "SL",
+    "exit": 86.4762,
+    "pnl_pct": -1,
+    "candles_held": 18
+  },
+  {
+    "ts": "2026-05-24T17:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 85.69,
+    "ema20": 85.6914,
+    "rsi15m": 50.02,
+    "bbPct": 0.162,
+    "ci": 41.21,
+    "btcBias": "BULLISH",
+    "hourUTC": 17,
+    "volRatio": 0.51,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ENTRAR",
+      "conviction": "ALTA",
+      "score": 8,
+      "reason": "ENTRAR ALTA (score 8) — ✓ Vol 0.51x óptimo (WR 64%) | ✓ Mecha 16.2% limpio (WR 72%) | ✓ 17h europea/americana | ✓ BTC BULLISH neutral | ✓ RSI 50.0 óptimo | Vol 0.51x Mecha 16.2% RSI 50.0 17h BULLISH"
+    },
+    "result": "TP",
+    "exit": 84.8331,
+    "pnl_pct": 1,
+    "candles_held": 11
+  }
+]

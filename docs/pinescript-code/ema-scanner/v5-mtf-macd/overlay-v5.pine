@@ -1,0 +1,159 @@
+//@version=5
+// ─────────────────────────────────────────────────────────────────────────────
+// Colibrí — Overlay v5  (BB + KC + T1 + MACD 1h bias)
+// Companion: panel-v5.pine
+//
+// NUEVA PIEZA vs v4: MACD 1h como bias macro en chart 15m
+//   request.security() trae el MACD 1h al gráfico 15m
+//   Sin hack — es la forma nativa de Pine Script para multi-TF
+//   Historia completa disponible: warmup 26h ya pasó, valor estable
+//
+// BIAS 1h visible como:
+//   Fondo azul muy tenue   = MACD 1h positivo Y creciendo  (fuerza alcista macro)
+//   Fondo rojo muy tenue   = MACD 1h negativo Y cayendo     (fuerza bajista macro)
+//   Sin fondo extra        = MACD 1h mixto / neutral
+//
+// LIMPIEZA vs v4:
+//   - Quitado: fill blanco interior BB 2σ (líneas sí, fill no)
+//   - Mantenido: fill naranja zona 2σ-3σ (extremo estructural validado)
+//   - Agregado: MACD 1h bias como fondo tenue
+//
+// SCORE T1 — ahora incluye bias 1h:
+//   Prerequisito: squeeze TTM + CI<42 + EMA slope en dirección
+//   +1 CI < 35
+//   +1 Squeeze duró ≥ sqz_min_bars velas
+//   +1 Vol en expansión > vol_exp_thr ×
+//   +1 MACD 1h en misma dirección (bias macro alineado)  ← NUEVO
+// ─────────────────────────────────────────────────────────────────────────────
+indicator("Colibrí Overlay v5 — MTF MACD", overlay=true, max_labels_count=50)
+
+// ─── INPUTS ──────────────────────────────────────────────────────────────────
+g_bb         = "Bollinger Bands"
+bb_len       = input.int(20,    "BB Período",               group=g_bb)
+bb_mult      = input.float(2.0, "BB mult (2σ)",             group=g_bb)
+bb_mult3     = input.float(3.0, "BB outer (3σ)",            group=g_bb)
+
+g_kc         = "Keltner Channel"
+kc_len       = input.int(20,    "KC Período",               group=g_kc)
+kc_mult      = input.float(1.5, "KC mult ATR",              group=g_kc)
+kc_atr_p     = input.int(20,    "KC ATR período",           group=g_kc)
+
+g_ci         = "CI Régimen"
+ci_len       = input.int(14,    "CI Período",               group=g_ci)
+ci_thr       = input.float(42,  "CI trending (<42)",        group=g_ci)
+ci_strong    = input.float(35,  "CI fuerte (<35)",          group=g_ci)
+
+g_t1         = "T1 Quality"
+sqz_min_bars = input.int(5,     "Squeeze mín velas",        group=g_t1)
+vol_exp_thr  = input.float(1.2, "Vol expansión mín ×",      group=g_t1)
+
+g_mtf        = "MACD 1h bias"
+macd_tf      = input.timeframe("60", "Timeframe bias",      group=g_mtf)
+macd_fast    = input.int(12,    "MACD Fast",                group=g_mtf)
+macd_slow    = input.int(26,    "MACD Slow",                group=g_mtf)
+macd_sig     = input.int(9,     "MACD Signal",              group=g_mtf)
+
+// ─── BB ──────────────────────────────────────────────────────────────────────
+bb_mid       = ta.sma(close, bb_len)
+bb_dev       = ta.stdev(close, bb_len)
+bb_up        = bb_mid + bb_mult  * bb_dev
+bb_dn        = bb_mid - bb_mult  * bb_dev
+bb_up3       = bb_mid + bb_mult3 * bb_dev
+bb_dn3       = bb_mid - bb_mult3 * bb_dev
+bb_pct       = (close - bb_dn) / (bb_up - bb_dn)
+
+// ─── KC ──────────────────────────────────────────────────────────────────────
+kc_mid       = ta.ema(close, kc_len)
+kc_atr_val   = ta.atr(kc_atr_p)
+kc_up        = kc_mid + kc_mult * kc_atr_val
+kc_dn        = kc_mid - kc_mult * kc_atr_val
+sqz_on       = bb_up <= kc_up and bb_dn >= kc_dn
+sqz_off      = not sqz_on
+sqz_end_ttm  = sqz_off and sqz_on[1]
+
+// ─── CI ──────────────────────────────────────────────────────────────────────
+_tr_sum      = math.sum(ta.tr(true), ci_len)
+_ci_range    = ta.highest(high, ci_len) - ta.lowest(low, ci_len)
+ci14         = _ci_range > 0 ? math.max(0, math.min(100, 100 * math.log10(_tr_sum / _ci_range) / math.log10(ci_len))) : 50.0
+is_trend     = ci14 < ci_thr
+is_strong_ci = ci14 < ci_strong
+is_lat       = ci14 > 61.8
+
+// ─── EMA ─────────────────────────────────────────────────────────────────────
+ema20        = ta.ema(close, 20)
+ema50        = ta.ema(close, 50)
+slope_up     = (ema20 - ema20[3]) / ema20[3] >  0.0001
+slope_dn     = (ema20 - ema20[3]) / ema20[3] < -0.0001
+ema20_col    = slope_dn ? color.red : slope_up ? color.lime : color.gray
+bull_align   = ema20 > ema50
+bear_align   = ema20 < ema50
+
+// ─── MACD 1h — bias macro ────────────────────────────────────────────────────
+[_, _, mh_htf] = request.security(syminfo.tickerid, macd_tf, ta.macd(close, macd_fast, macd_slow, macd_sig), lookahead=barmerge.lookahead_off)
+macd_bull    = mh_htf > 0 and mh_htf > mh_htf[1]
+macd_bear    = mh_htf < 0 and mh_htf < mh_htf[1]
+
+// ─── T1 SCORE (0–4) ──────────────────────────────────────────────────────────
+sqz_dur      = ta.barssince(sqz_off)
+sqz_was_long = sqz_end_ttm and sqz_dur[1] >= sqz_min_bars
+vol_ratio    = volume / ta.sma(volume, 20)
+vol_break    = vol_ratio >= vol_exp_thr
+
+t1_base_bull = sqz_end_ttm and is_trend and slope_up
+t1_base_bear = sqz_end_ttm and is_trend and slope_dn
+
+score_bull   = t1_base_bull ? (is_strong_ci ? 1 : 0) + (sqz_was_long ? 1 : 0) + (vol_break ? 1 : 0) + (macd_bull ? 1 : 0) : -1
+score_bear   = t1_base_bear ? (is_strong_ci ? 1 : 0) + (sqz_was_long ? 1 : 0) + (vol_break ? 1 : 0) + (macd_bear ? 1 : 0) : -1
+sqz_neut     = sqz_end_ttm and not slope_up and not slope_dn
+
+// ─── FONDOS ──────────────────────────────────────────────────────────────────
+bgcolor(is_strong_ci                  ? color.new(color.green, 78) : na, title="CI fuerte")
+bgcolor(is_trend and not is_strong_ci ? color.new(color.green, 88) : na, title="CI trending")
+bgcolor(is_lat                        ? color.new(color.gray,  88) : na, title="CI lateral")
+bgcolor(bear_align and not is_lat     ? color.new(color.red,   94) : na, title="E50 bajista")
+bgcolor(bull_align and not is_lat     ? color.new(color.teal,  94) : na, title="E50 alcista")
+bgcolor(sqz_on                        ? color.new(color.yellow, 96) : na, title="Squeeze TTM")
+bgcolor(macd_bull and not sqz_on      ? color.new(color.blue,  96) : na, title="MACD 1h alcista")
+bgcolor(macd_bear and not sqz_on      ? color.new(color.maroon,96) : na, title="MACD 1h bajista")
+
+// ─── BB PLOTS — sin fill interior ────────────────────────────────────────────
+p_bbu  = plot(bb_up,  "BB 2σ Up", color=color.new(color.white,  40), linewidth=1)
+p_bbd  = plot(bb_dn,  "BB 2σ Dn", color=color.new(color.white,  40), linewidth=1)
+p_bu3  = plot(bb_up3, "BB 3σ Up", color=color.new(color.orange, 45), linewidth=1)
+p_bd3  = plot(bb_dn3, "BB 3σ Dn", color=color.new(color.orange, 45), linewidth=1)
+fill(p_bbu, p_bu3, color=color.new(color.orange, 88))
+fill(p_bbd, p_bd3, color=color.new(color.orange, 88))
+
+// ─── KC PLOTS ────────────────────────────────────────────────────────────────
+p_kcu  = plot(kc_up, "KC Up", color=color.new(color.blue, 60), linewidth=1, style=plot.style_stepline)
+p_kcd  = plot(kc_dn, "KC Dn", color=color.new(color.blue, 60), linewidth=1, style=plot.style_stepline)
+fill(p_kcu, p_bbu, color=sqz_on ? color.new(color.blue, 90) : na)
+fill(p_kcd, p_bbd, color=sqz_on ? color.new(color.blue, 90) : na)
+
+// ─── EMA PLOTS ───────────────────────────────────────────────────────────────
+plot(ema20, "EMA 20", color=ema20_col, linewidth=2)
+plot(ema50, "EMA 50", color=color.new(color.blue, 35), linewidth=1, style=plot.style_circles)
+
+// ─── T1 TRIANGLES ────────────────────────────────────────────────────────────
+plotshape(score_bull >= 3, "T1 ▲▲▲ LONG max", shape.triangleup,   location.belowbar, color.new(color.lime,  0),  size=size.large)
+plotshape(score_bull == 2, "T1 ▲▲ LONG alto", shape.triangleup,   location.belowbar, color.new(color.lime,  0),  size=size.normal)
+plotshape(score_bull == 1, "T1 ▲ LONG medio", shape.triangleup,   location.belowbar, color.new(color.lime, 30),  size=size.small)
+plotshape(score_bull == 0, "T1 △ LONG base",  shape.triangleup,   location.belowbar, color.new(color.lime, 65),  size=size.tiny)
+plotshape(score_bear >= 3, "T1 ▼▼▼ SHORT max",shape.triangledown, location.abovebar, color.new(color.red,   0),  size=size.large)
+plotshape(score_bear == 2, "T1 ▼▼ SHORT alto",shape.triangledown, location.abovebar, color.new(color.red,   0),  size=size.normal)
+plotshape(score_bear == 1, "T1 ▼ SHORT medio",shape.triangledown, location.abovebar, color.new(color.red,  30),  size=size.small)
+plotshape(score_bear == 0, "T1 △ SHORT base", shape.triangledown, location.abovebar, color.new(color.red,  65),  size=size.tiny)
+plotshape(sqz_neut, "T1 neutro", shape.triangleup, location.abovebar, color.new(color.yellow, 55), size=size.tiny)
+
+// ─── LABEL ───────────────────────────────────────────────────────────────────
+if barstate.islast
+    _sqz  = sqz_on ? "SQZ-ON " + str.tostring(sqz_dur, "#") + "v" : "SQZ-OFF"
+    _ci   = "  CI=" + str.tostring(ci14, "#.0")
+    _bb   = "  %B=" + str.tostring(bb_pct * 100, "#.0") + "%"
+    _vol  = "  vol=" + str.tostring(vol_ratio, "#.##") + "x"
+    _m1h  = macd_bull ? "  M1h↑" : macd_bear ? "  M1h↓" : "  M1h~"
+    _e50  = bear_align ? "  E50↓" : bull_align ? "  E50↑" : ""
+    label.new(bar_index, close, _sqz + _ci + _bb + _vol + _m1h + _e50,
+      xloc=xloc.bar_index, yloc=yloc.price,
+      color=color.new(color.navy, 10), textcolor=color.white,
+      style=label.style_label_left, size=size.small)

@@ -1,0 +1,22 @@
+[
+  {
+    "ts": "2026-05-05T17:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.266,
+    "rsi15m": 48.72,
+    "ci": 41.94,
+    "btcBias": "BULLISH",
+    "hourUTC": 17,
+    "volR": 0.498,
+    "distPct": 0.0013,
+    "filter": {
+      "decision": "ENTRAR",
+      "score": 4,
+      "reason": "ENTRAR ALTA (score 4) — ✓ Mecha 0% limpia (WR 66%) | ✓ Vol 0.50x normal | ✓ RSI 48.7 zona media | ✓ 17h UTC óptimo SHORT DOT (WR 77-86%) | Vol 0.50x Mecha 0.1% RSI 48.7 17h BULLISH"
+    },
+    "result": "SL",
+    "exit": 1.27866,
+    "pnl_pct": -1,
+    "candles": 11
+  }
+]

@@ -1,0 +1,66 @@
+[
+  {
+    "ts": "2026-03-06T23:45:00.000Z",
+    "direction": "LONG",
+    "entry": 9.012,
+    "rsi15m": 49.16,
+    "ci": 37.07,
+    "btcBias": "BEARISH",
+    "hourUTC": 23,
+    "volR": 0.767,
+    "distPct": 0.0007,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 0,
+      "reason": "ESPERAR BAJA (score 0) — ✓ Mecha 0.1% limpio (WR 68%) | ✓ 23h neutral | ✓ RSI 49.2 zona óptima — ✗ Vol 0.23x muy bajo | ✗ BTC BEARISH contra LONG | Vol 0.23x Mecha 0.1% RSI 49.2 23h BEARISH"
+    }
+  },
+  {
+    "ts": "2026-03-18T23:00:00.000Z",
+    "direction": "LONG",
+    "entry": 9.662,
+    "rsi15m": 47.86,
+    "ci": 39.04,
+    "btcBias": "BEARISH",
+    "hourUTC": 23,
+    "volR": 0.47,
+    "distPct": 0.001,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 1,
+      "reason": "ESPERAR BAJA (score 1) — ✓ Mecha 0.1% limpio (WR 68%) | ✓ 23h neutral | ✓ RSI 47.9 zona óptima — ✗ Vol 0.53x bajo (WR 45%) | ✗ BTC BEARISH contra LONG | Vol 0.53x Mecha 0.1% RSI 47.9 23h BEARISH"
+    }
+  },
+  {
+    "ts": "2026-03-18T23:15:00.000Z",
+    "direction": "LONG",
+    "entry": 9.655,
+    "rsi15m": 46.82,
+    "ci": 39.51,
+    "btcBias": "BEARISH",
+    "hourUTC": 23,
+    "volR": 0.684,
+    "distPct": 0.0002,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 0,
+      "reason": "ESPERAR BAJA (score 0) — ✓ Mecha 0.0% limpio (WR 68%) | ✓ 23h neutral | ✓ RSI 46.8 zona óptima — ✗ Vol 0.32x muy bajo | ✗ BTC BEARISH contra LONG | Vol 0.32x Mecha 0.0% RSI 46.8 23h BEARISH"
+    }
+  },
+  {
+    "ts": "2026-03-28T09:30:00.000Z",
+    "direction": "LONG",
+    "entry": 8.785,
+    "rsi15m": 51.31,
+    "ci": 41.36,
+    "btcBias": "BEARISH",
+    "hourUTC": 9,
+    "volR": 0.635,
+    "distPct": 0.0002,
+    "filter": {
+      "decision": "ESPERAR",
+      "score": 0,
+      "reason": "ESPERAR BAJA (score 0) — ✓ Mecha 0.0% limpio (WR 68%) | ✓ RSI 51.3 premium LONG (WR 70%) — ✗ Vol 0.37x muy bajo | ✗ 9h débil LONG AVAX (WR 43.8%) | ✗ BTC BEARISH contra LONG | Vol 0.37x Mecha 0.0% RSI 51.3 9h BEARISH"
+    }
+  }
+]

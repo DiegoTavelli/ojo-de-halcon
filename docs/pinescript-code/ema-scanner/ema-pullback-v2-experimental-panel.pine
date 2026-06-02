@@ -1,0 +1,110 @@
+//@version=5
+// ─────────────────────────────────────────────────────────────────────────────
+// Colibrí Métricas Exp v2 — Panel  (ATR-adaptive 2026-06-01)
+// Companion: ema-pullback-v2-experimental-overlay.pine
+//
+// CAMBIO CLAVE: BBW/ATR normalizado — cross-symbol comparable
+//   BBW% percentil (anterior) = relativo al propio historial del símbolo
+//   BBW/ATR (nuevo)           = comparable entre AVAX, APT, SOL, NEAR, etc.
+//
+//   BBW/ATR < 2  → bandas muy angostas vs volatilidad actual → squeeze de calidad
+//   BBW/ATR 2-4  → rango normal
+//   BBW/ATR > 4  → bandas expandidas, mercado post-movimiento
+//
+//   Escala en panel: BBW/ATR × 10 para traerlo al rango visible
+//   Ejemplo: BBW/ATR=2 → aparece en 20 | BBW/ATR=4 → aparece en 40
+//
+// INDICADORES:
+//   VERDE grueso  = CI(14) — régimen trending/lateral
+//   AMARILLO fill = BBW% percentil (relativo) — referencia histórica local
+//   CYAN línea    = BBW/ATR normalizado ×10 — UNIVERSAL entre símbolos
+//   AQUA fino     = %B inner ×100 — posición del precio en las bandas
+//   VIOLETA fino  = Volumen ratio ×50 — vol bajo pullback = < 50
+// ─────────────────────────────────────────────────────────────────────────────
+indicator("Colibrí Métricas Exp v2 — Panel", overlay=false)
+
+// ─── INPUTS ──────────────────────────────────────────────────────────────────
+bb_len    = input.int(20,   "BB Período",         group="BB")
+bb_mult1  = input.float(2.0,"BB Inner mult",      group="BB")
+bb_mult2  = input.float(3.0,"BB Outer mult (3σ)", group="BB")
+ci_len_i  = input.int(14,   "CI Período",         group="CI")
+ci_thresh = input.float(42, "CI Trending thr",    group="CI")
+sqz_lb    = input.int(20,   "BBW Lookback",       group="Squeeze")
+sqz_pct   = input.float(15, "Squeeze percentil",  group="Squeeze")
+atr_len   = input.int(14,   "ATR Período",        group="ATR")
+atr_scale = input.float(10, "BBW/ATR escala ×N",  group="ATR")
+vol_ma    = input.int(20,   "Vol SMA período",    group="Volumen")
+
+// ─── CÁLCULOS ────────────────────────────────────────────────────────────────
+// CI
+_tr_sum   = math.sum(ta.tr(true), ci_len_i)
+_ci_range = ta.highest(high, ci_len_i) - ta.lowest(low, ci_len_i)
+ci14      = _ci_range > 0 ? math.max(0, math.min(100,
+              100 * math.log10(_tr_sum / _ci_range) / math.log10(ci_len_i))) : 50.0
+
+// BB
+bb_mid    = ta.sma(close, bb_len)
+bb_dev    = ta.stdev(close, bb_len)
+bb_u1     = bb_mid + bb_mult1 * bb_dev
+bb_l1     = bb_mid - bb_mult1 * bb_dev
+bb_u2     = bb_mid + bb_mult2 * bb_dev
+bb_l2     = bb_mid - bb_mult2 * bb_dev
+bb_w1     = (bb_u1 - bb_l1) / bb_mid   // ancho relativo
+bb_pct    = (close - bb_l1) / (bb_u1 - bb_l1)
+
+// ATR
+atr14     = ta.atr(atr_len)
+
+// BBW/ATR — universal: cuántos ATRs caben en las bandas
+// Si ATR captura la volatilidad actual, bbw_atr < 2 = bandas angostas vs vol = squeeze real
+bbw_atr   = atr14 > 0 ? (bb_u1 - bb_l1) / atr14 : 2.0  // número de ATRs en el ancho
+bbw_atr_s = bbw_atr * atr_scale  // escalado para visibilidad en panel
+
+// BBW percentil relativo (anterior — mantener como referencia)
+bw1_lo    = ta.lowest(bb_w1, sqz_lb)
+bw1_hi    = ta.highest(bb_w1, sqz_lb)
+bbw_rank  = bw1_hi > bw1_lo ? (bb_w1 - bw1_lo) / (bw1_hi - bw1_lo) * 100 : 50.0
+is_sqz    = bbw_rank <= sqz_pct
+
+// Volumen
+vol_ratio  = volume / ta.sma(volume, vol_ma)
+vol_scaled = math.min(100, vol_ratio * 50)
+
+// Double squeeze: BBW/ATR bajo Y percentil bajo
+double_sqz = bbw_atr < 2.0 and bbw_rank <= sqz_pct
+
+// ─── FONDOS ──────────────────────────────────────────────────────────────────
+bgcolor(ci14 < ci_thresh ? color.new(color.green,  85) : na, title="CI Trending")
+bgcolor(ci14 > 61.8       ? color.new(color.gray,   88) : na, title="CI Lateral")
+bgcolor(double_sqz        ? color.new(color.yellow, 88) : na, title="Double Squeeze")
+
+// ─── LÍNEAS DE REFERENCIA ────────────────────────────────────────────────────
+hline(ci_thresh, "CI thr 42",    color=color.new(color.green,  40), linestyle=hline.style_dashed)
+hline(61.8,      "CI thr 61.8",  color=color.new(color.gray,   40), linestyle=hline.style_dashed)
+hline(80,        "80",           color=color.new(color.red,    60), linestyle=hline.style_dotted)
+hline(50,        "50",           color=color.new(color.white,  75), linestyle=hline.style_dotted)
+// Referencia BBW/ATR=2: línea dinámica via plot (hline no acepta expresiones)
+
+hline(sqz_pct,   "Sqz %",        color=color.new(color.yellow, 45), linestyle=hline.style_dotted)
+hline(20,        "20",           color=color.new(color.lime,   60), linestyle=hline.style_dotted)
+
+// ─── PLOTS ───────────────────────────────────────────────────────────────────
+// CI — grueso, dinámico
+ci_col = ci14 < ci_thresh ? color.new(color.green, 10) :
+         ci14 > 61.8       ? color.new(color.gray,  25) :
+                              color.new(color.orange, 20)
+plot(ci14, "CI(14)", color=ci_col, linewidth=2)
+
+// BBW% percentil (relativo al historial local) — amarillo fill
+plot(bbw_rank, "BBW% hist", color=color.new(color.yellow, 25), linewidth=1, style=plot.style_area)
+
+// BBW/ATR normalizado — CYAN línea (universal entre símbolos)
+// Referencia: línea horizontal en 20×scale = BBW/ATR=2 (zona de squeeze)
+plot(bbw_atr_s, "BBW/ATR norm", color=color.new(color.cyan, 15), linewidth=2)
+plot(2.0 * atr_scale, "BBW/ATR=2 ref", color=color.new(color.cyan, 50), linewidth=1, style=plot.style_stepline)
+
+// %B inner ×100 — aqua fino
+plot(bb_pct * 100, "%B", color=color.new(color.aqua, 30), linewidth=1)
+
+// Volumen ratio ×50 — violeta (< 50 = vol bajo pullback)
+plot(vol_scaled, "Vol ratio", color=color.new(color.purple, 30), linewidth=1)

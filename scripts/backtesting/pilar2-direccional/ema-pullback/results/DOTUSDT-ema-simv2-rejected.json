@@ -1,0 +1,98 @@
+[
+  {
+    "ts": "2026-03-15T04:15:00.000Z",
+    "direction": "LONG",
+    "entry": 1.415,
+    "rsi15m": 51.12,
+    "ci": 40.38,
+    "btcBias": "BULLISH",
+    "hourUTC": 4,
+    "volR": 0.714,
+    "distPct": 0.0009,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — DOT vol<0.5x — sin convicción"
+    }
+  },
+  {
+    "ts": "2026-03-17T09:30:00.000Z",
+    "direction": "LONG",
+    "entry": 1.615,
+    "rsi15m": 51.7,
+    "ci": 41.38,
+    "btcBias": "BEARISH",
+    "hourUTC": 9,
+    "volR": 1.164,
+    "distPct": 0.0013,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — LONG DOT hora colapso (9h) — WR 33/14/20%"
+    }
+  },
+  {
+    "ts": "2026-04-10T00:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.3,
+    "rsi15m": 49.3,
+    "ci": 32.91,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 0,
+    "volR": 0.813,
+    "distPct": 0.0026,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — DOT vol<0.5x — señal sin convicción, no entrar"
+    }
+  },
+  {
+    "ts": "2026-04-10T00:45:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.302,
+    "rsi15m": 50.83,
+    "ci": 33.56,
+    "btcBias": "NEUTRAL",
+    "hourUTC": 0,
+    "volR": 0.706,
+    "distPct": 0.0008,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — DOT vol<0.5x — señal sin convicción, no entrar"
+    }
+  },
+  {
+    "ts": "2026-04-10T02:00:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.298,
+    "rsi15m": 48.44,
+    "ci": 40.32,
+    "btcBias": "BULLISH",
+    "hourUTC": 2,
+    "volR": 0.628,
+    "distPct": 0.0031,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — DOT vol<0.5x — señal sin convicción, no entrar"
+    }
+  },
+  {
+    "ts": "2026-05-10T22:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.378,
+    "rsi15m": 48.19,
+    "ci": 38.29,
+    "btcBias": "BULLISH",
+    "hourUTC": 22,
+    "volR": 0.668,
+    "distPct": 0.0018,
+    "filter": {
+      "decision": "SKIP",
+      "score": -99,
+      "reason": "VETO — DOT vol<0.5x — señal sin convicción, no entrar"
+    }
+  }
+]

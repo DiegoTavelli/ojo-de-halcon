@@ -1,0 +1,116 @@
+[
+  {
+    "ts": "2026-03-07T21:00:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.218,
+    "ema20": 1.218055,
+    "rsi15m": 48.54,
+    "bbPct": -0.124,
+    "ci": 37.77,
+    "btcBias": "BEARISH",
+    "hourUTC": 21,
+    "volRatio": 0.768,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — NEAR ambas dirs 21h-24h — WR 39.6%, -$26.40/365d (N=53)"
+    }
+  },
+  {
+    "ts": "2026-03-13T05:15:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.373,
+    "ema20": 1.37622,
+    "rsi15m": 49.01,
+    "bbPct": -0.449,
+    "ci": 41.86,
+    "btcBias": "BULLISH",
+    "hourUTC": 5,
+    "volRatio": 0.51,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 0,
+      "reason": "ESPERAR BAJA (score 0) — ✓ 5h asiática tardía (WR 67.5%) — ✗ Vol 0.51x débil NEAR (WR 47.8%) | ✗ Mecha 44.9% spike 40-60% | Vol 0.51x Mecha 44.9% RSI 49.0 5h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-03-30T10:45:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.198,
+    "ema20": 1.200917,
+    "rsi15m": 49.39,
+    "bbPct": -0.288,
+    "ci": 40.16,
+    "btcBias": "BULLISH",
+    "hourUTC": 10,
+    "volRatio": 0.656,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 0,
+      "reason": "ESPERAR BAJA (score 0) — ✓ Mecha 28.8% moderada | ✓ 10h europea/mañana americana — ✗ Vol 0.66x débil NEAR (WR 47.8%) | Vol 0.66x Mecha 28.8% RSI 49.4 10h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-03-30T12:00:00.000Z",
+    "direction": "SHORT",
+    "entry": 1.199,
+    "ema20": 1.200345,
+    "rsi15m": 50.18,
+    "bbPct": -0.26,
+    "ci": 41.63,
+    "btcBias": "BULLISH",
+    "hourUTC": 12,
+    "volRatio": 0.764,
+    "score_ema": 4,
+    "filter": {
+      "decision": "ESPERAR",
+      "conviction": "BAJA",
+      "score": 0,
+      "reason": "ESPERAR BAJA (score 0) — ✓ Mecha 26.0% moderada | ✓ 12h europea/mañana americana — ✗ Vol 0.76x débil NEAR (WR 47.8%) | Vol 0.76x Mecha 26.0% RSI 50.2 12h BULLISH"
+    }
+  },
+  {
+    "ts": "2026-04-03T21:30:00.000Z",
+    "direction": "LONG",
+    "entry": 1.209,
+    "ema20": 1.208375,
+    "rsi15m": 51.43,
+    "bbPct": 0.234,
+    "ci": 38.47,
+    "btcBias": "BULLISH",
+    "hourUTC": 21,
+    "volRatio": 1.268,
+    "score_ema": 3,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — NEAR ambas dirs 21h-24h — WR 39.6%, -$26.40/365d (N=53)"
+    }
+  },
+  {
+    "ts": "2026-05-27T22:30:00.000Z",
+    "direction": "SHORT",
+    "entry": 2.576,
+    "ema20": 2.580738,
+    "rsi15m": 48.84,
+    "bbPct": -0.248,
+    "ci": 40.11,
+    "btcBias": "BEARISH",
+    "hourUTC": 22,
+    "volRatio": 0.524,
+    "score_ema": 4,
+    "filter": {
+      "decision": "SKIP",
+      "conviction": "VETO",
+      "score": -99,
+      "reason": "VETO — NEAR ambas dirs 21h-24h — WR 39.6%, -$26.40/365d (N=53)"
+    }
+  }
+]
