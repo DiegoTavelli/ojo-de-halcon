@@ -39,6 +39,28 @@ Estable: ema-pullback-scanner-v1.pine  ← NO tocar
 
 ---
 
+## Evolución del indicador en esta sesión
+
+```
+v1 → análisis de literatura + backtest (ya documentado en backtest-plan.md)
+v2-exp iteración 1: BB Dual source=open (resultado: bandas casi idénticas, descartado)
+v2-exp iteración 2: BB 2σ + 3σ (mult distinto, mismo base) → fill naranja entre ellas
+v2-exp iteración 3: ATR-based EMA proximity (reemplaza tolerancia fija 0.8%)
+v2-exp iteración 4: Origen del pullback (precio vino de banda 2σ en N barras previas)
+v2-exp iteración 5: Squeeze direccional ▲▼ por EMA slope (verde/rojo/gris)
+v2-exp iteración 6: 1.5× wide zone cuando >10 velas en tendencia (captura mega-trends)
+v2-exp iteración 7: StochRSI y EMA slope line en panel → descartados por ruido
+```
+
+**Panel — métricas validadas como útiles:**
+- CI(14): crítico para régimen — sin CI no hay edge demostrado
+- BBW% percentil: squeeze relativo al historial del símbolo
+- BBW/ATR norm (blanco): squeeze universal comparable entre símbolos — `<2.0` = squeeze real
+- %B ×100: posición del precio en las bandas
+- Vol ratio ×50: vol bajo en pullback = score 4 — pendiente de validar outcome
+
+---
+
 ## Hallazgos validados visualmente
 
 ### 1. Squeeze → Expansión precede TODOS los movimientos (confirmado en 4 símbolos)
@@ -81,6 +103,44 @@ APT fue el caso más claro: muchos squeezes, pero solo los que tenían fondo ver
 
 Con la actualización ATR+origen, empezaron a aparecer señales LONG en SOL (imagen 3, círculos verdes en $83). Esto es nuevo — la versión anterior no las generaba.  
 **Pendiente:** confirmar que esos LONG tenían buenos outcomes vs los ◆ (sin origen).
+
+---
+
+## Análisis visual por símbolo (sesión 2026-06-01)
+
+### AVAX 15m — May 18 a Jun 1 (5 imágenes)
+- Movimientos más limpios y sostenidos de los 4 símbolos
+- Squeeze→expansión predecible: ciclo de 15-25 velas
+- 3σ como nivel estructural: $9.00 mínimo tocó 3σ lower → rebote; $9.50 pico tocó 3σ upper → reversión
+- SHORT signals (rojos) en posiciones correctas en todas las imágenes
+- BBW/ATR se mueve en rango 2-4 (normal); cuando cae <2 → squeeze real confirmado
+- **Conclusión:** símbolo estrella del sistema, señales más confiables
+
+### APT 15m — May 17 a Jun 1 (3 imágenes)
+- Alta volatilidad: squeezes cortos (5-10 velas), expansiones rápidas
+- La banda 3σ fue tocada en el pico de $1.10 (May 24) → reversión inmediata
+- Sin señales LONG durante el pump $0.96→$1.10: demasiado rápido para que CI baje de 42
+- SHORT signals aparecen raramente pero en posiciones correctas (validado visualmente)
+- Muchos ▲▼ en transición antes del CI fix → ahora más limpio con slope-only
+- **Conclusión:** SHORT only validado visualmente, baja frecuencia, CI es crítico
+
+### NEAR 15m — May 17 a Jun 2 (5 imágenes)
+- Mega-trends: +85% en el período analizado ($1.42→$3.00 con correcciones)
+- Squeeze precede TODOS los movimientos grandes — 100% en 5 imágenes
+- 3σ tocado en el pico de $3.00 → reversión inmediata (caso más claro de todos)
+- El sistema EMA NO generó señales LONG durante los mega-trends: precio nunca se acercó
+  suficientemente al EMA mientras CI<42 (movimientos demasiado rápidos)
+- Con directional ▲▼: los ▲ verdes durante los uptrends son la señal usable de NEAR
+- **Conclusión:** usar ▲ verde como señal de alerta, no el ● para NEAR en tendencias fuertes
+
+### SOL 15m — May 9 a Jun 2 (13 imágenes en total)
+- Símbolo más bidireccional: alterna subidas y bajadas en rangos de 5-15%
+- Con directional ▲▼ (slope-only): dramática reducción de neutrales, señales claras
+- LONG ●5 aparecen en bounces correctos (May 22, May 25, May 26)
+- SHORT ▼ antes de caídas aunque con algunos falsos en zona de transición
+- Problema: múltiples señales consecutivas en la misma tendencia (3-4 ▼ seguidos)
+  → en producción: tomar solo la primera señal de cada secuencia
+- **Conclusión:** sistema funciona pero requiere filtro de "primera señal del bloque"
 
 ---
 
