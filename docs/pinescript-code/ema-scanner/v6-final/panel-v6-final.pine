@@ -1,0 +1,146 @@
+//@version=5
+// ─────────────────────────────────────────────────────────────────────────────
+// Colibrí — Panel v6 FINAL  (2026-06-02)
+// Companion: overlay-v6-final.pine
+//
+// TRES SECCIONES VISUALES CLARAS:
+//   [ARRIBA 40-100]  CI(14) — régimen trending/lateral
+//   [MEDIO  0-40]    BBW/ATR norm + BBW% — squeeze universal
+//   [ABAJO  neg-0]   MACD 1h histogram — bias macro
+//
+// El panel responde a la pregunta: ¿debería haber una entrada ahora?
+//   CI verde profundo + BBW bajo + MACD1h verde creciendo = condiciones óptimas
+//   CI gris (lateral) = no operar sin importar lo demás
+//
+// MARCADORES en top del panel:
+//   ● verde/rojo = entrada alta convicción disparada (score≥3 + M1h✅)
+//   ◆ verde/rojo = entrada media (score=2 + M1h✅)
+//   ▽ gris       = squeeze sin entrada (M1h❌ o score<2)
+// ─────────────────────────────────────────────────────────────────────────────
+indicator("Colibrí Panel v6 — FINAL", overlay=false)
+
+// ─── INPUTS ──────────────────────────────────────────────────────────────────
+g_ci   = "CI"
+ci_len    = input.int(14,    "CI Período",         group=g_ci)
+ci_thr    = input.float(45,  "CI trending max",    group=g_ci)
+ci_strong = input.float(35,  "CI fuerte",          group=g_ci)
+
+g_bb   = "BB / Squeeze"
+bb_len    = input.int(20,    "BB Período",         group=g_bb)
+bb_mult   = input.float(2.0, "BB mult",            group=g_bb)
+kc_mult   = input.float(1.5, "KC mult ATR",        group=g_bb)
+kc_atr_p  = input.int(20,    "KC ATR período",     group=g_bb)
+sqz_min_v = input.int(5,     "Sqz dur mín",        group=g_bb)
+
+g_atr  = "BBW/ATR"
+atr_len   = input.int(14,    "ATR Período",        group=g_atr)
+atr_sc    = input.float(10,  "BBW/ATR escala ×",   group=g_atr)
+
+g_mtf  = "MACD 1h"
+macd_tf   = input.timeframe("60", "Timeframe",     group=g_mtf)
+macd_f    = input.int(12,    "Fast",               group=g_mtf)
+macd_s    = input.int(26,    "Slow",               group=g_mtf)
+macd_sig  = input.int(9,     "Signal",             group=g_mtf)
+macd_sc   = input.float(300, "Escala histogram ×", group=g_mtf)
+
+// ─── CI ──────────────────────────────────────────────────────────────────────
+_tr    = math.sum(ta.tr(true), ci_len)
+_rng   = ta.highest(high, ci_len) - ta.lowest(low, ci_len)
+ci14   = _rng > 0 ? math.max(0, math.min(100, 100 * math.log10(_tr / _rng) / math.log10(ci_len))) : 50.0
+is_trend  = ci14 < ci_thr
+is_strong = ci14 < ci_strong
+is_lat    = ci14 > 61.8
+
+// ─── BB / KC / SQUEEZE ───────────────────────────────────────────────────────
+ema20  = ta.ema(close, 20)
+bb_mid = ta.sma(close, bb_len)
+bb_dev = ta.stdev(close, bb_len)
+bb_up  = bb_mid + bb_mult * bb_dev
+bb_dn  = bb_mid - bb_mult * bb_dev
+bb_w   = (bb_up - bb_dn) / bb_mid
+bw_lo  = ta.lowest(bb_w, 20)
+bw_hi  = ta.highest(bb_w, 20)
+bbw_rank = bw_hi > bw_lo ? (bb_w - bw_lo) / (bw_hi - bw_lo) * 100 : 50.0
+bb_pct = (close - bb_dn) / (bb_up - bb_dn)
+
+kc_atrv = ta.atr(kc_atr_p)
+kc_up  = ema20 + kc_mult * kc_atrv
+kc_dn  = ema20 - kc_mult * kc_atrv
+sqz_on = bb_up <= kc_up and bb_dn >= kc_dn
+sqz_end = not sqz_on and sqz_on[1]
+sqz_dur = ta.barssince(not sqz_on)
+
+// BBW/ATR
+atr14  = ta.atr(atr_len)
+bbw_atr  = atr14 > 0 ? (bb_up - bb_dn) / atr14 : 2.0
+bbw_atrs = bbw_atr * atr_sc
+
+// ─── MACD 1h ─────────────────────────────────────────────────────────────────
+[_, _, mh] = request.security(syminfo.tickerid, macd_tf, ta.macd(close, macd_f, macd_s, macd_sig), lookahead=barmerge.lookahead_off)
+mh_pct     = (not na(mh) and close > 0) ? mh / close * 100 : 0.0
+mh_scaled  = mh_pct * macd_sc
+m1h_bull   = not na(mh) and mh > 0 and mh > mh[1]
+m1h_bear   = not na(mh) and mh < 0 and mh < mh[1]
+mh_col     = m1h_bull ? color.new(color.lime, 10) : m1h_bear ? color.new(color.red, 10) : not na(mh) and mh >= 0 ? color.new(color.lime, 50) : color.new(color.red, 50)
+
+// ─── SCORE T1 (para marcadores) ──────────────────────────────────────────────
+slope_up = (ema20 - ema20[3]) / ema20[3] >  0.0001
+slope_dn = (ema20 - ema20[3]) / ema20[3] < -0.0001
+s_ci_ok  = is_strong ? 1 : 0
+s_sqz_ok = sqz_end and sqz_dur[1] >= sqz_min_v ? 1 : 0
+s_vol_ok = (volume / ta.sma(volume, 20)) >= 1.2 ? 1 : 0
+
+base_bull = sqz_end and is_trend and slope_up
+base_bear = sqz_end and is_trend and slope_dn
+
+score_bull = base_bull ? s_ci_ok + s_sqz_ok + s_vol_ok + (m1h_bull ? 1 : 0) : -1
+score_bear = base_bear ? s_ci_ok + s_sqz_ok + s_vol_ok + (m1h_bear ? 1 : 0) : -1
+
+entry_bull_hi = base_bull and score_bull >= 3 and m1h_bull
+entry_bull_md = base_bull and score_bull == 2 and m1h_bull
+entry_bear_hi = base_bear and score_bear >= 3 and m1h_bear
+entry_bear_md = base_bear and score_bear == 2 and m1h_bear
+sqz_no_entry  = (base_bull or base_bear) and not entry_bull_hi and not entry_bull_md and not entry_bear_hi and not entry_bear_md
+
+// ─── FONDOS ──────────────────────────────────────────────────────────────────
+bgcolor(is_strong              ? color.new(color.green, 77) : na, title="CI fuerte")
+bgcolor(is_trend and not is_strong ? color.new(color.green, 87) : na, title="CI trending")
+bgcolor(is_lat                 ? color.new(color.gray,  88) : na, title="CI lateral")
+bgcolor(sqz_on                 ? color.new(color.blue,  93) : na, title="Squeeze TTM")
+
+// ─── REFERENCIAS ─────────────────────────────────────────────────────────────
+hline(ci_thr,   "CI max",  color=color.new(color.green, 40), linestyle=hline.style_dashed)
+hline(ci_strong,"CI 35",   color=color.new(color.green, 15), linestyle=hline.style_dashed)
+hline(61.8,     "CI 61.8", color=color.new(color.gray,  40), linestyle=hline.style_dashed)
+hline(0,        "0",       color=color.new(color.white, 60), linestyle=hline.style_solid)
+hline(20,       "20",      color=color.new(color.white, 80), linestyle=hline.style_dotted)
+
+// ─── PLOTS ───────────────────────────────────────────────────────────────────
+// CI — protagonista, línea gruesa
+ci_col = is_strong ? color.new(color.green, 5) : is_trend ? color.new(color.green, 25) : is_lat ? color.new(color.gray, 25) : color.new(color.orange, 20)
+plot(ci14, "CI(14)", color=ci_col, linewidth=3)
+
+// BBW% — línea fina amarilla (referencia histórica local)
+plot(bbw_rank, "BBW% rank", color=color.new(color.yellow, 30), linewidth=1)
+
+// BBW/ATR — squeeze universal cross-symbol (blanco)
+plot(bbw_atrs,     "BBW/ATR norm", color=color.new(color.white, 20), linewidth=2)
+plot(2.0 * atr_sc, "BBW/ATR=2",   color=color.new(color.white, 65), linewidth=1, style=plot.style_stepline)
+
+// MACD 1h histogram — barras de fuerza/dirección
+plot(mh_scaled, "MACD 1h hist", color=mh_col, style=plot.style_columns)
+
+// %B — posición del precio en bandas (línea aqua fina, contexto)
+plot(bb_pct * 40, "%B ×40", color=color.new(color.aqua, 55), linewidth=1)
+
+// ─── MARCADORES EN TOP ───────────────────────────────────────────────────────
+// Squeeze TTM on/off
+plotshape(sqz_on  and not sqz_on[1],  "SQZ▶",   shape.circle,       location.top, color.new(color.blue,   10), size=size.tiny)
+plotshape(not sqz_on and sqz_on[1],   "SQZ▷",   shape.circle,       location.top, color.new(color.yellow, 10), size=size.tiny)
+
+// Entradas operables
+plotshape(entry_bull_hi, "● LONG alta",  shape.circle,  location.top, color.new(color.lime, 0),  size=size.small)
+plotshape(entry_bull_md, "◆ LONG media", shape.diamond, location.top, color.new(color.lime, 20), size=size.tiny)
+plotshape(entry_bear_hi, "● SHORT alta", shape.circle,  location.top, color.new(color.red,  0),  size=size.small)
+plotshape(entry_bear_md, "◆ SHORT media",shape.diamond, location.top, color.new(color.red,  20), size=size.tiny)
+plotshape(sqz_no_entry,  "▽ sin entrada",shape.triangledown, location.top, color.new(color.gray, 40), size=size.tiny)

@@ -200,3 +200,37 @@
 2026-06-01T05:50:15.092Z | ALERT:COLIBRI:ENTRY_APPROVED sym=LINKUSDT dir=LONG score=4 conviction=MEDIA capital=300.00 leverage=10x
 2026-06-01T05:51:53.886Z | ALERT:COLIBRI:ENTRY_APPROVED sym=LINKUSDT dir=LONG score=4 conviction=MEDIA capital=300.00 leverage=10x
 2026-06-01T05:54:12.307Z | ALERT:COLIBRI:SL_HIT sym=SOLUSDT dir=LONG entry=81.8800 exit=81.8300 pnl=-3.33 fees=1.4987 src=binance
+2026-06-02T10:25:22.364Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=NEARUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T10:25:22.366Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=DOTUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T10:26:22.352Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=NEARUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T10:26:22.739Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=DOTUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T10:27:22.408Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=DOTUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T10:27:22.803Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=NEARUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T10:28:22.364Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=NEARUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T10:28:22.366Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=DOTUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T10:29:23.421Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=NEARUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T10:29:23.800Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=DOTUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T11:19:22.719Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=NEARUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T11:20:23.171Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=NEARUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T11:28:22.796Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=NEARUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T11:29:23.200Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=NEARUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T13:32:24.036Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SUIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T13:34:23.671Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SUIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T13:35:23.659Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SUIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T13:36:24.083Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SUIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T13:37:23.675Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SUIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T13:38:23.688Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SUIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T13:39:23.669Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SUIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T13:40:24.079Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SUIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T13:41:23.673Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SUIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T13:42:23.947Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SUIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T13:43:24.621Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SUIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T13:44:24.112Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SUIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T14:40:24.103Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=AVAXUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T14:41:24.515Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=AVAXUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T17:20:05.763Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=LDOUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T17:20:05.766Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=INJUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T17:20:05.775Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=WLDUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T17:20:05.792Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=TIAUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T17:20:05.796Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=RUNEUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-02T17:20:06.023Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SEIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri

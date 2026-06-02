@@ -1,0 +1,1766 @@
+[
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 10,
+    "ci14": 40,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 6,
+    "ci14": 40.5,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 7,
+    "ci14": 44.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 35,
+    "ci14": 33.7,
+    "touch": "CROSS",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 8,
+    "ci14": 26.5,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 8,
+    "ci14": 42.2,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 12,
+    "ci14": 41.6,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 35.1,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 10,
+    "ci14": 32.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 17,
+    "ci14": 42.2,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 6,
+    "ci14": 35.8,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 39,
+    "ci14": 43.5,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 36,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 8,
+    "ci14": 34.2,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 7,
+    "ci14": 43.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 15,
+    "ci14": 44.7,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "AVAXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 42.1,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 17,
+    "ci14": 42.6,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 6,
+    "ci14": 44.9,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 19,
+    "ci14": 40.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 42.6,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 19,
+    "ci14": 44.9,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 10,
+    "ci14": 26.5,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 14,
+    "ci14": 29.5,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 9,
+    "ci14": 41.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 12,
+    "ci14": 44.8,
+    "touch": "CROSS",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 16,
+    "ci14": 44.8,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 8,
+    "ci14": 42.3,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 15,
+    "ci14": 43.7,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 7,
+    "ci14": 44.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "APTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 7,
+    "ci14": 44.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "INJUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 13,
+    "ci14": 43,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "INJUSDT",
+    "dir": "LONG",
+    "sqz_dur": 23,
+    "ci14": 42.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "INJUSDT",
+    "dir": "LONG",
+    "sqz_dur": 8,
+    "ci14": 42,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "LONG",
+    "sqz_dur": 9,
+    "ci14": 43.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 8,
+    "ci14": 42.3,
+    "touch": "CROSS",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "LONG",
+    "sqz_dur": 11,
+    "ci14": 43.7,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "LONG",
+    "sqz_dur": 22,
+    "ci14": 41.5,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "LONG",
+    "sqz_dur": 23,
+    "ci14": 44.3,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "LONG",
+    "sqz_dur": 11,
+    "ci14": 39.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "LONG",
+    "sqz_dur": 9,
+    "ci14": 33.4,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 45,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 7,
+    "ci14": 38.9,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "LONG",
+    "sqz_dur": 24,
+    "ci14": 42.4,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 14,
+    "ci14": 43.8,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 6,
+    "ci14": 44.9,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "OPUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 8,
+    "ci14": 44.7,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "PENDLEUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 13,
+    "ci14": 43.1,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "PENDLEUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 8,
+    "ci14": 42.3,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "PENDLEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 44,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "PENDLEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 18,
+    "ci14": 41.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "PENDLEUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 10,
+    "ci14": 44.5,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "PENDLEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 8,
+    "ci14": 42.7,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "PENDLEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 10,
+    "ci14": 44.4,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "PENDLEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 7,
+    "ci14": 39.4,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "ATOMUSDT",
+    "dir": "LONG",
+    "sqz_dur": 20,
+    "ci14": 36.7,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "ATOMUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 44.4,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "ATOMUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 7,
+    "ci14": 38.7,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "ATOMUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 11,
+    "ci14": 41.8,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "ATOMUSDT",
+    "dir": "LONG",
+    "sqz_dur": 42,
+    "ci14": 38.4,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "ATOMUSDT",
+    "dir": "LONG",
+    "sqz_dur": 11,
+    "ci14": 44.7,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "ATOMUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 10,
+    "ci14": 44.8,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "ATOMUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 11,
+    "ci14": 44.7,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "ATOMUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 19,
+    "ci14": 44.2,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "ATOMUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 44.1,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "ATOMUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 44.7,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "WLDUSDT",
+    "dir": "LONG",
+    "sqz_dur": 17,
+    "ci14": 44.5,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "WLDUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 6,
+    "ci14": 44,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "WLDUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 17,
+    "ci14": 40,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "WLDUSDT",
+    "dir": "LONG",
+    "sqz_dur": 20,
+    "ci14": 40,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "WLDUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 6,
+    "ci14": 43.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "WLDUSDT",
+    "dir": "LONG",
+    "sqz_dur": 13,
+    "ci14": 44.5,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "WLDUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 10,
+    "ci14": 44.9,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "WLDUSDT",
+    "dir": "LONG",
+    "sqz_dur": 38,
+    "ci14": 42.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "WLDUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 15,
+    "ci14": 44.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "WLDUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 19,
+    "ci14": 39.1,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "WLDUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 32,
+    "ci14": 41.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "WLDUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 38,
+    "ci14": 40.5,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "LDOUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 34.8,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "LDOUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 10,
+    "ci14": 36,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "LDOUSDT",
+    "dir": "LONG",
+    "sqz_dur": 18,
+    "ci14": 41.9,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "LDOUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 6,
+    "ci14": 42.8,
+    "touch": "CROSS",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "LDOUSDT",
+    "dir": "LONG",
+    "sqz_dur": 8,
+    "ci14": 42.4,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "LDOUSDT",
+    "dir": "LONG",
+    "sqz_dur": 25,
+    "ci14": 43,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "LDOUSDT",
+    "dir": "LONG",
+    "sqz_dur": 10,
+    "ci14": 44.5,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "LDOUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 43,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "LDOUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 21,
+    "ci14": 44.4,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "LDOUSDT",
+    "dir": "LONG",
+    "sqz_dur": 8,
+    "ci14": 44.2,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "LDOUSDT",
+    "dir": "LONG",
+    "sqz_dur": 20,
+    "ci14": 43.3,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "LONG",
+    "sqz_dur": 10,
+    "ci14": 36.7,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "LONG",
+    "sqz_dur": 8,
+    "ci14": 29.1,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 9,
+    "ci14": 38,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "LONG",
+    "sqz_dur": 19,
+    "ci14": 44.3,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 20,
+    "ci14": 40.4,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "LONG",
+    "sqz_dur": 10,
+    "ci14": 44.7,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "LONG",
+    "sqz_dur": 17,
+    "ci14": 41.4,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "LONG",
+    "sqz_dur": 7,
+    "ci14": 44.1,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 13,
+    "ci14": 44.7,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 48,
+    "ci14": 43.4,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 14,
+    "ci14": 41.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 6,
+    "ci14": 44,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SOLUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 12,
+    "ci14": 38.9,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "LINKUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 15,
+    "ci14": 44.5,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "LINKUSDT",
+    "dir": "LONG",
+    "sqz_dur": 53,
+    "ci14": 35.4,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "LINKUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 13,
+    "ci14": 44.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "LINKUSDT",
+    "dir": "LONG",
+    "sqz_dur": 7,
+    "ci14": 39.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "LINKUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 44.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "LINKUSDT",
+    "dir": "LONG",
+    "sqz_dur": 11,
+    "ci14": 42.5,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "LINKUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 6,
+    "ci14": 41,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "LINKUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 11,
+    "ci14": 44,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "LINKUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 8,
+    "ci14": 44.8,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "LINKUSDT",
+    "dir": "LONG",
+    "sqz_dur": 11,
+    "ci14": 42.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "LINKUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 41.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "DOTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 12,
+    "ci14": 44.5,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "DOTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 7,
+    "ci14": 41,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "DOTUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 8,
+    "ci14": 43.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "DOTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 10,
+    "ci14": 39.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "DOTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 58,
+    "ci14": 35.1,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "DOTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 15,
+    "ci14": 32.5,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "DOTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 8,
+    "ci14": 39.7,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "DOTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 12,
+    "ci14": 40.4,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "DOTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 14,
+    "ci14": 40.7,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "DOTUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 21,
+    "ci14": 41.4,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "DOTUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 13,
+    "ci14": 38.3,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "DOTUSDT",
+    "dir": "LONG",
+    "sqz_dur": 23,
+    "ci14": 43.9,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 44.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 20,
+    "ci14": 44.1,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "LONG",
+    "sqz_dur": 13,
+    "ci14": 44.9,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "LONG",
+    "sqz_dur": 8,
+    "ci14": 45,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 10,
+    "ci14": 43.8,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "LONG",
+    "sqz_dur": 10,
+    "ci14": 43.3,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 15,
+    "ci14": 39.2,
+    "touch": "CROSS",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 19,
+    "ci14": 37.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 18,
+    "ci14": 44.7,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "LONG",
+    "sqz_dur": 12,
+    "ci14": 43.2,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 10,
+    "ci14": 44.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "LONG",
+    "sqz_dur": 7,
+    "ci14": 44.7,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 43.1,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "LONG",
+    "sqz_dur": 12,
+    "ci14": 39.1,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SUIUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 29,
+    "ci14": 42.8,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "NEARUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 10,
+    "ci14": 44.9,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "NEARUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 13,
+    "ci14": 43.1,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "NEARUSDT",
+    "dir": "LONG",
+    "sqz_dur": 8,
+    "ci14": 44.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "NEARUSDT",
+    "dir": "LONG",
+    "sqz_dur": 21,
+    "ci14": 42.2,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "TIAUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 9,
+    "ci14": 44.2,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "TIAUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 13,
+    "ci14": 44.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "TIAUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 44.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "TIAUSDT",
+    "dir": "LONG",
+    "sqz_dur": 16,
+    "ci14": 44.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "TIAUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 12,
+    "ci14": 44.7,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SEIUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 7,
+    "ci14": 39.4,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SEIUSDT",
+    "dir": "LONG",
+    "sqz_dur": 9,
+    "ci14": 33.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SEIUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 6,
+    "ci14": 35.7,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "SEIUSDT",
+    "dir": "LONG",
+    "sqz_dur": 17,
+    "ci14": 40.1,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "SEIUSDT",
+    "dir": "LONG",
+    "sqz_dur": 16,
+    "ci14": 42.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 11,
+    "ci14": 43.8,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 7,
+    "ci14": 44.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 9,
+    "ci14": 38.5,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 17,
+    "ci14": 39.8,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 21,
+    "ci14": 43,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 25,
+    "ci14": 41.6,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 10,
+    "ci14": 35.7,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 14,
+    "ci14": 38.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 23,
+    "ci14": 41.6,
+    "touch": "CROSS",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 30,
+    "ci14": 43.8,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 7,
+    "ci14": 44,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 11,
+    "ci14": 42.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 8,
+    "ci14": 44.4,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 14,
+    "ci14": 44,
+    "touch": "CROSS",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 9,
+    "ci14": 42.3,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 7,
+    "ci14": 43.6,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 7,
+    "ci14": 42.3,
+    "touch": "CROSS",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 8,
+    "ci14": 40.3,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "RUNEUSDT",
+    "dir": "LONG",
+    "sqz_dur": 9,
+    "ci14": 44.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "STXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 27,
+    "ci14": 39.7,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "STXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 56,
+    "ci14": 37.8,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "STXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 64,
+    "ci14": 38.3,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "STXUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 11,
+    "ci14": 42.8,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "STXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 15,
+    "ci14": 32.4,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "STXUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 8,
+    "ci14": 43.1,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "STXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 43.5,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "STXUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 11,
+    "ci14": 44.3,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "STXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 17,
+    "ci14": 42.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "STXUSDT",
+    "dir": "LONG",
+    "sqz_dur": 24,
+    "ci14": 44.6,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "STXUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 10,
+    "ci14": 44.8,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "STXUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 11,
+    "ci14": 42.8,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "ARBUSDT",
+    "dir": "LONG",
+    "sqz_dur": 16,
+    "ci14": 44.4,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "ARBUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 14,
+    "ci14": 44.5,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "ARBUSDT",
+    "dir": "LONG",
+    "sqz_dur": 40,
+    "ci14": 30,
+    "touch": "CROSS",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "ARBUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 6,
+    "ci14": 38.4,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "ARBUSDT",
+    "dir": "LONG",
+    "sqz_dur": 6,
+    "ci14": 43.9,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "ARBUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 10,
+    "ci14": 43.3,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "ARBUSDT",
+    "dir": "LONG",
+    "sqz_dur": 14,
+    "ci14": 42.8,
+    "touch": "NEAR",
+    "outcome": "SL",
+    "pnl": -1
+  },
+  {
+    "symbol": "ARBUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 7,
+    "ci14": 41.6,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "ARBUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 32,
+    "ci14": 43.5,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "ARBUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 9,
+    "ci14": 38,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  },
+  {
+    "symbol": "ARBUSDT",
+    "dir": "SHORT",
+    "sqz_dur": 19,
+    "ci14": 44.4,
+    "touch": "NEAR",
+    "outcome": "TP",
+    "pnl": 1
+  }
+]

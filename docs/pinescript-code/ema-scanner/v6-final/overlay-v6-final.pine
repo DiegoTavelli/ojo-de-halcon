@@ -1,0 +1,219 @@
+//@version=5
+// ─────────────────────────────────────────────────────────────────────────────
+// Colibrí — Overlay v6 FINAL  (2026-06-02)
+// Companion: panel-v6-final.pine
+//
+// MODELO VALIDADO — 8 símbolos Tier 1 | 1661 señales | ~13 meses
+// Portfolio: AVAX · APT · INJ · OP · PENDLE · ATOM · WLD · LDO
+//
+// LÓGICA DE ENTRADA:
+//   PREREQUISITO (todos obligatorios):
+//     CI < 45      → régimen trending
+//     Squeeze TTM  → BB(20,2σ) dentro de KC(20,1.5×ATR) y acaba de liberar
+//     EMA20 slope  → en dirección de la señal
+//
+//   SCORE T1 (0–4):
+//     +1  CI < 35              (trending fuerte)
+//     +1  Squeeze duró ≥ 5v   (energía acumulada)
+//     +1  Vol expansión >1.2× (breakout real)
+//     +1  MACD 1h alineado    (bias macro a favor)
+//
+//   MARCAS DE ENTRADA:
+//     ● GRANDE  (score≥3 + MACD1h✅)  = entrada de alta convicción → OPERAR
+//     ● MEDIANO (score=2 + MACD1h✅)  = entrada válida → OPERAR
+//     △ PEQUEÑO (score<2 o MACD1h❌)  = no entrada → IGNORAR
+//     □ GRIS    (MACD1h❌, cualquier score) = veto, no operar
+//
+//   REGLA DURA: NUNCA LONG cuando MACD 1h < 0
+// ─────────────────────────────────────────────────────────────────────────────
+indicator("Colibrí Overlay v6 — FINAL", overlay=true, max_labels_count=100)
+
+// ─── INPUTS ──────────────────────────────────────────────────────────────────
+g_bb  = "Bollinger Bands"
+bb_len    = input.int(20,    "BB Período",          group=g_bb)
+bb_mult   = input.float(2.0, "BB mult 2σ",          group=g_bb)
+bb_mult3  = input.float(3.0, "BB outer 3σ",         group=g_bb)
+
+g_kc  = "Keltner Channel (Squeeze TTM)"
+kc_mult   = input.float(1.5, "KC mult ATR (1.5)",   group=g_kc)
+kc_atr_p  = input.int(20,    "KC ATR período",      group=g_kc)
+
+g_ci  = "CI Régimen"
+ci_len    = input.int(14,    "CI Período",           group=g_ci)
+ci_thr    = input.float(45,  "CI max trending",      group=g_ci)
+ci_strong = input.float(35,  "CI trending fuerte",   group=g_ci)
+
+g_t1  = "Score T1"
+sqz_min_v = input.int(5,     "Squeeze mín velas",   group=g_t1)
+vol_thr   = input.float(1.2, "Vol expansión mín ×", group=g_t1)
+
+g_mtf = "MACD 1h bias"
+macd_tf   = input.timeframe("60", "Timeframe",      group=g_mtf)
+macd_f    = input.int(12,    "Fast",                group=g_mtf)
+macd_s    = input.int(26,    "Slow",                group=g_mtf)
+macd_sig  = input.int(9,     "Signal",              group=g_mtf)
+
+g_vis = "Visibilidad"
+show_score0 = input.bool(false, "Mostrar score 0 (no entrada)", group=g_vis)
+show_labels = input.bool(true,  "Labels en entradas",           group=g_vis)
+
+// ─── BB ──────────────────────────────────────────────────────────────────────
+bb_mid  = ta.sma(close, bb_len)
+bb_dev  = ta.stdev(close, bb_len)
+bb_up   = bb_mid + bb_mult  * bb_dev
+bb_dn   = bb_mid - bb_mult  * bb_dev
+bb_up3  = bb_mid + bb_mult3 * bb_dev
+bb_dn3  = bb_mid - bb_mult3 * bb_dev
+bb_pct  = (close - bb_dn) / (bb_up - bb_dn)
+
+// ─── KC + SQUEEZE TTM ────────────────────────────────────────────────────────
+ema20     = ta.ema(close, 20)
+ema50     = ta.ema(close, 50)
+kc_atrv   = ta.atr(kc_atr_p)
+kc_up     = ema20 + kc_mult * kc_atrv
+kc_dn     = ema20 - kc_mult * kc_atrv
+sqz_on    = bb_up <= kc_up and bb_dn >= kc_dn
+sqz_end   = not sqz_on and sqz_on[1]
+sqz_dur   = ta.barssince(not sqz_on)
+
+// ─── CI ──────────────────────────────────────────────────────────────────────
+_tr_sum   = math.sum(ta.tr(true), ci_len)
+_ci_rng   = ta.highest(high, ci_len) - ta.lowest(low, ci_len)
+ci14      = _ci_rng > 0 ? math.max(0, math.min(100, 100 * math.log10(_tr_sum / _ci_rng) / math.log10(ci_len))) : 50.0
+is_trend  = ci14 < ci_thr
+is_strong = ci14 < ci_strong
+is_lat    = ci14 > 61.8
+
+// ─── EMA SLOPE ───────────────────────────────────────────────────────────────
+slope     = (ema20 - ema20[3]) / ema20[3]
+slope_up  = slope >  0.0001
+slope_dn  = slope < -0.0001
+ema_col   = slope_dn ? color.red : slope_up ? color.lime : color.gray
+bull_e50  = ema20 > ema50
+bear_e50  = ema20 < ema50
+
+// ─── MACD 1h ─────────────────────────────────────────────────────────────────
+[_, _, mh] = request.security(syminfo.tickerid, macd_tf, ta.macd(close, macd_f, macd_s, macd_sig), lookahead=barmerge.lookahead_off)
+m1h_bull  = not na(mh) and mh > 0 and mh > mh[1]
+m1h_bear  = not na(mh) and mh < 0 and mh < mh[1]
+m1h_pos   = not na(mh) and mh > 0
+m1h_neg   = not na(mh) and mh < 0
+
+// ─── SCORE T1 ────────────────────────────────────────────────────────────────
+s_ci      = is_strong ? 1 : 0
+s_sqz     = sqz_end and sqz_dur[1] >= sqz_min_v ? 1 : 0
+s_vol     = (volume / ta.sma(volume, 20)) >= vol_thr ? 1 : 0
+vol_ratio = volume / ta.sma(volume, 20)
+
+// Base: squeeze end + trending + slope
+base_bull = sqz_end and is_trend and slope_up
+base_bear = sqz_end and is_trend and slope_dn
+
+// MACD 1h aligned
+s_m_bull  = m1h_bull ? 1 : 0
+s_m_bear  = m1h_bear ? 1 : 0
+
+score_bull = base_bull ? s_ci + s_sqz + s_vol + s_m_bull : -1
+score_bear = base_bear ? s_ci + s_sqz + s_vol + s_m_bear : -1
+
+// Entradas operables: score≥2 + MACD1h alineado
+entry_bull_hi = base_bull and score_bull >= 3 and m1h_bull  // alta convicción
+entry_bull_md = base_bull and score_bull == 2 and m1h_bull  // válida
+entry_bull_lo = base_bull and score_bull >= 1 and not m1h_bull // MACD contra → no operar
+entry_bull_vt = base_bull and score_bull == 0                   // score bajo → no operar
+
+entry_bear_hi = base_bear and score_bear >= 3 and m1h_bear
+entry_bear_md = base_bear and score_bear == 2 and m1h_bear
+entry_bear_lo = base_bear and score_bear >= 1 and not m1h_bear
+entry_bear_vt = base_bear and score_bear == 0
+
+sqz_neut  = sqz_end and not slope_up and not slope_dn
+
+// ─── FONDOS ──────────────────────────────────────────────────────────────────
+bgcolor(is_strong              ? color.new(color.green, 77) : na, title="CI fuerte <35")
+bgcolor(is_trend and not is_strong ? color.new(color.green, 87) : na, title="CI trending")
+bgcolor(is_lat                 ? color.new(color.gray,  88) : na, title="CI lateral")
+bgcolor(bear_e50 and not is_lat ? color.new(color.red,  94) : na, title="E50 bajista")
+bgcolor(bull_e50 and not is_lat ? color.new(color.teal, 94) : na, title="E50 alcista")
+bgcolor(sqz_on                 ? color.new(color.yellow, 96) : na, title="Squeeze TTM")
+bgcolor(m1h_bull and not sqz_on ? color.new(color.blue,  97) : na, title="MACD1h alcista")
+bgcolor(m1h_bear and not sqz_on ? color.new(color.maroon,97) : na, title="MACD1h bajista")
+
+// ─── BB PLOTS ────────────────────────────────────────────────────────────────
+p_bbu = plot(bb_up,  "BB 2σ Up", color=color.new(color.white, 40), linewidth=1)
+p_bbd = plot(bb_dn,  "BB 2σ Dn", color=color.new(color.white, 40), linewidth=1)
+p_bu3 = plot(bb_up3, "BB 3σ Up", color=color.new(color.orange,45), linewidth=1)
+p_bd3 = plot(bb_dn3, "BB 3σ Dn", color=color.new(color.orange,45), linewidth=1)
+fill(p_bbu, p_bu3, color=color.new(color.orange, 88))
+fill(p_bbd, p_bd3, color=color.new(color.orange, 88))
+
+// ─── KC PLOTS (squeeze visual) ───────────────────────────────────────────────
+p_kcu = plot(kc_up, "KC Up", color=color.new(color.blue, 60), linewidth=1, style=plot.style_stepline)
+p_kcd = plot(kc_dn, "KC Dn", color=color.new(color.blue, 60), linewidth=1, style=plot.style_stepline)
+fill(p_kcu, p_bbu, color=sqz_on ? color.new(color.blue, 90) : na)
+fill(p_kcd, p_bbd, color=sqz_on ? color.new(color.blue, 90) : na)
+
+// ─── EMA PLOTS ───────────────────────────────────────────────────────────────
+plot(ema20, "EMA 20", color=ema_col, linewidth=2)
+plot(ema50, "EMA 50", color=color.new(color.blue, 35), linewidth=1, style=plot.style_circles)
+
+// ─── MARCAS DE ENTRADA ───────────────────────────────────────────────────────
+
+// BULL — verde
+plotshape(entry_bull_hi, "▲▲ LONG alta",  shape.triangleup, location.belowbar, color.new(color.lime, 0),  size=size.large)
+plotshape(entry_bull_md, "▲ LONG media",  shape.triangleup, location.belowbar, color.new(color.lime, 0),  size=size.normal)
+plotshape(entry_bull_lo, "△ LONG veto M1h", shape.triangleup, location.belowbar, color.new(color.gray, 50), size=size.tiny)
+plotshape(entry_bull_vt and show_score0, "△ LONG score0", shape.triangleup, location.belowbar, color.new(color.gray, 75), size=size.tiny)
+
+// BEAR — rojo
+plotshape(entry_bear_hi, "▼▼ SHORT alta", shape.triangledown, location.abovebar, color.new(color.red, 0),  size=size.large)
+plotshape(entry_bear_md, "▼ SHORT media", shape.triangledown, location.abovebar, color.new(color.red, 0),  size=size.normal)
+plotshape(entry_bear_lo, "△ SHORT veto M1h", shape.triangledown, location.abovebar, color.new(color.gray, 50), size=size.tiny)
+plotshape(entry_bear_vt and show_score0, "△ SHORT score0", shape.triangledown, location.abovebar, color.new(color.gray, 75), size=size.tiny)
+
+// Neutro (sin slope definido)
+plotshape(sqz_neut, "△ neutro", shape.triangleup, location.abovebar, color.new(color.yellow, 60), size=size.tiny)
+
+// ─── LABELS EN ENTRADAS OPERABLES ────────────────────────────────────────────
+if show_labels
+    // LONG alta convicción
+    if entry_bull_hi
+        _sc = "s=" + str.tostring(score_bull) + " CI=" + str.tostring(ci14, "#") + " M1h↑ dur=" + str.tostring(sqz_dur[1], "#") + "v"
+        label.new(bar_index, low, "▲ LONG\n" + _sc,
+          xloc=xloc.bar_index, yloc=yloc.belowbar,
+          color=color.new(color.lime, 10), textcolor=color.black,
+          style=label.style_label_up, size=size.small)
+    // LONG media
+    if entry_bull_md
+        _sc = "s=" + str.tostring(score_bull) + " CI=" + str.tostring(ci14, "#") + " M1h↑"
+        label.new(bar_index, low, "▲ LONG\n" + _sc,
+          xloc=xloc.bar_index, yloc=yloc.belowbar,
+          color=color.new(color.lime, 30), textcolor=color.black,
+          style=label.style_label_up, size=size.tiny)
+    // SHORT alta convicción
+    if entry_bear_hi
+        _sc = "s=" + str.tostring(score_bear) + " CI=" + str.tostring(ci14, "#") + " M1h↓ dur=" + str.tostring(sqz_dur[1], "#") + "v"
+        label.new(bar_index, high, "▼ SHORT\n" + _sc,
+          xloc=xloc.bar_index, yloc=yloc.abovebar,
+          color=color.new(color.red, 10), textcolor=color.white,
+          style=label.style_label_down, size=size.small)
+    // SHORT media
+    if entry_bear_md
+        _sc = "s=" + str.tostring(score_bear) + " CI=" + str.tostring(ci14, "#") + " M1h↓"
+        label.new(bar_index, high, "▼ SHORT\n" + _sc,
+          xloc=xloc.bar_index, yloc=yloc.abovebar,
+          color=color.new(color.red, 30), textcolor=color.white,
+          style=label.style_label_down, size=size.tiny)
+
+// ─── LABEL BARRA ACTUAL ──────────────────────────────────────────────────────
+if barstate.islast
+    _sqz  = sqz_on ? "SQZ " + str.tostring(sqz_dur, "#") + "v" : "SQZ-off"
+    _ci   = "  CI=" + str.tostring(ci14, "#.0")
+    _bb   = "  %B=" + str.tostring(bb_pct * 100, "#") + "%"
+    _vol  = "  vol=" + str.tostring(vol_ratio, "#.#") + "x"
+    _m1h  = m1h_bull ? "  M1h↑" : m1h_bear ? "  M1h↓" : not na(mh) and mh > 0 ? "  M1h+" : "  M1h~"
+    _e50  = bear_e50 ? " E50↓" : bull_e50 ? " E50↑" : ""
+    label.new(bar_index, close, _sqz + _ci + _bb + _vol + _m1h + _e50,
+      xloc=xloc.bar_index, yloc=yloc.price,
+      color=color.new(color.navy, 10), textcolor=color.white,
+      style=label.style_label_left, size=size.small)
