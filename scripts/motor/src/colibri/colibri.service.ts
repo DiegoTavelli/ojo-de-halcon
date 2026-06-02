@@ -22,6 +22,8 @@ import {
 } from './entry-filters/rsi-pattern.filter';
 import { SmcService } from '../smc/smc.service';
 import { MarketRegimeService } from '../market-regime/market-regime.service';
+import { ColibriRegimeService } from './colibri-regime/colibri-regime.service';
+import { isCoherentWithZone } from './colibri-regime/zone-router';
 import { SignalContextService } from '../signal-context/signal-context.service';
 import { FormingCandleWorkerService } from './forming-candle/forming-candle.worker';
 import { buildWorkerConfig } from './forming-candle/forming-candle-config.builder';
@@ -242,6 +244,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly rsiPatternFilter: RsiPatternFilter,
     private readonly smcService: SmcService,
     private readonly marketRegime: MarketRegimeService,
+    private readonly colibriRegime: ColibriRegimeService,
     private readonly tradeLog: TradeLogService,
     private readonly signalContext: SignalContextService,
     private readonly formingCandleWorker: FormingCandleWorkerService,
@@ -684,6 +687,20 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           reason: bbEmaResult.reason ?? 'bb-ema-filter',
         };
       }
+    }
+
+    // 3.65. Regime coherence — valida source vs zona CI actual del símbolo.
+    // Sin source → rechazar (sistema cerrado, fuente obligatoria).
+    // Si el CI cambió desde que el scanner disparó y contradice el modelo → rechazar.
+    {
+      const { ci14, zone } = await this.colibriRegime.getSnapshot(symbol);
+      if (!isCoherentWithZone(signal.source, zone)) {
+        const src = signal.source ?? 'undefined';
+        const msg = `source=${src} incoherente con zone=${zone} (ci14=${ci14 >= 0 ? ci14.toFixed(1) : '?'})`;
+        this.logger.log(`[${symbol}] SKIP: ${msg}`);
+        return { accepted: false, reason: msg };
+      }
+      this.logger.debug(`[${symbol}] regime OK: source=${signal.source} zone=${zone} ci14=${ci14.toFixed(1)}`);
     }
 
     // 3.7. Enriquecer señal con contexto SMC — fetch paralelo 1h + 4h

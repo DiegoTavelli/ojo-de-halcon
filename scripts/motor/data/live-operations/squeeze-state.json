@@ -8,28 +8,28 @@
     "sqzOn": false
   },
   "SUIUSDT": {
-    "sqzDur": 74,
+    "sqzDur": 170,
     "sqzOn": true
   },
   "ARBUSDT": {
-    "sqzDur": 59,
-    "sqzOn": true
+    "sqzDur": 0,
+    "sqzOn": false
   },
   "SOLUSDT": {
     "sqzDur": 0,
     "sqzOn": false
   },
   "DOTUSDT": {
-    "sqzDur": 0,
-    "sqzOn": false
+    "sqzDur": 35,
+    "sqzOn": true
   },
   "LDOUSDT": {
     "sqzDur": 0,
     "sqzOn": false
   },
   "OPUSDT": {
-    "sqzDur": 0,
-    "sqzOn": false
+    "sqzDur": 20,
+    "sqzOn": true
   },
   "INJUSDT": {
     "sqzDur": 0,
