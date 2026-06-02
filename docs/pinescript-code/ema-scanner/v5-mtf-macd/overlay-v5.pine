@@ -90,8 +90,8 @@ bear_align   = ema20 < ema50
 
 // ─── MACD 1h — bias macro ────────────────────────────────────────────────────
 [_, _, mh_htf] = request.security(syminfo.tickerid, macd_tf, ta.macd(close, macd_fast, macd_slow, macd_sig), lookahead=barmerge.lookahead_off)
-macd_bull    = mh_htf > 0 and mh_htf > mh_htf[1]   // positivo y creciendo
-macd_bear    = mh_htf < 0 and mh_htf < mh_htf[1]   // negativo y cayendo
+macd_bull    = mh_htf > 0 and mh_htf > mh_htf[1]
+macd_bear    = mh_htf < 0 and mh_htf < mh_htf[1]
 
 // ─── T1 SCORE (0–4) ──────────────────────────────────────────────────────────
 sqz_dur      = ta.barssince(sqz_off)
@@ -107,23 +107,18 @@ score_bear   = t1_base_bear ? (is_strong_ci ? 1 : 0) + (sqz_was_long ? 1 : 0) + 
 sqz_neut     = sqz_end_ttm and not slope_up and not slope_dn
 
 // ─── FONDOS ──────────────────────────────────────────────────────────────────
-// CI régimen
 bgcolor(is_strong_ci                  ? color.new(color.green, 78) : na, title="CI fuerte")
 bgcolor(is_trend and not is_strong_ci ? color.new(color.green, 88) : na, title="CI trending")
 bgcolor(is_lat                        ? color.new(color.gray,  88) : na, title="CI lateral")
-// E50 macro
 bgcolor(bear_align and not is_lat     ? color.new(color.red,   94) : na, title="E50 bajista")
 bgcolor(bull_align and not is_lat     ? color.new(color.teal,  94) : na, title="E50 alcista")
-// Squeeze TTM activo
 bgcolor(sqz_on                        ? color.new(color.yellow, 96) : na, title="Squeeze TTM")
-// MACD 1h bias — tenue, no tapa los anteriores
 bgcolor(macd_bull and not sqz_on      ? color.new(color.blue,  96) : na, title="MACD 1h alcista")
 bgcolor(macd_bear and not sqz_on      ? color.new(color.maroon,96) : na, title="MACD 1h bajista")
 
 // ─── BB PLOTS — sin fill interior ────────────────────────────────────────────
 p_bbu  = plot(bb_up,  "BB 2σ Up", color=color.new(color.white,  40), linewidth=1)
 p_bbd  = plot(bb_dn,  "BB 2σ Dn", color=color.new(color.white,  40), linewidth=1)
-// Sin fill entre 2σ — quitado en v5
 p_bu3  = plot(bb_up3, "BB 3σ Up", color=color.new(color.orange, 45), linewidth=1)
 p_bd3  = plot(bb_dn3, "BB 3σ Dn", color=color.new(color.orange, 45), linewidth=1)
 fill(p_bbu, p_bu3, color=color.new(color.orange, 88))
@@ -139,18 +134,15 @@ fill(p_kcd, p_bbd, color=sqz_on ? color.new(color.blue, 90) : na)
 plot(ema20, "EMA 20", color=ema20_col, linewidth=2)
 plot(ema50, "EMA 50", color=color.new(color.blue, 35), linewidth=1, style=plot.style_circles)
 
-// ─── T1 TRIANGLES — 4 niveles (score 0-3 + máximo 4) ────────────────────────
-// BULL
+// ─── T1 TRIANGLES ────────────────────────────────────────────────────────────
 plotshape(score_bull >= 3, "T1 ▲▲▲ LONG max", shape.triangleup,   location.belowbar, color.new(color.lime,  0),  size=size.large)
 plotshape(score_bull == 2, "T1 ▲▲ LONG alto", shape.triangleup,   location.belowbar, color.new(color.lime,  0),  size=size.normal)
 plotshape(score_bull == 1, "T1 ▲ LONG medio", shape.triangleup,   location.belowbar, color.new(color.lime, 30),  size=size.small)
 plotshape(score_bull == 0, "T1 △ LONG base",  shape.triangleup,   location.belowbar, color.new(color.lime, 65),  size=size.tiny)
-// BEAR
 plotshape(score_bear >= 3, "T1 ▼▼▼ SHORT max",shape.triangledown, location.abovebar, color.new(color.red,   0),  size=size.large)
 plotshape(score_bear == 2, "T1 ▼▼ SHORT alto",shape.triangledown, location.abovebar, color.new(color.red,   0),  size=size.normal)
 plotshape(score_bear == 1, "T1 ▼ SHORT medio",shape.triangledown, location.abovebar, color.new(color.red,  30),  size=size.small)
 plotshape(score_bear == 0, "T1 △ SHORT base", shape.triangledown, location.abovebar, color.new(color.red,  65),  size=size.tiny)
-// NEUTRO
 plotshape(sqz_neut, "T1 neutro", shape.triangleup, location.abovebar, color.new(color.yellow, 55), size=size.tiny)
 
 // ─── LABEL ───────────────────────────────────────────────────────────────────
