@@ -166,18 +166,11 @@ function filterLDO({ direction, hourUTC }: FilterInput): FilterResult {
 }
 
 // ── ✅ PENDLE — calibrado ─────────────────────────────────────────────────────
-// SHORT total WR 41% (-$90) — señal débil pero no veto duro (N=17, distinto a LINK)
-// SHORT vol 2-3x: WR 20% (N=5, -$90) → veto
+// SHORT total WR 41% (N=17) — todos mecha<30%, sin patrón rescatable → veto total
 // LONG h14: WR 33% (N=6, -$60) → veto
-function filterPENDLE({
-  direction,
-  hourUTC,
-  volRatio,
-}: FilterInput): FilterResult {
-  if (direction === 'SHORT' && volRatio >= 2.0 && volRatio < 3.0)
-    return veto(
-      `PENDLE SHORT vol ${volRatio.toFixed(1)}x (2-3x) — 20% WR (N=5)`,
-    );
+function filterPENDLE({ direction, hourUTC }: FilterInput): FilterResult {
+  if (direction === 'SHORT')
+    return veto(`PENDLE SHORT veto total — WR 41% (N=17)`);
   if (direction === 'LONG' && hourUTC === 14)
     return veto(`PENDLE LONG h14 — 33% WR (N=6)`);
   return PASS;

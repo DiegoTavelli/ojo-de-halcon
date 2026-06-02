@@ -228,6 +228,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   private executionCooldown = new Map<string, number>();
   private readonly EXECUTION_COOLDOWN_MS = 2 * 60 * 1000;
 
+  // Cooldown de señal entrante: rechaza duplicados del scanner dentro de la misma ventana de squeeze.
+  // Protege contra restart del scanner que pierda su dedup en memoria.
+  // Clave: `${symbol}:${direction}` | Valor: timestamp de la última señal aceptada
+  private readonly signalCooldown = new Map<string, number>();
+  private readonly SIGNAL_COOLDOWN_MS = 90 * 60 * 1000; // 90 min
+
   constructor(
     private readonly executor: ExecutorService,
     private readonly colibriGuard: ColibriGuardService,
@@ -618,6 +624,16 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     if (this.state[symbol]?.open) {
       const msg = `${symbol} ya tiene posición abierta — señal ignorada`;
       this.logger.log(`[${symbol}] SKIP: posición ya abierta`);
+      return { accepted: false, reason: msg };
+    }
+
+    // 3.2. Signal cooldown — protege contra duplicados por restart del scanner
+    const cooldownKey = `${symbol}:${direction}`;
+    const lastSignalTs = this.signalCooldown.get(cooldownKey) ?? 0;
+    if (Date.now() - lastSignalTs < this.SIGNAL_COOLDOWN_MS) {
+      const minAgo = Math.round((Date.now() - lastSignalTs) / 60000);
+      const msg = `signal cooldown activo — misma señal hace ${minAgo}min (cooldown 90min)`;
+      this.logger.debug(`[${symbol}] SKIP: ${msg}`);
       return { accepted: false, reason: msg };
     }
 
@@ -1082,6 +1098,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       ].join('\n');
       process.stdout.write(entryBox + '\n');
 
+      this.signalCooldown.set(`${symbol}:${direction}`, Date.now());
       return { accepted: true, reason: filter.reason };
     } catch (err: unknown) {
       const msg = (err as Error).message;

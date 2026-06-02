@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-06-02T15:45:12.122Z",
+  "updatedAt": "2026-06-02T15:58:34.274Z",
   "activations": [
     {
       "symbol": "SOLUSDT",
@@ -8,8 +8,8 @@
       "rsiAtActivation": 23.062503530256265,
       "ci14AtActivation": 33.97,
       "candlesInTrend": 39,
-      "activatedAt": 1780413970965,
-      "expiresAt": 1780417570965
+      "activatedAt": 1780415913516,
+      "expiresAt": 1780419513516
     },
     {
       "symbol": "AVAXUSDT",
@@ -18,8 +18,8 @@
       "rsiAtActivation": 21.06294700917921,
       "ci14AtActivation": 38.28,
       "candlesInTrend": 5,
-      "activatedAt": 1780413970965,
-      "expiresAt": 1780417570965
+      "activatedAt": 1780415913517,
+      "expiresAt": 1780419513517
     },
     {
       "symbol": "APTUSDT",
@@ -28,8 +28,8 @@
       "rsiAtActivation": 24.302775876374113,
       "ci14AtActivation": 34.16,
       "candlesInTrend": 5,
-      "activatedAt": 1780413970965,
-      "expiresAt": 1780417570965
+      "activatedAt": 1780415913517,
+      "expiresAt": 1780419513517
     },
     {
       "symbol": "LINKUSDT",
@@ -38,8 +38,8 @@
       "rsiAtActivation": 21.920733895734557,
       "ci14AtActivation": 38.64,
       "candlesInTrend": 7,
-      "activatedAt": 1780415111792,
-      "expiresAt": 1780418711792
+      "activatedAt": 1780415913517,
+      "expiresAt": 1780419513517
     },
     {
       "symbol": "SUIUSDT",
@@ -48,8 +48,8 @@
       "rsiAtActivation": 26.37434999285911,
       "ci14AtActivation": 39.56,
       "candlesInTrend": 7,
-      "activatedAt": 1780415111794,
-      "expiresAt": 1780418711794
+      "activatedAt": 1780415913517,
+      "expiresAt": 1780419513517
     },
     {
       "symbol": "NEARUSDT",
@@ -58,8 +58,8 @@
       "rsiAtActivation": 24.690716592294876,
       "ci14AtActivation": 39.82,
       "candlesInTrend": 6,
-      "activatedAt": 1780415111810,
-      "expiresAt": 1780418711810
+      "activatedAt": 1780415913517,
+      "expiresAt": 1780419513517
     },
     {
       "symbol": "DOTUSDT",
@@ -68,8 +68,8 @@
       "rsiAtActivation": 24.159447283258714,
       "ci14AtActivation": 38.84,
       "candlesInTrend": 8,
-      "activatedAt": 1780415111811,
-      "expiresAt": 1780418711811
+      "activatedAt": 1780415913517,
+      "expiresAt": 1780419513517
     }
   ]
 }

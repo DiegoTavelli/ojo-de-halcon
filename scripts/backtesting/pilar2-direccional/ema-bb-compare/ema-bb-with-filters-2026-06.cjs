@@ -68,7 +68,7 @@ function applyFilter(sym,dir,hourUTC,volRatio,mechaPct){
       if(dir==='LONG'&&hourUTC===22) return `LDO LONG h22`;
       break;
     case 'PENDLE':
-      if(dir==='SHORT'&&volRatio>=2&&volRatio<=3) return `PENDLE SHORT vol 2-3x`;
+      if(dir==='SHORT') return `PENDLE SHORT veto total`;
       if(dir==='LONG'&&hourUTC===14) return `PENDLE LONG h14`;
       break;
     case 'SEI':
