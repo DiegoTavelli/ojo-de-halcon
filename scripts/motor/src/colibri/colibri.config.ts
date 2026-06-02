@@ -104,26 +104,35 @@ import { filterDOT } from './filters/dot.filter';
 import { filterLINK } from './filters/link.filter';
 import { filterSUI } from './filters/sui.filter';
 import { filterAPT } from './filters/apt.filter';
-import { filterDefault } from './filters/default.filter';
+import { filterOP } from './filters/op.filter';
+import { filterATOM } from './filters/atom.filter';
+import { filterARB } from './filters/arb.filter';
+import { filterLDO } from './filters/ldo.filter';
+import { filterPENDLE } from './filters/pendle.filter';
+import { filterINJ } from './filters/inj.filter';
+import { filterWLD } from './filters/wld.filter';
+import { filterSEI } from './filters/sei.filter';
+import { filterRUNE } from './filters/rune.filter';
+import { filterTIA } from './filters/tia.filter';
 
 export const COLIBRI_SYMBOLS: Record<string, SymbolConfig> = {
-  // ── Calibrados con filtro histórico ──────────────────────────────────────
-  SOLUSDT:   { filter: filterSOL },
-  NEARUSDT:  { filter: filterNEAR },
-  AVAXUSDT:  { filter: filterAVAX },
-  DOTUSDT:   { filter: filterDOT },
-  LINKUSDT:  { filter: filterLINK },
-  SUIUSDT:   { filter: filterSUI },
-  APTUSDT:   { filter: filterAPT },
-  // ── Nuevos — filtro genérico hasta calibrar con 30+ trades reales ────────
-  OPUSDT:    { filter: filterDefault },
-  ATOMUSDT:  { filter: filterDefault },
-  ARBUSDT:   { filter: filterDefault },
-  LDOUSDT:   { filter: filterDefault },
-  PENDLEUSDT:{ filter: filterDefault },
-  INJUSDT:   { filter: filterDefault },
-  WLDUSDT:   { filter: filterDefault },
-  SEIUSDT:   { filter: filterDefault },
-  RUNEUSDT:  { filter: filterDefault },
-  TIAUSDT:   { filter: filterDefault },
+  // ── Calibrados con backtest T1+ET + datos reales de producción ───────────
+  SOLUSDT:    { filter: filterSOL },
+  NEARUSDT:   { filter: filterNEAR },
+  AVAXUSDT:   { filter: filterAVAX },
+  DOTUSDT:    { filter: filterDOT },
+  LINKUSDT:   { filter: filterLINK },
+  SUIUSDT:    { filter: filterSUI },
+  APTUSDT:    { filter: filterAPT },
+  // ── v0 — vetos BB dual v1 heredados + scoring base (pendiente populate.ts) ─
+  OPUSDT:     { filter: filterOP },
+  ATOMUSDT:   { filter: filterATOM },
+  ARBUSDT:    { filter: filterARB },
+  LDOUSDT:    { filter: filterLDO },
+  PENDLEUSDT: { filter: filterPENDLE },
+  INJUSDT:    { filter: filterINJ },
+  WLDUSDT:    { filter: filterWLD },
+  SEIUSDT:    { filter: filterSEI },
+  RUNEUSDT:   { filter: filterRUNE },
+  TIAUSDT:    { filter: filterTIA },
 };
