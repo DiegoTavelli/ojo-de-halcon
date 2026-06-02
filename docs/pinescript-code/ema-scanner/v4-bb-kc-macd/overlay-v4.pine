@@ -1,0 +1,147 @@
+//@version=5
+// ─────────────────────────────────────────────────────────────────────────────
+// Colibrí — Overlay v4  (BB + KC + T1 Quality)
+// Companion: panel-v4.pine
+//
+// NUEVA PIEZA: Keltner Channel (KC) como confirmador de squeeze
+//   Squeeze real = BB(20,2σ) DENTRO de KC(20,1.5×ATR)  ← TTM Squeeze (Carter)
+//   Más preciso que BBW% percentil — absoluto, cross-symbol comparable
+//
+// LIMPIEZA vs v3:
+//   - Quitadas: líneas ATR zone (demasiado ruido visual)
+//   - Quitadas: señales ● EMA pullback (pasan al panel como contexto)
+//   - Mantenido: EMA20 + EMA50 + BB 2σ/3σ + CI fondos + T1 triangles
+//   - Agregado: KC lines + fill cuando BB está dentro de KC (squeeze TTM)
+//
+// T1 QUALITY (igual que v3):
+//   Prerequisito: BB-dentro-KC + CI<42 + EMA slope
+//   +1 CI < 35 (trending fuerte)
+//   +1 Squeeze duró ≥ sqz_min_bars velas
+//   +1 Vol en expansión > vol_exp_thr × promedio
+// ─────────────────────────────────────────────────────────────────────────────
+indicator("Colibrí Overlay v4 — BB+KC+T1", overlay=true, max_labels_count=50)
+
+// ─── INPUTS ──────────────────────────────────────────────────────────────────
+g_bb          = "Bollinger Bands"
+bb_len        = input.int(20,    "BB Período",                group=g_bb)
+bb_mult       = input.float(2.0, "BB mult (2σ)",              group=g_bb)
+bb_mult3      = input.float(3.0, "BB outer (3σ)",             group=g_bb)
+
+g_kc          = "Keltner Channel"
+kc_len        = input.int(20,    "KC Período",                group=g_kc)
+kc_mult       = input.float(1.5, "KC mult ATR (Carter=1.5)",  group=g_kc)
+kc_atr        = input.int(20,    "KC ATR período",            group=g_kc)
+
+g_ci          = "CI Régimen"
+ci_len        = input.int(14,    "CI Período",                group=g_ci)
+ci_thr        = input.float(42,  "CI trending (<42)",         group=g_ci)
+ci_strong     = input.float(35,  "CI fuerte (<35)",           group=g_ci)
+
+g_t1          = "T1 Quality"
+sqz_min_bars  = input.int(5,     "Squeeze mín velas",         group=g_t1)
+vol_exp_thr   = input.float(1.2, "Vol expansión mín ×",       group=g_t1)
+
+// ─── CÁLCULOS BB ─────────────────────────────────────────────────────────────
+bb_mid        = ta.sma(close, bb_len)
+bb_dev        = ta.stdev(close, bb_len)
+bb_up         = bb_mid + bb_mult  * bb_dev
+bb_dn         = bb_mid - bb_mult  * bb_dev
+bb_up3        = bb_mid + bb_mult3 * bb_dev
+bb_dn3        = bb_mid - bb_mult3 * bb_dev
+bb_pct        = (close - bb_dn) / (bb_up - bb_dn)
+
+// ─── CÁLCULOS KC ─────────────────────────────────────────────────────────────
+kc_mid        = ta.ema(close, kc_len)
+kc_atr_val    = ta.atr(kc_atr)
+kc_up         = kc_mid + kc_mult * kc_atr_val
+kc_dn         = kc_mid - kc_mult * kc_atr_val
+
+// Squeeze TTM: BB dentro del KC
+sqz_on        = bb_up <= kc_up and bb_dn >= kc_dn
+sqz_off       = not sqz_on
+sqz_end_ttm   = sqz_off and sqz_on[1]   // momento exacto de la expansión
+
+// ─── CI ──────────────────────────────────────────────────────────────────────
+_tr_sum       = math.sum(ta.tr(true), ci_len)
+_ci_range     = ta.highest(high, ci_len) - ta.lowest(low, ci_len)
+ci14          = _ci_range > 0 ? math.max(0, math.min(100,
+                  100 * math.log10(_tr_sum / _ci_range) / math.log10(ci_len))) : 50.0
+is_trend      = ci14 < ci_thr
+is_strong_ci  = ci14 < ci_strong
+is_lat        = ci14 > 61.8
+
+// ─── EMA ─────────────────────────────────────────────────────────────────────
+ema20         = ta.ema(close, 20)
+ema50         = ta.ema(close, 50)
+slope_up      = (ema20 - ema20[3]) / ema20[3] >  0.0001
+slope_dn      = (ema20 - ema20[3]) / ema20[3] < -0.0001
+ema20_col     = slope_dn ? color.red : slope_up ? color.lime : color.gray
+bull_align    = ema20 > ema50
+bear_align    = ema20 < ema50
+
+// ─── T1 QUALITY SCORE ────────────────────────────────────────────────────────
+sqz_dur       = ta.barssince(sqz_off)                         // velas en squeeze
+sqz_was_long  = sqz_end_ttm and sqz_dur[1] >= sqz_min_bars   // duración suficiente
+vol_ratio     = volume / ta.sma(volume, 20)
+vol_break     = vol_ratio >= vol_exp_thr                       // vol en expansión
+
+t1_base_bull  = sqz_end_ttm and is_trend and slope_up
+t1_base_bear  = sqz_end_ttm and is_trend and slope_dn
+
+score_bull    = t1_base_bull ? (is_strong_ci ? 1 : 0) + (sqz_was_long ? 1 : 0) + (vol_break ? 1 : 0) : -1
+score_bear    = t1_base_bear ? (is_strong_ci ? 1 : 0) + (sqz_was_long ? 1 : 0) + (vol_break ? 1 : 0) : -1
+
+sqz_neut      = sqz_end_ttm and not slope_up and not slope_dn
+
+// ─── FONDOS ──────────────────────────────────────────────────────────────────
+bgcolor(is_strong_ci              ? color.new(color.green, 78) : na, title="CI fuerte <35")
+bgcolor(is_trend and not is_strong_ci ? color.new(color.green, 88) : na, title="CI trending")
+bgcolor(is_lat                    ? color.new(color.gray,  88) : na, title="CI lateral")
+bgcolor(bear_align and not is_lat ? color.new(color.red,   94) : na, title="E50 bajista")
+bgcolor(bull_align and not is_lat ? color.new(color.teal,  94) : na, title="E50 alcista")
+bgcolor(sqz_on                    ? color.new(color.yellow, 96) : na, title="Squeeze TTM activo")
+
+// ─── BB PLOTS ────────────────────────────────────────────────────────────────
+p_bbu  = plot(bb_up,  "BB 2σ Up", color=color.new(color.white,  45), linewidth=1)
+p_bbd  = plot(bb_dn,  "BB 2σ Dn", color=color.new(color.white,  45), linewidth=1)
+fill(p_bbu, p_bbd, color=color.new(color.white, 97))
+p_bu3  = plot(bb_up3, "BB 3σ Up", color=color.new(color.orange, 45), linewidth=1)
+p_bd3  = plot(bb_dn3, "BB 3σ Dn", color=color.new(color.orange, 45), linewidth=1)
+fill(p_bbu, p_bu3, color=color.new(color.orange, 91))
+fill(p_bbd, p_bd3, color=color.new(color.orange, 91))
+
+// ─── KC PLOTS ────────────────────────────────────────────────────────────────
+// KC más tenue que BB — contexto de squeeze, no protagonista
+p_kcu  = plot(kc_up, "KC Up", color=color.new(color.blue, 55), linewidth=1, style=plot.style_stepline)
+p_kcd  = plot(kc_dn, "KC Dn", color=color.new(color.blue, 55), linewidth=1, style=plot.style_stepline)
+// Fill azul cuando BB está DENTRO del KC — squeeze TTM activo
+fill(p_kcu, p_bbu, color= sqz_on ? color.new(color.blue, 88) : na)
+fill(p_kcd, p_bbd, color= sqz_on ? color.new(color.blue, 88) : na)
+
+// ─── EMA PLOTS ───────────────────────────────────────────────────────────────
+plot(ema20, "EMA 20", color=ema20_col, linewidth=2)
+plot(ema50, "EMA 50", color=color.new(color.blue, 30), linewidth=1, style=plot.style_circles)
+
+// ─── T1 TRIANGLES — 3 NIVELES ────────────────────────────────────────────────
+// BULL
+plotshape(score_bull >= 2, "T1 ▲▲ LONG",  shape.triangleup,   location.belowbar, color.new(color.lime,  0),  size=size.normal)
+plotshape(score_bull == 1, "T1 ▲ LONG",   shape.triangleup,   location.belowbar, color.new(color.lime, 25),  size=size.small)
+plotshape(score_bull == 0, "T1 △ LONG",   shape.triangleup,   location.belowbar, color.new(color.lime, 65),  size=size.tiny)
+// BEAR
+plotshape(score_bear >= 2, "T1 ▼▼ SHORT", shape.triangledown, location.abovebar, color.new(color.red,   0),  size=size.normal)
+plotshape(score_bear == 1, "T1 ▼ SHORT",  shape.triangledown, location.abovebar, color.new(color.red,  25),  size=size.small)
+plotshape(score_bear == 0, "T1 △ SHORT",  shape.triangledown, location.abovebar, color.new(color.red,  65),  size=size.tiny)
+// NEUTRO
+plotshape(sqz_neut, "T1 △ neutro", shape.triangleup, location.abovebar, color.new(color.yellow, 50), size=size.tiny)
+
+// ─── LABEL ÚLTIMA BARRA ──────────────────────────────────────────────────────
+if barstate.islast
+    _sqz  = sqz_on ? "SQZ-ON dur=" + str.tostring(sqz_dur, "#") + "v" : "SQZ-OFF"
+    _ci   = "  CI=" + str.tostring(ci14, "#.0")
+    _bb   = "  %B=" + str.tostring(bb_pct * 100, "#.0") + "%"
+    _vol  = "  vol=" + str.tostring(vol_ratio, "#.##") + "x"
+    _e50  = bear_align ? "  E50↓" : bull_align ? "  E50↑" : ""
+    label.new(bar_index, close, _sqz + _ci + _bb + _vol + _e50,
+      xloc=xloc.bar_index, yloc=yloc.price,
+      color=color.new(color.navy, 10), textcolor=color.white,
+      style=label.style_label_left, size=size.small)

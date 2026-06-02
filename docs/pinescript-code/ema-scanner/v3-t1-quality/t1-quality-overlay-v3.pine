@@ -1,0 +1,186 @@
+//@version=5
+// ─────────────────────────────────────────────────────────────────────────────
+// Colibrí T1 Quality — Overlay v3  (2026-06-01)
+// Companion: t1-quality-panel-v3.pine
+//
+// FOCO: calidad del trigger T1 (squeeze expansion)
+//
+// Novedad vs v2:
+//   El ▲/▼ anterior no diferenciaba calidad — todos iguales.
+//   Esta versión clasifica cada squeeze expansion en 3 niveles:
+//
+//   ▲▲▲ (grande, brillante) = score T1 alto: squeeze largo + CI bajo + vol expansión
+//   ▲▲  (mediano)           = score T1 medio: 2 de 3 condiciones
+//   ▲   (pequeño, tenue)    = score T1 bajo: solo slope + CI<42 (como v2)
+//
+// SCORE T1 (0–3 puntos, se suman):
+//   +1  CI < 35 en el momento de expansión  (trending fuerte, no borderline)
+//   +1  Squeeze duró ≥ sqz_min_bars velas consecutivas antes de expandir
+//   +1  Volumen en la vela de expansión > vol_exp_thr × promedio (breakout real)
+//
+// Las señales ● de EMA pullback (v2) se mantienen sin cambios como contexto.
+// ─────────────────────────────────────────────────────────────────────────────
+indicator("Colibrí T1 Quality — Overlay v3", overlay=true, max_lines_count=50, max_labels_count=50)
+
+// ─── INPUTS ──────────────────────────────────────────────────────────────────
+g_bb          = "Bollinger Bands"
+bb_len        = input.int(20,    "Período BB",            minval=1,  group=g_bb)
+bb_mult1      = input.float(2.0, "Inner mult (2σ)",                  group=g_bb)
+bb_mult2      = input.float(3.0, "Outer mult (3σ)",                  group=g_bb)
+
+g_sqz         = "Squeeze — T1 trigger"
+sqz_lb        = input.int(20,    "Lookback BBW%",         minval=5,  group=g_sqz)
+sqz_pct       = input.float(15,  "Percentil squeeze (%)",            group=g_sqz)
+sqz_min_bars  = input.int(5,     "Duración mín squeeze (velas)",     group=g_sqz)
+vol_exp_thr   = input.float(1.2, "Vol expansión mín (×promedio)",    group=g_sqz)
+
+g_ci          = "CI Régimen"
+ci_len_i      = input.int(14,    "CI Período",            minval=5,  group=g_ci)
+ci_trend_thr  = input.float(42,  "CI trending (<42)",                group=g_ci)
+ci_strong_thr = input.float(35,  "CI trending fuerte (<35)",         group=g_ci)
+
+g_ema         = "EMA"
+atr_len       = input.int(14,    "ATR Período",                      group=g_ema)
+
+// ─── CÁLCULOS BASE ───────────────────────────────────────────────────────────
+ema20         = ta.ema(close, 20)
+ema50         = ta.ema(close, 50)
+atr14         = ta.atr(atr_len)
+rsi14         = ta.rsi(close, 14)
+
+slope_dn      = (ema20 - ema20[3]) / ema20[3] < -0.0001
+slope_up      = (ema20 - ema20[3]) / ema20[3] >  0.0001
+ema20_col     = slope_dn ? color.red : slope_up ? color.lime : color.gray
+
+bull_align    = ema20 > ema50
+bear_align    = ema20 < ema50
+
+// BB
+bb_mid        = ta.sma(close, bb_len)
+bb_dev        = ta.stdev(close, bb_len)
+bb_u1         = bb_mid + bb_mult1 * bb_dev
+bb_l1         = bb_mid - bb_mult1 * bb_dev
+bb_u2         = bb_mid + bb_mult2 * bb_dev
+bb_l2         = bb_mid - bb_mult2 * bb_dev
+bb_width      = (bb_u1 - bb_l1) / bb_mid
+bb_pct        = (close - bb_l1) / (bb_u1 - bb_l1)
+
+// CI
+_tr_sum       = math.sum(ta.tr(true), ci_len_i)
+_ci_range     = ta.highest(high, ci_len_i) - ta.lowest(low, ci_len_i)
+ci14          = _ci_range > 0 ? math.max(0, math.min(100,
+                  100 * math.log10(_tr_sum / _ci_range) / math.log10(ci_len_i))) : 50.0
+is_trend      = ci14 < ci_trend_thr
+is_strong     = ci14 < ci_strong_thr
+is_lat        = ci14 > 61.8
+
+// Squeeze
+bbw_lo        = ta.lowest(bb_width, sqz_lb)
+bbw_hi        = ta.highest(bb_width, sqz_lb)
+bbw_rank      = bbw_hi > bbw_lo ? (bb_width - bbw_lo) / (bbw_hi - bbw_lo) * 100 : 50.0
+is_sqz        = bbw_rank <= sqz_pct
+sqz_end       = not is_sqz and is_sqz[1]
+
+// ─── DURACIÓN DEL SQUEEZE ────────────────────────────────────────────────────
+// Cuántas velas consecutivas estuvo activo el squeeze antes de esta expansión
+sqz_dur       = ta.barssince(not is_sqz)
+// sqz_dur[1] = cuántas velas llevaba comprimido en la vela previa a la expansión
+sqz_was_long  = sqz_end and sqz_dur[1] >= sqz_min_bars
+
+// ─── VOLUMEN EN LA EXPANSIÓN ─────────────────────────────────────────────────
+vol_sma       = ta.sma(volume, 20)
+vol_ratio     = volume / vol_sma
+vol_expansion = sqz_end and vol_ratio >= vol_exp_thr
+
+// ─── SCORE T1 ────────────────────────────────────────────────────────────────
+// Cada condición suma 1 punto (máx 3)
+// Prerequisito: CI<42 + EMA slope (igual que v2 — base T1)
+t1_base_bull  = sqz_end and is_trend and slope_up
+t1_base_bear  = sqz_end and is_trend and slope_dn
+
+score_t1_bull = t1_base_bull ? (is_strong ? 1 : 0) + (sqz_was_long ? 1 : 0) + (vol_expansion ? 1 : 0) : -1
+score_t1_bear = t1_base_bear ? (is_strong ? 1 : 0) + (sqz_was_long ? 1 : 0) + (vol_expansion ? 1 : 0) : -1
+
+// Niveles visuales
+t1_bull_hi  = score_t1_bull >= 2   // ▲▲ o ▲▲▲
+t1_bull_mid = score_t1_bull == 1   // ▲▲
+t1_bull_lo  = score_t1_bull == 0   // ▲ (solo base, sin extras)
+t1_bear_hi  = score_t1_bear >= 2
+t1_bear_mid = score_t1_bear == 1
+t1_bear_lo  = score_t1_bear == 0
+
+// Neutros (squeeze sin slope definido)
+sqz_neut    = sqz_end and not slope_up and not slope_dn
+
+// ─── EMA PULLBACK (señales v2 — contexto, sin cambios) ───────────────────────
+bars_dn      = ta.barssince(close > ema20)
+bars_up      = ta.barssince(close < ema20)
+wide_factor  = (bars_dn > 10 or bars_up > 10) ? 1.5 : 1.0
+ema_ext_up   = ema20 + 1.0 * atr14 * wide_factor
+ema_ext_dn   = ema20 - 1.0 * atr14 * wide_factor
+in_zone      = close >= ema_ext_dn and close <= ema_ext_up
+origin_s     = ta.highest(high, 8) >= bb_u1
+origin_l     = ta.lowest(low,   8) <= bb_l1
+trend_dn     = is_trend and slope_dn and bars_dn >= 5
+trend_up     = is_trend and slope_up  and bars_up >= 5
+rsi_ok_s     = rsi14 >= 48 and rsi14 <= 65
+rsi_ok_l     = rsi14 >= 35 and rsi14 <= 52
+pullback_s   = trend_dn and in_zone and rsi_ok_s and origin_s
+pullback_l   = trend_up and in_zone and rsi_ok_l and origin_l
+
+// ─── FONDOS ──────────────────────────────────────────────────────────────────
+bgcolor(is_strong              ? color.new(color.green,  78) : na, title="CI Trending fuerte")
+bgcolor(is_trend and not is_strong ? color.new(color.green, 88) : na, title="CI Trending")
+bgcolor(is_lat                 ? color.new(color.gray,   88) : na, title="CI Lateral")
+bgcolor(bear_align and not is_lat  ? color.new(color.red,   94) : na, title="Macro bajista")
+bgcolor(bull_align and not is_lat  ? color.new(color.teal,  94) : na, title="Macro alcista")
+bgcolor(is_sqz                 ? color.new(color.yellow, 96) : na, title="Squeeze activo")
+
+// ─── PLOTS ───────────────────────────────────────────────────────────────────
+plot(ema20, "EMA 20", color=ema20_col, linewidth=2)
+plot(ema50, "EMA 50", color=color.new(color.blue, 30), linewidth=1, style=plot.style_circles)
+
+// Zona ATR (contexto pullback)
+plot(ema_ext_up, "EMA +ATR", color=color.new(color.yellow, 80), linewidth=1, style=plot.style_circles)
+plot(ema_ext_dn, "EMA -ATR", color=color.new(color.yellow, 80), linewidth=1, style=plot.style_circles)
+
+// BB 2σ y 3σ
+p1u = plot(bb_u1, "BB 2σ Up", color=color.new(color.white,  45), linewidth=1)
+p1l = plot(bb_l1, "BB 2σ Lo", color=color.new(color.white,  45), linewidth=1)
+fill(p1u, p1l, color=color.new(color.white, 97))
+p2u = plot(bb_u2, "BB 3σ Up", color=color.new(color.orange, 40), linewidth=1)
+p2l = plot(bb_l2, "BB 3σ Lo", color=color.new(color.orange, 40), linewidth=1)
+fill(p1u, p2u, color=color.new(color.orange, 91))
+fill(p1l, p2l, color=color.new(color.orange, 91))
+
+// ─── T1 SQUEEZE — 3 NIVELES DE CALIDAD ───────────────────────────────────────
+
+// BULL — verde
+plotshape(t1_bull_hi,  "T1 ▲▲ LONG alto",  shape.triangleup, location.belowbar, color.new(color.lime,  0), size=size.normal)
+plotshape(t1_bull_mid, "T1 ▲ LONG medio",  shape.triangleup, location.belowbar, color.new(color.lime, 20), size=size.small)
+plotshape(t1_bull_lo,  "T1 △ LONG base",   shape.triangleup, location.belowbar, color.new(color.lime, 60), size=size.tiny)
+
+// BEAR — rojo
+plotshape(t1_bear_hi,  "T1 ▼▼ SHORT alto", shape.triangledown, location.abovebar, color.new(color.red,  0), size=size.normal)
+plotshape(t1_bear_mid, "T1 ▼ SHORT medio", shape.triangledown, location.abovebar, color.new(color.red, 20), size=size.small)
+plotshape(t1_bear_lo,  "T1 △ SHORT base",  shape.triangledown, location.abovebar, color.new(color.red, 60), size=size.tiny)
+
+// NEUTRO
+plotshape(sqz_neut, "T1 △ neutro", shape.triangleup, location.abovebar, color.new(color.yellow, 50), size=size.tiny)
+
+// EMA Pullback — contexto (círculo blanco pequeño, no protagonista)
+plotshape(pullback_s, "EMA pullback ↓", shape.circle, location.abovebar, color.new(color.white, 30), size=size.tiny)
+plotshape(pullback_l, "EMA pullback ↑", shape.circle, location.belowbar, color.new(color.white, 30), size=size.tiny)
+
+// ─── LABEL ÚLTIMA BARRA ──────────────────────────────────────────────────────
+if barstate.islast
+    _ci    = "CI=" + str.tostring(ci14, "#.0")
+    _bbw   = "  BBW=" + str.tostring(bbw_rank, "#.0") + "%"
+    _dur   = is_sqz ? "  sqzDur=" + str.tostring(sqz_dur, "#") + "v" : ""
+    _vol   = "  vol=" + str.tostring(vol_ratio, "#.##") + "x"
+    _align = bear_align ? "  E50↓" : bull_align ? "  E50↑" : ""
+    _rsi   = "  RSI=" + str.tostring(rsi14, "#.0")
+    label.new(bar_index, close, _ci + _bbw + _dur + _vol + _rsi + _align,
+      xloc=xloc.bar_index, yloc=yloc.price,
+      color=color.new(color.navy, 10), textcolor=color.white,
+      style=label.style_label_left, size=size.small)

@@ -1,0 +1,129 @@
+//@version=5
+// ─────────────────────────────────────────────────────────────────────────────
+// Colibrí T1 Quality — Panel v3  (2026-06-01)
+// Companion: t1-quality-overlay-v3.pine
+//
+// FOCO: métricas de calidad del squeeze — qué diferencia un T1 bueno de uno malo
+//
+// Indicadores:
+//   VERDE grueso      = CI(14) — régimen (más bajo = más trending)
+//   AMARILLO fill     = BBW% percentil — squeeze activo cuando bajo
+//   BLANCO línea      = BBW/ATR normalizado — squeeze universal (< 20 = comprimido)
+//   NARANJA barras    = Duración del squeeze en curso (velas consecutivas)
+//   VIOLETA línea     = Volumen ratio × 50 — pico en expansión = breakout real
+//   AQUA fino         = %B (posición del precio en las BB)
+//
+// Qué buscar en el chart:
+//   T1 de calidad alta: CI bajo (verde profundo) + BBW amarillo cae + dur ≥5v
+//                       + spike violeta en la expansión
+//   T1 de calidad baja: CI borderline (38-41) + squeeze corto (1-3v) + vol flat
+// ─────────────────────────────────────────────────────────────────────────────
+indicator("Colibrí T1 Quality — Panel v3", overlay=false)
+
+// ─── INPUTS ──────────────────────────────────────────────────────────────────
+bb_len        = input.int(20,    "BB Período",             group="BB")
+bb_mult1      = input.float(2.0, "BB mult 2σ",             group="BB")
+ci_len_i      = input.int(14,    "CI Período",             group="CI")
+ci_trend_thr  = input.float(42,  "CI trending",            group="CI")
+ci_strong_thr = input.float(35,  "CI trending fuerte",     group="CI")
+sqz_lb        = input.int(20,    "BBW Lookback",           group="Squeeze")
+sqz_pct       = input.float(15,  "Squeeze percentil",      group="Squeeze")
+sqz_min_bars  = input.int(5,     "Duración mín T1 alto",   group="Squeeze")
+atr_len       = input.int(14,    "ATR Período",            group="ATR")
+atr_scale     = input.float(10,  "BBW/ATR escala ×N",      group="ATR")
+vol_ma        = input.int(20,    "Vol SMA período",        group="Volumen")
+vol_exp_thr   = input.float(1.2, "Vol expansión thr",      group="Volumen")
+
+// ─── CÁLCULOS ────────────────────────────────────────────────────────────────
+// CI
+_tr_sum       = math.sum(ta.tr(true), ci_len_i)
+_ci_range     = ta.highest(high, ci_len_i) - ta.lowest(low, ci_len_i)
+ci14          = _ci_range > 0 ? math.max(0, math.min(100,
+                  100 * math.log10(_tr_sum / _ci_range) / math.log10(ci_len_i))) : 50.0
+is_trend      = ci14 < ci_trend_thr
+is_strong     = ci14 < ci_strong_thr
+is_lat        = ci14 > 61.8
+
+// BB
+bb_mid        = ta.sma(close, bb_len)
+bb_dev        = ta.stdev(close, bb_len)
+bb_u1         = bb_mid + bb_mult1 * bb_dev
+bb_l1         = bb_mid - bb_mult1 * bb_dev
+bb_w1         = (bb_u1 - bb_l1) / bb_mid
+bb_pct        = (close - bb_l1) / (bb_u1 - bb_l1)
+
+// ATR
+atr14         = ta.atr(atr_len)
+bbw_atr       = atr14 > 0 ? (bb_u1 - bb_l1) / atr14 : 2.0
+bbw_atr_s     = bbw_atr * atr_scale
+
+// Squeeze percentil
+bw1_lo        = ta.lowest(bb_w1, sqz_lb)
+bw1_hi        = ta.highest(bb_w1, sqz_lb)
+bbw_rank      = bw1_hi > bw1_lo ? (bb_w1 - bw1_lo) / (bw1_hi - bw1_lo) * 100 : 50.0
+is_sqz        = bbw_rank <= sqz_pct
+sqz_end       = not is_sqz and is_sqz[1]
+
+// Duración del squeeze en curso
+sqz_dur       = ta.barssince(not is_sqz)
+sqz_dur_show  = is_sqz ? math.min(sqz_dur, 30) : 0   // cap en 30 para visibilidad
+sqz_was_long  = sqz_end and sqz_dur[1] >= sqz_min_bars
+
+// Volumen
+vol_sma       = ta.sma(volume, vol_ma)
+vol_ratio     = volume / vol_sma
+vol_scaled    = math.min(100, vol_ratio * 50)
+vol_expansion = vol_ratio >= vol_exp_thr
+
+// Score T1 (para colorear el CI en el panel)
+ema20         = ta.ema(close, 20)
+slope_up      = (ema20 - ema20[3]) / ema20[3] >  0.0001
+slope_dn      = (ema20 - ema20[3]) / ema20[3] < -0.0001
+t1_base       = sqz_end and is_trend and (slope_up or slope_dn)
+t1_score      = t1_base ? (is_strong ? 1 : 0) + (sqz_was_long ? 1 : 0) + (vol_expansion ? 1 : 0) : 0
+
+// ─── FONDOS ──────────────────────────────────────────────────────────────────
+bgcolor(is_strong              ? color.new(color.green,  78) : na, title="CI fuerte")
+bgcolor(is_trend and not is_strong ? color.new(color.green, 88) : na, title="CI trending")
+bgcolor(is_lat                 ? color.new(color.gray,   88) : na, title="CI lateral")
+bgcolor(sqz_was_long           ? color.new(color.yellow, 82) : na, title="Squeeze largo → T1 alto")
+bgcolor(sqz_end and not sqz_was_long ? color.new(color.yellow, 94) : na, title="Squeeze corto → T1 bajo")
+
+// ─── LÍNEAS DE REFERENCIA ────────────────────────────────────────────────────
+hline(ci_trend_thr,  "CI 42",    color=color.new(color.green,  40), linestyle=hline.style_dashed)
+hline(ci_strong_thr, "CI 35",    color=color.new(color.green,  20), linestyle=hline.style_dashed)
+hline(61.8,          "CI 61.8",  color=color.new(color.gray,   40), linestyle=hline.style_dashed)
+hline(sqz_pct,       "Sqz%",     color=color.new(color.yellow, 45), linestyle=hline.style_dotted)
+hline(50,            "50",       color=color.new(color.white,  75), linestyle=hline.style_dotted)
+
+// ─── PLOTS ───────────────────────────────────────────────────────────────────
+// CI — grueso, dinámico, el protagonista del panel
+ci_col = is_strong ? color.new(color.green,  5) :
+         is_trend  ? color.new(color.green, 25) :
+         is_lat    ? color.new(color.gray,  25) :
+                     color.new(color.orange, 20)
+plot(ci14, "CI(14)", color=ci_col, linewidth=3)
+
+// BBW% percentil — squeeze visible como fill amarillo bajo
+plot(bbw_rank, "BBW% hist", color=color.new(color.yellow, 30), linewidth=1, style=plot.style_area)
+
+// BBW/ATR — squeeze universal
+plot(bbw_atr_s, "BBW/ATR norm", color=color.new(color.white, 15), linewidth=2)
+plot(2.0 * atr_scale, "BBW/ATR=2 ref", color=color.new(color.white, 60), linewidth=1, style=plot.style_stepline)
+
+// Duración squeeze — barras naranjas mientras está activo
+plot(sqz_dur_show * 3, "Sqz dur ×3", color=color.new(color.orange, 20), linewidth=1, style=plot.style_columns)
+
+// Volumen ratio — pico en expansión es la señal
+plot(vol_scaled, "Vol ratio ×50", color=color.new(color.purple, 30), linewidth=1)
+
+// %B — posición en bandas
+plot(bb_pct * 100, "%B ×100", color=color.new(color.aqua, 40), linewidth=1)
+
+// Marca score T1 cuando ocurre expansión
+plotshape(t1_base and t1_score >= 2, "T1 alto ●", shape.circle, location.top,
+  color=color.new(color.lime, 0), size=size.small)
+plotshape(t1_base and t1_score == 1, "T1 medio ◆", shape.diamond, location.top,
+  color=color.new(color.yellow, 10), size=size.tiny)
+plotshape(t1_base and t1_score == 0, "T1 base △", shape.triangleup, location.top,
+  color=color.new(color.gray, 30), size=size.tiny)
