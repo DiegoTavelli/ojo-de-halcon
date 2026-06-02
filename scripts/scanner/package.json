@@ -1,0 +1,21 @@
+{
+  "name": "ema-scanner-v2",
+  "version": "2.0.0",
+  "description": "EMA Scanner v2 — T1 + ET model, PM2 standalone",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "start": "node dist/main.js",
+    "dev": "ts-node src/main.ts",
+    "once": "ts-node src/main.ts --mode=once"
+  },
+  "dependencies": {
+    "dotenv": "^16.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.0.0"
+  }
+}
