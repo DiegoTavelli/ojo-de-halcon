@@ -22,7 +22,9 @@ export function filterARB(s: ColibriSignal): FilterResult {
 
   // ── Vetos duros — validados BB dual v1, pendiente revalidar con T1+ET ──────
   if (direction === 'SHORT' && mechaPct >= 10 && mechaPct <= 20)
-    return veto(`ARB SHORT mecha 10-20% — WR bajo BB dual v1 (pendiente T1+ET)`);
+    return veto(
+      `ARB SHORT mecha 10-20% — WR bajo BB dual v1 (pendiente T1+ET)`,
+    );
   if (direction === 'LONG' && hourUTC === 13)
     return veto(`ARB LONG h13 — WR bajo BB dual v1 (pendiente T1+ET)`);
 
@@ -61,5 +63,37 @@ export function filterARB(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+  // threshold=3: backtest muestra que score bajo (thr=4) bloqueaba ganadores.
+  // populate.ts: 16 trades score-bajo con PnL evitado +$20 → threshold demasiado alto.
+  const ok = checks
+    .filter((c) => c.ok)
+    .map((c) => `✓ ${c.label}`)
+    .join(' | ');
+  const fail = checks
+    .filter((c) => !c.ok)
+    .map((c) => `✗ ${c.label}`)
+    .join(' | ');
+  let decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
+  let conviction: 'ALTA' | 'MEDIA' | 'BAJA';
+  if (score >= 6) {
+    decision = 'ENTRAR';
+    conviction = 'ALTA';
+  } else if (score >= 3) {
+    decision = 'ENTRAR';
+    conviction = 'MEDIA';
+  } else if (score >= 1) {
+    decision = 'ESPERAR';
+    conviction = 'BAJA';
+  } else {
+    decision = 'SKIP';
+    conviction = 'BAJA';
+  }
+  return {
+    approved: decision === 'ENTRAR',
+    decision,
+    conviction,
+    score,
+    threshold: 3,
+    reason: `${decision} ${conviction} (score ${score}) — ${ok}${fail ? ' — ' + fail : ''} | Vol ${volRatio.toFixed(2)}x Mecha ${mechaPct.toFixed(1)}% RSI ${rsi15m.toFixed(1)} ${hourUTC}h ${btcBias}`,
+  };
 }

@@ -4,8 +4,10 @@
  * Estado: SIN CALIBRACIÓN con datos T1+ET reales.
  * Scoring base: vol + btcBias + mecha — sin vetos duros propios aún.
  *
- * Backtest T1+ET 13.2m (sin filtro): N=51, WR=64.7%, $+34.1/mes
- * WR base alto — ATOM responde bien al modelo sin filtros.
+ * Backtest T1+ET 13.2m populate.ts:
+ *   Mecánico: N=52, WR=63.5%, $+10.5/mes
+ *   Con filtro threshold=4: N=40, WR=65.0%, $+9.2/mes → NEUTRO (score bajo corta +$20)
+ *   → threshold bajado a 3 para capturar señales de vol moderado (ATOM no tiene vol extremo)
  * BB dual v1: sin vetos propios registrados (PASS puro).
  *
  * Próximos pasos: populate.ts con 30+ trades reales → segmentación → calibrar.
@@ -52,5 +54,18 @@ export function filterATOM(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+  // threshold=3: populate muestra que score bajo (thr=4) bloqueaba 12 trades con PnL +$20.
+  // ATOM no genera vol extremo — threshold estricto corta señales válidas de vol moderado.
+  const ok=checks.filter(c=>c.ok).map(c=>`✓ ${c.label}`).join(' | ');
+  const fail=checks.filter(c=>!c.ok).map(c=>`✗ ${c.label}`).join(' | ');
+  let decision: 'ENTRAR'|'ESPERAR'|'SKIP';
+  let conviction: 'ALTA'|'MEDIA'|'BAJA';
+  if(score>=5){decision='ENTRAR';conviction='ALTA';}
+  else if(score>=3){decision='ENTRAR';conviction='MEDIA';}
+  else if(score>=1){decision='ESPERAR';conviction='BAJA';}
+  else{decision='SKIP';conviction='BAJA';}
+  return{
+    approved:decision==='ENTRAR',decision,conviction,score,threshold:3,
+    reason:`${decision} ${conviction} (score ${score}) — ${ok}${fail?' — '+fail:''} | Vol ${volRatio.toFixed(2)}x Mecha ${mechaPct.toFixed(1)}% RSI ${rsi15m.toFixed(1)} ${hourUTC}h ${btcBias}`,
+  };
 }

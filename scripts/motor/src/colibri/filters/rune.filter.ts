@@ -7,17 +7,20 @@
  * Backtest ET 13.2m (sin filtro): N=19, WR=73.7%, $+20.5/mes
  * N muy bajo — solo 19 señales en 13 meses. Alta varianza estadística.
  *
- * ALERTA CRÍTICA — filterDefault DAÑA a RUNE:
- * El filtro default veta señales de vol alto (vol≥1.2 pasa, pero el threshold
- * estricto sin btcBias corta trades de vol≥2-3x que son los mejores de RUNE).
- * Backtest: sin filtro $+20.5/mes | filterDefault $+4.5/mes (Δ -$15.9/mes).
- * Causa: N bajo + vol alto en ET de RUNE → filtro blunt destruye edge.
+ * ALERTA CRÍTICA confirmada en populate T1+ET 13.2m:
+ *   Mecánico: N=76, WR=53.9%, $+4.5/mes
+ *   Con filtro (threshold=4): N=58, WR=51.7%, $+1.5/mes → PEOR
+ *   Score bajo elimina 18 trades con PnL evitado +$40 → filtro daña
+ *   MicroMomentum sobre aprobados: WR cae a 46.2%, PnL -$40/mes → muy dañino
  *
- * Decisión: SIN veto de vol. Dejar pasar todas las señales ET hasta N≥30.
- * BB dual v1: sin vetos propios registrados (PASS puro).
+ * Causa: RUNE tiene WR base bajo (53.9%) — el scoring vol+btcBias con threshold alto
+ * corta trades de vol moderado que son los que tiene RUNE (no tiene vol extremo).
  *
- * Próximos pasos: populate.ts con 30+ trades reales → segmentación.
- * Prioridad: ALTA (filterDefault actualmente dañaba este símbolo).
+ * Decisión: threshold=1 (casi PASS total) hasta acumular 30+ trades reales.
+ * El scoring es informativo pero no veta — solo los extremos negativos (score<0) skip.
+ * MicroMomentum desactivado en populate para RUNE (daña más que ayuda con N bajo).
+ *
+ * Próximos pasos: acumular trades reales → segmentar por dir/hora/vol cuando N≥30.
  */
 import { buildResult } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
@@ -66,5 +69,18 @@ export function filterRUNE(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+  // threshold=1: con N=76 y WR base 53.9%, filtros estrictos destruyen el edge.
+  // Score informativo — solo score<0 (vol bajo + btcBias contra) hace SKIP.
+  const ok=checks.filter(c=>c.ok).map(c=>`✓ ${c.label}`).join(' | ');
+  const fail=checks.filter(c=>!c.ok).map(c=>`✗ ${c.label}`).join(' | ');
+  let decision: 'ENTRAR'|'ESPERAR'|'SKIP';
+  let conviction: 'ALTA'|'MEDIA'|'BAJA';
+  if(score>=4){decision='ENTRAR';conviction='ALTA';}
+  else if(score>=1){decision='ENTRAR';conviction='MEDIA';}
+  else if(score>=0){decision='ENTRAR';conviction='BAJA';}
+  else{decision='SKIP';conviction='BAJA';}
+  return{
+    approved:decision==='ENTRAR',decision,conviction,score,threshold:1,
+    reason:`${decision} ${conviction} (score ${score}) — ${ok}${fail?' — '+fail:''} | Vol ${volRatio.toFixed(2)}x Mecha ${mechaPct.toFixed(1)}% RSI ${rsi15m.toFixed(1)} ${hourUTC}h ${btcBias}`,
+  };
 }

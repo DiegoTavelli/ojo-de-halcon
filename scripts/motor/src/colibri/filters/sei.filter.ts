@@ -1,15 +1,15 @@
 /**
  * SEIUSDT — Filtro Colibrí v0 (LONG vetado, SHORT base)
  *
- * Estado: LONG con datos suficientes de BB dual v1 — VETO TOTAL validado.
- *         SHORT pendiente calibración T1 con datos reales.
+ * Estado: LONG VETO TOTAL confirmado en T1+ET. SHORT calibrado v1.
  * Modelo: T1 exclusivo.
  *
- * Backtest T1 13.2m (sin filtro): N=42, WR=57.1%, $+13.6/mes
- * SEI LONG (BB dual v1): WR sistemáticamente bajo — VETO TOTAL heredado.
- * SEI SHORT: solo modelo T1, pocos datos aún para calibración propia.
+ * Backtest T1+ET 13.2m populate.ts:
+ *   LONG (30 trades): PnL -$40 → veto total CONFIRMADO en T1+ET
+ *   SHORT (17 trades): WR=70.6%, $+5.3/mes — sin filtros adicionales necesarios aún
  *
- * Próximos pasos: populate.ts SHORT con 30+ trades reales → calibrar.
+ * Veto LONG también en filter.types.ts (step 3.6, pre-SMC) para evitar API calls.
+ * Próximos pasos: acumular 30+ trades SHORT reales → segmentar hourUTC/vol.
  */
 import { buildResult, veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
@@ -18,9 +18,12 @@ export function filterSEI(s: ColibriSignal): FilterResult {
   const { direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias } = s;
 
   // ── Veto duro LONG — estadísticamente inviable en BB dual v1 ─────────────
-  // Pendiente revalidar específicamente con T1, pero mantener hasta N≥30 reales.
+  // Confirmado: populate T1+ET 13.2m → 30 trades LONG, PnL -$40.
+  // Consistente con BB dual v1. SEI no tiene edge LONG en ningún modelo.
   if (direction === 'LONG')
-    return veto(`SEI LONG veto total — WR bajo sistemático en BB dual v1 (pendiente T1 revalidar con 30+ trades)`);
+    return veto(
+      `SEI LONG veto total — WR bajo confirmado T1+ET y BB dual v1. SHORT-only.`,
+    );
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
@@ -54,5 +57,14 @@ export function filterSEI(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+  return buildResult(
+    direction,
+    volRatio,
+    mechaPct,
+    rsi15m,
+    hourUTC,
+    btcBias,
+    checks,
+    score,
+  );
 }
