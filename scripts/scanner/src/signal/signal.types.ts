@@ -25,6 +25,12 @@ export interface ScannerSignal {
   sl: number;
 
   ts: number; // unix ms
+
+  // Enriched fields — populated by SnapshotEnricher before POST
+  btcBias?:  string;
+  funding?:  number;
+  obRatio?:  number;
+  mechaPct?: number;
 }
 
 /** Shape posted to motor /colibri/signal — extends existing ColibriSignal */
@@ -44,6 +50,7 @@ export interface MotorSignalPayload {
   funding:   number;
   bb_pct:    number;
   obRatio:   number;
+  mechaPct:  number;
   // Extended fields (ignored by motor if not recognised)
   source?:   SignalSource;
   ci14?:     number;

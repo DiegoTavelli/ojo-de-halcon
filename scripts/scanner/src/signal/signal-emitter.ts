@@ -9,6 +9,7 @@ interface MotorResponse {
 }
 
 function buildPayload(sig: ScannerSignal): MotorSignalPayload {
+  const now = new Date();
   return {
     symbol:    sig.symbol,
     direction: sig.direction,
@@ -17,16 +18,17 @@ function buildPayload(sig: ScannerSignal): MotorSignalPayload {
     tp:        sig.tp,
     sl:        sig.sl,
     volRatio:  sig.volRatio,
-    // Fields the motor requires but scanner no longer computes independently
+    mechaPct:  sig.mechaPct ?? 0,
+    btcBias:   sig.btcBias  ?? 'NEUTRAL',
+    funding:   sig.funding  ?? 0,
+    obRatio:   sig.obRatio  ?? 1,
+    hourUTC:   now.getUTCHours(),
+    monthUTC:  now.getUTCMonth() + 1,
+    // Not computed by scanner — motor RSI engine handles these
     rsi15m:   0,
     rsi1h:    0,
-    btcBias:  'NEUTRAL',
-    hourUTC:  new Date().getUTCHours(),
-    monthUTC: new Date().getUTCMonth() + 1,
-    funding:  0,
     bb_pct:   0,
-    obRatio:  1,
-    // Extended fields
+    // Extended fields for bb-ema-filter in motor
     source:   sig.source,
     ci14:     sig.ci14,
     sqzDur:   sig.sqzDur,

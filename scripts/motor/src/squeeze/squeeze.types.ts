@@ -50,6 +50,10 @@ export interface SqueezeSeriesResult {
   curHigh: number;
   /** Current forming candle low (for ET LONG touch detection) */
   curLow: number;
+  /** Current forming candle open (for mechaPct calculation in scanner) */
+  curOpen: number;
+  /** Current forming candle close (latest price) */
+  curClose: number;
 
   // Pre-computed score components for T1
   /** CI < CI_STRONG threshold */

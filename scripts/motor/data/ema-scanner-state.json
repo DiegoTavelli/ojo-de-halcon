@@ -1,15 +1,75 @@
 {
-  "updatedAt": "2026-06-02T08:15:07.875Z",
+  "updatedAt": "2026-06-02T15:45:12.122Z",
   "activations": [
+    {
+      "symbol": "SOLUSDT",
+      "direction": "SHORT",
+      "ema20AtActivation": 78.89670186326067,
+      "rsiAtActivation": 23.062503530256265,
+      "ci14AtActivation": 33.97,
+      "candlesInTrend": 39,
+      "activatedAt": 1780413970965,
+      "expiresAt": 1780417570965
+    },
+    {
+      "symbol": "AVAXUSDT",
+      "direction": "SHORT",
+      "ema20AtActivation": 8.650104601477633,
+      "rsiAtActivation": 21.06294700917921,
+      "ci14AtActivation": 38.28,
+      "candlesInTrend": 5,
+      "activatedAt": 1780413970965,
+      "expiresAt": 1780417570965
+    },
+    {
+      "symbol": "APTUSDT",
+      "direction": "SHORT",
+      "ema20AtActivation": 0.8987351598387745,
+      "rsiAtActivation": 24.302775876374113,
+      "ci14AtActivation": 34.16,
+      "candlesInTrend": 5,
+      "activatedAt": 1780413970965,
+      "expiresAt": 1780417570965
+    },
+    {
+      "symbol": "LINKUSDT",
+      "direction": "SHORT",
+      "ema20AtActivation": 8.73297544765263,
+      "rsiAtActivation": 21.920733895734557,
+      "ci14AtActivation": 38.64,
+      "candlesInTrend": 7,
+      "activatedAt": 1780415111792,
+      "expiresAt": 1780418711792
+    },
     {
       "symbol": "SUIUSDT",
       "direction": "SHORT",
-      "ema20AtActivation": 0.8606718507461825,
-      "rsiAtActivation": 32.94442646476767,
-      "ci14AtActivation": 39.99,
-      "candlesInTrend": 12,
-      "activatedAt": 1780385407857,
-      "expiresAt": 1780389007857
+      "ema20AtActivation": 0.8387848001110502,
+      "rsiAtActivation": 26.37434999285911,
+      "ci14AtActivation": 39.56,
+      "candlesInTrend": 7,
+      "activatedAt": 1780415111794,
+      "expiresAt": 1780418711794
+    },
+    {
+      "symbol": "NEARUSDT",
+      "direction": "SHORT",
+      "ema20AtActivation": 2.621722056212471,
+      "rsiAtActivation": 24.690716592294876,
+      "ci14AtActivation": 39.82,
+      "candlesInTrend": 6,
+      "activatedAt": 1780415111810,
+      "expiresAt": 1780418711810
+    },
+    {
+      "symbol": "DOTUSDT",
+      "direction": "SHORT",
+      "ema20AtActivation": 1.1232330143514537,
+      "rsiAtActivation": 24.159447283258714,
+      "ci14AtActivation": 38.84,
+      "candlesInTrend": 8,
+      "activatedAt": 1780415111811,
+      "expiresAt": 1780418711811
     }
   ]
 }

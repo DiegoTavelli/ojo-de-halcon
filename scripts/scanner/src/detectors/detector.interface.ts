@@ -13,6 +13,8 @@ export interface SqueezeDto {
   close:    number;
   curHigh:  number;
   curLow:   number;
+  curOpen:  number;
+  curClose: number;
   volRatio: number;
   s_ci:     0 | 1;
   s_sqz:    0 | 1;

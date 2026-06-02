@@ -25,6 +25,41 @@ const BASE_FAPI =
     ? 'https://testnet.binancefuture.com'
     : 'https://fapi.binance.com';
 
+// ─── Squeeze state persistence ────────────────────────────────────────────────
+const STATE_FILE = path.resolve(
+  __dirname,
+  '../../../../scripts/motor/data/live-operations/squeeze-state.json',
+);
+
+interface SqueezeStateEntry {
+  sqzDur: number;
+  sqzOn:  boolean;
+}
+
+function loadSqueezeState(): Map<string, SqueezeStateEntry> {
+  try {
+    const raw = JSON.parse(fs.readFileSync(STATE_FILE, 'utf-8')) as Record<string, SqueezeStateEntry>;
+    return new Map(Object.entries(raw));
+  } catch {
+    return new Map();
+  }
+}
+
+function saveSqueezeState(
+  durMap: Map<string, number>,
+  sqzMap: Map<string, boolean>,
+): void {
+  const out: Record<string, SqueezeStateEntry> = {};
+  for (const [sym, dur] of durMap) {
+    out[sym] = { sqzDur: dur, sqzOn: sqzMap.get(sym) ?? false };
+  }
+  try {
+    fs.writeFileSync(STATE_FILE, JSON.stringify(out, null, 2));
+  } catch {
+    // non-fatal — state will be rebuilt from klines on next restart
+  }
+}
+
 // ─── Defaults ────────────────────────────────────────────────────────────────
 const DEFAULT_BB_PERIOD = 20;
 const DEFAULT_BB_MULT = 2.0;
@@ -40,9 +75,20 @@ const VOL_THR = 1.2;
 export class SqueezeService {
   private readonly logger = new Logger(SqueezeService.name);
 
-  /** Persisted squeeze duration per symbol — survives multiple getSeries() calls */
+  /** Persisted squeeze duration per symbol — survives PM2 restarts via JSON file */
   private readonly sqzDurMap = new Map<string, number>();
   private readonly prevSqzMap = new Map<string, boolean>();
+
+  constructor() {
+    const saved = loadSqueezeState();
+    for (const [sym, entry] of saved) {
+      this.sqzDurMap.set(sym, entry.sqzDur);
+      this.prevSqzMap.set(sym, entry.sqzOn);
+    }
+    if (saved.size > 0) {
+      this.logger.log(`sqzDur state restaurado para ${saved.size} símbolo(s)`);
+    }
+  }
 
   // ── Fetch klines 15m ───────────────────────────────────────────────────────
   private fetchKlines(symbol: string, limit: number): Promise<Kline[]> {
@@ -131,10 +177,11 @@ export class SqueezeService {
       );
     }
 
-    // Persist squeeze state for next call
+    // Persist squeeze state — survives PM2 restarts
     const newDur = result.sqzOn ? prevDur + 1 : 0;
     this.sqzDurMap.set(query.symbol, newDur);
     this.prevSqzMap.set(query.symbol, result.sqzOn);
+    saveSqueezeState(this.sqzDurMap, this.prevSqzMap);
 
     const sqzEnd = !result.sqzOn && prevOn;
 
@@ -147,8 +194,10 @@ export class SqueezeService {
       ci14: result.ci14,
       slope: result.slope,
       close: closed[closed.length - 1].c,
-      curHigh: forming.h,
-      curLow: forming.l,
+      curHigh:  forming.h,
+      curLow:   forming.l,
+      curOpen:  forming.o,
+      curClose: forming.c,
       volRatio: result.volRatio,
       s_ci: result.s_ci,
       s_sqz: result.s_sqz,

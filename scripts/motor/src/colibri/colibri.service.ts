@@ -31,6 +31,7 @@ import {
   type ColibriSymbolParams,
   type FilterResult,
 } from './colibri.config';
+import { applyBbEmaFilter } from './bb-ema-filters';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -519,7 +520,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   shutdownSymbolTracking(symbol: string, reason: string): void {
     const had = this.pendingSignals.has(symbol);
     const pendingSnap = this.pendingSignals.get(symbol);
-    if (pendingSnap) this.appendPendingHistory(pendingSnap, 'CANCELLED', reason);
+    if (pendingSnap)
+      this.appendPendingHistory(pendingSnap, 'CANCELLED', reason);
     this.pendingSignals.delete(symbol);
     this.persistPending();
     const msg = `ALERT:COLIBRI:TRACKING_SHUTDOWN sym=${symbol} reason=${reason}`;
@@ -646,7 +648,29 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    // 3.6. Enriquecer señal con contexto SMC — fetch paralelo 1h + 4h
+    // 3.6. BB-EMA filter (T1+ET model) — veto rápido antes de cualquier fetch SMC
+    // Evalúa mechaPct, hourUTC, volRatio, direction por símbolo.
+    // Si el scanner no envió mechaPct (señal de motor viejo) el filtro pasa por defecto.
+    if (signal.mechaPct !== undefined && signal.mechaPct > 0) {
+      const bbEmaResult = applyBbEmaFilter({
+        symbol,
+        direction: direction as 'LONG' | 'SHORT',
+        hourUTC: signal.hourUTC,
+        mechaPct: signal.mechaPct,
+        volRatio: signal.volRatio,
+      });
+      if (!bbEmaResult.passed) {
+        this.logger.debug(
+          `[${symbol}] BB-EMA filter veto: ${bbEmaResult.reason ?? ''}`,
+        );
+        return {
+          accepted: false,
+          reason: bbEmaResult.reason ?? 'bb-ema-filter',
+        };
+      }
+    }
+
+    // 3.7. Enriquecer señal con contexto SMC — fetch paralelo 1h + 4h
     // Los filtros consumen smcContext?.smc1h / smcContext?.smc4h y leen lo que necesitan.
     // Si SmcService falla el smcContext queda vacío — el filtro opera sin penalización SMC.
     try {

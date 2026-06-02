@@ -5,6 +5,11 @@ import { EtDetector } from '../detectors/et-detector';
 import { SignalDedup } from '../signal/signal-dedup';
 import { SignalEmitter } from '../signal/signal-emitter';
 import { log } from '../logger/scanner-logger';
+import {
+  fetchBtcBias,
+  enrichSymbol,
+  type SmcBias,
+} from '../enricher/snapshot-enricher';
 import type { DetectorContext, MacdDto, SqueezeDto } from '../detectors/detector.interface';
 import type { IDetector } from '../detectors/detector.interface';
 
@@ -39,7 +44,7 @@ export class SymbolScheduler {
   private readonly dedup   = new SignalDedup();
   private readonly emitter = new SignalEmitter();
 
-  private btcBias = 'NEUTRAL';
+  private btcBias: SmcBias = 'NEUTRAL';
 
   private detectors(symbol: string): IDetector[] {
     const model = MODEL_MAP[symbol];
@@ -74,7 +79,19 @@ export class SymbolScheduler {
         }
 
         this.dedup.mark(symbol, sig.source, sig.direction, sig.sqzDur);
-        await this.emitter.emit(sig);
+
+        // Enrich signal with funding, obRatio, btcBias, mechaPct
+        const enrichment = await enrichSymbol(
+          symbol,
+          this.btcBias,
+          sig.direction,
+          squeeze.curHigh,
+          squeeze.curLow,
+          squeeze.curOpen,
+          squeeze.curClose,
+        );
+
+        await this.emitter.emit({ ...sig, ...enrichment });
       }
 
       const state = squeeze.sqzOn
@@ -90,6 +107,9 @@ export class SymbolScheduler {
   }
 
   async tick(motorUrl: string): Promise<void> {
+    // BTC bias: one fetch shared across all symbols in this tick
+    this.btcBias = await fetchBtcBias();
+
     const results = await Promise.allSettled(
       ACTIVE_SYMBOLS.map((sym) => this.processSym(sym, motorUrl)),
     );
