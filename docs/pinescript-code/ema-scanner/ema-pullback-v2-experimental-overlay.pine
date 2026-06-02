@@ -1,149 +1,165 @@
 //@version=5
 // ─────────────────────────────────────────────────────────────────────────────
-// Colibrí EMA+BB Exp v2 — Overlay  (limpieza 2026-06-01)
+// Colibrí EMA+BB Exp v2 — Overlay  (ATR-adaptive 2026-06-01)
 // Companion: ema-pullback-v2-experimental-panel.pine
 //
-// DISEÑO LIMPIO — solo lo que fue validado visualmente:
+// SEÑAL EMA PULLBACK — lógica completa:
+//   1. CI < 42 (trending) + EMA slope + N velas confirmadas
+//   2. Precio en zona ATR dinámica (wide = 1×ATR, amplía a 1.5× si >10 velas)
+//   3. RSI en zona de pullback
+//   4. Origen: precio vino de banda 2σ en las últimas 8 velas (+score)
+//   5. Vol bajo (+score)
 //
-//   EMA 20       → dirección local (rojo/verde/gris)
-//   EMA 50       → contexto macro (puntos azules)
-//   BB 2σ        → rango normal (blanca)
-//   BB 3σ        → extremo estadístico (fill naranja entre 2σ y 3σ)
-//   Fondo verde  → CI < 42, mercado trending
-//   Fondo gris   → CI > 61.8, mercado lateral
-//   Fondo rojo   → EMA20 < EMA50 (macro bajista) — muy sutil, stackeable
-//   Fondo verde  → EMA20 > EMA50 (macro alcista) — muy sutil, stackeable
-//   ▲ amarillo   → squeeze terminó, expansión empieza (señal temprana)
-//   ●/◆ rojo     → SHORT score 4/3 — entrada EMA pullback
-//   ●/◆ verde    → LONG  score 4/3 — entrada EMA pullback
-//
-// LECTURA RÁPIDA:
-//   Fondo verde (CI) + fondo rojo tenue (E20<E50) = trending bajista = buscar SHORTs
-//   ▲ aparece = squeeze explota = movimiento inminente = prepararse
-//   ● rojo sobre EMA roja = entrada SHORT confirmada
+// SQUEEZE ▲▼:
+//   Verde ▲ (debajo) = EMA slope UP al momento de expansión
+//   Rojo  ▼ (arriba) = EMA slope DOWN al momento de expansión
+//   Amarillo △ (arriba) = EMA flat / transición
 // ─────────────────────────────────────────────────────────────────────────────
 indicator("Colibrí EMA+BB Exp v2 — Overlay", overlay=true, max_lines_count=50, max_labels_count=30)
 
 // ─── INPUTS ──────────────────────────────────────────────────────────────────
-g_bb      = "Bollinger Bands"
-bb_len    = input.int(20,   "Período",        minval=1, group=g_bb)
-bb_mult1  = input.float(2.0,"Inner mult (2σ)",          group=g_bb)
-bb_mult2  = input.float(3.0,"Outer mult (3σ)",          group=g_bb)
+g_bb         = "Bollinger Bands"
+bb_len       = input.int(20,   "Período",         minval=1, group=g_bb)
+bb_mult1     = input.float(2.0,"Inner mult (2σ)", group=g_bb)
+bb_mult2     = input.float(3.0,"Outer mult (3σ)", group=g_bb)
 
-g_sqz     = "Squeeze"
-sqz_lb    = input.int(20,   "Lookback",       minval=5, group=g_sqz)
-sqz_pct   = input.float(15, "Percentil (%)",            group=g_sqz)
+g_sqz        = "Squeeze"
+sqz_lb       = input.int(20,  "Lookback",        minval=5, group=g_sqz)
+sqz_pct      = input.float(15,"Percentil (%)",             group=g_sqz)
 
-g_ci      = "CI Régimen"
-ci_len_i  = input.int(14,   "CI Período",     minval=5, group=g_ci)
-ci_thresh = input.float(42, "Trending thr",             group=g_ci)
+g_ci         = "CI Régimen"
+ci_len_i     = input.int(14,  "CI Período",      minval=5, group=g_ci)
+ci_thresh    = input.float(42,"Trending thr",              group=g_ci)
 
-g_sig     = "Señal EMA"
-ema_tol   = input.float(0.8,"Tolerancia EMA %", group=g_sig) / 100
-rsi_lo    = input.int(48,   "RSI SHORT min",   group=g_sig)
-rsi_hi    = input.int(65,   "RSI SHORT max",   group=g_sig)
-min_bars  = input.int(5,    "Velas mín trend", group=g_sig)
-vol_thr   = input.float(0.85,"Vol ratio máx",  group=g_sig)
+g_sig        = "Señal EMA — ATR adaptativa"
+atr_len      = input.int(14,  "ATR Período",               group=g_sig)
+ema_atr_near = input.float(0.5,"Zona EMA: ±N×ATR (tight)", group=g_sig)
+ema_atr_wide = input.float(1.0,"Zona EMA: ±N×ATR (wide)",  group=g_sig)
+origin_bars  = input.int(8,   "Origen: ventana de barras", group=g_sig)
+rsi_lo       = input.int(48,  "RSI SHORT min",             group=g_sig)
+rsi_hi       = input.int(65,  "RSI SHORT max",             group=g_sig)
+min_bars     = input.int(5,   "Velas mín tendencia",       group=g_sig)
+vol_thr      = input.float(0.85,"Vol ratio máx (score +)", group=g_sig)
 
 // ─── CÁLCULOS ────────────────────────────────────────────────────────────────
-ema20     = ta.ema(close, 20)
-ema50     = ta.ema(close, 50)
+ema20        = ta.ema(close, 20)
+ema50        = ta.ema(close, 50)
+atr14        = ta.atr(atr_len)
 
-slope_dn  = (ema20 - ema20[3]) / ema20[3] < -0.0001
-slope_up  = (ema20 - ema20[3]) / ema20[3] >  0.0001
-ema20_col = slope_dn ? color.red : slope_up ? color.lime : color.gray
+slope_dn     = (ema20 - ema20[3]) / ema20[3] < -0.0001
+slope_up     = (ema20 - ema20[3]) / ema20[3] >  0.0001
+ema20_col    = slope_dn ? color.red : slope_up ? color.lime : color.gray
 
-// EMA alignment (macro context)
-bull_align = ema20 > ema50
-bear_align = ema20 < ema50
+bull_align   = ema20 > ema50
+bear_align   = ema20 < ema50
 
 // BB
-bb_mid    = ta.sma(close, bb_len)
-bb_dev    = ta.stdev(close, bb_len)
-bb_u1     = bb_mid + bb_mult1 * bb_dev   // 2σ upper
-bb_l1     = bb_mid - bb_mult1 * bb_dev   // 2σ lower
-bb_u2     = bb_mid + bb_mult2 * bb_dev   // 3σ upper
-bb_l2     = bb_mid - bb_mult2 * bb_dev   // 3σ lower
-bb_width  = (bb_u1 - bb_l1) / bb_mid
-bb_pct    = (close - bb_l1) / (bb_u1 - bb_l1)
+bb_mid       = ta.sma(close, bb_len)
+bb_dev       = ta.stdev(close, bb_len)
+bb_u1        = bb_mid + bb_mult1 * bb_dev
+bb_l1        = bb_mid - bb_mult1 * bb_dev
+bb_u2        = bb_mid + bb_mult2 * bb_dev
+bb_l2        = bb_mid - bb_mult2 * bb_dev
+bb_width     = (bb_u1 - bb_l1) / bb_mid
+bb_pct       = (close - bb_l1) / (bb_u1 - bb_l1)
 
 // CI
-_tr_sum   = math.sum(ta.tr(true), ci_len_i)
-_ci_range = ta.highest(high, ci_len_i) - ta.lowest(low, ci_len_i)
-ci14      = _ci_range > 0 ? math.max(0, math.min(100,
-              100 * math.log10(_tr_sum / _ci_range) / math.log10(ci_len_i))) : 50.0
-is_trend  = ci14 < ci_thresh
-is_lat    = ci14 > 61.8
+_tr_sum      = math.sum(ta.tr(true), ci_len_i)
+_ci_range    = ta.highest(high, ci_len_i) - ta.lowest(low, ci_len_i)
+ci14         = _ci_range > 0 ? math.max(0, math.min(100,
+                 100 * math.log10(_tr_sum / _ci_range) / math.log10(ci_len_i))) : 50.0
+is_trend     = ci14 < ci_thresh
+is_lat       = ci14 > 61.8
 
 // Squeeze
-bbw_lo    = ta.lowest(bb_width, sqz_lb)
-bbw_hi    = ta.highest(bb_width, sqz_lb)
-bbw_rank  = bbw_hi > bbw_lo ? (bb_width - bbw_lo) / (bbw_hi - bbw_lo) * 100 : 50.0
-is_sqz    = bbw_rank <= sqz_pct
-sqz_end   = not is_sqz and is_sqz[1]   // fin de squeeze → expansión
+bbw_lo       = ta.lowest(bb_width, sqz_lb)
+bbw_hi       = ta.highest(bb_width, sqz_lb)
+bbw_rank     = bbw_hi > bbw_lo ? (bb_width - bbw_lo) / (bbw_hi - bbw_lo) * 100 : 50.0
+is_sqz       = bbw_rank <= sqz_pct
+sqz_end      = not is_sqz and is_sqz[1]
 
-// Señal EMA Pullback
-rsi14     = ta.rsi(close, 14)
-vol_ok    = (volume / ta.sma(volume, 20)) < vol_thr
-near_ema  = math.abs(close - ema20) / ema20 <= ema_tol
-bars_dn   = ta.barssince(close > ema20)
-bars_up   = ta.barssince(close < ema20)
-trend_dn  = is_trend and slope_dn and bars_dn >= min_bars
-trend_up  = is_trend and slope_up  and bars_up >= min_bars
-sig_s     = trend_dn and near_ema and rsi14 >= rsi_lo and rsi14 <= rsi_hi
-sig_l     = trend_up and near_ema and rsi14 >= (100-rsi_hi) and rsi14 <= (100-rsi_lo)
-score_s   = sig_s ? (vol_ok ? 4 : 3) : 0
-score_l   = sig_l ? (vol_ok ? 4 : 3) : 0
+// Barras bajo/sobre EMA — ANTES de usarlas en ATR zones
+bars_dn      = ta.barssince(close > ema20)
+bars_up      = ta.barssince(close < ema20)
 
-// ─── FONDOS (por capas, más importante encima) ────────────────────────────────
-// Capa 1 — CI régimen (más fuerte)
-bgcolor(is_trend ? color.new(color.green, 85) : na, title="CI Trending")
-bgcolor(is_lat   ? color.new(color.gray,  88) : na, title="CI Lateral")
+// ─── ATR ZONES ───────────────────────────────────────────────────────────────
+ema_near_up  = ema20 + ema_atr_near * atr14
+ema_near_dn  = ema20 - ema_atr_near * atr14
 
-// Capa 2 — EMA alignment (más sutil, stackeable con CI)
-bgcolor(bear_align and not is_lat ? color.new(color.red,   94) : na, title="Macro bajista")
-bgcolor(bull_align and not is_lat ? color.new(color.teal,  94) : na, title="Macro alcista")
+// Zona wide: se amplía a 1.5× en tendencias fuertes (>10 velas)
+wide_factor  = (bars_dn > 10 or bars_up > 10) ? 1.5 : 1.0
+ema_ext_up   = ema20 + ema_atr_wide * atr14 * wide_factor
+ema_ext_dn   = ema20 - ema_atr_wide * atr14 * wide_factor
 
-// Capa 3 — Squeeze activo (amarillo muy sutil)
-bgcolor(is_sqz ? color.new(color.yellow, 96) : na, title="Squeeze activo")
+in_zone_near = close >= ema_near_dn and close <= ema_near_up
+in_zone_wide = close >= ema_ext_dn  and close <= ema_ext_up
+
+// ─── ORIGEN DEL PULLBACK ─────────────────────────────────────────────────────
+origin_s     = ta.highest(high, origin_bars) >= bb_u1
+origin_l     = ta.lowest(low,  origin_bars) <= bb_l1
+
+// ─── SEÑAL EMA PULLBACK ──────────────────────────────────────────────────────
+rsi14        = ta.rsi(close, 14)
+vol_ok       = (volume / ta.sma(volume, 20)) < vol_thr
+trend_dn     = is_trend and slope_dn and bars_dn >= min_bars
+trend_up     = is_trend and slope_up  and bars_up >= min_bars
+rsi_ok_s     = rsi14 >= rsi_lo and rsi14 <= rsi_hi
+rsi_ok_l     = rsi14 >= (100-rsi_hi) and rsi14 <= (100-rsi_lo)
+
+base_s       = trend_dn and in_zone_wide and rsi_ok_s
+base_l       = trend_up and in_zone_wide and rsi_ok_l
+
+score_s = base_s ? (in_zone_near and origin_s and vol_ok ? 5 : (in_zone_near or origin_s) and vol_ok ? 4 : 3) : 0
+score_l = base_l ? (in_zone_near and origin_l and vol_ok ? 5 : (in_zone_near or origin_l) and vol_ok ? 4 : 3) : 0
+
+// ─── FONDOS ──────────────────────────────────────────────────────────────────
+bgcolor(is_trend   ? color.new(color.green, 85) : na, title="CI Trending")
+bgcolor(is_lat     ? color.new(color.gray,  88) : na, title="CI Lateral")
+bgcolor(bear_align and not is_lat ? color.new(color.red,  94) : na, title="Macro bajista")
+bgcolor(bull_align and not is_lat ? color.new(color.teal, 94) : na, title="Macro alcista")
+bgcolor(is_sqz ? color.new(color.yellow, 96) : na, title="Squeeze")
 
 // ─── PLOTS ───────────────────────────────────────────────────────────────────
-// EMAs
-plot(ema20, "EMA 20", color=ema20_col, linewidth=2)
-plot(ema50, "EMA 50", color=color.new(color.blue, 30), linewidth=1, style=plot.style_circles)
+plot(ema20, "EMA 20", color=ema20_col,                  linewidth=2)
+plot(ema50, "EMA 50", color=color.new(color.blue, 30),  linewidth=1, style=plot.style_circles)
 
-// BB 2σ (blanca)
-p1u = plot(bb_u1, "BB 2σ Up", color=color.new(color.white, 45), linewidth=1)
-p1l = plot(bb_l1, "BB 2σ Lo", color=color.new(color.white, 45), linewidth=1)
+// Zona ATR
+plot(ema_near_up, "EMA +0.5ATR", color=color.new(color.yellow, 70), linewidth=1, style=plot.style_stepline)
+plot(ema_near_dn, "EMA -0.5ATR", color=color.new(color.yellow, 70), linewidth=1, style=plot.style_stepline)
+plot(ema_ext_up,  "EMA +wide",   color=color.new(color.yellow, 85), linewidth=1, style=plot.style_circles)
+plot(ema_ext_dn,  "EMA -wide",   color=color.new(color.yellow, 85), linewidth=1, style=plot.style_circles)
+
+// BB 2σ y 3σ
+p1u = plot(bb_u1, "BB 2σ Up", color=color.new(color.white,  45), linewidth=1)
+p1l = plot(bb_l1, "BB 2σ Lo", color=color.new(color.white,  45), linewidth=1)
 fill(p1u, p1l, color=color.new(color.white, 97))
-
-// BB 3σ (naranja) + fill zona extrema entre 2σ y 3σ
 p2u = plot(bb_u2, "BB 3σ Up", color=color.new(color.orange, 40), linewidth=1)
 p2l = plot(bb_l2, "BB 3σ Lo", color=color.new(color.orange, 40), linewidth=1)
-fill(p1u, p2u, color=color.new(color.orange, 91))  // zona sobre-extensión superior
-fill(p1l, p2l, color=color.new(color.orange, 91))  // zona sobre-extensión inferior
+fill(p1u, p2u, color=color.new(color.orange, 91))
+fill(p1l, p2l, color=color.new(color.orange, 91))
 
-// ▲ Squeeze expansion (señal temprana de movimiento)
-plotshape(sqz_end, "Squeeze ▲", shape.triangleup, location.abovebar,
-          color.new(color.yellow, 15), size=size.small)
+// ▲▼ Squeeze expansion — dirección por EMA slope (solo slope, no alignment)
+// Menos neutrales, más informativos
+sqz_bull = sqz_end and slope_up
+sqz_bear = sqz_end and slope_dn
+sqz_neut = sqz_end and not slope_up and not slope_dn
+
+plotshape(sqz_bull, "SQZ ▲ long",  shape.triangleup,   location.belowbar, color.new(color.lime,   10), size=size.small)
+plotshape(sqz_bear, "SQZ ▼ short", shape.triangledown, location.abovebar, color.new(color.red,    10), size=size.small)
+plotshape(sqz_neut, "SQZ △ neut",  shape.triangleup,   location.abovebar, color.new(color.yellow, 40), size=size.tiny)
 
 // EMA Pullback signals
-plotshape(score_s == 4, "SHORT ●", shape.circle,  location.abovebar, color.new(color.red,  10), size=size.small)
-plotshape(score_s == 3, "SHORT ◆", shape.diamond, location.abovebar, color.new(color.red,  40), size=size.tiny)
-plotshape(score_l == 4, "LONG ●",  shape.circle,  location.belowbar, color.new(color.lime, 10), size=size.small)
-plotshape(score_l == 3, "LONG ◆",  shape.diamond, location.belowbar, color.new(color.lime, 40), size=size.tiny)
+plotshape(score_s == 5, "SHORT ●5", shape.circle,  location.abovebar, color.new(color.red,   0),  size=size.normal)
+plotshape(score_s == 4, "SHORT ●4", shape.circle,  location.abovebar, color.new(color.red,  10),  size=size.small)
+plotshape(score_s == 3, "SHORT ◆3", shape.diamond, location.abovebar, color.new(color.red,  50),  size=size.tiny)
+plotshape(score_l == 5, "LONG ●5",  shape.circle,  location.belowbar, color.new(color.lime,  0),  size=size.normal)
+plotshape(score_l == 4, "LONG ●4",  shape.circle,  location.belowbar, color.new(color.lime, 10),  size=size.small)
+plotshape(score_l == 3, "LONG ◆3",  shape.diamond, location.belowbar, color.new(color.lime, 50),  size=size.tiny)
 
 // Label última barra
 if barstate.islast
-    _align = bear_align ? " E50↓" : bull_align ? " E50↑" : ""
-    _zone  = close > bb_u1 and close < bb_u2 ? " [2σ-3σ↑]" :
-             close < bb_l1 and close > bb_l2 ? " [2σ-3σ↓]" :
-             close > bb_u2 or close < bb_l2  ? " ⚠3σ!"     : ""
-    _t = "CI=" + str.tostring(ci14, "#.0") +
-         "  %B=" + str.tostring(bb_pct * 100, "#.0") + "%" +
-         "  BBW=" + str.tostring(bbw_rank, "#.0") + "%" +
-         "  RSI=" + str.tostring(rsi14, "#.0") + _align + _zone
-    label.new(bar_index, close, _t,
-              xloc=xloc.bar_index, yloc=yloc.price,
-              color=color.new(color.navy, 10), textcolor=color.white,
-              style=label.style_label_left, size=size.small)
+    _align  = bear_align ? " E50↓" : bull_align ? " E50↑" : ""
+    _zone   = close > bb_u1 and close < bb_u2 ? " [2-3σ↑]" : close < bb_l1 and close > bb_l2 ? " [2-3σ↓]" : close > bb_u2 or close < bb_l2 ? " ⚠3σ!" : ""
+    _origin = origin_s ? " orig↓" : origin_l ? " orig↑" : ""
+    _t = "CI=" + str.tostring(ci14, "#.0") + "  %B=" + str.tostring(bb_pct * 100, "#.0") + "%" + "  BBW=" + str.tostring(bbw_rank, "#.0") + "%" + "  ATR=" + str.tostring(atr14, "#.####") + "  RSI=" + str.tostring(rsi14, "#.0") + _align + _zone + _origin
+    label.new(bar_index, close, _t, xloc=xloc.bar_index, yloc=yloc.price, color=color.new(color.navy, 10), textcolor=color.white, style=label.style_label_left, size=size.small)
