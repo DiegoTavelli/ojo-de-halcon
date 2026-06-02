@@ -8,7 +8,8 @@
     "build:watch": "tsc --watch",
     "start": "node dist/main.js",
     "dev": "ts-node src/main.ts",
-    "once": "ts-node src/main.ts --mode=once"
+    "once": "ts-node src/main.ts --mode=once",
+    "type-check": "tsc --noEmit"
   },
   "dependencies": {
     "dotenv": "^16.0.0"
