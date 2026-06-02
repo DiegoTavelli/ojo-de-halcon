@@ -1,26 +1,6 @@
 {
-  "updatedAt": "2026-06-02T07:45:07.930Z",
+  "updatedAt": "2026-06-02T08:15:07.875Z",
   "activations": [
-    {
-      "symbol": "LINKUSDT",
-      "direction": "SHORT",
-      "ema20AtActivation": 8.909972150648482,
-      "rsiAtActivation": 35.401991893234495,
-      "ci14AtActivation": 38.79,
-      "candlesInTrend": 10,
-      "activatedAt": 1780384507739,
-      "expiresAt": 1780388107739
-    },
-    {
-      "symbol": "APTUSDT",
-      "direction": "SHORT",
-      "ema20AtActivation": 0.9186845708750958,
-      "rsiAtActivation": 33.73721333765228,
-      "ci14AtActivation": 36.54,
-      "candlesInTrend": 10,
-      "activatedAt": 1780384507739,
-      "expiresAt": 1780388107739
-    },
     {
       "symbol": "SUIUSDT",
       "direction": "SHORT",
