@@ -1,4 +1,25 @@
 {
-  "updatedAt": "2026-06-02T03:16:05.684Z",
-  "activations": []
+  "updatedAt": "2026-06-02T06:30:07.732Z",
+  "activations": [
+    {
+      "symbol": "AVAXUSDT",
+      "direction": "SHORT",
+      "ema20AtActivation": 8.80303414058408,
+      "rsiAtActivation": 36.1403734674293,
+      "ci14AtActivation": 39.94,
+      "candlesInTrend": 8,
+      "activatedAt": 1780381807418,
+      "expiresAt": 1780385407418
+    },
+    {
+      "symbol": "SUIUSDT",
+      "direction": "SHORT",
+      "ema20AtActivation": 0.8642063886332508,
+      "rsiAtActivation": 36.26283269389482,
+      "ci14AtActivation": 39.38,
+      "candlesInTrend": 8,
+      "activatedAt": 1780381807427,
+      "expiresAt": 1780385407427
+    }
+  ]
 }
