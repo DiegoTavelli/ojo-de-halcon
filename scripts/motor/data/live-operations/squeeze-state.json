@@ -8,12 +8,12 @@
     "sqzOn": false
   },
   "SUIUSDT": {
-    "sqzDur": 74,
-    "sqzOn": true
+    "sqzDur": 0,
+    "sqzOn": false
   },
   "ARBUSDT": {
-    "sqzDur": 59,
-    "sqzOn": true
+    "sqzDur": 0,
+    "sqzOn": false
   },
   "SOLUSDT": {
     "sqzDur": 0,

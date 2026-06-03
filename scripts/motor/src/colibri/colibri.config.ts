@@ -9,6 +9,7 @@
  */
 
 import type { SmcResponse } from '../smc/smc.service';
+import type { SignalSource } from './colibri-regime/zone-router';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -44,8 +45,12 @@ export interface ColibriSignal {
   obRatio?: number; // bid_vol / ask_vol al momento de la señal — <1 más vendedores, >1 más compradores
   /** Contexto SMC enriquecido — disponible para todos los filtros, cada uno consume lo que necesita */
   smcContext?: SmcContext;
-  /** Fuente del scanner: 'T1' | 'ET' (ema-scanner-v2) o undefined (BB dual legacy) */
-  source?: string;
+  /** Fuente del scanner: 'T1' | 'ET' | 'BB_DUAL_V2'. Undefined = scanner legacy (no vetar). */
+  source?: SignalSource;
+  /** CI14 al momento del trigger — enviado por el scanner, usado para trazabilidad */
+  ci14?: number;
+  /** SMA20 mid-band al momento de la señal — TP dinámico para BB_DUAL_V2 */
+  bb_mid?: number;
 }
 
 export interface FilterResult {

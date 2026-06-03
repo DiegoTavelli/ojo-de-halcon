@@ -1,7 +1,7 @@
 // ─── Signal types — shared between detectors and emitter ─────────────────────
 
 export type Direction = 'LONG' | 'SHORT';
-export type SignalSource = 'T1' | 'ET';
+export type SignalSource = 'T1' | 'ET' | 'BB_DUAL_V2';
 
 export interface ScannerSignal {
   symbol:    string;
