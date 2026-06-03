@@ -257,6 +257,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     this.recoverActiveColibriGuards();
     void this.validateStateVsBinance();
+    // Log de régimen inicial — muestra qué estrategia está activa por símbolo
+    void this.colibriRegime.logAllRegimes(Object.keys(COLIBRI_SYMBOLS));
     this.syncTimer = setInterval(
       () => void this.validateStateVsBinance(),
       2 * 60 * 1000,
@@ -333,6 +335,23 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           );
           this.state[symbol] = { open: false };
           changed = true;
+
+          // Limpiar mecanismos según estrategia de la posición cerrada.
+          // El guard y el ThesisWatcher deben detenerse aunque el cierre
+          // vino de Binance (TP/SL) sin pasar por el onClose callback.
+          const closedTradeId = pos.trade_id ?? '';
+          if (closedTradeId.startsWith('COL-BB-')) {
+            // BB_DUAL_V2: limpiar ThesisWatcher + ColibriGuard
+            this.bbDual.onPositionClosed(symbol);
+            this.colibriGuard.stop(symbol);
+            process.stdout.write(
+              `ALERT:COLIBRI_BBD:RECONCILER_CLOSE sym=${symbol} tradeId=${closedTradeId}\n`,
+            );
+          } else {
+            // T1+ET: el guard se detiene solo vía su propio tick o el onClose callback
+            // stop() explícito como seguridad ante cierre externo sin callback
+            this.colibriGuard.stop(symbol);
+          }
         }
       }
       if (changed) this.persistState();
@@ -705,6 +724,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       this.logger.debug(
         `[${symbol}] regime OK: source=${signal.source} zone=${zone} ci14=${ci14.toFixed(1)}`,
       );
+      // Detectar y loguear cambio de régimen si ocurrió entre señales
+      void this.colibriRegime.checkAndLogChange(symbol);
     }
 
     // 3.66. Delegación BB_DUAL_V2 — flujo completamente separado

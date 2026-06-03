@@ -52,8 +52,8 @@
     "sqzOn": false
   },
   "SEIUSDT": {
-    "sqzDur": 0,
-    "sqzOn": false
+    "sqzDur": 9,
+    "sqzOn": true
   },
   "RUNEUSDT": {
     "sqzDur": 0,
