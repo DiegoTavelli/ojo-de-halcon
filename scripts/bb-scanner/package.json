@@ -1,0 +1,22 @@
+{
+  "name": "bb-scanner-v2",
+  "version": "1.0.0",
+  "description": "BB Scanner v2 — BB_DUAL_V2 model, PM2 standalone",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "start": "node dist/main.js",
+    "dev": "ts-node src/main.ts",
+    "once": "ts-node src/main.ts --mode=once",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "dotenv": "^16.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.0.0"
+  }
+}

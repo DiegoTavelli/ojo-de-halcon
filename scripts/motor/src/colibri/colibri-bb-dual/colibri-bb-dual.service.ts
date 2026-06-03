@@ -10,6 +10,7 @@ import { ExecutorService } from '../../executor/executor.service';
 import { CapitalStateService } from '../../capital/capital-state.service';
 import { SqueezeService } from '../../squeeze/squeeze.service';
 import { ColibriGuardService } from '../../colibri-guard/colibri-guard.service';
+import { BbDualTradeService } from './bb-dual-trade.service';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -34,6 +35,11 @@ const LIVE_OPS_DIR = path.resolve(
   '../../../../../scripts/motor/data/live-operations/colibri',
 );
 
+const THESIS_LOG_DIR = path.resolve(
+  __dirname,
+  '../../../../../scripts/motor/data/live-operations/colibri/thesis-watcher',
+);
+
 // ─── Tipos internos ───────────────────────────────────────────────────────────
 
 interface BbDualParams {
@@ -56,13 +62,12 @@ interface ThesisState {
   symbol: string;
   direction: 'SHORT' | 'LONG';
   entryPrice: number;
-  // target TP — mid-band SMA20 al momento de la señal
   bbMid: number;
   ci14AtEntry: number;
-  // cuántos ticks consecutivos con tesis rota
   breakTicks: number;
-  // cantidad para closeMarket
   qty: number;
+  openTs: string;
+  tradeId: string; // trazabilidad — mismo ID que fluye a todos los live-ops
 }
 
 const THESIS_WATCHER_INTERVAL_MS = 60_000;
@@ -95,6 +100,7 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
     private readonly capitalState: CapitalStateService,
     private readonly squeeze: SqueezeService,
     private readonly guard: ColibriGuardService,
+    private readonly tradeService: BbDualTradeService,
   ) {}
 
   onModuleInit(): void {
@@ -259,9 +265,11 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
         ci14AtEntry: signal.ci14 ?? 60,
         breakTicks: 0,
         qty: result.fill.qty,
+        openTs: pos.openTs ?? new Date().toISOString(),
+        tradeId,
       });
 
-      this.appendLiveOp(pos, tradeId);
+      this.tradeService.onOpen(symbol, pos, tradeId);
       process.stdout.write(
         `ALERT:COLIBRI_BBD:ENTERED sym=${symbol} dir=${direction} entry=${entryPrice} tp=${result.tpPrice} sl=${result.slPrice} tradeId=${tradeId}\n`,
       );
@@ -327,45 +335,69 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
     const squeeze = await this.squeeze.getSeries({ symbol, limit: 30 });
     const ci = squeeze.ci14;
     const sqzOn = squeeze.sqzOn;
+    const curPrice = squeeze.curClose;
 
     const thesisBroken =
       ci < THESIS_BREAK_CI_THRESHOLD || // lateral terminó — mercado en tendencia
       sqzOn; // nuevo squeeze formándose — posible breakout
 
     if (!thesisBroken) {
-      // Tesis intacta — resetear breakTicks si había presión acumulada
       if (thesis.breakTicks > 0) {
+        // Tesis se recuperó — registrar la recuperación
         thesis.breakTicks = 0;
-        this.logger.debug(
-          `[${symbol}] ThesisWatcher: tesis recuperada (CI=${ci.toFixed(1)} sqzOn=${sqzOn})`,
+        this.appendThesisLog(
+          thesis,
+          'RECOVERED',
+          ci,
+          sqzOn,
+          curPrice,
+          'tesis recuperada',
         );
       }
       return;
     }
 
     thesis.breakTicks++;
-    const reason = sqzOn
-      ? `sqzOn=true (squeeze formándose)`
-      : `CI=${ci.toFixed(1)} < ${THESIS_BREAK_CI_THRESHOLD} (lateral terminó)`;
+    const breakReason = sqzOn
+      ? `sqzOn=true`
+      : `ci=${ci.toFixed(1)}<${THESIS_BREAK_CI_THRESHOLD}`;
 
     process.stdout.write(
-      `ALERT:COLIBRI_BBD:THESIS_BREAK sym=${symbol} dir=${thesis.direction} ticks=${thesis.breakTicks} reason=${reason}\n`,
+      `ALERT:COLIBRI_BBD:THESIS_BREAK sym=${symbol} dir=${thesis.direction} ticks=${thesis.breakTicks} reason=${breakReason}\n`,
     );
 
-    // Presión gradual según ticks consecutivos de tesis rota:
-    // Tick 1: warning — dar tiempo a que sea ruido
-    // Tick 2: activar pressure elevada (informar al ColibriGuard futuro)
-    // Tick 3+: cierre MARKET — tesis definitivamente rota
     if (thesis.breakTicks >= 3) {
       this.logger.warn(
-        `[${symbol}] ThesisWatcher: 3 ticks con tesis rota — cierre MARKET`,
-      );
-      process.stdout.write(
-        `ALERT:COLIBRI_BBD:THESIS_CLOSE sym=${symbol} dir=${thesis.direction} reason=${reason}\n`,
+        `[${symbol}] ThesisWatcher: 3 ticks rota → cierre MARKET`,
       );
       try {
+        const closePrice = squeeze.curClose;
+        this.appendThesisLog(
+          thesis,
+          'CLOSE_MARKET',
+          ci,
+          sqzOn,
+          closePrice,
+          breakReason,
+        );
+
         await this.executor.closeMarket(symbol, thesis.direction, thesis.qty);
         this.thesisMap.delete(symbol);
+        this.guard.stop(symbol);
+
+        const minimalPos: import('../colibri.service').ColibriPosition = {
+          open: true,
+          direction: thesis.direction,
+          entry: thesis.entryPrice,
+          qty: thesis.qty,
+          openTs: thesis.openTs,
+        };
+        await this.tradeService.onClose(
+          symbol,
+          minimalPos,
+          closePrice,
+          'THESIS_CLOSE',
+        );
       } catch (closeErr) {
         this.logger.error(
           `[${symbol}] Error cerrando por tesis: ${(closeErr as Error).message}`,
@@ -375,9 +407,14 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
         );
       }
     } else if (thesis.breakTicks === 2) {
-      // Tick 2: tesis debilitada — escalar pressure del guard en caliente.
-      // El guard arrancó relajado (score 4, 20min). Ahora se vuelve agresivo:
-      // sale a la primera señal de momentum adverso confirmada.
+      this.appendThesisLog(
+        thesis,
+        'PRESSURE_ESCALATED',
+        ci,
+        sqzOn,
+        curPrice,
+        breakReason,
+      );
       // eslint-disable-next-line @typescript-eslint/no-unsafe-call
       this.guard.escalatePressure(symbol, {
         pressureExitScoreThreshold: 2,
@@ -388,6 +425,55 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
       process.stdout.write(
         `ALERT:COLIBRI_BBD:THESIS_PRESSURE sym=${symbol} dir=${thesis.direction} ticks=2\n`,
       );
+    } else {
+      // Tick 1 — warning, puede ser ruido
+      this.appendThesisLog(thesis, 'WARNING', ci, sqzOn, curPrice, breakReason);
+    }
+  }
+
+  /** Persiste cada tick relevante del ThesisWatcher en JSONL diario por trade_id */
+  private appendThesisLog(
+    thesis: ThesisState,
+    event: 'WARNING' | 'PRESSURE_ESCALATED' | 'CLOSE_MARKET' | 'RECOVERED',
+    ci: number,
+    sqzOn: boolean,
+    curPrice: number,
+    reason: string,
+  ): void {
+    try {
+      if (!fs.existsSync(THESIS_LOG_DIR))
+        fs.mkdirSync(THESIS_LOG_DIR, { recursive: true });
+      const date = new Date().toISOString().slice(0, 10);
+      const dayDir = path.join(THESIS_LOG_DIR, date);
+      if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
+
+      const pnlEst =
+        thesis.direction === 'SHORT'
+          ? (thesis.entryPrice - curPrice) * thesis.qty
+          : (curPrice - thesis.entryPrice) * thesis.qty;
+
+      const line = JSON.stringify({
+        ts: new Date().toISOString(),
+        trade_id: thesis.tradeId,
+        event,
+        symbol: thesis.symbol,
+        direction: thesis.direction,
+        break_ticks: thesis.breakTicks,
+        ci14: parseFloat(ci.toFixed(2)),
+        sqz_on: sqzOn,
+        cur_price: curPrice,
+        entry_price: thesis.entryPrice,
+        bb_mid: thesis.bbMid,
+        pnl_est: parseFloat(pnlEst.toFixed(2)),
+        reason,
+      });
+      fs.appendFileSync(
+        path.join(dayDir, `${thesis.tradeId}.jsonl`),
+        line + '\n',
+        'utf8',
+      );
+    } catch {
+      // no bloquear el watcher
     }
   }
 
@@ -398,7 +484,7 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
 
   // ─── Callback de ColibriGuard ─────────────────────────────────────────────
 
-  private onGuardClose(
+  private async onGuardClose(
     symbol: string,
     exitPrice: number,
     outcome:
@@ -409,17 +495,31 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
       | 'MANUAL'
       | 'PRESSURE_EXIT',
     sharedState: ColibriState,
-  ): void {
+  ): Promise<void> {
     const pos = sharedState[symbol];
     if (!pos?.open) return;
 
     this.thesisMap.delete(symbol);
+
+    // Mapear outcome del guard al tipo de BbDualTradeService
+    const mappedOutcome =
+      outcome === 'PRESSURE_EXIT'
+        ? 'PRESSURE_EXIT'
+        : outcome === 'TP_HIT'
+          ? 'TP_HIT'
+          : outcome === 'SL_HIT' ||
+              outcome === 'SL_BE_HIT' ||
+              outcome === 'PROFIT_LOCK_HIT'
+            ? 'SL_HIT'
+            : 'PRESSURE_EXIT';
+
+    // Limpiar estado antes de delegar — el sub-service no toca sharedState
+    this.thesisMap.delete(symbol);
     sharedState[symbol] = { open: false };
     this.persistState(sharedState);
 
-    process.stdout.write(
-      `ALERT:COLIBRI_BBD:GUARD_CLOSE sym=${symbol} outcome=${outcome} exitPrice=${exitPrice}\n`,
-    );
+    // Delegar PnL + capital + log al sub-service
+    await this.tradeService.onClose(symbol, pos, exitPrice, mappedOutcome);
   }
 
   // ─── Stale check ─────────────────────────────────────────────────────────

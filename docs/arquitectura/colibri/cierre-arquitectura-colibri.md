@@ -471,11 +471,36 @@ el ThesisWatcher maneja régimen y tiempo.
 
 Activar después de cerrar el scanner y tener los primeros trades reales.
 
+### 8.3 Capital premium fast4×4 (bb_dual bonus) — listo para activar
+
+El campo `bb_dual: true` ya fluye del bb-scanner-v2 al motor en el payload.
+El motor lo recibe en `ColibriSignal.bb_dual`.
+
+**Qué falta:** una línea en `colibri-bb-dual.service.ts` al calcular `effectiveCapital`:
+```typescript
+const effectiveCapital = result.bbDual
+  ? bbDualParams.capital_premium ?? bbDualParams.capital  // $300 si fast4×4
+  : bbDualParams.capital;                                 // $200 base
+```
+Y agregar `capital_premium: 300` en `colibri-params.json` por símbolo piloto.
+
+**Cuándo activar:** después de 20+ trades base validados — para poder comparar
+WR y PnL con y sin bonus antes de escalar el capital.
+
+### 8.4 Piloto ATOM — activar primer trade real
+
+Cuando se decida iniciar producción BB_DUAL_V2, el único cambio necesario es:
+```json
+// colibri-params.json → ATOMUSDT → bb_dual:
+"enabled": true   ← cambiar de false a true
+```
+El scanner ya corre, el motor ya está preparado. Solo este flag habilita la ejecución.
+
 ---
 
 ## 9. Pendientes de arquitectura futura (post-cierre productivo)
 
-### 8.1 MongoDB / Mongoose migration
+### 9.1 MongoDB / Mongoose migration
 
 Cuando el modelo esté cerrado y validado en producción, migrar los JSON a esquemas Mongoose:
 - `capital-state.json` → Schema CapitalState
@@ -485,15 +510,15 @@ Cuando el modelo esté cerrado y validado en producción, migrar los JSON a esqu
 
 **Condición:** después de que el ciclo JSON esté completamente validado. La estructura actual ya es prácticamente un schema — el mapeo es directo. No cambiar lógica de negocio, solo la capa de persistencia. Resultado: interfaz gráfica conectada sin nuevas abstracciones.
 
-### 8.2 TP T1+ET → ~2%
+### 9.2 TP T1+ET → ~2%
 
 Los datos de producción avalan que ~2% TP supera el 1% actual para T1+ET. Es una calibración, no una refactorización. Activar después de cerrar el ciclo productivo con BB_DUAL_V2.
 
-### 8.3 Signal flip
+### 9.3 Signal flip
 
 Cuando llega señal opuesta con score alto mientras hay posición abierta → cerrar la posición actual y entrar en la contraria. Pendiente post-30 trades reales para tener suficiente data.
 
-### 8.4 Sizing proporcional (Colibrí)
+### 9.4 Sizing proporcional (Colibrí)
 
 Pool de capital que crece con ganancias + sizing proporcional al pool. Backtest: +$2,476 vs +$888 fixed, DD 7.1%. Activar cuando Diego lo pida explícitamente.
 

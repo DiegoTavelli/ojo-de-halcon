@@ -257,8 +257,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     this.recoverActiveColibriGuards();
     void this.validateStateVsBinance();
-    // Log de régimen inicial — muestra qué estrategia está activa por símbolo
-    void this.colibriRegime.logAllRegimes(Object.keys(COLIBRI_SYMBOLS));
+    // Log de régimen inicial — delay 8s para que SqueezeService tenga tiempo
+    // de fetchear los primeros klines de Binance antes de calcular CI14
+    setTimeout(
+      () => void this.colibriRegime.logAllRegimes(Object.keys(COLIBRI_SYMBOLS)),
+      8_000,
+    );
     this.syncTimer = setInterval(
       () => void this.validateStateVsBinance(),
       2 * 60 * 1000,
