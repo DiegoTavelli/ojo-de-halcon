@@ -94,7 +94,15 @@
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dual": {
+        "enabled": false,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
     },
     "ARBUSDT": {
       "enabled": true,
