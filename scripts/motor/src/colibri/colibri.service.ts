@@ -38,11 +38,11 @@ import { applyBbEmaFilter } from './bb-ema-filters';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-/** COL-20260523-NEARUSDT-LONG-8174 — único por operación, fluye a todos los registros */
+/** COL-T1ET-20260523-NEARUSDT-LONG-8174 — único por operación, fluye a todos los registros */
 function generateTradeId(symbol: string, direction: 'SHORT' | 'LONG'): string {
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const suffix = String(Date.now()).slice(-4);
-  return `COL-${date}-${symbol}-${direction}-${suffix}`;
+  return `COL-T1ET-${date}-${symbol}-${direction}-${suffix}`;
 }
 
 function outcomeToExitMeta(
@@ -793,6 +793,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       obRatio: signal.obRatio,
       requirePeak2: entryMeta?.requirePeak2,
       signalSource: signal.source,
+      tradeId: entryMeta?.tradeId,
     });
     if (!entryEval.pass) {
       // RsiPattern contradicts/neutral → encolar para retry en el próximo tick (60s)
@@ -1523,6 +1524,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         requirePeak2,
         obRatio: freshObRatio,
         signalSource: pending.signal.source,
+        tradeId: pending.tradeId,
       },
     );
 

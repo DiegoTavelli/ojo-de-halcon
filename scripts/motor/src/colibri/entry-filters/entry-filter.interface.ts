@@ -33,6 +33,8 @@ export interface EntryFilterContext {
    * ET dispara en toque de banda — stale favorable aplica igual que BB dual.
    */
   signalSource?: string;
+  /** ID único de trazabilidad — fluye a peak2-quality y lpsy JSONL para correlacionar con el trade */
+  tradeId?: string;
 }
 
 export interface IEntryFilter {

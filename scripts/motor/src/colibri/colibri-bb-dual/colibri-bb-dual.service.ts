@@ -73,7 +73,7 @@ const THESIS_BREAK_CI_THRESHOLD = 45; // CI < 45 → mercado dejó de ser latera
 function generateTradeId(symbol: string, direction: string): string {
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const suffix = String(Date.now()).slice(-4);
-  return `BBD-${date}-${symbol}-${direction}-${suffix}`;
+  return `COL-BB-${date}-${symbol}-${direction}-${suffix}`;
 }
 
 // ─── Service ──────────────────────────────────────────────────────────────────
