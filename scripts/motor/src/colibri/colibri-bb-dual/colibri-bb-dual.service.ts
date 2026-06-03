@@ -9,7 +9,7 @@ import * as path from 'path';
 import { ExecutorService } from '../../executor/executor.service';
 import { CapitalStateService } from '../../capital/capital-state.service';
 import { SqueezeService } from '../../squeeze/squeeze.service';
-import { applyBbEmaFilter } from '../bb-ema-filters';
+import { ColibriGuardService } from '../../colibri-guard/colibri-guard.service';
 import {
   COLIBRI_SYMBOLS,
   type ColibriSignal,
@@ -94,6 +94,7 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
     private readonly executor: ExecutorService,
     private readonly capitalState: CapitalStateService,
     private readonly squeeze: SqueezeService,
+    private readonly guard: ColibriGuardService,
   ) {}
 
   onModuleInit(): void {
@@ -260,10 +261,37 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
         qty: result.fill.qty,
       });
 
-      this.appendLiveOp(symbol, pos, tradeId);
+      this.appendLiveOp(pos, tradeId);
       process.stdout.write(
         `ALERT:COLIBRI_BBD:ENTERED sym=${symbol} dir=${direction} entry=${entryPrice} tp=${result.tpPrice} sl=${result.slPrice} tradeId=${tradeId}\n`,
       );
+
+      // ColibriGuard — config relajada para mean-reversion lateral
+      // BE/profit lock desactivados: BB_DUAL no gestiona SL dinámico (el time stop es la salida primaria)
+      // Pressure relajada: movimientos lentos y uniformes, no momentum — umbrales más tolerantes
+      this.guard.start({
+        symbol,
+        side: direction,
+        entry: entryPrice,
+        tp: result.tpPrice,
+        qty: result.fill.qty,
+        slAlgoId: result.slAlgoId,
+        tpAlgoId: result.tpAlgoId,
+        leverage: bbDualParams.leverage,
+        tradeId,
+        beLockTriggerPct: 999,
+        beLockFloorPct: 999,
+        profitLockTriggerPct: 999,
+        profitLockFloorPct: 999,
+        dangerTriggerPct: 999,
+        dangerPressureFailsafePct: 999,
+        pressureExitScoreThreshold: 4,
+        pressureLossZonePct: 0.6,
+        pressureNoProgressMinutes: 20,
+        pressureConsecutiveExitCandles: 4,
+        onClose: (exitPrice, outcome) =>
+          void this.onGuardClose(symbol, exitPrice, outcome, sharedState),
+      });
 
       return { accepted: true, reason: 'BB_DUAL_V2 entrada ejecutada' };
     } catch (err) {
@@ -347,10 +375,18 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
         );
       }
     } else if (thesis.breakTicks === 2) {
-      // Tick 2: señal para ColibriGuard futuro — por ahora solo log
-      // TODO: cuando ColibriGuard BB_DUAL esté implementado, activar pressure elevada acá
+      // Tick 2: tesis debilitada — escalar pressure del guard en caliente.
+      // El guard arrancó relajado (score 4, 20min). Ahora se vuelve agresivo:
+      // sale a la primera señal de momentum adverso confirmada.
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+      this.guard.escalatePressure(symbol, {
+        pressureExitScoreThreshold: 2,
+        pressureLossZonePct: 0.3,
+        pressureNoProgressMinutes: 8,
+        pressureConsecutiveExitCandles: 2,
+      });
       process.stdout.write(
-        `ALERT:COLIBRI_BBD:THESIS_PRESSURE sym=${symbol} dir=${thesis.direction} ticks=2 — pressure elevada pendiente de implementar\n`,
+        `ALERT:COLIBRI_BBD:THESIS_PRESSURE sym=${symbol} dir=${thesis.direction} ticks=2\n`,
       );
     }
   }
@@ -358,6 +394,32 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
   /** Llamar desde colibri.service.ts cuando una posición BB_DUAL cierra (TP/SL/reconciler) */
   onPositionClosed(symbol: string): void {
     this.thesisMap.delete(symbol);
+  }
+
+  // ─── Callback de ColibriGuard ─────────────────────────────────────────────
+
+  private onGuardClose(
+    symbol: string,
+    exitPrice: number,
+    outcome:
+      | 'TP_HIT'
+      | 'SL_HIT'
+      | 'SL_BE_HIT'
+      | 'PROFIT_LOCK_HIT'
+      | 'MANUAL'
+      | 'PRESSURE_EXIT',
+    sharedState: ColibriState,
+  ): void {
+    const pos = sharedState[symbol];
+    if (!pos?.open) return;
+
+    this.thesisMap.delete(symbol);
+    sharedState[symbol] = { open: false };
+    this.persistState(sharedState);
+
+    process.stdout.write(
+      `ALERT:COLIBRI_BBD:GUARD_CLOSE sym=${symbol} outcome=${outcome} exitPrice=${exitPrice}\n`,
+    );
   }
 
   // ─── Stale check ─────────────────────────────────────────────────────────
@@ -430,11 +492,7 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private appendLiveOp(
-    symbol: string,
-    pos: ColibriPosition,
-    tradeId: string,
-  ): void {
+  private appendLiveOp(pos: ColibriPosition, tradeId: string): void {
     try {
       const dir = path.resolve(LIVE_OPS_DIR, 'trades');
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });

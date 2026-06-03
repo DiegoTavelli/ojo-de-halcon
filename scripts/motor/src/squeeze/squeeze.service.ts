@@ -28,7 +28,7 @@ const BASE_FAPI =
 // ─── Squeeze state persistence ────────────────────────────────────────────────
 const STATE_FILE = path.resolve(
   __dirname,
-  '../../../../scripts/motor/data/live-operations/squeeze-state.json',
+  '../../../../scripts/motor/data/live-operations/colibri/squeeze/squeeze-state.json',
 );
 
 interface SqueezeStateEntry {
