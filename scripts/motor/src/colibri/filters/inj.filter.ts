@@ -15,6 +15,26 @@ import { buildResult } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterINJ(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 50% WR (coin flip — veto), LONG 77% WR (Config C 13.2m)
+  if (s.source === 'BB_DUAL_V2') {
+    if (s.direction === 'SHORT')
+      return {
+        approved: false,
+        decision: 'SKIP',
+        conviction: 'VETO',
+        score: -1,
+        threshold: 3,
+        reason: 'BB_DUAL_V2 INJ SHORT — VETO (50% WR, coin flip)',
+      };
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'ALTA',
+      score: 5,
+      threshold: 3,
+      reason: 'BB_DUAL_V2 INJ LONG — PASS (77% WR)',
+    };
+  }
   const { direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias } = s;
 
   const checks: { label: string; ok: boolean }[] = [];
@@ -52,5 +72,14 @@ export function filterINJ(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+  return buildResult(
+    direction,
+    volRatio,
+    mechaPct,
+    rsi15m,
+    hourUTC,
+    btcBias,
+    checks,
+    score,
+  );
 }

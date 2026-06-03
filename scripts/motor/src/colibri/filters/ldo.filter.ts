@@ -18,6 +18,18 @@ import { buildResult, veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterLDO(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 59% WR, LONG 58% WR (Config C 13.2m) — el más débil del portfolio
+  // N bajo para veto duro. Monitorear con datos reales antes de calibrar.
+  if (s.source === 'BB_DUAL_V2')
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'BAJA',
+      score: 3,
+      threshold: 3,
+      reason:
+        'BB_DUAL_V2 LDO — PASS marginal (SHORT 59% WR, LONG 58% WR — monitorear)',
+    };
   const { direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias } = s;
 
   // ── Vetos duros — validados BB dual v1 ────────────────────────────────────
@@ -61,5 +73,14 @@ export function filterLDO(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+  return buildResult(
+    direction,
+    volRatio,
+    mechaPct,
+    rsi15m,
+    hourUTC,
+    btcBias,
+    checks,
+    score,
+  );
 }

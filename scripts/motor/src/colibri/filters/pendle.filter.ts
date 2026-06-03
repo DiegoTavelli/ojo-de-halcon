@@ -22,11 +22,34 @@ import { buildResult, veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterPENDLE(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 78% WR, LONG 60% WR (Config C 13.2m)
+  // NOTA: T1+ET veta SHORT — BB_DUAL_V2 invierte: SHORT sólido, LONG marginal
+  if (s.source === 'BB_DUAL_V2') {
+    if (s.direction === 'LONG')
+      return {
+        approved: false,
+        decision: 'SKIP',
+        conviction: 'VETO',
+        score: -1,
+        threshold: 3,
+        reason: 'BB_DUAL_V2 PENDLE LONG — VETO (60% WR, marginal)',
+      };
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'ALTA',
+      score: 5,
+      threshold: 3,
+      reason: 'BB_DUAL_V2 PENDLE SHORT — PASS (78% WR)',
+    };
+  }
   const { direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias } = s;
 
   // ── Veto duro SHORT — estadísticamente inviable ───────────────────────────
   if (direction === 'SHORT')
-    return veto(`PENDLE SHORT veto total — WR 41% (N=17), sistémicamente perdedor`);
+    return veto(
+      `PENDLE SHORT veto total — WR 41% (N=17), sistémicamente perdedor`,
+    );
 
   // ── Veto duro LONG h14 ────────────────────────────────────────────────────
   if (hourUTC === 14)
@@ -64,5 +87,14 @@ export function filterPENDLE(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+  return buildResult(
+    direction,
+    volRatio,
+    mechaPct,
+    rsi15m,
+    hourUTC,
+    btcBias,
+    checks,
+    score,
+  );
 }

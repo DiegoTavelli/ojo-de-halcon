@@ -26,6 +26,17 @@ import { buildResult } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterRUNE(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 60% WR, LONG 73% WR (Config C 13.2m) — N bajo para veto SHORT
+  if (s.source === 'BB_DUAL_V2')
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'MEDIA',
+      score: 4,
+      threshold: 3,
+      reason:
+        'BB_DUAL_V2 RUNE — PASS (SHORT 60% WR, LONG 73% WR — monitorear SHORT)',
+    };
   const { direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias } = s;
 
   // ── Sin vetos duros — N insuficiente para calibrar ────────────────────────
@@ -71,16 +82,35 @@ export function filterRUNE(s: ColibriSignal): FilterResult {
 
   // threshold=1: con N=76 y WR base 53.9%, filtros estrictos destruyen el edge.
   // Score informativo — solo score<0 (vol bajo + btcBias contra) hace SKIP.
-  const ok=checks.filter(c=>c.ok).map(c=>`✓ ${c.label}`).join(' | ');
-  const fail=checks.filter(c=>!c.ok).map(c=>`✗ ${c.label}`).join(' | ');
-  let decision: 'ENTRAR'|'ESPERAR'|'SKIP';
-  let conviction: 'ALTA'|'MEDIA'|'BAJA';
-  if(score>=4){decision='ENTRAR';conviction='ALTA';}
-  else if(score>=1){decision='ENTRAR';conviction='MEDIA';}
-  else if(score>=0){decision='ENTRAR';conviction='BAJA';}
-  else{decision='SKIP';conviction='BAJA';}
-  return{
-    approved:decision==='ENTRAR',decision,conviction,score,threshold:1,
-    reason:`${decision} ${conviction} (score ${score}) — ${ok}${fail?' — '+fail:''} | Vol ${volRatio.toFixed(2)}x Mecha ${mechaPct.toFixed(1)}% RSI ${rsi15m.toFixed(1)} ${hourUTC}h ${btcBias}`,
+  const ok = checks
+    .filter((c) => c.ok)
+    .map((c) => `✓ ${c.label}`)
+    .join(' | ');
+  const fail = checks
+    .filter((c) => !c.ok)
+    .map((c) => `✗ ${c.label}`)
+    .join(' | ');
+  let decision: 'ENTRAR' | 'ESPERAR' | 'SKIP';
+  let conviction: 'ALTA' | 'MEDIA' | 'BAJA';
+  if (score >= 4) {
+    decision = 'ENTRAR';
+    conviction = 'ALTA';
+  } else if (score >= 1) {
+    decision = 'ENTRAR';
+    conviction = 'MEDIA';
+  } else if (score >= 0) {
+    decision = 'ENTRAR';
+    conviction = 'BAJA';
+  } else {
+    decision = 'SKIP';
+    conviction = 'BAJA';
+  }
+  return {
+    approved: decision === 'ENTRAR',
+    decision,
+    conviction,
+    score,
+    threshold: 1,
+    reason: `${decision} ${conviction} (score ${score}) — ${ok}${fail ? ' — ' + fail : ''} | Vol ${volRatio.toFixed(2)}x Mecha ${mechaPct.toFixed(1)}% RSI ${rsi15m.toFixed(1)} ${hourUTC}h ${btcBias}`,
   };
 }

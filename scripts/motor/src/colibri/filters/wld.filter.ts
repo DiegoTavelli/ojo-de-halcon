@@ -18,11 +18,23 @@ import { buildResult, veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterWLD(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 64% WR, LONG 70% WR (Config C 13.2m)
+  if (s.source === 'BB_DUAL_V2')
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'MEDIA',
+      score: 4,
+      threshold: 3,
+      reason: 'BB_DUAL_V2 WLD — PASS (SHORT 64% WR, LONG 70% WR)',
+    };
   const { direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias } = s;
 
   // ── Veto BB dual v1 — pendiente revalidar con T1 ──────────────────────────
   if (direction === 'LONG' && volRatio >= 2.0 && volRatio <= 3.0)
-    return veto(`WLD LONG vol 2-3x — WR bajo BB dual v1 (pendiente T1 revalidar)`);
+    return veto(
+      `WLD LONG vol 2-3x — WR bajo BB dual v1 (pendiente T1 revalidar)`,
+    );
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
@@ -59,5 +71,14 @@ export function filterWLD(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+  return buildResult(
+    direction,
+    volRatio,
+    mechaPct,
+    rsi15m,
+    hourUTC,
+    btcBias,
+    checks,
+    score,
+  );
 }

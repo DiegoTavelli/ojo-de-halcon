@@ -10,6 +10,16 @@ import { buildResult, veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterSOL(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 67% WR, LONG 78% WR (Config C 13.2m)
+  if (s.source === 'BB_DUAL_V2')
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'MEDIA',
+      score: 4,
+      threshold: 3,
+      reason: 'BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)',
+    };
   return s.direction === 'SHORT' ? filterSOL_short(s) : filterSOL_long(s);
 }
 

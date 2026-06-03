@@ -15,11 +15,23 @@ import { buildResult, veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterOP(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 87% WR, LONG 69% WR (Config C 13.2m)
+  if (s.source === 'BB_DUAL_V2')
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'ALTA',
+      score: 5,
+      threshold: 3,
+      reason: 'BB_DUAL_V2 OP — PASS (SHORT 87% WR, LONG 69% WR)',
+    };
   const { direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias } = s;
 
   // ── Vetos duros — validados en BB dual v1, aplicables a cualquier modelo ────
   if (direction === 'LONG' && hourUTC === 12)
-    return veto(`OP LONG h12 — WR bajo BB dual v1 (pendiente revalidar con T1+ET)`);
+    return veto(
+      `OP LONG h12 — WR bajo BB dual v1 (pendiente revalidar con T1+ET)`,
+    );
 
   const checks: { label: string; ok: boolean }[] = [];
   let score = 0;
@@ -59,5 +71,14 @@ export function filterOP(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+  return buildResult(
+    direction,
+    volRatio,
+    mechaPct,
+    rsi15m,
+    hourUTC,
+    btcBias,
+    checks,
+    score,
+  );
 }
