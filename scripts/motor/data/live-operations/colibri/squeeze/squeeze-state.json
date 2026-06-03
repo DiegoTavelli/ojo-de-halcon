@@ -8,8 +8,8 @@
     "sqzOn": false
   },
   "SUIUSDT": {
-    "sqzDur": 0,
-    "sqzOn": false
+    "sqzDur": 176,
+    "sqzOn": true
   },
   "ARBUSDT": {
     "sqzDur": 0,
@@ -20,12 +20,12 @@
     "sqzOn": false
   },
   "DOTUSDT": {
-    "sqzDur": 0,
-    "sqzOn": false
+    "sqzDur": 26,
+    "sqzOn": true
   },
   "LDOUSDT": {
-    "sqzDur": 0,
-    "sqzOn": false
+    "sqzDur": 206,
+    "sqzOn": true
   },
   "OPUSDT": {
     "sqzDur": 0,
@@ -52,8 +52,8 @@
     "sqzOn": false
   },
   "SEIUSDT": {
-    "sqzDur": 0,
-    "sqzOn": false
+    "sqzDur": 386,
+    "sqzOn": true
   },
   "RUNEUSDT": {
     "sqzDur": 0,
@@ -64,7 +64,7 @@
     "sqzOn": false
   },
   "PENDLEUSDT": {
-    "sqzDur": 0,
-    "sqzOn": false
+    "sqzDur": 26,
+    "sqzOn": true
   }
 }

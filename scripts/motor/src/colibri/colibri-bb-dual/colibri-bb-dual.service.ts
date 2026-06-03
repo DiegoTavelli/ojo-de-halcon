@@ -124,22 +124,39 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
 
     // 1. Símbolo registrado
     const cfg = COLIBRI_SYMBOLS[symbol];
-    if (!cfg) return this.reject(`Símbolo no configurado: ${symbol}`);
+    if (!cfg)
+      return this.reject(
+        `Símbolo no configurado: ${symbol}`,
+        symbol,
+        direction,
+      );
 
     // 2. Params BB_DUAL desde colibri-params.json
     const paramsFile = this.loadParams();
     if (!paramsFile?.global.enabled)
-      return this.reject('Colibrí deshabilitado globalmente');
+      return this.reject(
+        'Colibrí deshabilitado globalmente',
+        symbol,
+        direction,
+      );
 
     const symParams = paramsFile.symbols[symbol];
     const bbDualParams = symParams?.bb_dual;
     if (!bbDualParams?.enabled) {
-      return this.reject(`${symbol} sin config bb_dual habilitada`);
+      return this.reject(
+        `${symbol} sin config bb_dual habilitada`,
+        symbol,
+        direction,
+      );
     }
 
     // 3. Sin posición abierta (estado compartido con T1+ET)
     if (sharedState[symbol]?.open) {
-      return this.reject(`${symbol} ya tiene posición abierta`);
+      return this.reject(
+        `${symbol} ya tiene posición abierta`,
+        symbol,
+        direction,
+      );
     }
 
     // 4. Signal cooldown propio
@@ -149,6 +166,8 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
       const minAgo = Math.round((Date.now() - lastTs) / 60000);
       return this.reject(
         `BB_DUAL cooldown activo — misma señal hace ${minAgo}min`,
+        symbol,
+        direction,
       );
     }
 
@@ -161,7 +180,11 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
       filterResult.reason,
     );
     if (!filterResult.approved) {
-      return this.reject(`Filtro per-símbolo: ${filterResult.reason}`);
+      return this.reject(
+        `Filtro per-símbolo: ${filterResult.reason}`,
+        symbol,
+        direction,
+      );
     }
 
     // 6. Capital check
@@ -174,10 +197,7 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
     });
     if (!check.ok) {
       const msg = check.reason ?? 'Capital insuficiente';
-      process.stdout.write(
-        `ALERT:COLIBRI_BBD:CAPITAL_BLOCK sym=${symbol} | ${msg}\n`,
-      );
-      return this.reject(msg);
+      return this.reject(msg, symbol, direction);
     }
     const effectiveCapital = check.effective_margin_usd ?? bbDualParams.capital;
 
@@ -187,10 +207,7 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
       bbDualParams.stale_threshold_pct,
     );
     if (!staleResult.ok) {
-      process.stdout.write(
-        `ALERT:COLIBRI_BBD:STALE sym=${symbol} reason=${staleResult.reason}\n`,
-      );
-      return this.reject(`Stale: ${staleResult.reason}`);
+      return this.reject(`Stale: ${staleResult.reason}`, symbol, direction);
     }
 
     // 8. Ejecución directa — sin pending queue, sin worker
@@ -592,23 +609,21 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private appendLiveOp(pos: ColibriPosition, tradeId: string): void {
-    try {
-      const dir = path.resolve(LIVE_OPS_DIR, 'trades');
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      const filePath = path.resolve(dir, `${tradeId}.json`);
-      fs.writeFileSync(
-        filePath,
-        JSON.stringify({ ...pos, source: 'BB_DUAL_V2' }, null, 2),
-      );
-    } catch {
-      // no bloquear entrada por fallo de log
-    }
-  }
-
   // ─── Helpers ──────────────────────────────────────────────────────────────
 
-  private reject(reason: string): { accepted: boolean; reason: string } {
+  private reject(
+    reason: string,
+    symbol = '?',
+    direction = '?',
+  ): { accepted: boolean; reason: string } {
+    const DIM = '\x1b[2m',
+      R = '\x1b[0m',
+      CYN = '\x1b[36m';
+    process.stdout.write(
+      `${CYN}┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐${R}\n` +
+        `${CYN}|${R}  ${symbol}  ${direction}  ${DIM}${reason}${R}\n` +
+        `${CYN}└────────────────────────────────────────────────────────────────┘${R}\n`,
+    );
     return { accepted: false, reason };
   }
 
