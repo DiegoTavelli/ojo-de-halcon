@@ -8,73 +8,309 @@
   "symbols": {
     "SOLUSDT": {
       "enabled": true,
-      "capital": 300,
+      "capital": 200,
       "leverage": 10,
       "tp_pct": 1.0,
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
     },
     "NEARUSDT": {
       "enabled": true,
-      "capital": 300,
+      "capital": 200,
       "leverage": 10,
-      "tp_pct": 1.3,
+      "tp_pct": 1.0,
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
     },
     "AVAXUSDT": {
       "enabled": true,
-      "capital": 300,
+      "capital": 200,
       "leverage": 10,
-      "tp_pct": 1.1,
+      "tp_pct": 1.0,
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
     },
     "DOTUSDT": {
       "enabled": true,
-      "capital": 300,
+      "capital": 200,
       "leverage": 10,
-      "tp_pct": 1.1,
+      "tp_pct": 1.0,
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
     },
     "LINKUSDT": {
       "enabled": true,
-      "capital": 300,
+      "capital": 200,
       "leverage": 10,
       "tp_pct": 1.0,
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
     },
     "APTUSDT": {
       "enabled": true,
-      "capital": 300,
-      "leverage": 10,
-      "tp_pct": 1.2,
-      "sl_pct": 1.0,
-      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
-    },
-    "SUIUSDT": {
-      "enabled": true,
-      "capital": 300,
+      "capital": 200,
       "leverage": 10,
       "tp_pct": 1.0,
       "sl_pct": 1.0,
       "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
       "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
-      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
+    },
+    "SUIUSDT": {
+      "enabled": true,
+      "capital": 200,
+      "leverage": 10,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
+    },
+    "OPUSDT": {
+      "enabled": true,
+      "capital": 200,
+      "leverage": 10,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
+    },
+    "ATOMUSDT": {
+      "enabled": true,
+      "capital": 200,
+      "leverage": 10,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
+    },
+    "ARBUSDT": {
+      "enabled": true,
+      "capital": 200,
+      "leverage": 10,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
+    },
+    "LDOUSDT": {
+      "enabled": true,
+      "capital": 200,
+      "leverage": 10,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
+    },
+    "PENDLEUSDT": {
+      "enabled": true,
+      "capital": 200,
+      "leverage": 10,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
+    },
+    "INJUSDT": {
+      "enabled": true,
+      "capital": 200,
+      "leverage": 10,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
+    },
+    "WLDUSDT": {
+      "enabled": true,
+      "capital": 200,
+      "leverage": 10,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
+    },
+    "SEIUSDT": {
+      "enabled": true,
+      "capital": 200,
+      "leverage": 10,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
+    },
+    "RUNEUSDT": {
+      "enabled": true,
+      "capital": 200,
+      "leverage": 10,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
+    },
+    "TIAUSDT": {
+      "enabled": true,
+      "capital": 200,
+      "leverage": 10,
+      "tp_pct": 1.0,
+      "sl_pct": 1.0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 },
+      "bb_dal": {
+        "enabled": true,
+        "capital": 200,
+        "leverage": 10,
+        "sl_pct": 1.0,
+        "stale_threshold_pct": 0.35,
+        "thesis_break_grace_ticks": 3
+      }
     }
   }
 }

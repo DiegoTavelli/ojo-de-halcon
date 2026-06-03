@@ -27,6 +27,14 @@ export interface EntryFilterContext {
   requirePeak2?: boolean;
   /** bid_vol / ask_vol del orderbook al momento de la señal original (<1 = más vendedores) */
   obRatio?: number;
+  /**
+   * Fuente de la señal: 'T1' | 'ET' | undefined (BB dual legacy).
+   * T1 dispara en precio medio-banda (sqzEnd) — stale favorable no aplica.
+   * ET dispara en toque de banda — stale favorable aplica igual que BB dual.
+   */
+  signalSource?: string;
+  /** ID único de trazabilidad — fluye a peak2-quality y lpsy JSONL para correlacionar con el trade */
+  tradeId?: string;
 }
 
 export interface IEntryFilter {

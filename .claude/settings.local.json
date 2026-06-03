@@ -28,7 +28,14 @@
       "mcp__binance__BinanceCustomTotalEstimatedValue",
       "mcp__binance__BinanceTickerPrice",
       "mcp__binance__BinanceTicker24hr",
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "WebFetch(domain:www.macroption.com)",
+      "WebFetch(domain:school.stockcharts.com)",
+      "WebFetch(domain:www.investopedia.com)",
+      "Bash(mkdir -p \"d:/PROGRAMACION/binance bot/binance-mcp/docs/arquitectura/colibri/rsi-engine-por-regimen\")"
+    ],
+    "additionalDirectories": [
+      "d:\\PROGRAMACION\\binance bot\\binance-mcp\\docs\\arquitectura\\colibri"
     ]
   }
 }

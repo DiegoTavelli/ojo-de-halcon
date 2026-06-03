@@ -22,5 +22,35 @@
   },
   "APTUSDT": {
     "open": false
+  },
+  "OPUSDT": {
+    "open": false
+  },
+  "ATOMUSDT": {
+    "open": false
+  },
+  "ARBUSDT": {
+    "open": false
+  },
+  "LDOUSDT": {
+    "open": false
+  },
+  "PENDLEUSDT": {
+    "open": false
+  },
+  "INJUSDT": {
+    "open": false
+  },
+  "WLDUSDT": {
+    "open": false
+  },
+  "SEIUSDT": {
+    "open": false
+  },
+  "RUNEUSDT": {
+    "open": false
+  },
+  "TIAUSDT": {
+    "open": false
   }
 }

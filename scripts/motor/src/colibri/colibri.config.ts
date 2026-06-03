@@ -9,6 +9,7 @@
  */
 
 import type { SmcResponse } from '../smc/smc.service';
+import type { SignalSource } from './colibri-regime/zone-router';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -44,6 +45,12 @@ export interface ColibriSignal {
   obRatio?: number; // bid_vol / ask_vol al momento de la señal — <1 más vendedores, >1 más compradores
   /** Contexto SMC enriquecido — disponible para todos los filtros, cada uno consume lo que necesita */
   smcContext?: SmcContext;
+  /** Fuente del scanner: 'T1' | 'ET' | 'BB_DUAL_V2'. Undefined = scanner legacy (no vetar). */
+  source?: SignalSource;
+  /** CI14 al momento del trigger — enviado por el scanner, usado para trazabilidad */
+  ci14?: number;
+  /** SMA20 mid-band al momento de la señal — TP dinámico para BB_DUAL_V2 */
+  bb_mid?: number;
 }
 
 export interface FilterResult {
@@ -102,13 +109,35 @@ import { filterDOT } from './filters/dot.filter';
 import { filterLINK } from './filters/link.filter';
 import { filterSUI } from './filters/sui.filter';
 import { filterAPT } from './filters/apt.filter';
+import { filterOP } from './filters/op.filter';
+import { filterATOM } from './filters/atom.filter';
+import { filterARB } from './filters/arb.filter';
+import { filterLDO } from './filters/ldo.filter';
+import { filterPENDLE } from './filters/pendle.filter';
+import { filterINJ } from './filters/inj.filter';
+import { filterWLD } from './filters/wld.filter';
+import { filterSEI } from './filters/sei.filter';
+import { filterRUNE } from './filters/rune.filter';
+import { filterTIA } from './filters/tia.filter';
 
 export const COLIBRI_SYMBOLS: Record<string, SymbolConfig> = {
-  SOLUSDT: { filter: filterSOL },
-  NEARUSDT: { filter: filterNEAR },
-  AVAXUSDT: { filter: filterAVAX },
-  DOTUSDT: { filter: filterDOT },
-  LINKUSDT: { filter: filterLINK },
-  SUIUSDT: { filter: filterSUI },
-  APTUSDT: { filter: filterAPT },
+  // ── Calibrados con backtest T1+ET + datos reales de producción ───────────
+  SOLUSDT:    { filter: filterSOL },
+  NEARUSDT:   { filter: filterNEAR },
+  AVAXUSDT:   { filter: filterAVAX },
+  DOTUSDT:    { filter: filterDOT },
+  LINKUSDT:   { filter: filterLINK },
+  SUIUSDT:    { filter: filterSUI },
+  APTUSDT:    { filter: filterAPT },
+  // ── v0 — vetos BB dual v1 heredados + scoring base (pendiente populate.ts) ─
+  OPUSDT:     { filter: filterOP },
+  ATOMUSDT:   { filter: filterATOM },
+  ARBUSDT:    { filter: filterARB },
+  LDOUSDT:    { filter: filterLDO },
+  PENDLEUSDT: { filter: filterPENDLE },
+  INJUSDT:    { filter: filterINJ },
+  WLDUSDT:    { filter: filterWLD },
+  SEIUSDT:    { filter: filterSEI },
+  RUNEUSDT:   { filter: filterRUNE },
+  TIAUSDT:    { filter: filterTIA },
 };

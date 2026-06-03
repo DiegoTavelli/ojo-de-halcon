@@ -230,6 +230,41 @@ export class ColibriGuardService implements OnModuleInit {
     this.logger.log(`${sym}: watcher detenido`);
   }
 
+  /**
+   * Escala la config de pressure de una posición abierta en caliente.
+   * Llamado por ThesisWatcher (BB_DUAL_V2) en tick 2 cuando la tesis se debilita.
+   * No reinicia el guard — solo actualiza los umbrales que usa pressure_1m en el próximo tick.
+   */
+  escalatePressure(
+    symbol: string,
+    patch: Pick<
+      ColibriGuardConfig,
+      | 'pressureExitScoreThreshold'
+      | 'pressureLossZonePct'
+      | 'pressureNoProgressMinutes'
+      | 'pressureConsecutiveExitCandles'
+    >,
+  ): boolean {
+    const sym = symbol.toUpperCase();
+    const state = this.watchers.get(sym);
+    if (!state) return false;
+
+    if (patch.pressureExitScoreThreshold !== undefined)
+      state.cfg.pressureExitScoreThreshold = patch.pressureExitScoreThreshold;
+    if (patch.pressureLossZonePct !== undefined)
+      state.cfg.pressureLossZonePct = patch.pressureLossZonePct;
+    if (patch.pressureNoProgressMinutes !== undefined)
+      state.cfg.pressureNoProgressMinutes = patch.pressureNoProgressMinutes;
+    if (patch.pressureConsecutiveExitCandles !== undefined)
+      state.cfg.pressureConsecutiveExitCandles = patch.pressureConsecutiveExitCandles;
+
+    process.stdout.write(
+      `ALERT:COLIBRI_GUARD:PRESSURE_ESCALATED sym=${sym} score_thr=${state.cfg.pressureExitScoreThreshold} loss_zone=${state.cfg.pressureLossZonePct} no_progress=${state.cfg.pressureNoProgressMinutes}m\n`,
+    );
+    this.logger.warn(`${sym}: pressure escalada por ThesisWatcher`);
+    return true;
+  }
+
   getStatus(): {
     symbol: string;
     side: string;

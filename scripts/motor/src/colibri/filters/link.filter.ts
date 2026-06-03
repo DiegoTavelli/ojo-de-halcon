@@ -34,6 +34,17 @@ import type { ColibriSignal, FilterResult } from '../colibri.config';
  *   filterLINK_long  — laboratorio, iterar libremente
  */
 export function filterLINK(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 75% WR, LONG 70% WR (Config C 13.2m)
+  // NOTA: T1+ET veta SHORT en LINK — BB_DUAL_V2 es mean-reversion, SHORT sólido
+  if (s.source === 'BB_DUAL_V2')
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'ALTA',
+      score: 5,
+      threshold: 3,
+      reason: 'BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)',
+    };
   return s.direction === 'SHORT' ? filterLINK_short(s) : filterLINK_long(s);
 }
 

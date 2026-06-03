@@ -35,6 +35,16 @@ import { veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterSUI(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 73% WR, LONG 73% WR (Config C 13.2m)
+  if (s.source === 'BB_DUAL_V2')
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'MEDIA',
+      score: 4,
+      threshold: 3,
+      reason: 'BB_DUAL_V2 SUI — PASS (SHORT 73% WR, LONG 73% WR)',
+    };
   return s.direction === 'SHORT' ? filterSUI_short(s) : filterSUI_long(s);
 }
 

@@ -22,6 +22,9 @@ import {
 } from './entry-filters/rsi-pattern.filter';
 import { SmcService } from '../smc/smc.service';
 import { MarketRegimeService } from '../market-regime/market-regime.service';
+import { ColibriRegimeService } from './colibri-regime/colibri-regime.service';
+import { isCoherentWithZone } from './colibri-regime/zone-router';
+import { ColibribbdualService } from './colibri-bb-dual/colibri-bb-dual.service';
 import { SignalContextService } from '../signal-context/signal-context.service';
 import { FormingCandleWorkerService } from './forming-candle/forming-candle.worker';
 import { buildWorkerConfig } from './forming-candle/forming-candle-config.builder';
@@ -31,14 +34,15 @@ import {
   type ColibriSymbolParams,
   type FilterResult,
 } from './colibri.config';
+import { applyBbEmaFilter } from './bb-ema-filters';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-/** COL-20260523-NEARUSDT-LONG-8174 — único por operación, fluye a todos los registros */
+/** COL-T1ET-20260523-NEARUSDT-LONG-8174 — único por operación, fluye a todos los registros */
 function generateTradeId(symbol: string, direction: 'SHORT' | 'LONG'): string {
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const suffix = String(Date.now()).slice(-4);
-  return `COL-${date}-${symbol}-${direction}-${suffix}`;
+  return `COL-T1ET-${date}-${symbol}-${direction}-${suffix}`;
 }
 
 function outcomeToExitMeta(
@@ -227,6 +231,12 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   private executionCooldown = new Map<string, number>();
   private readonly EXECUTION_COOLDOWN_MS = 2 * 60 * 1000;
 
+  // Cooldown de señal entrante: rechaza duplicados del scanner dentro de la misma ventana de squeeze.
+  // Protege contra restart del scanner que pierda su dedup en memoria.
+  // Clave: `${symbol}:${direction}` | Valor: timestamp de la última señal aceptada
+  private readonly signalCooldown = new Map<string, number>();
+  private readonly SIGNAL_COOLDOWN_MS = 90 * 60 * 1000; // 90 min
+
   constructor(
     private readonly executor: ExecutorService,
     private readonly colibriGuard: ColibriGuardService,
@@ -235,6 +245,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly rsiPatternFilter: RsiPatternFilter,
     private readonly smcService: SmcService,
     private readonly marketRegime: MarketRegimeService,
+    private readonly colibriRegime: ColibriRegimeService,
+    private readonly bbDual: ColibribbdualService,
     private readonly tradeLog: TradeLogService,
     private readonly signalContext: SignalContextService,
     private readonly formingCandleWorker: FormingCandleWorkerService,
@@ -519,7 +531,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   shutdownSymbolTracking(symbol: string, reason: string): void {
     const had = this.pendingSignals.has(symbol);
     const pendingSnap = this.pendingSignals.get(symbol);
-    if (pendingSnap) this.appendPendingHistory(pendingSnap, 'CANCELLED', reason);
+    if (pendingSnap)
+      this.appendPendingHistory(pendingSnap, 'CANCELLED', reason);
     this.pendingSignals.delete(symbol);
     this.persistPending();
     const msg = `ALERT:COLIBRI:TRACKING_SHUTDOWN sym=${symbol} reason=${reason}`;
@@ -619,6 +632,16 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       return { accepted: false, reason: msg };
     }
 
+    // 3.2. Signal cooldown — protege contra duplicados por restart del scanner
+    const cooldownKey = `${symbol}:${direction}`;
+    const lastSignalTs = this.signalCooldown.get(cooldownKey) ?? 0;
+    if (Date.now() - lastSignalTs < this.SIGNAL_COOLDOWN_MS) {
+      const minAgo = Math.round((Date.now() - lastSignalTs) / 60000);
+      const msg = `signal cooldown activo — misma señal hace ${minAgo}min (cooldown 90min)`;
+      this.logger.debug(`[${symbol}] SKIP: ${msg}`);
+      return { accepted: false, reason: msg };
+    }
+
     // 3.5. SL gate — bloquea re-entrada misma dirección si bb_pct indica tendencia en contra.
     // Activado tras SL_HIT. Se limpia cuando bb_pct ≤ 0.4 (precio volvió al rango bajo).
     const gateState = this.state[symbol];
@@ -646,7 +669,50 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    // 3.6. Enriquecer señal con contexto SMC — fetch paralelo 1h + 4h
+    // 3.6. BB-EMA filter (T1+ET model) — veto rápido antes de cualquier fetch SMC
+    // Evalúa mechaPct, hourUTC, volRatio, direction por símbolo.
+    // Si el scanner no envió mechaPct (señal de motor viejo) el filtro pasa por defecto.
+    if (signal.mechaPct !== undefined && signal.mechaPct > 0) {
+      const bbEmaResult = applyBbEmaFilter({
+        symbol,
+        direction: direction as 'LONG' | 'SHORT',
+        hourUTC: signal.hourUTC,
+        mechaPct: signal.mechaPct,
+        volRatio: signal.volRatio,
+      });
+      if (!bbEmaResult.passed) {
+        this.logger.debug(
+          `[${symbol}] BB-EMA filter veto: ${bbEmaResult.reason ?? ''}`,
+        );
+        return {
+          accepted: false,
+          reason: bbEmaResult.reason ?? 'bb-ema-filter',
+        };
+      }
+    }
+
+    // 3.65. Regime coherence — valida source vs zona CI actual del símbolo.
+    // Sin source → rechazar (sistema cerrado, fuente obligatoria).
+    // Si el CI cambió desde que el scanner disparó y contradice el modelo → rechazar.
+    {
+      const { ci14, zone } = await this.colibriRegime.getSnapshot(symbol);
+      if (!isCoherentWithZone(signal.source, zone)) {
+        const src = signal.source ?? 'undefined';
+        const msg = `source=${src} incoherente con zone=${zone} (ci14=${ci14 >= 0 ? ci14.toFixed(1) : '?'})`;
+        this.logger.log(`[${symbol}] SKIP: ${msg}`);
+        return { accepted: false, reason: msg };
+      }
+      this.logger.debug(
+        `[${symbol}] regime OK: source=${signal.source} zone=${zone} ci14=${ci14.toFixed(1)}`,
+      );
+    }
+
+    // 3.66. Delegación BB_DUAL_V2 — flujo completamente separado
+    if (signal.source === 'BB_DUAL_V2') {
+      return this.bbDual.handleSignal(signal, this.state);
+    }
+
+    // 3.7. Enriquecer señal con contexto SMC — fetch paralelo 1h + 4h
     // Los filtros consumen smcContext?.smc1h / smcContext?.smc4h y leen lo que necesitan.
     // Si SmcService falla el smcContext queda vacío — el filtro opera sin penalización SMC.
     try {
@@ -725,10 +791,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           : signalPrice * (1 + params.tp_pct / 100),
       smcContext: signal.smcContext,
       obRatio: signal.obRatio,
-      // requirePeak2 del contexto original (oversoldPlateau / CHoCH bullish).
-      // Crítico en FORMING_15M: si el RSI volvió a PULLBACK_FOUND durante el worker,
-      // este flag asegura que el filtro exija peak2 como en el ciclo original.
       requirePeak2: entryMeta?.requirePeak2,
+      signalSource: signal.source,
+      tradeId: entryMeta?.tradeId,
     });
     if (!entryEval.pass) {
       // RsiPattern contradicts/neutral → encolar para retry en el próximo tick (60s)
@@ -1058,6 +1123,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       ].join('\n');
       process.stdout.write(entryBox + '\n');
 
+      this.signalCooldown.set(`${symbol}:${direction}`, Date.now());
       return { accepted: true, reason: filter.reason };
     } catch (err: unknown) {
       const msg = (err as Error).message;
@@ -1457,6 +1523,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         smcContext: pending.signal.smcContext,
         requirePeak2,
         obRatio: freshObRatio,
+        signalSource: pending.signal.source,
+        tradeId: pending.tradeId,
       },
     );
 

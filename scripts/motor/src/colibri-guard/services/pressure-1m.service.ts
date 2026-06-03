@@ -112,6 +112,7 @@ export class Pressure1mService implements OnModuleDestroy {
 
     this.appendLine(filePath, {
       type: 'OPEN',
+      trade_id: cfg.tradeId ?? null,
       symbol: cfg.symbol,
       direction: cfg.direction,
       entryPrice: cfg.entryPrice,

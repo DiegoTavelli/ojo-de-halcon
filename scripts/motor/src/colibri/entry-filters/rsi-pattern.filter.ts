@@ -392,7 +392,15 @@ export class RsiPatternFilter
     }
 
     // ── Stale favorable ─────────────────────────────────────────────────────
-    if (ctx?.originalSignalPrice && currentClose) {
+    // T1 dispara en precio medio-banda (sqzEnd) — el precio puede moverse 1-3%
+    // en la dirección correcta antes de que el RSI forme el setup. Vetar ese
+    // movimiento como "caducado" eliminaría exactamente los T1 válidos.
+    // ET y BB dual sí anclan el precio en la banda → stale favorable aplica normal.
+    if (
+      ctx?.signalSource !== 'T1' &&
+      ctx?.originalSignalPrice &&
+      currentClose
+    ) {
       const osp = ctx.originalSignalPrice;
       const staleFavorablePct =
         (direction === 'SHORT'
@@ -803,6 +811,7 @@ export class RsiPatternFilter
         rsiDropFromPeak1,
         swing.extremum1,
         lpsyResult,
+        ctx?.tradeId,
       );
     }
 
@@ -843,7 +852,7 @@ export class RsiPatternFilter
           );
         }
         // Persistir para análisis posterior
-        this.appendPeak2Log(symbol, direction, swing.phase, peak2Quality);
+        this.appendPeak2Log(symbol, direction, swing.phase, peak2Quality, ctx?.tradeId);
 
         // ── Gate F — M2 SUI gate: CONFIRMED + 4h BULLISH → peak2 debe ser sólido ──
         // Lección SUI 2026-05-31: el engine encontró M2 correcto (peak1→pivot→peak2)
@@ -1641,6 +1650,7 @@ export class RsiPatternFilter
     rsiDrop: number,
     peak1Rsi: number,
     result: LpsyResult,
+    tradeId?: string,
   ): void {
     try {
       const date = new Date().toISOString().slice(0, 10);
@@ -1648,6 +1658,7 @@ export class RsiPatternFilter
       if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
       const line = {
         ts: new Date().toISOString(),
+        trade_id: tradeId ?? null,
         symbol,
         direction,
         peak1_rsi: peak1Rsi,
@@ -1678,6 +1689,7 @@ export class RsiPatternFilter
     direction: string,
     phase: string,
     result: import('./peak2/peak2-quality.types').Peak2Result,
+    tradeId?: string,
   ): void {
     try {
       const date = new Date().toISOString().slice(0, 10);
@@ -1685,6 +1697,7 @@ export class RsiPatternFilter
       if (!fs.existsSync(dayDir)) fs.mkdirSync(dayDir, { recursive: true });
       const line = {
         ts: new Date().toISOString(),
+        trade_id: tradeId ?? null,
         symbol,
         direction,
         phase,
