@@ -46,6 +46,16 @@ import type { ColibriSignal, FilterResult } from '../colibri.config';
  *   filterNEAR_long  — laboratorio, iterar libremente
  */
 export function filterNEAR(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 83% WR, LONG 70% WR (Config C 13.2m)
+  if (s.source === 'BB_DUAL_V2')
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'ALTA',
+      score: 5,
+      threshold: 3,
+      reason: 'BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)',
+    };
   return s.direction === 'SHORT' ? filterNEAR_short(s) : filterNEAR_long(s);
 }
 

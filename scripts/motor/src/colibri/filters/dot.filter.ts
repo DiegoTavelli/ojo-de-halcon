@@ -9,6 +9,16 @@ import { buildResult, veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterDOT(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 78% WR, LONG 74% WR (Config C 13.2m)
+  if (s.source === 'BB_DUAL_V2')
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'ALTA',
+      score: 5,
+      threshold: 3,
+      reason: 'BB_DUAL_V2 DOT — PASS (SHORT 78% WR, LONG 74% WR)',
+    };
   return s.direction === 'SHORT' ? filterDOT_short(s) : filterDOT_long(s);
 }
 
@@ -53,7 +63,10 @@ function filterDOT_short(s: ColibriSignal): FilterResult {
 
   if (rsi15m !== undefined) {
     if (rsi15m >= 60) {
-      checks.push({ label: `RSI ${rsi15m.toFixed(1)} sobrecomprado — favorece SHORT`, ok: true });
+      checks.push({
+        label: `RSI ${rsi15m.toFixed(1)} sobrecomprado — favorece SHORT`,
+        ok: true,
+      });
       score += 2;
     } else if (rsi15m >= 45 && rsi15m <= 55) {
       checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona media`, ok: true });
@@ -141,8 +154,8 @@ function filterDOT_long(s: ColibriSignal): FilterResult {
   if (hourUTC === 0 || hourUTC === 9 || hourUTC === 22)
     return veto(`LONG DOT hora colapso (${hourUTC}h) — WR 33/14/20%`);
   if (mechaPct >= 60) return veto(`LONG DOT mecha≥60% — señal débil`);
-  if (volRatio < 0.5)  return veto(`DOT vol<0.5x — sin convicción`);
-  if (rsi15m < 30)     return veto(`LONG DOT RSI<30 — WR 33.3%, N=18`);
+  if (volRatio < 0.5) return veto(`DOT vol<0.5x — sin convicción`);
+  if (rsi15m < 30) return veto(`LONG DOT RSI<30 — WR 33.3%, N=18`);
   // BULLISH + US = trampa (N=21 WR 33.3%)
   if (btcBias === 'BULLISH' && hourUTC >= 16)
     return veto(`LONG DOT BULLISH+US session — WR 33.3%, N=21`);
@@ -187,7 +200,10 @@ function filterDOT_long(s: ColibriSignal): FilterResult {
 
   // volRatio — >1.5 es zona RELAX (WR 67.6%, N=37 train)
   if (volRatio >= 1.5) {
-    checks.push({ label: `Vol ${volRatio.toFixed(2)}x elevado — LONG fuerte`, ok: true });
+    checks.push({
+      label: `Vol ${volRatio.toFixed(2)}x elevado — LONG fuerte`,
+      ok: true,
+    });
     score += 2;
   } else if (volRatio >= 1.0) {
     checks.push({ label: `Vol ${volRatio.toFixed(2)}x normal`, ok: true });
@@ -210,7 +226,10 @@ function filterDOT_long(s: ColibriSignal): FilterResult {
 
   // RSI — zona real confirmada por analyzer (45-55 WR 62.9%, no 40-50)
   if (rsi15m >= 45 && rsi15m < 55) {
-    checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona óptima LONG (WR 62.9%)`, ok: true });
+    checks.push({
+      label: `RSI ${rsi15m.toFixed(1)} zona óptima LONG (WR 62.9%)`,
+      ok: true,
+    });
     score += 2;
   } else if (rsi15m >= 30 && rsi15m < 45) {
     checks.push({ label: `RSI ${rsi15m.toFixed(1)} zona baja`, ok: false });
@@ -236,8 +255,14 @@ function filterDOT_long(s: ColibriSignal): FilterResult {
     conviction = 'BAJA';
   }
 
-  const ok = checks.filter(c => c.ok).map(c => `✓ ${c.label}`).join(' | ');
-  const fail = checks.filter(c => !c.ok).map(c => `✗ ${c.label}`).join(' | ');
+  const ok = checks
+    .filter((c) => c.ok)
+    .map((c) => `✓ ${c.label}`)
+    .join(' | ');
+  const fail = checks
+    .filter((c) => !c.ok)
+    .map((c) => `✗ ${c.label}`)
+    .join(' | ');
   return {
     approved: decision === 'ENTRAR',
     decision,

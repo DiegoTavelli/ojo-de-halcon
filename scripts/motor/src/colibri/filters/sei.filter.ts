@@ -15,6 +15,17 @@ import { buildResult, veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterSEI(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 71% WR, LONG 77% WR (Config C 13.2m)
+  // NOTA: T1+ET veta LONG en SEI — BB_DUAL_V2 es mean-reversion, LONG es sólido
+  if (s.source === 'BB_DUAL_V2')
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'ALTA',
+      score: 5,
+      threshold: 3,
+      reason: 'BB_DUAL_V2 SEI — PASS (SHORT 71% WR, LONG 77% WR)',
+    };
   const { direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias } = s;
 
   // ── Veto duro LONG — estadísticamente inviable en BB dual v1 ─────────────

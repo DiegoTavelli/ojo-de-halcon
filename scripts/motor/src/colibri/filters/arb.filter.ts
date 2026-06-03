@@ -18,6 +18,16 @@ import { buildResult, veto } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterARB(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 69% WR, LONG 71% WR (Config C 13.2m)
+  if (s.source === 'BB_DUAL_V2')
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'MEDIA',
+      score: 4,
+      threshold: 3,
+      reason: 'BB_DUAL_V2 ARB — PASS (SHORT 69% WR, LONG 71% WR)',
+    };
   const { direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias } = s;
 
   // ── Vetos duros — validados BB dual v1, pendiente revalidar con T1+ET ──────

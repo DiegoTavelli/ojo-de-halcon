@@ -24,6 +24,7 @@ import { SmcService } from '../smc/smc.service';
 import { MarketRegimeService } from '../market-regime/market-regime.service';
 import { ColibriRegimeService } from './colibri-regime/colibri-regime.service';
 import { isCoherentWithZone } from './colibri-regime/zone-router';
+import { ColibribbdualService } from './colibri-bb-dual/colibri-bb-dual.service';
 import { SignalContextService } from '../signal-context/signal-context.service';
 import { FormingCandleWorkerService } from './forming-candle/forming-candle.worker';
 import { buildWorkerConfig } from './forming-candle/forming-candle-config.builder';
@@ -245,6 +246,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     private readonly smcService: SmcService,
     private readonly marketRegime: MarketRegimeService,
     private readonly colibriRegime: ColibriRegimeService,
+    private readonly bbDual: ColibribbdualService,
     private readonly tradeLog: TradeLogService,
     private readonly signalContext: SignalContextService,
     private readonly formingCandleWorker: FormingCandleWorkerService,
@@ -700,7 +702,14 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         this.logger.log(`[${symbol}] SKIP: ${msg}`);
         return { accepted: false, reason: msg };
       }
-      this.logger.debug(`[${symbol}] regime OK: source=${signal.source} zone=${zone} ci14=${ci14.toFixed(1)}`);
+      this.logger.debug(
+        `[${symbol}] regime OK: source=${signal.source} zone=${zone} ci14=${ci14.toFixed(1)}`,
+      );
+    }
+
+    // 3.66. Delegación BB_DUAL_V2 — flujo completamente separado
+    if (signal.source === 'BB_DUAL_V2') {
+      return this.bbDual.handleSignal(signal, this.state);
     }
 
     // 3.7. Enriquecer señal con contexto SMC — fetch paralelo 1h + 4h

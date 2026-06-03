@@ -19,6 +19,16 @@ import { buildResult } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterTIA(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2: SHORT 71% WR, LONG 64% WR (Config C 13.2m)
+  if (s.source === 'BB_DUAL_V2')
+    return {
+      approved: true,
+      decision: 'ENTRAR',
+      conviction: 'MEDIA',
+      score: 4,
+      threshold: 3,
+      reason: 'BB_DUAL_V2 TIA — PASS (SHORT 71% WR, LONG 64% WR)',
+    };
   const { direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias } = s;
 
   // ── Sin vetos — N=6 no tiene validez estadística ──────────────────────────
@@ -57,5 +67,14 @@ export function filterTIA(s: ColibriSignal): FilterResult {
     score -= 1;
   }
 
-  return buildResult(direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias, checks, score);
+  return buildResult(
+    direction,
+    volRatio,
+    mechaPct,
+    rsi15m,
+    hourUTC,
+    btcBias,
+    checks,
+    score,
+  );
 }
