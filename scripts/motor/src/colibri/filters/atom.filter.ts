@@ -13,10 +13,15 @@
  * Próximos pasos: populate.ts con 30+ trades reales → segmentación → calibrar.
  * ATOM es candidato para BB dual v2 por lateralización histórica (CI alto).
  */
-import { buildResult } from '../colibri.helpers';
 import type { ColibriSignal, FilterResult } from '../colibri.config';
 
 export function filterATOM(s: ColibriSignal): FilterResult {
+  // BB_DUAL_V2 — mean-reversion lateral, gates ya aplicados por el scanner
+  // Backtest Config C 13.2m: SHORT 92% WR, LONG 64% WR → sin vetos duros
+  if (s.source === 'BB_DUAL_V2') {
+    return { approved: true, decision: 'ENTRAR', conviction: 'ALTA', score: 5, threshold: 3, reason: 'BB_DUAL_V2 ATOM — PASS (SHORT 92% WR, LONG 64% WR en backtest)' };
+  }
+
   const { direction, volRatio, mechaPct, rsi15m, hourUTC, btcBias } = s;
 
   const checks: { label: string; ok: boolean }[] = [];

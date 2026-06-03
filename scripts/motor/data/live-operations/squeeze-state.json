@@ -32,8 +32,8 @@
     "sqzOn": false
   },
   "INJUSDT": {
-    "sqzDur": 0,
-    "sqzOn": false
+    "sqzDur": 59,
+    "sqzOn": true
   },
   "LINKUSDT": {
     "sqzDur": 0,

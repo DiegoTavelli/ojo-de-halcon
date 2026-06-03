@@ -14,6 +14,7 @@ import { SignalContextModule } from '../signal-context/signal-context.module';
 import { FormingCandleWorkerService } from './forming-candle/forming-candle.worker';
 import { ColibriRegimeService } from './colibri-regime/colibri-regime.service';
 import { SqueezeModule } from '../squeeze/squeeze.module';
+import { ColibribbdualModule } from './colibri-bb-dual/colibri-bb-dual.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { SqueezeModule } from '../squeeze/squeeze.module';
     MarketRegimeModule,
     SignalContextModule,
     SqueezeModule,
+    ColibribbdualModule,
   ],
   controllers: [ColibriController],
   providers: [
