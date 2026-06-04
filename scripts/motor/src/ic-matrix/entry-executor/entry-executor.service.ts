@@ -10,10 +10,17 @@
  * Si llega nueva señal del mismo símbolo → reemplaza la anterior si no hay posición abierta.
  */
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, forwardRef, Inject } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { ColibriService } from '../../colibri/colibri.service';
-import type { EntryReadySignal, IcImpulse, IcSignal, InvalidationReason } from '../ic-matrix.types';
+import { LpsyEntryService } from './lpsy-entry.service';
+import { FailureSwingEntryService } from './failure-swing-entry.service';
+import type {
+  EntryReadySignal,
+  IcImpulse,
+  IcSignal,
+  InvalidationReason,
+} from '../ic-matrix.types';
 
 interface ActiveWindow {
   signal: IcSignal;
@@ -32,6 +39,8 @@ export class EntryExecutorService {
   constructor(
     private readonly fetcher: FetcherService,
     private readonly colibri: ColibriService,
+    private readonly lpsy: LpsyEntryService,
+    private readonly failureSwing: FailureSwingEntryService,
   ) {}
 
   /** Llamado por IcMatrixService cuando detecta una combinación IC válida */
@@ -44,7 +53,9 @@ export class EntryExecutorService {
         this.invalidate(signal.symbol, 'OPPOSITE_SIGNAL');
       } else {
         // Misma dirección → actualizar la ventana (señal más reciente)
-        this.logger.log(`[${signal.symbol}] Ventana actualizada con nueva señal ${signal.lookup.key}`);
+        this.logger.log(
+          `[${signal.symbol}] Ventana actualizada con nueva señal ${signal.lookup.key}`,
+        );
         existing.signal = signal;
         existing.startedAt = Date.now();
         return;
@@ -61,15 +72,24 @@ export class EntryExecutorService {
       `[${signal.symbol}] Ventana IC abierta: ${signal.lookup.key} → ${signal.direction} | mecanismo: ${signal.lookup.entryMechanism}`,
     );
 
-    // El mecanismo de entrada corre en polling interno (ver checkEntry)
-    // No lanzamos workers externos — el scan de 1h llama a checkEntry implícitamente
+    // Activar el mecanismo de entrada correspondiente
+    if (signal.lookup.entryMechanism === 'LPSY') {
+      this.lpsy.startTracking(signal);
+    } else {
+      this.failureSwing.startTracking(signal);
+    }
   }
 
   /**
    * Llamado por IcMatrixService en cada scan 1h.
    * Chequea invalidaciones y delega al mecanismo de entrada activo.
    */
-  async checkEntry(symbol: string, currentS1: IcImpulse, currentRsi1h: number, currentPrice: number): Promise<void> {
+  async checkEntry(
+    symbol: string,
+    currentS1: IcImpulse,
+    currentRsi1h: number,
+    currentPrice: number,
+  ): Promise<void> {
     const window = this.activeWindows.get(symbol);
     if (!window) return;
 
@@ -77,14 +97,16 @@ export class EntryExecutorService {
 
     // ── Invalidación por S1 flip ──────────────────────────────────────────────
     if (currentS1 !== window.s1AtSignal) {
-      this.logger.warn(`[${symbol}] S1 FLIP: ${window.s1AtSignal} → ${currentS1}. Señal invalidada.`);
+      this.logger.warn(
+        `[${symbol}] S1 FLIP: ${window.s1AtSignal} → ${currentS1}. Señal invalidada.`,
+      );
       this.invalidate(symbol, 'S1_FLIP');
       return;
     }
 
     // ── Invalidación por RSI zone exit en señales de plateau extremo ─────────
     // Solo aplicar si la señal era TYPE_B con EXTREME_OB/OS
-    if (signal.lookup.type === 'TYPE_B') {
+    if (signal.lookup.entryMechanism === 'FAILURE_SWING') {
       const rsiZone = signal.context.rsiZone;
       if (rsiZone === 'EXTREME_OB' && currentRsi1h < 70) {
         // RSI salió de extreme overbought y el precio ya no está en el techo
@@ -99,7 +121,9 @@ export class EntryExecutorService {
     if (now >= signal.expiresAt) {
       // S1 sigue igual → extender al próximo cierre 4h
       signal.expiresAt = signal.expiresAt + 4 * 3600 * 1000;
-      this.logger.log(`[${symbol}] Ventana extendida al próximo cierre 4h (S1 sin cambio: ${currentS1})`);
+      this.logger.log(
+        `[${symbol}] Ventana extendida al próximo cierre 4h (S1 sin cambio: ${currentS1})`,
+      );
     }
 
     // ── Delegación al mecanismo ───────────────────────────────────────────────
@@ -126,12 +150,20 @@ export class EntryExecutorService {
 
   private invalidate(symbol: string, reason: InvalidationReason): void {
     this.logger.warn(`[${symbol}] Ventana IC cerrada: ${reason}`);
+    this.lpsy.stopTracking(symbol);
+    this.failureSwing.stopTracking(symbol);
     this.activeWindows.delete(symbol);
   }
 
   /** Exponer estado de ventanas activas — para debug/monitor */
-  getActiveWindows(): Record<string, { symbol: string; key: string; direction: string; since: string }> {
-    const result: Record<string, { symbol: string; key: string; direction: string; since: string }> = {};
+  getActiveWindows(): Record<
+    string,
+    { symbol: string; key: string; direction: string; since: string }
+  > {
+    const result: Record<
+      string,
+      { symbol: string; key: string; direction: string; since: string }
+    > = {};
     for (const [symbol, w] of this.activeWindows) {
       result[symbol] = {
         symbol,

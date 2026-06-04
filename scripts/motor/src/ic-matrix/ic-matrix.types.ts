@@ -50,7 +50,8 @@ export interface IcContext {
 
 // ─── Entrada en la tabla IC por símbolo ───────────────────────────────────────
 
-export type IcSignalType = 'TYPE_A' | 'TYPE_B';
+/** Mecanismo de entrada que se usará en 15m para esta señal */
+export type IcSignalType = 'LPSY' | 'FAILURE_SWING';
 
 export interface IcLookupEntry {
   /** Clave: "S1+S2+RSI" — e.g. "BEAR+GRIS_CLEAN+NEUTRAL" */
@@ -67,11 +68,16 @@ export interface IcLookupEntry {
   sl_pct: number;
   /** TP sugerido = magWin × 0.8 */
   tp_pct: number;
-  /** Capital en USD (Quarter o Half Kelly según ICIR) */
-  capital: number;
-  /** Mecanismo de entrada preferido para esta señal */
-  entryMechanism: 'BB_DUAL' | 'FAILURE_SWING';
-  type: IcSignalType;
+  /**
+   * Fracción Kelly del capital máximo por símbolo.
+   * capital_actual = max_capital_usd (de colibri-params) × kelly_fraction
+   * Ejemplo: kelly_fraction=0.60, max=100 → $60 de margen
+   */
+  kelly_fraction: number;
+  /** Leverage — definido por símbolo en la tabla IC */
+  leverage: number;
+  /** Mecanismo de entrada en 15m — LPSY para continuación, FAILURE_SWING para reversión */
+  entryMechanism: IcSignalType;
 }
 
 // ─── Señal que emite el IC Matrix Scanner ─────────────────────────────────────
@@ -83,6 +89,11 @@ export interface IcSignal {
   context: IcContext;
   /** Entrada de la tabla IC que matcheó */
   lookup: IcLookupEntry;
+  /**
+   * Capital efectivo resuelto por el scanner = max_capital_usd × kelly_fraction.
+   * Pre-calculado una vez en IcMatrixService para que los entry services lo usen directo.
+   */
+  resolvedCapital: number;
   /** Precio de referencia = cierre de la vela 1h que generó la señal */
   refPrice: number;
   /** Timestamp de generación de la señal */
@@ -97,11 +108,11 @@ export interface IcSignal {
 // ─── Señal de invalidación ────────────────────────────────────────────────────
 
 export type InvalidationReason =
-  | 'S1_FLIP'        // MACD 4h cambió de estado
-  | 'RSI_ZONE_EXIT'  // RSI salió de la zona extrema (EXTREME_OB/OS rompe hacia arriba sin short)
+  | 'S1_FLIP' // MACD 4h cambió de estado
+  | 'RSI_ZONE_EXIT' // RSI salió de la zona extrema (EXTREME_OB/OS rompe hacia arriba sin short)
   | 'OPPOSITE_SIGNAL' // llegó señal en dirección contraria
-  | 'EXTENDED'       // S1 igual al próximo 4h → ventana extendida (no es invalidación real)
-  | 'TIMEOUT';       // se agotaron todos los cierres 4h sin entrada
+  | 'EXTENDED' // S1 igual al próximo 4h → ventana extendida (no es invalidación real)
+  | 'TIMEOUT'; // se agotaron todos los cierres 4h sin entrada
 
 // ─── Señal que emite el Entry Executor cuando encontró entrada ────────────────
 
@@ -117,8 +128,10 @@ export interface EntryReadySignal {
   icir: number;
   n: number;
   signalType: IcSignalType;
+  /** Leverage de la operación — viene de IcLookupEntry */
+  leverage: number;
   /** Mecanismo que encontró la entrada */
-  mechanism: 'BB_DUAL' | 'FAILURE_SWING';
+  mechanism: IcSignalType;
   /** Contexto original de la señal IC */
   icContext: IcContext;
   /** Timestamp de la señal original */

@@ -104,10 +104,12 @@ export class ColibribbdualService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    this.watcherTimer = setInterval(
-      () => void this.runThesisWatcher(),
-      THESIS_WATCHER_INTERVAL_MS,
-    );
+    // ThesisWatcher deshabilitado — BB_DUAL_V2 señal externa desconectada (IC Matrix es el scanner activo)
+    // Reactivar si se reconecta handleSignal() desde un scanner externo.
+    // this.watcherTimer = setInterval(
+    //   () => void this.runThesisWatcher(),
+    //   THESIS_WATCHER_INTERVAL_MS,
+    // );
   }
 
   onModuleDestroy(): void {

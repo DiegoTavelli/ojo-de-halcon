@@ -11,6 +11,8 @@
  */
 
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { FetcherService } from '../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
 import { IC_TABLES, IC_THRESHOLDS } from './ic-matrix.config';
@@ -46,7 +48,9 @@ function ema(values: number[], period: number): number[] {
 
 function calcRsi(closes: number[], period = 14): number[] {
   const result = new Array(closes.length).fill(50);
-  if (closes.length <= period) return result;
+  if (closes.length <= period) {
+    return result;
+  }
   let ag = 0,
     al = 0;
   for (let i = 1; i <= period; i++) {
@@ -66,40 +70,66 @@ function calcRsi(closes: number[], period = 14): number[] {
   return result;
 }
 
-function calcCI(highs: number[], lows: number[], closes: number[], period = 14): number[] {
+function calcCI(
+  highs: number[],
+  lows: number[],
+  closes: number[],
+  period = 14,
+): number[] {
   const ci = new Array(closes.length).fill(55);
   for (let i = period; i < closes.length; i++) {
-    let atr = 0, maxH = -Infinity, minL = Infinity;
+    let atr = 0,
+      maxH = -Infinity,
+      minL = Infinity;
     for (let j = i - period + 1; j <= i; j++) {
       const prev = j === 0 ? closes[j] : closes[j - 1];
-      atr += Math.max(highs[j] - lows[j], Math.abs(highs[j] - prev), Math.abs(lows[j] - prev));
+      atr += Math.max(
+        highs[j] - lows[j],
+        Math.abs(highs[j] - prev),
+        Math.abs(lows[j] - prev),
+      );
       if (highs[j] > maxH) maxH = highs[j];
       if (lows[j] < minL) minL = lows[j];
     }
     const range = maxH - minL;
-    ci[i] = range > 0
-      ? Math.max(0, Math.min(100, (100 * Math.log10(atr / range)) / Math.log10(period)))
-      : 55;
+    ci[i] =
+      range > 0
+        ? Math.max(
+            0,
+            Math.min(100, (100 * Math.log10(atr / range)) / Math.log10(period)),
+          )
+        : 55;
   }
   return ci;
 }
 
-function calcADX(highs: number[], lows: number[], closes: number[], period = 14): number[] {
+function calcADX(
+  highs: number[],
+  lows: number[],
+  closes: number[],
+  period = 14,
+): number[] {
   const adx = new Array(closes.length).fill(15);
   if (closes.length < period * 2 + 2) return adx;
   const tr = closes.map((_, i) =>
     i === 0
       ? highs[i] - lows[i]
-      : Math.max(highs[i] - lows[i], Math.abs(highs[i] - closes[i - 1]), Math.abs(lows[i] - closes[i - 1])),
+      : Math.max(
+          highs[i] - lows[i],
+          Math.abs(highs[i] - closes[i - 1]),
+          Math.abs(lows[i] - closes[i - 1]),
+        ),
   );
   const dmP = highs.map((v, i) => {
     if (i === 0) return 0;
-    const u = v - highs[i - 1], d = lows[i - 1] - lows[i];
+    const u = v - highs[i - 1],
+      d = lows[i - 1] - lows[i];
     return u > d && u > 0 ? u : 0;
   });
   const dmM = lows.map((v, i) => {
     if (i === 0) return 0;
-    const u = highs[i] - highs[i - 1], d = lows[i - 1] - v;
+    const u = highs[i] - highs[i - 1],
+      d = lows[i - 1] - v;
     return d > u && d > 0 ? d : 0;
   });
   let a14 = tr.slice(1, period + 1).reduce((s, v) => s + v, 0);
@@ -117,8 +147,10 @@ function calcADX(highs: number[], lows: number[], closes: number[], period = 14)
     const d = s > 0 ? (Math.abs(dp - dm) / s) * 100 : 0;
     dx.push(d);
     if (dx.length < period) adxSum += d;
-    else if (dx.length === period) { adxSum += d; adx[i] = adxSum / period; }
-    else adx[i] = (adx[i - 1] * (period - 1) + d) / period;
+    else if (dx.length === period) {
+      adxSum += d;
+      adx[i] = adxSum / period;
+    } else adx[i] = (adx[i - 1] * (period - 1) + d) / period;
   }
   return adx;
 }
@@ -152,9 +184,12 @@ function getRsiZone(rsiHistory: number[], idx: number): IcRsiZone {
   const r = rsiHistory[idx];
   if (r > 75) return 'EXTREME_OB';
   if (r < 25) return 'EXTREME_OS';
-  let obStreak = 0, osStreak = 0;
-  for (let j = idx; j >= 0 && rsiHistory[j] >= 58 && rsiHistory[j] <= 72; j--) obStreak++;
-  for (let j = idx; j >= 0 && rsiHistory[j] >= 28 && rsiHistory[j] <= 42; j--) osStreak++;
+  let obStreak = 0,
+    osStreak = 0;
+  for (let j = idx; j >= 0 && rsiHistory[j] >= 58 && rsiHistory[j] <= 72; j--)
+    obStreak++;
+  for (let j = idx; j >= 0 && rsiHistory[j] >= 28 && rsiHistory[j] <= 42; j--)
+    osStreak++;
   if (obStreak >= 3) return 'PLATEAU_OB';
   if (osStreak >= 3) return 'PLATEAU_OS';
   if (r > 60 && r <= 72) return 'OB_APPROACH';
@@ -180,6 +215,24 @@ export class IcMatrixService implements OnModuleInit {
   /** Cron interno: cada cierre de vela 1h */
   private cronHandle: ReturnType<typeof setInterval> | null = null;
 
+  private readonly paramsPath = resolve(
+    __dirname,
+    '../../../../scripts/motor/data/colibri-params.json',
+  );
+
+  /** Lee max_capital_usd del símbolo desde colibri-params.json. Default: 100. */
+  private getMaxCapital(symbol: string): number {
+    try {
+      const raw = readFileSync(this.paramsPath, 'utf-8');
+      const params = JSON.parse(raw) as {
+        symbols?: Record<string, { max_capital_usd?: number }>;
+      };
+      return params.symbols?.[symbol]?.max_capital_usd ?? 100;
+    } catch {
+      return 100;
+    }
+  }
+
   constructor(
     private readonly fetcher: FetcherService,
     private readonly entryExecutor: EntryExecutorService,
@@ -203,9 +256,10 @@ export class IcMatrixService implements OnModuleInit {
     this.logger.log(
       `Próximo scan en ${Math.round(delay / 1000)}s (${new Date(nextHour + 5000).toISOString()})`,
     );
-    this.cronHandle = setTimeout(async () => {
-      await this.runScan();
-      this.scheduleNextScan(); // re-programa para la siguiente hora
+    this.cronHandle = setTimeout(() => {
+      this.runScan()
+        .then(() => this.scheduleNextScan())
+        .catch((e: Error) => this.logger.error(`Scan error: ${e.message}`));
     }, delay);
   }
 
@@ -216,7 +270,9 @@ export class IcMatrixService implements OnModuleInit {
       try {
         await this.scanSymbol(symbol);
       } catch (err) {
-        this.logger.error(`Error escaneando ${symbol}: ${(err as Error).message}`);
+        this.logger.error(
+          `Error escaneando ${symbol}: ${(err as Error).message}`,
+        );
       }
     }
     this.logger.log('IC Matrix scan — completado');
@@ -240,23 +296,27 @@ export class IcMatrixService implements OnModuleInit {
 
     // ── Calcular indicadores en la última vela 1h cerrada ────────────────────
     const closes1h = candles1h.map((c) => c.c);
-    const highs1h  = candles1h.map((c) => c.h);
-    const lows1h   = candles1h.map((c) => c.l);
+    const highs1h = candles1h.map((c) => c.h);
+    const lows1h = candles1h.map((c) => c.l);
 
     const rsi1hArr = calcRsi(closes1h);
-    const ci1hArr  = calcCI(highs1h, lows1h, closes1h);
+    const ci1hArr = calcCI(highs1h, lows1h, closes1h);
     const adx1hArr = calcADX(highs1h, lows1h, closes1h);
 
     const last = candles1h.length - 2; // -2 = última vela CERRADA (la última puede estar formando)
-    const rsi1h  = rsi1hArr[last];
-    const ci14   = ci1hArr[last];
-    const adx14  = adx1hArr[last];
-    const price  = candles1h[last].c;
-    const ts     = candles1h[last].ts * 1000;
+    const rsi1h = rsi1hArr[last];
+    const ci14 = ci1hArr[last];
+    const adx14 = adx1hArr[last];
+    const price = candles1h[last].c;
+    const ts = candles1h[last].ts * 1000;
 
     // ── S1 del símbolo y de BTC ───────────────────────────────────────────────
-    const s1:    IcImpulse = calcImpulse(candles4h.slice(0, -1) as unknown as Candle[]);
-    const s1Btc: IcImpulse = calcImpulse(candlesBtc4h.slice(0, -1) as unknown as Candle[]);
+    const s1: IcImpulse = calcImpulse(
+      candles4h.slice(0, -1) as unknown as Candle[],
+    );
+    const s1Btc: IcImpulse = calcImpulse(
+      candlesBtc4h.slice(0, -1) as unknown as Candle[],
+    );
 
     // ── S2 régimen ────────────────────────────────────────────────────────────
     const s2 = getCiRegime(ci14, adx14);
@@ -268,12 +328,22 @@ export class IcMatrixService implements OnModuleInit {
     // ── Construir claves de lookup ────────────────────────────────────────────
     // Orden: de más específico a menos específico
     const keyCandidates = [
-      `${s1}+${s2}+${rsiZone}`,   // S1+S2+RSI — triple screen
-      `${s1}+${rsiZone}`,          // S1+RSI — sin régimen
-      `${s2}+${rsiZone}`,          // S2+RSI — sin macro
+      `${s1}+${s2}+${rsiZone}`, // S1+S2+RSI — triple screen
+      `${s1}+${rsiZone}`, // S1+RSI — sin régimen
+      `${s2}+${rsiZone}`, // S2+RSI — sin macro
     ];
 
-    const context: IcContext = { s1, s1Btc, s2, rsiZone, rsi1h, ci14, adx14, price, ts };
+    const context: IcContext = {
+      s1,
+      s1Btc,
+      s2,
+      rsiZone,
+      rsi1h,
+      ci14,
+      adx14,
+      price,
+      ts,
+    };
 
     for (const key of keyCandidates) {
       const entry = table.find((e) => e.key === key);
@@ -282,14 +352,19 @@ export class IcMatrixService implements OnModuleInit {
       // Chequear umbrales mínimos
       if (
         Math.abs(entry.ic4h) < IC_THRESHOLDS.minIc4h ||
-        (entry.icir < IC_THRESHOLDS.minIcir && entry.type !== 'TYPE_B') // TYPE_B puede tener ICIR=0 pero IC=1.000
-      ) continue;
+        (entry.icir < IC_THRESHOLDS.minIcir && entry.entryMechanism !== 'FAILURE_SWING') // FAILURE_SWING puede tener ICIR=0 con IC=1.000
+      )
+        continue;
+
+      const maxCapital = this.getMaxCapital(symbol);
+      const resolvedCapital = Math.round(maxCapital * entry.kelly_fraction * 100) / 100;
 
       const signal: IcSignal = {
         symbol,
         direction: entry.direction,
         context,
         lookup: entry,
+        resolvedCapital,
         refPrice: price,
         generatedAt: Date.now(),
         expiresAt: nextFourHourClose(Date.now()),

@@ -2175,7 +2175,25 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    const leverage = entry.signalType === 'TYPE_B' ? 7 : 10;
+    if (direction === 'LONG' && !paramsFile.global.long_enabled) {
+      this.logger.warn(`[IC] LONGs deshabilitados globalmente — señal ignorada`);
+      return;
+    }
+
+    // Chequeo de presupuesto diario de riesgo
+    const budgetCheck = this.capitalState.preTradeCheck('ic_matrix', {
+      symbol,
+      direction,
+      margin_usd: entry.capital,
+      leverage: entry.leverage,
+      sl_pct: entry.sl_pct,
+    });
+    if (!budgetCheck.ok) {
+      this.logger.warn(`[IC] ${symbol}: presupuesto diario agotado — maxLoss=${budgetCheck.max_loss_usd.toFixed(2)} ${budgetCheck.reason}`);
+      return;
+    }
+
+    const leverage = entry.leverage;
 
     const tradeId = `COL-IC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${symbol}-${direction}-${String(Date.now()).slice(-4)}`;
 
@@ -2206,7 +2224,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         tpAlgoId: result.tpAlgoId,
         openTs: new Date().toISOString(),
         score: Math.round(Math.abs(entry.ic4h) * 100),
-        conviction: entry.signalType === 'TYPE_B' ? 'ALTA' : 'MEDIA',
+        conviction: entry.signalType === 'FAILURE_SWING' ? 'ALTA' : 'MEDIA',
         reason: `IC Matrix: ${entry.icContext.s1}+${entry.icContext.s2}+${entry.icContext.rsiZone}`,
         trade_id: tradeId,
         entry_trigger: '15M',
