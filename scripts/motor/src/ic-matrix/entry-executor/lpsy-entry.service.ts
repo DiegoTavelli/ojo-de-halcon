@@ -14,7 +14,7 @@
  * Usa el lpsy.evaluator.ts existente — sin duplicar lógica.
  */
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor.service';
 import { evaluateLpsy } from '../../colibri/entry-filters/lpsy/lpsy.evaluator';
@@ -32,6 +32,7 @@ export class LpsyEntryService {
 
   constructor(
     private readonly fetcher: FetcherService,
+    @Inject(forwardRef(() => EntryExecutorService))
     private readonly entryExecutor: EntryExecutorService,
   ) {}
 

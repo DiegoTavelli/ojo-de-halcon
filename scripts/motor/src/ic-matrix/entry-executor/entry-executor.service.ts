@@ -10,7 +10,7 @@
  * Si llega nueva señal del mismo símbolo → reemplaza la anterior si no hay posición abierta.
  */
 
-import { Injectable, Logger, forwardRef, Inject } from '@nestjs/common';
+import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { ColibriService } from '../../colibri/colibri.service';
 import { LpsyEntryService } from './lpsy-entry.service';
@@ -39,7 +39,9 @@ export class EntryExecutorService {
   constructor(
     private readonly fetcher: FetcherService,
     private readonly colibri: ColibriService,
+    @Inject(forwardRef(() => LpsyEntryService))
     private readonly lpsy: LpsyEntryService,
+    @Inject(forwardRef(() => FailureSwingEntryService))
     private readonly failureSwing: FailureSwingEntryService,
   ) {}
 

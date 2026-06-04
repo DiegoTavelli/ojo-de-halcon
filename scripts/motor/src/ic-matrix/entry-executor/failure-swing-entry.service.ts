@@ -12,7 +12,7 @@
  * Se detiene cuando encuentra entrada o cuando EntryExecutorService invalida la ventana.
  */
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor.service';
 import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
@@ -64,6 +64,7 @@ export class FailureSwingEntryService {
 
   constructor(
     private readonly fetcher: FetcherService,
+    @Inject(forwardRef(() => EntryExecutorService))
     private readonly entryExecutor: EntryExecutorService,
   ) {}
 
