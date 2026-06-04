@@ -60,11 +60,21 @@ const PENDING_PATH = path.resolve(
   '../../../../../scripts/motor/data/matrix-pending.json',
 );
 
+const COOLDOWN_PATH = path.resolve(
+  __dirname,
+  '../../../../../scripts/motor/data/matrix-cooldowns.json',
+);
+
+// Cooldown tras una entrada: bloquea nueva ventana por 4h en el mismo símbolo
+const ENTRY_COOLDOWN_MS = 4 * 3600 * 1000;
+
 @Injectable()
 export class EntryExecutorService implements OnModuleInit {
   private readonly logger = new Logger(EntryExecutorService.name);
 
   private readonly activeWindows = new Map<string, ActiveWindow>();
+  /** Registra cuándo se ejecutó la última entrada por símbolo — persiste en memoria */
+  private readonly recentEntries = new Map<string, number>();
 
   constructor(
     private readonly colibri: ColibriService,
@@ -75,7 +85,40 @@ export class EntryExecutorService implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
+    this.loadCooldowns();
     this.loadPending();
+  }
+
+  // ─── Cooldowns ────────────────────────────────────────────────────────────
+
+  private loadCooldowns(): void {
+    try {
+      if (!fs.existsSync(COOLDOWN_PATH)) return;
+      const raw = fs.readFileSync(COOLDOWN_PATH, 'utf-8');
+      const data = JSON.parse(raw) as Record<string, number>;
+      const now = Date.now();
+      for (const [symbol, ts] of Object.entries(data)) {
+        if (now - ts < ENTRY_COOLDOWN_MS) {
+          this.recentEntries.set(symbol, ts);
+        }
+      }
+      if (this.recentEntries.size > 0) {
+        this.logger.log(`Cooldowns restaurados: ${[...this.recentEntries.keys()].join(', ')}`);
+      }
+    } catch { /* ignorar archivo corrupto */ }
+  }
+
+  private saveCooldowns(): void {
+    try {
+      const now = Date.now();
+      const data: Record<string, number> = {};
+      for (const [symbol, ts] of this.recentEntries) {
+        if (now - ts < ENTRY_COOLDOWN_MS) data[symbol] = ts; // solo los vigentes
+      }
+      fs.writeFileSync(COOLDOWN_PATH, JSON.stringify(data, null, 2));
+    } catch (e) {
+      this.logger.error(`Error guardando cooldowns: ${(e as Error).message}`);
+    }
   }
 
   // ─── Persistencia ─────────────────────────────────────────────────────────
@@ -91,6 +134,15 @@ export class EntryExecutorService implements OnModuleInit {
       for (const [symbol, w] of Object.entries(persisted)) {
         // Descartar ventanas expiradas (más de 8h)
         if (now - w.startedAt > 8 * 3600 * 1000) continue;
+
+        // Descartar si el símbolo está en cooldown — ya hubo entrada en esta ventana
+        const lastEntry = this.recentEntries.get(symbol);
+        if (lastEntry && now - lastEntry < ENTRY_COOLDOWN_MS) {
+          this.logger.log(
+            `[${symbol}] Cooldown activo al restaurar — ventana descartada`,
+          );
+          continue;
+        }
 
         this.activeWindows.set(symbol, {
           signal: w.signal,
@@ -141,6 +193,14 @@ export class EntryExecutorService implements OnModuleInit {
   // ─── API pública ──────────────────────────────────────────────────────────
 
   onIcSignal(signal: IcSignal): void {
+    // Cooldown: si ya hubo entrada en las últimas 4h, ignorar la señal
+    const lastEntry = this.recentEntries.get(signal.symbol);
+    if (lastEntry && Date.now() - lastEntry < ENTRY_COOLDOWN_MS) {
+      const minLeft = Math.round((ENTRY_COOLDOWN_MS - (Date.now() - lastEntry)) / 60000);
+      this.logger.log(`[${signal.symbol}] Cooldown activo — próxima ventana en ${minLeft}min`);
+      return;
+    }
+
     const existing = this.activeWindows.get(signal.symbol);
 
     if (existing) {
@@ -208,7 +268,23 @@ export class EntryExecutorService implements OnModuleInit {
 
   onEntryFound(entry: EntryReadySignal): void {
     logEntryFoundBox(entry);
+    // Guardia de cooldown: doble check antes de ejecutar (cubre casos de restauración)
+    const lastEntry = this.recentEntries.get(entry.symbol);
+    if (lastEntry && Date.now() - lastEntry < ENTRY_COOLDOWN_MS) {
+      const minLeft = Math.round(
+        (ENTRY_COOLDOWN_MS - (Date.now() - lastEntry)) / 60000,
+      );
+      this.logger.warn(
+        `[${entry.symbol}] Cooldown activo en onEntryFound — bloqueado (${minLeft}min restantes)`,
+      );
+      this.activeWindows.delete(entry.symbol);
+      this.savePending();
+      return;
+    }
+
     this.activeWindows.delete(entry.symbol);
+    this.recentEntries.set(entry.symbol, Date.now());
+    this.saveCooldowns();
     this.savePending();
     void this.colibri.receiveIcEntry(entry);
   }

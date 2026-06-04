@@ -23,43 +23,5 @@ module.exports = {
       error_file: 'logs/motor-error.log',
       merge_logs: false,
     },
-
-    // ── EMA Scanner v2 (reemplaza colibri-scanner.cjs) ────────────────────────
-    {
-      name: 'ema-scanner-v2',
-      script: 'scripts/scanner/dist/main.js',
-      cwd: ROOT,
-      autorestart: true,
-      watch: false,
-      max_restarts: 5,
-      restart_delay: 5000,
-      log_date_format: 'YYYY-MM-DD HH:mm:ss',
-      out_file: 'logs/scanner-out.log',
-      error_file: 'logs/scanner-error.log',
-      merge_logs: false,
-      env: {
-        NODE_ENV: 'production',
-        MOTOR_URL: 'http://localhost:7331',
-      },
-    },
-
-    // ── BB Scanner v2 (BB_DUAL_V2 — mean-reversion lateral CI>50) ─────────────
-    {
-      name: 'bb-scanner-v2',
-      script: 'scripts/bb-scanner/dist/main.js',
-      cwd: ROOT,
-      autorestart: true,
-      watch: false,
-      max_restarts: 5,
-      restart_delay: 5000,
-      log_date_format: 'YYYY-MM-DD HH:mm:ss',
-      out_file: 'logs/bb-scanner-out.log',
-      error_file: 'logs/bb-scanner-error.log',
-      merge_logs: false,
-      env: {
-        NODE_ENV: 'production',
-        MOTOR_URL: 'http://localhost:7331',
-      },
-    },
   ],
 };

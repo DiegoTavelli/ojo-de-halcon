@@ -36,21 +36,9 @@
     "open": false
   },
   "PENDLEUSDT": {
-    "open": true,
-    "direction": "SHORT",
-    "entry": 1.3228013,
-    "tp": 1.3043,
-    "sl": 1.3559,
-    "qty": 604,
-    "slAlgoId": 3000001739106909,
-    "tpAlgoId": 3000001739106938,
-    "openTs": "2026-06-04T07:23:58.958Z",
-    "score": 46,
-    "conviction": "MEDIA",
-    "reason": "IC Matrix: BEAR+TRENDING+NEUTRAL",
-    "trade_id": "COL-IC-20260604-PENDLEUSDT-SHORT-4794",
-    "entry_trigger": "15M",
-    "rsi_1h_entry": 47.51539675577109
+    "open": false,
+    "sl_gate_active": true,
+    "sl_gate_direction": "SHORT"
   },
   "INJUSDT": {
     "open": false
