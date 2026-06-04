@@ -530,6 +530,20 @@
       "outcome": "SL_HIT",
       "pnl": -4.83,
       "note": "src=binance score=6 conviction=ALTA"
+    },
+    {
+      "date": "2026-06-04",
+      "symbol": "PENDLEUSDT",
+      "model": "COLIBRI",
+      "direction": "SHORT",
+      "entry": 1.3228013,
+      "exit_price": 1.3243,
+      "qty": 604,
+      "margin": 79.9,
+      "leverage": 10,
+      "outcome": "SL_HIT",
+      "pnl": -1.71,
+      "note": "src=binance score=46 conviction=MEDIA"
     }
   ]
 }

@@ -1,0 +1,2 @@
+{"type":"OPEN","trade_id":null,"symbol":"PENDLEUSDT","direction":"SHORT","entryPrice":1.3228,"baseline":17766,"baselineSpread":0.003925,"baseline5m":90714,"mode":"ACTIVE"}
+{"t":-1,"dir":"bear","net":-0.595,"vol":5184,"vsBase":0.29,"body":0.595,"clv":-0.714,"spreadRatio":1.07,"evr":1.8,"price":1.3139,"exitScore":0,"cvdRunning":-0.595,"wouldExit":false}
