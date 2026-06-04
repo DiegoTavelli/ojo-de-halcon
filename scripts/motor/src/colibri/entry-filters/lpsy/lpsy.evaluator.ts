@@ -92,23 +92,26 @@ export function evaluateLpsy(input: LpsyInput): LpsyResult {
   const avgClv = sumClv / n;
 
   // ── Eje 1 — Volumen ─────────────────────────────────────────────────────────
-  // Vol bajo (sin convicción compradora) + NTI confirma dirección del flujo
-  const volumeAxis =
-    avgVolRatio < VOL_LOW &&
-    (direction === 'SHORT' ? avgNti < -NTI_CONFIRM : avgNti > NTI_CONFIRM);
+  // Vol bajo = no demand/no supply. Sin NTI — volumen es condición independiente.
+  // Wyckoff: el volumen bajo en el rebote es la señal primaria de LPSY.
+  const volumeAxis = avgVolRatio < VOL_LOW;
 
   // ── Eje 2 — Resultado ────────────────────────────────────────────────────────
   // Cierre en zona adversa = sellers/buyers ganaron las velas
   const resultAxis =
     direction === 'SHORT' ? avgClv < -CLV_CONFIRM : avgClv > CLV_CONFIRM;
 
-  // ── Eje 3 — Contexto ─────────────────────────────────────────────────────────
-  // Usa obAvg (suavizado 8 min) si disponible, snapshot si no.
-  // Literatura: OB tiene señal en 1-5 min. obAvg filtra spikes de 1 tick.
-  // obSustained ≥ 3 = presión institucional sostenida (bonus en reason log).
+  // ── Eje 3 — Flujo (NTI OR OB) ───────────────────────────────────────────────
+  // NTI confirma agresión de takers en la dirección correcta.
+  // OB confirma presión de libro. Cualquiera de los dos es suficiente.
+  // En IC Matrix no tenemos OB en tiempo real → OB hardcodeado neutro (0.70).
+  // Si NTI confirma → eje activo. Si solo OB → eje activo.
   const obEval = obAvg !== undefined ? obAvg : obRatio;
-  const contextAxis =
+  const ntiAxis =
+    direction === 'SHORT' ? avgNti < -NTI_CONFIRM : avgNti > NTI_CONFIRM;
+  const obAxis =
     direction === 'SHORT' ? obEval < OB_SHORT_MAX : obEval > OB_LONG_MIN;
+  const contextAxis = ntiAxis || obAxis;
 
   const vsaAxesCount = [volumeAxis, resultAxis, contextAxis].filter(Boolean)
     .length as 0 | 1 | 2 | 3;
@@ -165,9 +168,9 @@ export function evaluateLpsy(input: LpsyInput): LpsyResult {
   const reason = confirmed
     ? `LPSY ${vsaAxesCount}/3 ejes ${dir}: vol=${avgVolRatio.toFixed(2)}x nti=${avgNti.toFixed(2)} clv=${avgClv.toFixed(2)}${obTag} rsi_drop=${rsiDropFromPeak1.toFixed(1)}pts≥${minRsiDrop}${staleTag}`
     : `no-LPSY ${vsaAxesCount}/${minAxes} ejes ${dir}: vol=${avgVolRatio.toFixed(2)}x nti=${avgNti.toFixed(2)} clv=${avgClv.toFixed(2)}${obTag}` +
-      `${!volumeAxis ? ' [vol/nti_fail]' : ''}` +
+      `${!volumeAxis ? ' [vol_fail]' : ''}` +
       `${!resultAxis ? ' [clv_fail]' : ''}` +
-      `${!contextAxis ? ' [ob_fail]' : ''}` +
+      `${!contextAxis ? ` [nti_fail nti=${avgNti.toFixed(2)}][ob_fail ob=${obEval.toFixed(2)}]` : ''}` +
       ` rsi_drop=${rsiDropFromPeak1.toFixed(1)}pts (min=${minRsiDrop})${staleTag}`;
 
   return {

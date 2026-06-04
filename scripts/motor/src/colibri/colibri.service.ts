@@ -218,6 +218,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   private state: ColibriState = {};
   private syncTimer: NodeJS.Timeout | null = null;
   private pendingTimer: NodeJS.Timeout | null = null;
+  /** Lock por símbolo: previene doble entrada si receiveIcEntry es llamado concurrentemente */
+  private readonly icEntryLock = new Set<string>();
 
   // Cola de señales esperando confirmación de RSI pattern
   // Un solo pending por símbolo — señal nueva con score ≥ reemplaza; score < hace shutdown
@@ -2163,11 +2165,17 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   async receiveIcEntry(entry: import('../ic-matrix/ic-matrix.types').EntryReadySignal): Promise<void> {
     const { symbol, direction, entryPrice, sl_pct, tp_pct, capital } = entry;
 
-    // Guardia básica: no abrir si ya hay posición abierta en el símbolo
+    // Lock de concurrencia: evita doble entrada si receiveIcEntry es llamado
+    // simultáneamente antes de que this.state[symbol].open se actualice (~2s de delay)
+    if (this.icEntryLock.has(symbol)) {
+      this.logger.warn(`[IC] ${symbol}: entrada ya en progreso — llamada concurrente ignorada`);
+      return;
+    }
     if (this.state[symbol]?.open) {
       this.logger.warn(`[IC] ${symbol}: posición ya abierta — señal ignorada`);
       return;
     }
+    this.icEntryLock.add(symbol);
 
     const paramsFile = this.loadParams();
     if (!paramsFile?.global.enabled) {
@@ -2267,6 +2275,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     } catch (err: unknown) {
       const msg = (err as Error).message;
       process.stdout.write(`ALERT:COLIBRI:TRADE_ERROR sym=${symbol} ic_entry error=${msg}\n`);
+    } finally {
+      this.icEntryLock.delete(symbol);
     }
   }
 

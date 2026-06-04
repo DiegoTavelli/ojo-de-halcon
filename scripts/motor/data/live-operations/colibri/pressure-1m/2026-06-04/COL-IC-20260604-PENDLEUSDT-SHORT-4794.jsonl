@@ -1,0 +1,6 @@
+{"type":"OPEN","trade_id":"COL-IC-20260604-PENDLEUSDT-SHORT-4794","symbol":"PENDLEUSDT","direction":"SHORT","entryPrice":1.3228013,"baseline":15179,"baselineSpread":0.00415,"baseline5m":86255,"mode":"ACTIVE"}
+{"t":-1,"dir":"bear","net":0.03,"vol":8829,"vsBase":0.58,"body":0.46,"clv":-1,"spreadRatio":1.205,"evr":99,"price":1.3217,"exitScore":0,"cvdRunning":0.03,"wouldExit":false}
+{"t":0,"dir":"bull","net":0.173,"vol":17204,"vsBase":1.13,"body":0.943,"clv":1,"spreadRatio":1.277,"evr":7.38,"price":1.3267,"exitScore":0.22,"cvdRunning":0.203,"wouldExit":false}
+{"t":1,"dir":"bull","net":0.148,"vol":3747,"vsBase":0.25,"body":0.737,"clv":0.895,"spreadRatio":0.458,"evr":3.09,"price":1.3282,"exitScore":0.27,"cvdRunning":0.351,"wouldExit":false}
+{"t":2,"dir":"bull","net":0.03,"vol":7851,"vsBase":0.52,"body":0.441,"clv":0.353,"spreadRatio":0.819,"evr":99,"price":1.3298,"exitScore":0.29,"cvdRunning":0.381,"wouldExit":false}
+{"t":3,"dir":"bear","net":-0.355,"vol":11365,"vsBase":0.75,"body":0.286,"clv":-1,"spreadRatio":0.843,"evr":2.37,"price":1.3288,"exitScore":0.06,"cvdRunning":0.026,"wouldExit":false}
