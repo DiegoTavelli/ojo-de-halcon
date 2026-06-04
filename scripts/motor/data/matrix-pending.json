@@ -1,0 +1,39 @@
+{
+  "PENDLEUSDT": {
+    "signal": {
+      "symbol": "PENDLEUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 47.51539675577109,
+        "ci14": 46.58971970654464,
+        "adx14": 27.980499376267776,
+        "price": 1.3409,
+        "ts": 1780552800000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.455,
+        "icir": 3.31,
+        "n": 4071,
+        "magWin": 1.69,
+        "magLoss": 2.11,
+        "sl_pct": 2.5,
+        "tp_pct": 1.4,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 40,
+      "refPrice": 1.3409,
+      "generatedAt": 1780556408089,
+      "expiresAt": 1780560000000
+    },
+    "startedAt": 1780556408090,
+    "s1AtSignal": "BEAR"
+  }
+}
