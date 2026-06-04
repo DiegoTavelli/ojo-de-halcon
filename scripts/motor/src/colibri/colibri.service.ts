@@ -35,6 +35,7 @@ import {
   type FilterResult,
 } from './colibri.config';
 import { applyBbEmaFilter } from './bb-ema-filters';
+import { logPositionConfirmed as logIcPosition } from '../ic-matrix/ic-matrix.logger';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -257,12 +258,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     this.recoverActiveColibriGuards();
     void this.validateStateVsBinance();
-    // Log de régimen inicial — delay 8s para que SqueezeService tenga tiempo
-    // de fetchear los primeros klines de Binance antes de calcular CI14
-    setTimeout(
-      () => void this.colibriRegime.logAllRegimes(Object.keys(COLIBRI_SYMBOLS)),
-      8_000,
-    );
+    // Régimen inicial desactivado — IC Matrix reemplaza el sistema de régimen T1ET/BB_DUAL
+    // setTimeout(
+    //   () => void this.colibriRegime.logAllRegimes(Object.keys(COLIBRI_SYMBOLS)),
+    //   8_000,
+    // );
     this.syncTimer = setInterval(
       () => void this.validateStateVsBinance(),
       2 * 60 * 1000,
@@ -2263,6 +2263,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       });
 
       process.stdout.write(`ALERT:COLIBRI:ENTRY_CONFIRMED sym=${symbol} dir=${direction} entry=${fill} sl=${result.slPrice} tp=${result.tpPrice} trade_id=${tradeId}\n`);
+      logIcPosition(symbol, direction, fill, result.slPrice, result.tpPrice, tradeId);
     } catch (err: unknown) {
       const msg = (err as Error).message;
       process.stdout.write(`ALERT:COLIBRI:TRADE_ERROR sym=${symbol} ic_entry error=${msg}\n`);

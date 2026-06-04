@@ -16,6 +16,7 @@ import { resolve } from 'path';
 import { FetcherService } from '../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
 import { IC_TABLES, IC_THRESHOLDS } from './ic-matrix.config';
+import { logSignalDetected } from './ic-matrix.logger';
 import type {
   IcContext,
   IcImpulse,
@@ -239,10 +240,13 @@ export class IcMatrixService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.scheduleNextScan();
     this.logger.log(
       `IcMatrixService iniciado — símbolos: ${this.symbols.join(', ')}`,
     );
+    // Scan inmediato al arrancar con la última vela cerrada disponible
+    void this.runScan();
+    // Luego programa el ciclo regular en cada cierre de vela 1h
+    this.scheduleNextScan();
   }
 
   /**
@@ -370,9 +374,7 @@ export class IcMatrixService implements OnModuleInit {
         expiresAt: nextFourHourClose(Date.now()),
       };
 
-      this.logger.log(
-        `[${symbol}] SEÑAL IC: ${key} → ${entry.direction} | ic=${entry.ic4h} icir=${entry.icir} | SL=${entry.sl_pct}% TP=${entry.tp_pct}%`,
-      );
+      logSignalDetected(signal);
 
       this.entryExecutor.onIcSignal(signal);
       break; // una señal por símbolo por hora — la más específica que matcheó

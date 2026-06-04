@@ -2,16 +2,20 @@
  * entry-executor.service.ts
  *
  * Director del Entry Executor. Recibe IcSignal del IC Matrix Scanner.
- * Determina el mecanismo de entrada (BB_DUAL o FAILURE_SWING) y lo activa.
- * Monitorea condiciones de invalidación en cada cierre 1h y 4h.
- * Cuando encuentra entrada → llama a ColibriService.receiveIcEntry().
- *
- * Una señal activa por símbolo a la vez.
- * Si llega nueva señal del mismo símbolo → reemplaza la anterior si no hay posición abierta.
+ * Determina el mecanismo de entrada (LPSY o FAILURE_SWING) y lo activa.
+ * Monitorea condiciones de invalidación en cada cierre 1h.
+ * Persiste ventanas activas en matrix-pending.json — sobrevive a reinicios.
  */
 
-import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
-import { FetcherService } from '../../fetcher/fetcher.service';
+import {
+  Injectable,
+  Logger,
+  Inject,
+  forwardRef,
+  OnModuleInit,
+} from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
 import { ColibriService } from '../../colibri/colibri.service';
 import { LpsyEntryService } from './lpsy-entry.service';
 import { FailureSwingEntryService } from './failure-swing-entry.service';
@@ -21,23 +25,48 @@ import type {
   IcSignal,
   InvalidationReason,
 } from '../ic-matrix.types';
+import {
+  logWindowOpen,
+  logWindowInvalidated,
+  logEntryFound as logEntryFoundBox,
+} from '../ic-matrix.logger';
+
+// ─── Tipos de persistencia ────────────────────────────────────────────────────
+
+interface PersistedWindow {
+  signal: IcSignal;
+  startedAt: number;
+  s1AtSignal: IcImpulse;
+  /** Estado del failure swing — solo presente si mechanism=FAILURE_SWING */
+  swingState?: {
+    phase: 'WAITING_M1' | 'WAITING_PULLBACK' | 'WAITING_M2' | 'WAITING_BREAK';
+    m1Rsi: number;
+    m1Price: number;
+    pullbackRsi: number;
+    pullbackPrice: number;
+  };
+}
 
 interface ActiveWindow {
   signal: IcSignal;
   startedAt: number;
-  /** El S1 que tenía cuando se generó la señal — comparar en cada cierre 4h */
   s1AtSignal: IcImpulse;
 }
 
+// ─── Path ─────────────────────────────────────────────────────────────────────
+
+const PENDING_PATH = path.resolve(
+  __dirname,
+  '../../../../../scripts/motor/data/matrix-pending.json',
+);
+
 @Injectable()
-export class EntryExecutorService {
+export class EntryExecutorService implements OnModuleInit {
   private readonly logger = new Logger(EntryExecutorService.name);
 
-  /** Una ventana activa por símbolo */
   private readonly activeWindows = new Map<string, ActiveWindow>();
 
   constructor(
-    private readonly fetcher: FetcherService,
     private readonly colibri: ColibriService,
     @Inject(forwardRef(() => LpsyEntryService))
     private readonly lpsy: LpsyEntryService,
@@ -45,21 +74,85 @@ export class EntryExecutorService {
     private readonly failureSwing: FailureSwingEntryService,
   ) {}
 
-  /** Llamado por IcMatrixService cuando detecta una combinación IC válida */
+  onModuleInit(): void {
+    this.loadPending();
+  }
+
+  // ─── Persistencia ─────────────────────────────────────────────────────────
+
+  private loadPending(): void {
+    try {
+      if (!fs.existsSync(PENDING_PATH)) return;
+      const raw = fs.readFileSync(PENDING_PATH, 'utf-8');
+      const persisted = JSON.parse(raw) as Record<string, PersistedWindow>;
+      const now = Date.now();
+      let restored = 0;
+
+      for (const [symbol, w] of Object.entries(persisted)) {
+        // Descartar ventanas expiradas (más de 8h)
+        if (now - w.startedAt > 8 * 3600 * 1000) continue;
+
+        this.activeWindows.set(symbol, {
+          signal: w.signal,
+          startedAt: w.startedAt,
+          s1AtSignal: w.s1AtSignal,
+        });
+
+        // Reactivar el mecanismo de tracking
+        if (w.signal.lookup.entryMechanism === 'LPSY') {
+          this.lpsy.startTracking(w.signal);
+        } else {
+          this.failureSwing.startTracking(w.signal, w.swingState);
+        }
+
+        restored++;
+      }
+
+      if (restored > 0) {
+        this.logger.log(`matrix-pending: ${restored} ventana(s) restaurada(s)`);
+      }
+    } catch {
+      // Archivo corrupto o inexistente — empezar vacío
+    }
+  }
+
+  private savePending(): void {
+    try {
+      const out: Record<string, PersistedWindow> = {};
+      for (const [symbol, w] of this.activeWindows) {
+        out[symbol] = {
+          signal: w.signal,
+          startedAt: w.startedAt,
+          s1AtSignal: w.s1AtSignal,
+          swingState:
+            w.signal.lookup.entryMechanism === 'FAILURE_SWING'
+              ? this.failureSwing.getSwingState(symbol)
+              : undefined,
+        };
+      }
+      fs.writeFileSync(PENDING_PATH, JSON.stringify(out, null, 2));
+    } catch (e) {
+      this.logger.error(
+        `Error guardando matrix-pending: ${(e as Error).message}`,
+      );
+    }
+  }
+
+  // ─── API pública ──────────────────────────────────────────────────────────
+
   onIcSignal(signal: IcSignal): void {
     const existing = this.activeWindows.get(signal.symbol);
 
     if (existing) {
-      // Si la dirección cambió → cancelar la ventana anterior y abrir nueva
       if (existing.signal.direction !== signal.direction) {
         this.invalidate(signal.symbol, 'OPPOSITE_SIGNAL');
       } else {
-        // Misma dirección → actualizar la ventana (señal más reciente)
         this.logger.log(
           `[${signal.symbol}] Ventana actualizada con nueva señal ${signal.lookup.key}`,
         );
         existing.signal = signal;
         existing.startedAt = Date.now();
+        this.savePending();
         return;
       }
     }
@@ -70,11 +163,9 @@ export class EntryExecutorService {
       s1AtSignal: signal.context.s1,
     });
 
-    this.logger.log(
-      `[${signal.symbol}] Ventana IC abierta: ${signal.lookup.key} → ${signal.direction} | mecanismo: ${signal.lookup.entryMechanism}`,
-    );
+    this.savePending();
+    logWindowOpen(signal);
 
-    // Activar el mecanismo de entrada correspondiente
     if (signal.lookup.entryMechanism === 'LPSY') {
       this.lpsy.startTracking(signal);
     } else {
@@ -82,10 +173,6 @@ export class EntryExecutorService {
     }
   }
 
-  /**
-   * Llamado por IcMatrixService en cada scan 1h.
-   * Chequea invalidaciones y delega al mecanismo de entrada activo.
-   */
   async checkEntry(
     symbol: string,
     currentS1: IcImpulse,
@@ -97,67 +184,43 @@ export class EntryExecutorService {
 
     const { signal } = window;
 
-    // ── Invalidación por S1 flip ──────────────────────────────────────────────
     if (currentS1 !== window.s1AtSignal) {
       this.logger.warn(
-        `[${symbol}] S1 FLIP: ${window.s1AtSignal} → ${currentS1}. Señal invalidada.`,
+        `[${symbol}] S1 FLIP: ${window.s1AtSignal} → ${currentS1}`,
       );
       this.invalidate(symbol, 'S1_FLIP');
       return;
     }
 
-    // ── Invalidación por RSI zone exit en señales de plateau extremo ─────────
-    // Solo aplicar si la señal era TYPE_B con EXTREME_OB/OS
-    if (signal.lookup.entryMechanism === 'FAILURE_SWING') {
-      const rsiZone = signal.context.rsiZone;
-      if (rsiZone === 'EXTREME_OB' && currentRsi1h < 70) {
-        // RSI salió de extreme overbought y el precio ya no está en el techo
-        // Esto NO invalida si el precio está bajando (es el short actuando)
-        // Solo invalida si RSI sube de nuevo por encima de 75 sin short activo
-        // → por ahora no invalidamos aquí, dejamos que el failure swing lo maneje
-      }
-    }
-
-    // ── Extensión de ventana: si el 4h cierra y S1 no cambió → extender ──────
     const now = Date.now();
     if (now >= signal.expiresAt) {
-      // S1 sigue igual → extender al próximo cierre 4h
       signal.expiresAt = signal.expiresAt + 4 * 3600 * 1000;
       this.logger.log(
-        `[${symbol}] Ventana extendida al próximo cierre 4h (S1 sin cambio: ${currentS1})`,
+        `[${symbol}] Ventana extendida al próximo cierre 4h (S1=${currentS1})`,
       );
+      this.savePending();
     }
 
-    // ── Delegación al mecanismo ───────────────────────────────────────────────
-    // El mecanismo corre su lógica de búsqueda de entrada y cuando está listo
-    // llama a this.onEntryFound(). Por ahora el BB_DUAL se integra en la siguiente
-    // iteración — este check da el hook.
     this.logger.debug(
       `[${symbol}] Ventana activa: ${signal.lookup.key} | S1=${currentS1} | RSI=${currentRsi1h.toFixed(1)} | precio=${currentPrice}`,
     );
   }
 
-  /** Llamado por BbDualEntryService o FailureSwingEntryService cuando encontraron entrada */
   onEntryFound(entry: EntryReadySignal): void {
-    this.logger.log(
-      `[${entry.symbol}] ENTRADA ENCONTRADA: ${entry.direction} @ ${entry.entryPrice} | SL=${entry.sl_pct}% TP=${entry.tp_pct}% | mecanismo=${entry.mechanism}`,
-    );
-
-    // Cerrar la ventana — ya no seguir buscando
+    logEntryFoundBox(entry);
     this.activeWindows.delete(entry.symbol);
-
-    // Pasar la entrada a ColibriService para ejecución
-    this.colibri.receiveIcEntry(entry);
+    this.savePending();
+    void this.colibri.receiveIcEntry(entry);
   }
 
   private invalidate(symbol: string, reason: InvalidationReason): void {
-    this.logger.warn(`[${symbol}] Ventana IC cerrada: ${reason}`);
+    logWindowInvalidated(symbol, reason);
     this.lpsy.stopTracking(symbol);
     this.failureSwing.stopTracking(symbol);
     this.activeWindows.delete(symbol);
+    this.savePending();
   }
 
-  /** Exponer estado de ventanas activas — para debug/monitor */
   getActiveWindows(): Record<
     string,
     { symbol: string; key: string; direction: string; since: string }

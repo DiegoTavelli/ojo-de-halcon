@@ -144,19 +144,18 @@ export class FetcherService {
     symbol: string,
     interval: string,
     limit: number,
-  ): Promise<{ ts: number; o: number; h: number; l: number; c: number; vol: number }[]> {
-    const raw = await this.get<
-      [number, string, string, string, string, string][]
-    >(
+  ): Promise<{ ts: number; o: number; h: number; l: number; c: number; vol: number; takerBuyVol: number }[]> {
+    const raw = await this.get<unknown[][]>(
       `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
     );
-    return raw.map(([ts, o, h, l, c, v]) => ({
-      ts: Math.floor(ts / 1000),
-      o: parseFloat(o),
-      h: parseFloat(h),
-      l: parseFloat(l),
-      c: parseFloat(c),
-      vol: parseFloat(v),
+    return raw.map((k) => ({
+      ts: Math.floor((k[0] as number) / 1000),
+      o: parseFloat(k[1] as string),
+      h: parseFloat(k[2] as string),
+      l: parseFloat(k[3] as string),
+      c: parseFloat(k[4] as string),
+      vol: parseFloat(k[5] as string),
+      takerBuyVol: parseFloat(k[9] as string),
     }));
   }
 

@@ -15,6 +15,7 @@
 import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor.service';
+import { logMechanismTick } from '../ic-matrix.logger';
 import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
 
 // ─── Estado del failure swing por símbolo ────────────────────────────────────
@@ -37,12 +38,15 @@ interface SwingState {
 
 function calcRsi(closes: number[], period = 14): number {
   if (closes.length <= period) return 50;
-  let ag = 0, al = 0;
+  let ag = 0,
+    al = 0;
   for (let i = 1; i <= period; i++) {
     const d = closes[i] - closes[i - 1];
-    if (d > 0) ag += d; else al -= d;
+    if (d > 0) ag += d;
+    else al -= d;
   }
-  ag /= period; al /= period;
+  ag /= period;
+  al /= period;
   let rsi = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
   for (let i = period + 1; i < closes.length; i++) {
     const d = closes[i] - closes[i - 1];
@@ -59,7 +63,10 @@ function calcRsi(closes: number[], period = 14): number {
 export class FailureSwingEntryService {
   private readonly logger = new Logger(FailureSwingEntryService.name);
 
-  private readonly activePolls = new Map<string, ReturnType<typeof setInterval>>();
+  private readonly activePolls = new Map<
+    string,
+    ReturnType<typeof setInterval>
+  >();
   private readonly swingStates = new Map<string, SwingState>();
 
   constructor(
@@ -68,18 +75,30 @@ export class FailureSwingEntryService {
     private readonly entryExecutor: EntryExecutorService,
   ) {}
 
-  startTracking(signal: IcSignal): void {
+  startTracking(
+    signal: IcSignal,
+    restoredState?: {
+      phase: SwingState['phase'];
+      m1Rsi: number;
+      m1Price: number;
+      pullbackRsi: number;
+      pullbackPrice: number;
+    },
+  ): void {
     if (this.activePolls.has(signal.symbol)) return;
 
-    this.logger.log(`[FAILURE_SWING] ${signal.symbol}: iniciando tracking ${signal.direction}`);
+    const restored = restoredState != null;
+    this.logger.log(
+      `[FAILURE_SWING] ${signal.symbol}: ${restored ? 'restaurando' : 'iniciando'} tracking ${signal.direction}`,
+    );
 
     this.swingStates.set(signal.symbol, {
       signal,
-      m1Rsi: 0,
-      m1Price: 0,
-      pullbackRsi: 0,
-      pullbackPrice: 0,
-      phase: 'WAITING_M1',
+      m1Rsi: restoredState?.m1Rsi ?? 0,
+      m1Price: restoredState?.m1Price ?? 0,
+      pullbackRsi: restoredState?.pullbackRsi ?? 0,
+      pullbackPrice: restoredState?.pullbackPrice ?? 0,
+      phase: restoredState?.phase ?? 'WAITING_M1',
     });
 
     const handle = setInterval(
@@ -88,6 +107,26 @@ export class FailureSwingEntryService {
     );
     this.activePolls.set(signal.symbol, handle);
     void this.checkSwing(signal.symbol);
+  }
+
+  /** Expone el estado del swing para persistencia (sin la señal completa) */
+  getSwingState(
+    symbol: string,
+  ):
+    | Pick<
+        SwingState,
+        'phase' | 'm1Rsi' | 'm1Price' | 'pullbackRsi' | 'pullbackPrice'
+      >
+    | undefined {
+    const s = this.swingStates.get(symbol);
+    if (!s) return undefined;
+    return {
+      phase: s.phase,
+      m1Rsi: s.m1Rsi,
+      m1Price: s.m1Price,
+      pullbackRsi: s.pullbackRsi,
+      pullbackPrice: s.pullbackPrice,
+    };
   }
 
   stopTracking(symbol: string): void {
@@ -117,14 +156,25 @@ export class FailureSwingEntryService {
       if (state.phase === 'WAITING_M1') {
         const isExtreme =
           direction === 'SHORT'
-            ? currentRsi >= 65   // RSI alto — posible techo
-            : currentRsi <= 35;  // RSI bajo — posible piso
+            ? currentRsi >= 65 // RSI alto — posible techo
+            : currentRsi <= 35; // RSI bajo — posible piso
 
         if (isExtreme) {
           state.m1Rsi = currentRsi;
           state.m1Price = currentPrice;
           state.phase = 'WAITING_PULLBACK';
-          this.logger.log(`[FAILURE_SWING] ${symbol}: M1 detectado RSI=${currentRsi.toFixed(1)} price=${currentPrice}`);
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `M1 detectado RSI=${currentRsi.toFixed(1)} @ $${currentPrice}`,
+            'esperando pullback',
+          );
+        } else {
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `Esperando extremo RSI… actual=${currentRsi.toFixed(1)}`,
+          );
         }
         return;
       }
@@ -133,14 +183,25 @@ export class FailureSwingEntryService {
       if (state.phase === 'WAITING_PULLBACK') {
         const pulledBack =
           direction === 'SHORT'
-            ? currentRsi < state.m1Rsi - 5   // RSI bajó 5+ puntos desde M1
-            : currentRsi > state.m1Rsi + 5;  // RSI subió 5+ puntos desde M1
+            ? currentRsi < state.m1Rsi - 5
+            : currentRsi > state.m1Rsi + 5;
 
         if (pulledBack) {
           state.pullbackRsi = currentRsi;
           state.pullbackPrice = currentPrice;
           state.phase = 'WAITING_M2';
-          this.logger.log(`[FAILURE_SWING] ${symbol}: pullback RSI=${currentRsi.toFixed(1)} price=${currentPrice}`);
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `Pullback RSI=${currentRsi.toFixed(1)} @ $${currentPrice}`,
+            `M1=${state.m1Rsi.toFixed(1)} — esperando M2`,
+          );
+        } else {
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `Esperando pullback… RSI M1=${state.m1Rsi.toFixed(1)} actual=${currentRsi.toFixed(1)}`,
+          );
         }
         return;
       }
@@ -149,19 +210,22 @@ export class FailureSwingEntryService {
       if (state.phase === 'WAITING_M2') {
         const isNewExtreme =
           direction === 'SHORT'
-            ? currentRsi >= state.m1Rsi   // M2 >= M1 → NO es failure swing → actualizar M1
-            : currentRsi <= state.m1Rsi;  // M2 <= M1 → NO es failure swing → actualizar M1
+            ? currentRsi >= state.m1Rsi
+            : currentRsi <= state.m1Rsi;
 
         if (isNewExtreme) {
-          // Precio sigue haciendo nuevos extremos — actualizar M1 y seguir esperando
-          this.logger.log(`[FAILURE_SWING] ${symbol}: M2 supera M1 (${currentRsi.toFixed(1)} vs ${state.m1Rsi.toFixed(1)}) — actualizando M1`);
           state.m1Rsi = currentRsi;
           state.m1Price = currentPrice;
           state.phase = 'WAITING_PULLBACK';
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `M2 superó M1 — actualizando M1=${currentRsi.toFixed(1)}`,
+            'precio sigue subiendo, paciencia',
+          );
           return;
         }
 
-        // M2 < M1 (SHORT) o M2 > M1 (LONG) → FAILURE SWING confirmado
         const failureConfirmed =
           direction === 'SHORT'
             ? currentRsi < state.m1Rsi && currentRsi >= state.pullbackRsi
@@ -169,8 +233,11 @@ export class FailureSwingEntryService {
 
         if (failureConfirmed) {
           state.phase = 'WAITING_BREAK';
-          this.logger.log(
-            `[FAILURE_SWING] ${symbol}: FAILURE SWING confirmado M1=${state.m1Rsi.toFixed(1)} M2=${currentRsi.toFixed(1)} — esperando break`,
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `⚡ FAILURE SWING M1=${state.m1Rsi.toFixed(1)} → M2=${currentRsi.toFixed(1)}`,
+            `esperando break bajo $${state.pullbackPrice}`,
           );
         }
         return;
@@ -180,13 +247,23 @@ export class FailureSwingEntryService {
       if (state.phase === 'WAITING_BREAK') {
         const broke =
           direction === 'SHORT'
-            ? currentPrice < state.pullbackPrice   // precio rompe bajo el pullback → SHORT
-            : currentPrice > state.pullbackPrice;  // precio rompe sobre el pullback → LONG
+            ? currentPrice < state.pullbackPrice
+            : currentPrice > state.pullbackPrice;
 
-        if (!broke) return;
+        if (!broke) {
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `Esperando break… precio=$${currentPrice} pullback=$${state.pullbackPrice}`,
+          );
+          return;
+        }
 
-        this.logger.log(
-          `[FAILURE_SWING] ${symbol}: BREAK confirmado @ ${currentPrice} | pullback=${state.pullbackPrice}`,
+        logMechanismTick(
+          symbol,
+          'FAILURE_SWING',
+          `✓ BREAK confirmado @ $${currentPrice}`,
+          `pullback=$${state.pullbackPrice}`,
         );
 
         this.stopTracking(symbol);
@@ -212,7 +289,9 @@ export class FailureSwingEntryService {
         this.entryExecutor.onEntryFound(entry);
       }
     } catch (err) {
-      this.logger.error(`[FAILURE_SWING] ${symbol}: error — ${(err as Error).message}`);
+      this.logger.error(
+        `[FAILURE_SWING] ${symbol}: error — ${(err as Error).message}`,
+      );
     }
   }
 }

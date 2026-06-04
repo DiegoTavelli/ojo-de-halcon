@@ -18,6 +18,7 @@ import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor.service';
 import { evaluateLpsy } from '../../colibri/entry-filters/lpsy/lpsy.evaluator';
+import { logMechanismTick } from '../ic-matrix.logger';
 import type { LpsyCandle } from '../../colibri/entry-filters/lpsy/lpsy-quality.types';
 import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
 
@@ -59,8 +60,8 @@ export class LpsyEntryService {
 
   private async checkLpsy(signal: IcSignal): Promise<void> {
     try {
-      // Fetch 25 velas 15m: 20 para baseline de volumen + 3-5 para evaluación
-      const candles = await this.fetcher.symKlines(signal.symbol, '15m', 25);
+      // Fetch 35 velas 15m: 20 para baseline de volumen + velas de evaluación + RSI 14p
+      const candles = await this.fetcher.symKlines(signal.symbol, '15m', 35);
       if (candles.length < 23) return;
 
       // Baseline vol: promedio de las primeras 20 velas
@@ -76,7 +77,7 @@ export class LpsyEntryService {
         low: c.l,
         close: c.c,
         volume: c.vol,
-        takerBuyVol: c.vol * 0.5, // aproximación si no hay takerBuyVol disponible
+        takerBuyVol: c.takerBuyVol, // dato real de Binance (índice 9 del array klines)
       }));
 
       const currentPrice = candles[candles.length - 2].c;
@@ -101,13 +102,23 @@ export class LpsyEntryService {
         peak1QualityScore: 1, // peak neutral — no penaliza
       });
 
+      const rsi1h = signal.context.rsi1h;
+
       if (!result.confirmed) {
-        this.logger.debug(`[LPSY] ${signal.symbol}: ${result.reason}`);
+        logMechanismTick(
+          signal.symbol,
+          'LPSY',
+          `Esperando rebote fallido… ${result.vsaAxesCount}/3 ejes VSA  RSI1h=${rsi1h.toFixed(1)}`,
+          result.reason,
+        );
         return;
       }
 
-      this.logger.log(
-        `[LPSY] ${signal.symbol}: CONFIRMADO @ ${currentPrice} | ${result.reason}`,
+      logMechanismTick(
+        signal.symbol,
+        'LPSY',
+        `✓ CONFIRMADO @ $${currentPrice}  RSI1h=${rsi1h.toFixed(1)}`,
+        result.reason,
       );
 
       this.stopTracking(signal.symbol);
