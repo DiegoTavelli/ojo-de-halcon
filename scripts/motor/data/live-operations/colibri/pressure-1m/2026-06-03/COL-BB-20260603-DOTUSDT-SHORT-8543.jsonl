@@ -1,0 +1,6 @@
+{"type":"OPEN","trade_id":"COL-BB-20260603-DOTUSDT-SHORT-8543","symbol":"DOTUSDT","direction":"SHORT","entryPrice":1.12,"baseline":29910,"baselineSpread":0.00275,"baseline5m":205789,"mode":"ACTIVE"}
+{"t":-1,"dir":"bear","net":0.06,"vol":3778,"vsBase":0.13,"body":1,"clv":-1,"spreadRatio":0.364,"evr":6.07,"price":1.119,"exitScore":0,"cvdRunning":0.06,"wouldExit":false}
+{"t":0,"dir":"bear","net":-0.528,"vol":65061,"vsBase":2.18,"body":0.333,"clv":-0.333,"spreadRatio":1.091,"evr":2.07,"price":1.119,"exitScore":0,"cvdRunning":-0.468,"wouldExit":false}
+{"t":1,"dir":"bear","net":0.021,"vol":656,"vsBase":0.02,"body":1,"clv":-1,"spreadRatio":0.364,"evr":99,"price":1.118,"exitScore":0,"cvdRunning":-0.447,"wouldExit":false}
+{"t":2,"dir":"bull","net":0.961,"vol":28207,"vsBase":0.94,"body":1,"clv":1,"spreadRatio":0.727,"evr":0.76,"price":1.121,"exitScore":1.04,"cvdRunning":0.514,"wouldExit":false}
+{"type":"CLOSE","outcome":"UNKNOWN","candles":4,"durationMin":4,"cvdFinal":0.514}

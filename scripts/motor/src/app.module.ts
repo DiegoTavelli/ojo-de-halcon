@@ -20,6 +20,7 @@ import { SignalContextModule } from './signal-context/signal-context.module';
 // import { EmaScannerModule } from './ema-scanner/ema-scanner.module'; // reemplazado por ema-scanner-v2 (PM2 externo)
 import { MacdModule } from './macd/macd.module';
 import { SqueezeModule } from './squeeze/squeeze.module';
+import { IcMatrixModule } from './ic-matrix/ic-matrix.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { SqueezeModule } from './squeeze/squeeze.module';
     // EmaScannerModule,  // reemplazado por ema-scanner-v2 (PM2 externo)
     MacdModule,
     SqueezeModule,
+    IcMatrixModule,
   ],
   controllers: [AppController],
 })

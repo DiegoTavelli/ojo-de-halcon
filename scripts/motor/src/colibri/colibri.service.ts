@@ -35,14 +35,15 @@ import {
   type FilterResult,
 } from './colibri.config';
 import { applyBbEmaFilter } from './bb-ema-filters';
+import { logPositionConfirmed as logIcPosition } from '../ic-matrix/ic-matrix.logger';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-/** COL-20260523-NEARUSDT-LONG-8174 — único por operación, fluye a todos los registros */
+/** COL-T1ET-20260523-NEARUSDT-LONG-8174 — único por operación, fluye a todos los registros */
 function generateTradeId(symbol: string, direction: 'SHORT' | 'LONG'): string {
   const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const suffix = String(Date.now()).slice(-4);
-  return `COL-${date}-${symbol}-${direction}-${suffix}`;
+  return `COL-T1ET-${date}-${symbol}-${direction}-${suffix}`;
 }
 
 function outcomeToExitMeta(
@@ -257,6 +258,11 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     this.recoverActiveColibriGuards();
     void this.validateStateVsBinance();
+    // Régimen inicial desactivado — IC Matrix reemplaza el sistema de régimen T1ET/BB_DUAL
+    // setTimeout(
+    //   () => void this.colibriRegime.logAllRegimes(Object.keys(COLIBRI_SYMBOLS)),
+    //   8_000,
+    // );
     this.syncTimer = setInterval(
       () => void this.validateStateVsBinance(),
       2 * 60 * 1000,
@@ -333,6 +339,23 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
           );
           this.state[symbol] = { open: false };
           changed = true;
+
+          // Limpiar mecanismos según estrategia de la posición cerrada.
+          // El guard y el ThesisWatcher deben detenerse aunque el cierre
+          // vino de Binance (TP/SL) sin pasar por el onClose callback.
+          const closedTradeId = pos.trade_id ?? '';
+          if (closedTradeId.startsWith('COL-BB-')) {
+            // BB_DUAL_V2: limpiar ThesisWatcher + ColibriGuard
+            this.bbDual.onPositionClosed(symbol);
+            this.colibriGuard.stop(symbol);
+            process.stdout.write(
+              `ALERT:COLIBRI_BBD:RECONCILER_CLOSE sym=${symbol} tradeId=${closedTradeId}\n`,
+            );
+          } else {
+            // T1+ET: el guard se detiene solo vía su propio tick o el onClose callback
+            // stop() explícito como seguridad ante cierre externo sin callback
+            this.colibriGuard.stop(symbol);
+          }
         }
       }
       if (changed) this.persistState();
@@ -705,6 +728,8 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       this.logger.debug(
         `[${symbol}] regime OK: source=${signal.source} zone=${zone} ci14=${ci14.toFixed(1)}`,
       );
+      // Detectar y loguear cambio de régimen si ocurrió entre señales
+      void this.colibriRegime.checkAndLogChange(symbol);
     }
 
     // 3.66. Delegación BB_DUAL_V2 — flujo completamente separado
@@ -793,6 +818,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
       obRatio: signal.obRatio,
       requirePeak2: entryMeta?.requirePeak2,
       signalSource: signal.source,
+      tradeId: entryMeta?.tradeId,
     });
     if (!entryEval.pass) {
       // RsiPattern contradicts/neutral → encolar para retry en el próximo tick (60s)
@@ -1523,6 +1549,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
         requirePeak2,
         obRatio: freshObRatio,
         signalSource: pending.signal.source,
+        tradeId: pending.tradeId,
       },
     );
 
@@ -2125,6 +2152,122 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     if (!pos?.open) return;
     this.state[symbol] = { ...pos, slAlgoId: newSlAlgoId };
     this.persistState();
+  }
+
+  // ─── IC Matrix — entrada validada por datos, sin filtro de scoring ───────────
+  //
+  // Llamado por EntryExecutorService cuando el mecanismo de entrada (BB_DUAL o
+  // FAILURE_SWING) encontró el precio de entrada dentro de la ventana IC.
+  // Bypasea el filtro por símbolo — la validación estadística ya la hizo la matriz.
+
+  async receiveIcEntry(entry: import('../ic-matrix/ic-matrix.types').EntryReadySignal): Promise<void> {
+    const { symbol, direction, entryPrice, sl_pct, tp_pct, capital } = entry;
+
+    // Guardia básica: no abrir si ya hay posición abierta en el símbolo
+    if (this.state[symbol]?.open) {
+      this.logger.warn(`[IC] ${symbol}: posición ya abierta — señal ignorada`);
+      return;
+    }
+
+    const paramsFile = this.loadParams();
+    if (!paramsFile?.global.enabled) {
+      this.logger.warn(`[IC] Colibrí deshabilitado globalmente — señal ignorada`);
+      return;
+    }
+
+    if (direction === 'LONG' && !paramsFile.global.long_enabled) {
+      this.logger.warn(`[IC] LONGs deshabilitados globalmente — señal ignorada`);
+      return;
+    }
+
+    // Chequeo de presupuesto diario de riesgo
+    const budgetCheck = this.capitalState.preTradeCheck('ic_matrix', {
+      symbol,
+      direction,
+      margin_usd: entry.capital,
+      leverage: entry.leverage,
+      sl_pct: entry.sl_pct,
+    });
+    if (!budgetCheck.ok) {
+      this.logger.warn(`[IC] ${symbol}: presupuesto diario agotado — maxLoss=${budgetCheck.max_loss_usd.toFixed(2)} ${budgetCheck.reason}`);
+      return;
+    }
+
+    const leverage = entry.leverage;
+
+    const tradeId = `COL-IC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${symbol}-${direction}-${String(Date.now()).slice(-4)}`;
+
+    const entryLine = `ALERT:COLIBRI:IC_ENTRY sym=${symbol} dir=${direction} ic=${entry.ic4h} icir=${entry.icir} capital=${capital} leverage=${leverage}x mechanism=${entry.mechanism}`;
+    process.stdout.write(`${entryLine}\n`);
+
+    try {
+      const result = await this.executor.executeLimitEntry(symbol, {
+        type: 'LIMIT',
+        side: direction,
+        capital,
+        leverage,
+        sl_pct,
+        tp_pct,
+        monitor_params: { ob_high: null, ob_low: null, choch_level: null, rsi_entry: entry.icContext.rsi1h },
+      });
+
+      const fill = parseFloat((result.fill as any).avgPrice) || parseFloat(result.fill.price as unknown as string) || entryPrice;
+
+      const pos: ColibriPosition = {
+        open: true,
+        direction,
+        entry: fill,
+        tp: result.tpPrice,
+        sl: result.slPrice,
+        qty: result.fill.qty,
+        slAlgoId: result.slAlgoId,
+        tpAlgoId: result.tpAlgoId,
+        openTs: new Date().toISOString(),
+        score: Math.round(Math.abs(entry.ic4h) * 100),
+        conviction: entry.signalType === 'FAILURE_SWING' ? 'ALTA' : 'MEDIA',
+        reason: `IC Matrix: ${entry.icContext.s1}+${entry.icContext.s2}+${entry.icContext.rsiZone}`,
+        trade_id: tradeId,
+        entry_trigger: '15M',
+        rsi_1h_entry: entry.icContext.rsi1h,
+      };
+
+      this.state[symbol] = pos;
+      this.persistState();
+      const params = paramsFile?.symbols?.[symbol];
+      const pressure = buildPressureConfig('M2', 1.0);
+      this.colibriGuard.start({
+        symbol,
+        side: direction,
+        entry: fill,
+        tp: result.tpPrice,
+        qty: result.fill.qty,
+        slAlgoId: result.slAlgoId,
+        tpAlgoId: result.tpAlgoId,
+        leverage,
+        tradeId,
+        beLockTriggerPct: params?.break_even_lock?.trigger_pct,
+        beLockFloorPct: params?.break_even_lock?.floor_pct,
+        profitLockTriggerPct: params?.profit_lock?.trigger_pct,
+        profitLockFloorPct: params?.profit_lock?.floor_pct,
+        dangerTriggerPct: params?.danger_check?.trigger_pct,
+        dangerPressureFailsafePct: params?.danger_check?.pressure_failsafe_pct,
+        pressureExitScoreThreshold: pressure.exitScoreThreshold,
+        pressureLossZonePct: pressure.lossZonePct,
+        pressureCvdAdverseThreshold: pressure.cvdAdverseThreshold,
+        pressureNoProgressMinutes: pressure.noProgressMinutes,
+        pressureNoProgressMinMovePct: pressure.noProgressMinMovePct,
+        pressureUse5mFilter: pressure.use5mFilter,
+        pressureConsecutiveExitCandles: pressure.consecutiveExitCandles,
+        onClose: (exitPrice, outcome) => void this.onClose(symbol, exitPrice, outcome),
+        onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
+      });
+
+      process.stdout.write(`ALERT:COLIBRI:ENTRY_CONFIRMED sym=${symbol} dir=${direction} entry=${fill} sl=${result.slPrice} tp=${result.tpPrice} trade_id=${tradeId}\n`);
+      logIcPosition(symbol, direction, fill, result.slPrice, result.tpPrice, tradeId);
+    } catch (err: unknown) {
+      const msg = (err as Error).message;
+      process.stdout.write(`ALERT:COLIBRI:TRADE_ERROR sym=${symbol} ic_entry error=${msg}\n`);
+    }
   }
 
   // ─── Cierre de emergencia ─────────────────────────────────────────────────────

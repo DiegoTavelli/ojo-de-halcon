@@ -65,6 +65,8 @@ export interface FilterResult {
 
 export interface ColibriSymbolParams {
   enabled: boolean;
+  /** Capital máximo por trade en USD para IC Matrix — el sistema calcula capital_efectivo = max × kelly_fraction */
+  max_capital_usd?: number;
   capital: number;
   leverage: number;
   tp_pct: number;

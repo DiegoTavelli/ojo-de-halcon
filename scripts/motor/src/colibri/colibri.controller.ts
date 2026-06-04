@@ -23,15 +23,17 @@ export class ColibriController {
 
   /**
    * POST /colibri/signal
-   * El scanner envía la señal detectada. El service aplica el filtro y ejecuta si aprueba.
+   * DESHABILITADO — señales ahora llegan desde IcMatrixService internamente.
+   * Mantener el endpoint para rollback de emergencia si se necesita.
+   * TODO: borrar cuando IC Matrix esté validado en producción (≥30 trades).
    */
-  @Post('signal')
-  async signal(@Body() body: ColibriSignal) {
-    this.logger.log(
-      `Signal recibida: ${body.symbol} ${body.direction} score=${body.score}`,
-    );
-    return this.colibri.onSignal(body);
-  }
+  // @Post('signal')
+  // async signal(@Body() body: ColibriSignal) {
+  //   this.logger.log(
+  //     `Signal recibida: ${body.symbol} ${body.direction} score=${body.score}`,
+  //   );
+  //   return this.colibri.onSignal(body);
+  // }
 
   /**
    * GET /colibri/state
