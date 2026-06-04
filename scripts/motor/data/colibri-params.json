@@ -1,15 +1,196 @@
 {
-  "_comment": "Parámetros operativos del IC Matrix. Capital/leverage/sl/tp vienen de la tabla IC (ic-matrix.config.ts). Este archivo controla habilitación y max_capital_usd por símbolo.",
+  "_comment": "Parámetros operativos del IC Matrix. Capital/leverage/sl/tp vienen de la tabla IC (ic-matrix.config.ts). max_capital_usd es el tope por símbolo — el sistema usa max × kelly_fraction.",
   "global": {
     "enabled": true,
     "long_enabled": true
   },
   "symbols": {
-    "SOLUSDT":   { "enabled": true, "max_capital_usd": 100, "capital": 0, "leverage": 10, "tp_pct": 0, "sl_pct": 0, "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 }, "profit_lock": { "trigger_pct": 999, "floor_pct": 999 }, "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 } },
-    "NEARUSDT":  { "enabled": true, "max_capital_usd": 100, "capital": 0, "leverage": 10, "tp_pct": 0, "sl_pct": 0, "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 }, "profit_lock": { "trigger_pct": 999, "floor_pct": 999 }, "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 } },
-    "ATOMUSDT":  { "enabled": true, "max_capital_usd": 100, "capital": 0, "leverage": 10, "tp_pct": 0, "sl_pct": 0, "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 }, "profit_lock": { "trigger_pct": 999, "floor_pct": 999 }, "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 } },
-    "INJUSDT":   { "enabled": true, "max_capital_usd": 100, "capital": 0, "leverage": 10, "tp_pct": 0, "sl_pct": 0, "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 }, "profit_lock": { "trigger_pct": 999, "floor_pct": 999 }, "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 } },
-    "LINKUSDT":  { "enabled": true, "max_capital_usd": 100, "capital": 0, "leverage": 10, "tp_pct": 0, "sl_pct": 0, "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 }, "profit_lock": { "trigger_pct": 999, "floor_pct": 999 }, "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 } },
-    "PENDLEUSDT":{ "enabled": true, "max_capital_usd": 100, "capital": 0, "leverage": 10, "tp_pct": 0, "sl_pct": 0, "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 }, "profit_lock": { "trigger_pct": 999, "floor_pct": 999 }, "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 } }
+    "SOLUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "NEARUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "ATOMUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "INJUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "LINKUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "PENDLEUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "AVAXUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "DOTUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "SUIUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "APTUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "OPUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "ARBUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "LDOUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "WLDUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "SEIUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "RUNEUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    },
+    "TIAUSDT": {
+      "enabled": true,
+      "max_capital_usd": 100,
+      "capital": 0,
+      "leverage": 10,
+      "tp_pct": 0,
+      "sl_pct": 0,
+      "break_even_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "profit_lock": { "trigger_pct": 999, "floor_pct": 999 },
+      "danger_check": { "trigger_pct": 999, "pressure_failsafe_pct": 999 }
+    }
   }
 }
