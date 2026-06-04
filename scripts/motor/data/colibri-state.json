@@ -36,9 +36,7 @@
     "open": false
   },
   "PENDLEUSDT": {
-    "open": false,
-    "sl_gate_active": true,
-    "sl_gate_direction": "SHORT"
+    "open": false
   },
   "INJUSDT": {
     "open": false
@@ -53,6 +51,9 @@
     "open": false
   },
   "TIAUSDT": {
+    "open": false
+  },
+  "JUPUSDT": {
     "open": false
   }
 }

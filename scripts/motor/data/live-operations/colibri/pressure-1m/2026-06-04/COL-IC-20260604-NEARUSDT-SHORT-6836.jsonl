@@ -1,0 +1,12 @@
+{"type":"OPEN","trade_id":"COL-IC-20260604-NEARUSDT-SHORT-6836","symbol":"NEARUSDT","direction":"SHORT","entryPrice":2.367,"baseline":292561,"baselineSpread":0.014125,"baseline5m":0,"mode":"ACTIVE"}
+{"t":-1,"dir":"bear","net":-0.57,"vol":250663,"vsBase":0.86,"body":0.5,"clv":-0.75,"spreadRatio":0.566,"evr":0.99,"price":2.357,"exitScore":0,"cvdRunning":-0.57,"wouldExit":false}
+{"t":0,"dir":"bull","net":0.837,"vol":799895,"vsBase":2.73,"body":1,"clv":1,"spreadRatio":1.699,"evr":2.03,"price":2.381,"exitScore":2.63,"cvdRunning":0.267,"wouldExit":false}
+{"t":1,"dir":"bear","net":0.276,"vol":69084,"vsBase":0.24,"body":0.167,"clv":0.667,"spreadRatio":0.425,"evr":1.54,"price":2.379,"exitScore":2.7,"cvdRunning":0.543,"wouldExit":false}
+{"t":2,"dir":"bear","net":-0.457,"vol":286951,"vsBase":0.98,"body":0.091,"clv":-0.273,"spreadRatio":0.779,"evr":1.7,"price":2.377,"exitScore":2.7,"cvdRunning":0.086,"wouldExit":false}
+{"t":3,"dir":"bull","net":0.302,"vol":284178,"vsBase":0.97,"body":0.87,"clv":0.826,"spreadRatio":1.628,"evr":5.39,"price":2.397,"exitScore":0.41,"cvdRunning":0.388,"wouldExit":false}
+{"t":4,"dir":"bull","net":0.498,"vol":446222,"vsBase":1.53,"body":0.6,"clv":0.6,"spreadRatio":1.416,"evr":2.84,"price":2.409,"exitScore":1.21,"cvdRunning":0.886,"wouldExit":false}
+{"t":5,"dir":"bear","net":-0.575,"vol":266197,"vsBase":0.91,"body":0.727,"clv":-0.636,"spreadRatio":0.779,"evr":1.35,"price":2.401,"exitScore":1.21,"cvdRunning":0.311,"wouldExit":false}
+{"t":6,"dir":"bull","net":0.507,"vol":627177,"vsBase":2.14,"body":0.789,"clv":0.895,"spreadRatio":1.345,"evr":2.65,"price":2.416,"exitScore":2.12,"cvdRunning":0.818,"wouldExit":false}
+{"t":7,"dir":"bull","net":-0.149,"vol":502879,"vsBase":1.72,"body":0.75,"clv":0.667,"spreadRatio":0.85,"evr":5.7,"price":2.424,"exitScore":1.54,"cvdRunning":0.669,"wouldExit":false}
+{"t":8,"dir":"bull","net":0.102,"vol":411271,"vsBase":1.41,"body":0.846,"clv":0.846,"spreadRatio":0.92,"evr":9.02,"price":2.435,"exitScore":1.71,"cvdRunning":0.771,"wouldExit":false}
+{"type":"CLOSE","outcome":"UNKNOWN","candles":10,"durationMin":9,"cvdFinal":0.771}

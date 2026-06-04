@@ -4,7 +4,7 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 //
 // Misma lógica que ic-matrix-sol.cjs pero con toda la historia disponible.
-// Fecha inicio: 14 Sep 2020 (primer dato de BNB en Binance Futures)
+// Fecha inicio: 14 Sep 2020 (primer dato de SOL en Binance Futures)
 //
 // DIFERENCIA vs versión 13 meses:
 //   - Incluye: bull run 2021 ($2→$260), crash 2022, recovery 2023,
@@ -307,16 +307,16 @@ async function main() {
   // ── IMPRIMIR RESULTADOS ────────────────────────────────────────────────────
 
   const SECTIONS=[
-    {name:'SCREEN 1 BNB propio (MACD 4h)',key:'impulse_sol'},
+    {name:'SCREEN 1 SOL propio (MACD 4h)',key:'impulse_sol'},
     {name:'SCREEN 1 BTC (MACD 4h)',key:'impulse_btc'},
     {name:'CI + ADX — Régimen (Screen 2)',key:'ci_zone'},
     {name:'RSI 1h zona',key:'rsi_zone'},
     {name:'BB posición (1h)',key:'bb_pos'},
-    {name:'BNB S1 × Régimen (S1×S2)',key:'s1_s2'},
-    {name:'BNB S1 × RSI (S1×RSI)',key:'s1_rsi'},
+    {name:'SOL S1 × Régimen (S1×S2)',key:'s1_s2'},
+    {name:'SOL S1 × RSI (S1×RSI)',key:'s1_rsi'},
     {name:'BTC S1 × RSI',key:'btc_rsi'},
-    {name:'BTC S1 × BNB S1 × RSI (doble macro)',key:'btc_s1_rsi'},
-    {name:'TRIPLE SCREEN: BNB S1 × S2 × RSI',key:'s1_s2_rsi'},
+    {name:'BTC S1 × SOL S1 × RSI (doble macro)',key:'btc_s1_rsi'},
+    {name:'TRIPLE SCREEN: SOL S1 × S2 × RSI',key:'s1_s2_rsi'},
   ];
 
   for(const sec of SECTIONS){
@@ -363,13 +363,13 @@ async function main() {
   console.log(' Señal               | IC 13m (bear period) | IC lifetime | Diferencia');
   console.log('─'.repeat(70));
   const compPairs=[
-    {label:'BEAR (BNB S1)',key:'impulse_sol',target:'BEAR'},
-    {label:'BULL (BNB S1)',key:'impulse_sol',target:'BULL'},
+    {label:'BEAR (SOL S1)',key:'impulse_sol',target:'BEAR'},
+    {label:'BULL (SOL S1)',key:'impulse_sol',target:'BULL'},
     {label:'BTC BULL+OS',key:'btc_rsi',target:'BULL+PLATEAU_OS'},
     {label:'LATERAL',key:'ci_zone',target:'LATERAL'},
   ];
   const ic13m={BEAR:-0.401,BULL:0.0,BTCBULLOS:0.556,LATERAL:-0.275};
-  const ic13mLabels={'BEAR (BNB S1)':-0.401,'BULL (BNB S1)':0.0,'BTC BULL+OS':0.556,'LATERAL':-0.275};
+  const ic13mLabels={'BEAR (SOL S1)':-0.401,'BULL (SOL S1)':0.0,'BTC BULL+OS':0.556,'LATERAL':-0.275};
   for(const cp of compPairs){
     const res=analyzeCategory(data[cp.key]).find(r=>r.label===cp.target);
     if(!res)continue;

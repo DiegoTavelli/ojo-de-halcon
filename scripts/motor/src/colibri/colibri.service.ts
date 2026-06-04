@@ -2180,11 +2180,24 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     const paramsFile = this.loadParams();
     if (!paramsFile?.global.enabled) {
       this.logger.warn(`[IC] Colibrí deshabilitado globalmente — señal ignorada`);
+      this.icEntryLock.delete(symbol);
       return;
     }
 
     if (direction === 'LONG' && !paramsFile.global.long_enabled) {
       this.logger.warn(`[IC] LONGs deshabilitados globalmente — señal ignorada`);
+      this.icEntryLock.delete(symbol);
+      return;
+    }
+
+    // Límite de posiciones simultáneas — protección ante correlación de mercado
+    const maxConcurrent = (paramsFile.global as Record<string, unknown>)['max_concurrent_ic_positions'] as number ?? 3;
+    const openCount = Object.values(this.state).filter((s) => s?.open).length;
+    if (openCount >= maxConcurrent) {
+      this.logger.warn(
+        `[IC] ${symbol}: límite de posiciones simultáneas alcanzado (${openCount}/${maxConcurrent}) — señal ignorada`,
+      );
+      this.icEntryLock.delete(symbol);
       return;
     }
 
