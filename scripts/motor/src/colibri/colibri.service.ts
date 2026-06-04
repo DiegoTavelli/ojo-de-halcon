@@ -2154,6 +2154,103 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     this.persistState();
   }
 
+  // ─── IC Matrix — entrada validada por datos, sin filtro de scoring ───────────
+  //
+  // Llamado por EntryExecutorService cuando el mecanismo de entrada (BB_DUAL o
+  // FAILURE_SWING) encontró el precio de entrada dentro de la ventana IC.
+  // Bypasea el filtro por símbolo — la validación estadística ya la hizo la matriz.
+
+  async receiveIcEntry(entry: import('../ic-matrix/ic-matrix.types').EntryReadySignal): Promise<void> {
+    const { symbol, direction, entryPrice, sl_pct, tp_pct, capital } = entry;
+
+    // Guardia básica: no abrir si ya hay posición abierta en el símbolo
+    if (this.state[symbol]?.open) {
+      this.logger.warn(`[IC] ${symbol}: posición ya abierta — señal ignorada`);
+      return;
+    }
+
+    const paramsFile = this.loadParams();
+    if (!paramsFile?.global.enabled) {
+      this.logger.warn(`[IC] Colibrí deshabilitado globalmente — señal ignorada`);
+      return;
+    }
+
+    const leverage = entry.signalType === 'TYPE_B' ? 7 : 10;
+
+    const tradeId = `COL-IC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${symbol}-${direction}-${String(Date.now()).slice(-4)}`;
+
+    const entryLine = `ALERT:COLIBRI:IC_ENTRY sym=${symbol} dir=${direction} ic=${entry.ic4h} icir=${entry.icir} capital=${capital} leverage=${leverage}x mechanism=${entry.mechanism}`;
+    process.stdout.write(`${entryLine}\n`);
+
+    try {
+      const result = await this.executor.executeLimitEntry(symbol, {
+        type: 'LIMIT',
+        side: direction,
+        capital,
+        leverage,
+        sl_pct,
+        tp_pct,
+        monitor_params: { ob_high: null, ob_low: null, choch_level: null, rsi_entry: entry.icContext.rsi1h },
+      });
+
+      const fill = parseFloat((result.fill as any).avgPrice) || parseFloat(result.fill.price as unknown as string) || entryPrice;
+
+      const pos: ColibriPosition = {
+        open: true,
+        direction,
+        entry: fill,
+        tp: result.tpPrice,
+        sl: result.slPrice,
+        qty: result.fill.qty,
+        slAlgoId: result.slAlgoId,
+        tpAlgoId: result.tpAlgoId,
+        openTs: new Date().toISOString(),
+        score: Math.round(Math.abs(entry.ic4h) * 100),
+        conviction: entry.signalType === 'TYPE_B' ? 'ALTA' : 'MEDIA',
+        reason: `IC Matrix: ${entry.icContext.s1}+${entry.icContext.s2}+${entry.icContext.rsiZone}`,
+        trade_id: tradeId,
+        entry_trigger: '15M',
+        rsi_1h_entry: entry.icContext.rsi1h,
+      };
+
+      this.state[symbol] = pos;
+      this.persistState();
+      const params = paramsFile?.symbols?.[symbol];
+      const pressure = buildPressureConfig('M2', 1.0);
+      this.colibriGuard.start({
+        symbol,
+        side: direction,
+        entry: fill,
+        tp: result.tpPrice,
+        qty: result.fill.qty,
+        slAlgoId: result.slAlgoId,
+        tpAlgoId: result.tpAlgoId,
+        leverage,
+        tradeId,
+        beLockTriggerPct: params?.break_even_lock?.trigger_pct,
+        beLockFloorPct: params?.break_even_lock?.floor_pct,
+        profitLockTriggerPct: params?.profit_lock?.trigger_pct,
+        profitLockFloorPct: params?.profit_lock?.floor_pct,
+        dangerTriggerPct: params?.danger_check?.trigger_pct,
+        dangerPressureFailsafePct: params?.danger_check?.pressure_failsafe_pct,
+        pressureExitScoreThreshold: pressure.exitScoreThreshold,
+        pressureLossZonePct: pressure.lossZonePct,
+        pressureCvdAdverseThreshold: pressure.cvdAdverseThreshold,
+        pressureNoProgressMinutes: pressure.noProgressMinutes,
+        pressureNoProgressMinMovePct: pressure.noProgressMinMovePct,
+        pressureUse5mFilter: pressure.use5mFilter,
+        pressureConsecutiveExitCandles: pressure.consecutiveExitCandles,
+        onClose: (exitPrice, outcome) => void this.onClose(symbol, exitPrice, outcome),
+        onBeSet: (newSlAlgoId) => this.onColibriGuardBeSet(symbol, newSlAlgoId),
+      });
+
+      process.stdout.write(`ALERT:COLIBRI:ENTRY_CONFIRMED sym=${symbol} dir=${direction} entry=${fill} sl=${result.slPrice} tp=${result.tpPrice} trade_id=${tradeId}\n`);
+    } catch (err: unknown) {
+      const msg = (err as Error).message;
+      process.stdout.write(`ALERT:COLIBRI:TRADE_ERROR sym=${symbol} ic_entry error=${msg}\n`);
+    }
+  }
+
   // ─── Cierre de emergencia ─────────────────────────────────────────────────────
 
   async closeEmergency(
