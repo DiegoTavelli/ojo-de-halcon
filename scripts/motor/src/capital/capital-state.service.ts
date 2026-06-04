@@ -40,6 +40,10 @@ export interface StrategyState {
   /** P&L del día en curso. Se resetea al cambiar de fecha. */
   pnl_today_usd: number;
   pnl_date: string;
+  /** Presupuesto diario de riesgo máximo (max_loss acumulado). */
+  daily_risk_budget_usd?: number;
+  /** Riesgo usado hoy (suma de max_loss de trades abiertos/cerrados). Se resetea con pnl_date. */
+  daily_risk_used_usd?: number;
   operations: CapitalOperation[];
 }
 
@@ -109,6 +113,7 @@ export class CapitalStateService {
     const today = new Date().toISOString().slice(0, 10);
     if (s.pnl_date !== today) {
       s.pnl_today_usd = 0;
+      s.daily_risk_used_usd = 0;
       s.pnl_date = today;
     }
   }

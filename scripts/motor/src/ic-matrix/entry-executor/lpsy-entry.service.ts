@@ -82,21 +82,12 @@ export class LpsyEntryService {
 
       const currentPrice = candles[candles.length - 2].c;
 
-      // RSI drop desde el precio de referencia de la señal — proxy simple
-      const refPrice = signal.refPrice;
-      const priceChangePct = ((currentPrice - refPrice) / refPrice) * 100;
-      // Para SHORT: si precio subió desde la señal, hay un rebote activo
-      const rsiDropProxy =
-        signal.direction === 'SHORT'
-          ? Math.max(0, priceChangePct) // cuánto subió desde la señal = "pico"
-          : Math.max(0, -priceChangePct); // cuánto bajó desde la señal = "piso"
-
       const result = evaluateLpsy({
         direction: signal.direction,
         recentCandles,
         vol20avg,
         avgSpread: 0,
-        rsiDropFromPeak1: rsiDropProxy,
+        rsiDropFromPeak1: 8, // gate desactivado — IC Matrix ya validó la tesis, entrada es puramente VSA
         obRatio: 0.7, // valor neutral si no hay OB disponible — el evaluador usa Eje 1+2 igual
         peak1CandlesAgo: 0, // sin peak formal previo — fresh = exige 2/3
         peak1QualityScore: 1, // peak neutral — no penaliza

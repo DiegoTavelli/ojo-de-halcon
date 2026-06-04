@@ -1,1 +1,24 @@
-[]
+[
+  {
+    "symbol": "PENDLEUSDT",
+    "side": "SHORT",
+    "entry": 1.3228,
+    "tp": 1.3043,
+    "qty": 604,
+    "slAlgoId": 3000001739106909,
+    "tpAlgoId": 3000001739106938,
+    "leverage": 10,
+    "beLockTriggerPct": 999,
+    "beLockFloorPct": 999,
+    "profitLockTriggerPct": 999,
+    "profitLockFloorPct": 999,
+    "dangerTriggerPct": 999,
+    "dangerPressureFailsafePct": 999,
+    "pressureExitScoreThreshold": 999,
+    "pressureLossZonePct": 999,
+    "beSent": false,
+    "beEntrySent": false,
+    "dangerChecked": false,
+    "pressureActive": true
+  }
+]

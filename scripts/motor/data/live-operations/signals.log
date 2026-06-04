@@ -234,3 +234,4 @@
 2026-06-02T17:20:05.792Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=TIAUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
 2026-06-02T17:20:05.796Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=RUNEUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
 2026-06-02T17:20:06.023Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SEIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
+2026-06-04T07:43:17.010Z | ALERT:COLIBRI:SL_HIT sym=PENDLEUSDT dir=SHORT entry=1.3228 exit=1.3243 pnl=-1.31 fees=0.3999 src=binance
