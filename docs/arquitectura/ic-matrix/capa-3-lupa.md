@@ -1,6 +1,6 @@
-# Capa 3 — "La Lupa" (Calidad del Pico M1/M2 en 15m)
+# Capa 3 — "La Lupa" (Calidad del Pico M1/L1)
 
-## Estado: EN INVESTIGACIÓN 🔬
+## Estado: VALIDADA ✅ — pendiente implementación
 
 **Función:** dada una señal M1/M2 detectada por Capa 2, evaluar su calidad intrínseca
 antes de autorizar la entrada. No detecta el pico — lo examina.

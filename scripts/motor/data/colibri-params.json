@@ -3,14 +3,14 @@
   "global": {
     "enabled": true,
     "long_enabled": true,
-    "max_concurrent_ic_positions": 2
+    "max_concurrent_ic_positions": 20
   },
   "symbols": {
     "SOLUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -28,9 +28,9 @@
     },
     "NEARUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -48,9 +48,9 @@
     },
     "ATOMUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -68,9 +68,9 @@
     },
     "INJUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -88,9 +88,9 @@
     },
     "LINKUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -108,9 +108,9 @@
     },
     "PENDLEUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -128,9 +128,9 @@
     },
     "AVAXUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -148,9 +148,9 @@
     },
     "DOTUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -168,9 +168,9 @@
     },
     "SUIUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -188,9 +188,9 @@
     },
     "APTUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -208,9 +208,9 @@
     },
     "OPUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -228,9 +228,9 @@
     },
     "ARBUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -248,9 +248,9 @@
     },
     "LDOUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -268,9 +268,9 @@
     },
     "WLDUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -288,9 +288,9 @@
     },
     "SEIUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -308,9 +308,9 @@
     },
     "RUNEUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -328,9 +328,9 @@
     },
     "TIAUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -348,9 +348,9 @@
     },
     "ENAUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -368,9 +368,9 @@
     },
     "JUPUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -388,9 +388,9 @@
     },
     "WIFUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -408,9 +408,9 @@
     },
     "BNBUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -428,9 +428,9 @@
     },
     "1000PEPEUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -448,9 +448,9 @@
     },
     "RENDERUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
@@ -468,9 +468,9 @@
     },
     "STRKUSDT": {
       "enabled": true,
-      "max_capital_usd": 200,
+      "max_capital_usd": 50,
       "capital": 0,
-      "leverage": 10,
+      "leverage": 5,
       "tp_pct": 0,
       "sl_pct": 0,
       "break_even_lock": {
