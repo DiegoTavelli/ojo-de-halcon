@@ -1,1 +1,50 @@
-{}
+{
+  "WLDUSDT": {
+    "signal": {
+      "symbol": "WLDUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "LATERAL",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 44.31973343636565,
+        "ci14": 63.58614423160704,
+        "adx14": 23.975930444054388,
+        "price": 0.4226,
+        "ts": 1780779600000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.478,
+        "icir": 2.25,
+        "n": 4035,
+        "magWin": 1.79,
+        "magLoss": 2.25,
+        "sl_pct": 2.7,
+        "tp_pct": 1.4,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 20,
+      "refPrice": 0.4226,
+      "generatedAt": 1780785422914,
+      "expiresAt": 1780790400000
+    },
+    "startedAt": 1780785422917,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 0,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  }
+}

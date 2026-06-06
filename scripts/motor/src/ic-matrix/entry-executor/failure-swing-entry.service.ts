@@ -629,6 +629,8 @@ export class FailureSwingEntryService {
       state.m1High = 0;
       state.lupaScore = 0;
       state.enterOnM1 = false;
+      state.m1WaitTicks = 0;
+      state.m1RsiExtreme = state.signal.direction === 'SHORT' ? 0 : 100;
     }
 
     state.phase = phase;

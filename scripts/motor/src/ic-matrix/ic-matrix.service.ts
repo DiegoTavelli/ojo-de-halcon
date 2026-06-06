@@ -17,7 +17,7 @@ import { FetcherService } from '../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
 import { IC_TABLES, IC_THRESHOLDS } from './ic-matrix.config';
 import { logSignalDetected } from './ic-matrix.logger';
-import { logFreshGateBlocked, logH3Vetoed } from './ic-matrix-user-logger';
+import { logFreshGateBlocked } from './ic-matrix-user-logger';
 import type {
   IcContext,
   IcImpulse,
@@ -329,18 +329,11 @@ export class IcMatrixService implements OnModuleInit {
     // Causa directa del incidente 2026-06-04: 6 SHORTs durante reversión BTC.
     await this.entryExecutor.checkEntry(symbol, s1, rsi1h, price);
 
-    // ── P1: H3 veto — bloquear última hora de la ventana 4h ──────────────────
-    // Usa ts de la vela Binance (no Date.now()) — sincronía exacta con el mercado.
-    // Binance abre velas 4h en 00:00/04:00/08:00/12:00/16:00/20:00 UTC.
-    // WR en H3: SHORT 73.9% vs base 82.5%, LONG 70.8% vs base 82.8%. Vetado.
+    // H3 veto removido — OOS backtest (2024-06 → 2026-06) confirmó que las señales
+    // en H3 con Lupa v3 ≥7 tienen WR 72-77%, igual o mejor que el universo general.
+    // El filtro eliminaba 166 operaciones válidas por símbolo sin mejorar el WR neto.
     const floor4h = Math.floor(ts / 14_400_000) * 14_400_000;
     const hInWindow = Math.floor((ts - floor4h) / 3_600_000);
-    if (hInWindow === 3) {
-      logH3Vetoed({ symbol, hInWindow });
-      // Ventana 4h consumida — cerrar mecanismo activo si lo hay
-      this.entryExecutor.onH3Expired(symbol);
-      return;
-    }
 
     // ── P2: Fresh Gate — detectar transición estructural via 1h ──────────────
     // 2+ velas 1h consecutivas con S1 opuesto = flip en curso, no pullback.

@@ -137,7 +137,7 @@ export class IcMatrixTriggerService {
     // ── Timeout: vela 15m cerró — devolver control a FailureSwing ─────────────
     if (now >= timeoutAt) {
       this.logger.log(
-        `[TRIGGER_1M] ${symbol}: timeout — vela 15m cerrada sin entrada, devolviendo a M2`,
+        `[TRIGGER_1M] ${symbol}: timeout — vela 15m cerrada sin entrada, devolviendo a WAITING_M1`,
       );
       clearInterval(trigger.handle);
       this.active.delete(symbol);
@@ -288,15 +288,20 @@ export class IcMatrixTriggerService {
  * Bloque A — Herencia estadística de La Lupa.
  * Representa el modelo validado en backtest. No puede ser superado por microestructura.
  * Rango: 2-5 pts.
+ *
+ * Calibrado para Lupa v3 (score range 7-13 para entradas válidas):
+ *   ≥12  → pts 4  (señal excepcional: wickRatio limpio + macd combo + RSI extremo)
+ *   ≥10  → pts 3  (señal fuerte: HIGH conviction)
+ *   7-9  → pts 2  (señal válida: MEDIUM conviction, mínimo para que Trigger esté activo)
  */
 function calcBlockA(lupaScore: number, lupaCapitalRatio: number): number {
   let pts = 0;
 
-  if (lupaScore >= 8) pts = 4;
-  else if (lupaScore >= 6) pts = 3;
-  else pts = 2; // score 4-5 (mínimo para que Trigger esté activo)
+  if (lupaScore >= 12) pts = 4;
+  else if (lupaScore >= 10) pts = 3;
+  else pts = 2; // score 7-9
 
-  // Bonus por convicción máxima de La Lupa
+  // Bonus por convicción máxima de La Lupa (capitalRatio 1.0 = score ≥10)
   if (lupaCapitalRatio >= 1.0) pts += 1;
 
   return pts;
