@@ -33,6 +33,13 @@ const RED = '\x1b[31m';
 const MAGENTA = '\x1b[35m';
 const WHITE = '\x1b[37m';
 
+function artNow(): string {
+  return new Date(Date.now() - 3 * 3600000)
+    .toISOString()
+    .replace('T', ' ')
+    .slice(0, 19) + ' ART';
+}
+
 function box(
   color: string,
   icon: string,
@@ -43,8 +50,10 @@ function box(
   const width = 56;
   const border = '─'.repeat(width);
   const header = ` ${icon} ${title}`;
+  const ts = `${DIM} ${artNow()}${R}`;
   process.stdout.write(
-    `${color}${B}┌${border}┐${R}\n` +
+    `${ts}\n` +
+      `${color}${B}┌${border}┐${R}\n` +
       `${color}${B}│${R}${B}${header.padEnd(width + 1)}${R}${color}${B}│${R}\n` +
       `${color}${B}├${border}┤${R}\n`,
   );

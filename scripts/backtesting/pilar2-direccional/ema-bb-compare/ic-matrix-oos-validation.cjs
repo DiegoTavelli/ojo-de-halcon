@@ -290,6 +290,53 @@ function printBlock(label, allSigs) {
     );
     prev = s;
   }
+
+  // ── Desglose por score Lupa (sobre señales con C0+noH3+RSI+FG) ──────────────
+  const baseFilter = t => t.c0ok && t.notH3 && t.rsiStrong && t.fg;
+  const baseSigs = allSigs.filter(baseFilter);
+  if (baseSigs.length >= 5) {
+    console.log(`\n  Lupa score breakdown (base: C0+noH3+RSI+FG, N=${baseSigs.length})`);
+    const buckets = [
+      { label: 'Score 0-3  (débil,  $25, espera M2)', fn: t => t.score <= 3 },
+      { label: 'Score 4-5  (medio,  $38, entra M1) ', fn: t => t.score >= 4 && t.score <= 5 },
+      { label: 'Score 6-8  (fuerte, $50, entra M1) ', fn: t => t.score >= 6 },
+    ];
+    for (const b of buckets) {
+      const sub = baseSigs.filter(b.fn);
+      const s = stats(sub);
+      if (!s || s.n < 3) { console.log(`    ${b.label}  N<3`); continue; }
+      console.log(
+        `    ${b.label}` +
+        `  N=${String(s.n).padStart(3)}` +
+        `  WR=${s.wr.toFixed(1).padStart(5)}%` +
+        `  avg5x=${(s.avgPnl * LEV).toFixed(2).padStart(6)}%` +
+        `  SL=${(s.sl/s.n*100).toFixed(0).padStart(2)}%` +
+        `  TP=${(s.tp/s.n*100).toFixed(0).padStart(2)}%`
+      );
+    }
+
+    // RSI height breakdown dentro del base filter
+    console.log(`\n  RSI height breakdown (mismo base):`);
+    const rsiB = [
+      { label: 'RSI 60-64 (umbral M1, sin score rsi)', fn: t => { const r = t.rNow; return t.dir === 'SHORT' ? r >= 60 && r < 65 : r > 35 && r <= 40; } },
+      { label: 'RSI 65-69 (+1pt score)               ', fn: t => { const r = t.rNow; return t.dir === 'SHORT' ? r >= 65 && r < 70 : r > 30 && r <= 35; } },
+      { label: 'RSI 70-74 (+2pt score)               ', fn: t => { const r = t.rNow; return t.dir === 'SHORT' ? r >= 70 && r < 75 : r > 25 && r <= 30; } },
+      { label: 'RSI ≥75   (+3pt score)               ', fn: t => { const r = t.rNow; return t.dir === 'SHORT' ? r >= 75 : r <= 25; } },
+    ];
+    // Para RSI incluir todos los que pasaron C0+noH3+FG (sin rsiStrong para ver el 60-64)
+    const rsiBase = allSigs.filter(t => t.c0ok && t.notH3 && t.fg);
+    for (const b of rsiB) {
+      const sub = rsiBase.filter(b.fn);
+      const s = stats(sub);
+      if (!s || s.n < 3) { console.log(`    ${b.label}  N<3`); continue; }
+      console.log(
+        `    ${b.label}` +
+        `  N=${String(s.n).padStart(3)}` +
+        `  WR=${s.wr.toFixed(1).padStart(5)}%` +
+        `  avg5x=${(s.avgPnl * LEV).toFixed(2).padStart(6)}%`
+      );
+    }
+  }
 }
 
 // ── Main ─────────────────────────────────────────────────────────────────────

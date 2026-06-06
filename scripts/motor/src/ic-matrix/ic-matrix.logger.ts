@@ -199,6 +199,7 @@ export function logWindowInvalidated(
     OPPOSITE_SIGNAL: `llegó señal en dirección contraria`,
     EXTENDED: `ventana extendida (S1 sin cambio al cierre 4h)`,
     TIMEOUT: `sin entrada en todos los cierres 4h`,
+    H3_EXPIRED: `vela 4h en H3 — ventana consumida, próxima apertura en H0`,
   };
 
   const color = reason === 'EXTENDED' ? BLUE : YELLOW;
