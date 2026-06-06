@@ -1,16 +1,17 @@
 /**
  * failure-swing-entry.service.ts
  *
- * Mecanismo M1/M2 — Entry Executor para señales IC Matrix.
- * Trackea el RSI 15m buscando:
- *   M1 (agresivo):  RSI ≥60 y empieza a declinar → La Lupa evalúa calidad
- *                   Si score ≥4: entra en M1 directamente
- *   M2 (confirmado): RSI forma failure swing completo (Wilder): pico → pullback
- *                    → segundo pico menor → precio rompe bajo pullback
- *                   Si score <4: espera M2 para confirmación
+ * Mecanismo M1-only — Entry Executor para señales IC Matrix.
+ * Trackea el RSI 15m buscando picos M1 de agotamiento (Wilder/Cardwell).
+ *
+ * Flujo:
+ *   WAITING_M1            → RSI ≥60 y declina (SHORT) / ≤40 y sube (LONG)
+ *   WAITING_M1_CONFIRMATION → 1 tick para confirmar que el pico no fue superado
+ *   score ≥7 (v3) → Trigger 1m toma el control
+ *   score <7 → BELOW_THRESHOLD → vuelve a WAITING_M1 (M2 deshabilitado)
  *
  * SL/TP: ATR dinámico 4h × 0.20 (simétrico 1:1 R:R).
- * Capital: sizing Lupa ($25/$38/$50 según score).
+ * Capital: sizing Lupa v3 ($25 / $38 / $50 según score).
  */
 
 import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
@@ -76,6 +77,75 @@ function calcRsiArray(closes: number[], period = 14): number[] {
     out[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
   }
   return out;
+}
+
+/** EMA exponencial */
+function ema(values: number[], period: number): number[] {
+  const k = 2 / (period + 1);
+  const out = [...values];
+  for (let i = 1; i < values.length; i++) {
+    out[i] = values[i] * k + out[i - 1] * (1 - k);
+  }
+  return out;
+}
+
+/**
+ * MACD histogram (12-26-9) — devuelve el array completo.
+ * hist = macdLine - signalLine
+ */
+function calcMacdHist(closes: number[]): number[] {
+  const m12  = ema(closes, 12);
+  const m26  = ema(closes, 26);
+  const line = m12.map((v, i) => v - m26[i]);
+  const sig  = ema(line, 9);
+  return line.map((v, i) => v - sig[i]);
+}
+
+/**
+ * RSI Wilder — devuelve array completo (period=14).
+ * Idéntico a calcRsiArray pero nombrado distinto para evitar colisión.
+ */
+function calcRsiFull(closes: number[], period = 14): number[] {
+  return calcRsiArray(closes, period);
+}
+
+/**
+ * Calcula el S1 (impulso Elder/IC Matrix) de la última vela cerrada.
+ * BULL si EMA13 sube Y MACD hist sube. BEAR si ambos bajan. Resto NEUTRAL.
+ */
+function calcS1Last(closes: number[]): 'BULL' | 'BEAR' | 'NEUTRAL' {
+  if (closes.length < 35) return 'NEUTRAL';
+  const e13   = ema(closes, 13);
+  const hist  = calcMacdHist(closes);
+  const last  = closes.length - 1;
+  const bullE = e13[last]  > e13[last - 1];
+  const bullH = hist[last] > hist[last - 1];
+  if (bullE && bullH)   return 'BULL';
+  if (!bullE && !bullH) return 'BEAR';
+  return 'NEUTRAL';
+}
+
+/**
+ * Cuántas barras 4h consecutivas lleva en el mismo régimen S1.
+ * Itera hacia atrás sobre el array de closes 4h.
+ */
+function calcBarsSinceFlip(closes4h: number[]): number {
+  if (closes4h.length < 35) return 0;
+  // Calculamos S1 para cada barra reciente de forma incremental
+  // Miramos las últimas 50 barras máx para no calcular toda la historia
+  const N = Math.min(closes4h.length, 50 + 35);
+  const window = closes4h.slice(-N);
+  const s1History: string[] = [];
+  for (let i = 35; i <= window.length; i++) {
+    s1History.push(calcS1Last(window.slice(0, i)));
+  }
+  const current = s1History[s1History.length - 1];
+  let count = 0;
+  for (let j = s1History.length - 2; j >= 0; j--) {
+    if (s1History[j] === current) count++;
+    else break;
+  }
+  return count;
 }
 
 /** ATR Wilder de 14 períodos, devuelve el último valor */
@@ -289,18 +359,36 @@ export class FailureSwingEntryService {
           return;
         }
 
-        // M1 detectado — evaluar La Lupa
+        // M1 detectado — computar features v3 y evaluar La Lupa
         const peakCount = countRsiPeaks(rsiArr, direction);
         const ts = candles[candles.length - 2].ts * 1000;
         const hInWindow = Math.floor(
           (ts - Math.floor(ts / 14_400_000) * 14_400_000) / 3_600_000,
         );
 
+        // Features v3 — los primeros dos son costo cero (data ya en memoria)
+        const m1Bar = candles[candles.length - 2];
+        const range = m1Bar.h - m1Bar.l;
+        const wickRatio = range > 0
+          ? (direction === 'SHORT'
+              ? (m1Bar.h - Math.max(m1Bar.o, m1Bar.c)) / range
+              : (Math.min(m1Bar.o, m1Bar.c) - m1Bar.l) / range)
+          : 0;
+        const rsiSlope3 = rsiArr.length >= 4
+          ? (currentRsi - rsiArr[last - 3]) / 3
+          : undefined;
+
+        // Features que requieren fetch 4h + 1h (paralelo)
+        const lupaFeatures = await this.fetchLupaFeatures(symbol);
+
         const lupaResult = this.lupa.evaluate({
           rsiPeak: currentRsi,
           direction,
           peakCount,
           hInWindow,
+          rsiSlope3,
+          wickRatio,
+          ...lupaFeatures,
         });
 
         state.m1Rsi = currentRsi;
@@ -321,21 +409,29 @@ export class FailureSwingEntryService {
           conviction: lupaResult.conviction,
           enterOnM1: lupaResult.enterOnM1,
         });
+        this.logger.debug(
+          `[${symbol}] Lupa v3 breakdown: ` +
+          `rsi=${lupaResult.breakdown.rsiScore} peak=${lupaResult.breakdown.peakScore} ` +
+          `timing=${lupaResult.breakdown.timingScore} slope=${lupaResult.breakdown.slopeScore} ` +
+          `wick=${lupaResult.breakdown.wickScore} rsi4h=${lupaResult.breakdown.rsi4hScore} ` +
+          `macd=${lupaResult.breakdown.macdComboA} penalty=${lupaResult.breakdown.peakFlipPenalty} ` +
+          `= ${lupaResult.score}`,
+        );
 
         if (lupaResult.enterOnM1) {
-          // Ruta M1 agresiva: entrar en confirmación de 1 tick antes de delegar al Trigger
-          // Si RSI sube en el tick siguiente → invalidar candidato y volver a WAITING_M1
+          // Ruta M1 agresiva: esperar 1 tick de confirmación antes de delegar al Trigger
+          // Si RSI sube y supera el candidato → era sub-pico → volver a WAITING_M1
           state.phase = 'WAITING_M1_CONFIRMATION';
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `M1 score=${lupaResult.score} ≥4 — esperando 1 tick de confirmación`,
+            `M1 score=${lupaResult.score} ≥7 — esperando 1 tick de confirmación`,
             `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)}`,
           );
           return;
         }
 
-        // score < 4 → BELOW_THRESHOLD: no abrir M2, volver a esperar nuevo pico
+        // score < 7 → BELOW_THRESHOLD: no abrir M2, volver a esperar pico más fuerte
         // El peakCount del próximo M1 incluirá este intento automáticamente
         logMechanismTick(
           symbol,
@@ -542,6 +638,56 @@ export class FailureSwingEntryService {
     this.logger.log(
       `[FAILURE_SWING] ${symbol}: reanudando desde ${phase} (Trigger devolvió control)`,
     );
+  }
+
+  /**
+   * Fetch paralelo 4h + 1h para computar features Lupa v3.
+   * Devuelve los campos opcionales de LupaInput.
+   */
+  private async fetchLupaFeatures(symbol: string): Promise<{
+    rsi4hDirectional?: number;
+    macdHistSlope4h?: number;
+    macdHistSlope1h?: number;
+    barsSinceFlip4h?: number;
+  }> {
+    try {
+      const [candles4h, candles1h] = await Promise.all([
+        this.fetcher.symKlines(symbol, '4h', 40),
+        this.fetcher.symKlines(symbol, '1h', 35),
+      ]);
+
+      const result: {
+        rsi4hDirectional?: number;
+        macdHistSlope4h?: number;
+        macdHistSlope1h?: number;
+        barsSinceFlip4h?: number;
+      } = {};
+
+      if (candles4h.length >= 15) {
+        const closes4h = candles4h.map((c) => c.c);
+        const rsi4hArr = calcRsiFull(closes4h);
+        const hist4h   = calcMacdHist(closes4h);
+        const last4h   = closes4h.length - 1;
+
+        const rsi4hRaw = rsi4hArr[last4h];
+        const signalDir = this.swingStates.get(symbol)?.signal.direction ?? 'SHORT';
+        result.rsi4hDirectional = signalDir === 'SHORT' ? rsi4hRaw : 100 - rsi4hRaw;
+        result.macdHistSlope4h  = hist4h[last4h] - hist4h[last4h - 1];
+        result.barsSinceFlip4h  = calcBarsSinceFlip(closes4h);
+      }
+
+      if (candles1h.length >= 30) {
+        const closes1h = candles1h.map((c) => c.c);
+        const hist1h   = calcMacdHist(closes1h);
+        const last1h   = closes1h.length - 1;
+        result.macdHistSlope1h = hist1h[last1h] - hist1h[last1h - 1];
+      }
+
+      return result;
+    } catch {
+      // Si falla el fetch extra, Lupa degrada a v1 sin penalización
+      return {};
+    }
   }
 
   /**
