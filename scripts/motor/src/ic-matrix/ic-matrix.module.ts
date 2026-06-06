@@ -2,22 +2,26 @@
  * ic-matrix.module.ts
  */
 
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { IcMatrixService } from './ic-matrix.service';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
-import { LpsyEntryService } from './entry-executor/lpsy-entry.service';
 import { FailureSwingEntryService } from './entry-executor/failure-swing-entry.service';
+import { IcMatrixLupaService } from './lupa/ic-matrix-lupa.service';
+import { IcMatrixTriggerService } from './trigger/ic-matrix-trigger.service';
+import { IcMatrixExecutorService } from './executor/ic-matrix-executor.service';
 import { FetcherModule } from '../fetcher/fetcher.module';
-import { ColibriModule } from '../colibri/colibri.module';
+import { ExecutorModule } from '../executor/executor.module';
 
 @Module({
-  imports: [FetcherModule, forwardRef(() => ColibriModule)],
+  imports: [FetcherModule, ExecutorModule],
   providers: [
     IcMatrixService,
     EntryExecutorService,
-    LpsyEntryService,
     FailureSwingEntryService,
+    IcMatrixLupaService,
+    IcMatrixTriggerService,
+    IcMatrixExecutorService,
   ],
-  exports: [IcMatrixService, EntryExecutorService],
+  exports: [IcMatrixService, EntryExecutorService, IcMatrixExecutorService],
 })
 export class IcMatrixModule {}

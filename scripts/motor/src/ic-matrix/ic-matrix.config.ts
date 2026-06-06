@@ -3,9 +3,8 @@
  *
  * Tabla IC por símbolo — validada en backtests lifetime (5+ años).
  *
- * Capital: capital_actual = max_capital_usd (de colibri-params.json) × kelly_fraction
- *   LPSY:           kelly_fraction 0.47-0.60 — señales frecuentes, sizing moderado
- *   FAILURE_SWING:  kelly_fraction 1.00      — eventos raros, convicción máxima, usar tope
+ * Capital: capital_actual = max_capital_usd (de matrix-params.json) × kelly_fraction
+ *   FAILURE_SWING:  kelly_fraction 0.47-1.00 — todas las señales usan este mecanismo (M1→Lupa→Trigger)
  *
  * Umbrales de producción:
  *   ic4h  > 0.30 → señal fuerte
@@ -34,7 +33,7 @@ const SOL_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.6,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -48,7 +47,7 @@ const SOL_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 0.9,
     kelly_fraction: 0.6,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -62,7 +61,7 @@ const SOL_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.6,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_NOISY+NEUTRAL',
@@ -76,7 +75,7 @@ const SOL_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 0.8,
     kelly_fraction: 0.5,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'NEUTRAL+PLATEAU_OB',
@@ -90,7 +89,7 @@ const SOL_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.0,
     kelly_fraction: 0.6,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
 
   // ── FAILURE_SWING — señales de reversión en extremo (IC extremo, baja N) ───
@@ -154,7 +153,7 @@ const NEAR_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.4,
     kelly_fraction: 0.47,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -168,7 +167,7 @@ const NEAR_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.47,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -182,7 +181,7 @@ const NEAR_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.2,
     kelly_fraction: 0.47,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'NEUTRAL+TRENDING+PLATEAU_OB',
@@ -196,7 +195,7 @@ const NEAR_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.5,
     kelly_fraction: 0.47,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
 
   // ── FAILURE_SWING ────────────────────────────────────────────────────────────
@@ -261,7 +260,7 @@ const ATOM_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.2,
     kelly_fraction: 0.48,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -275,7 +274,7 @@ const ATOM_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.2,
     kelly_fraction: 0.48,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -289,7 +288,7 @@ const ATOM_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.48,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'NEUTRAL+TRENDING+PLATEAU_OB',
@@ -303,7 +302,7 @@ const ATOM_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.48,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
 
   // ── FAILURE_SWING ────────────────────────────────────────────────────────────
@@ -369,7 +368,7 @@ const INJ_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.4,
     kelly_fraction: 0.48,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -383,7 +382,7 @@ const INJ_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.48,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -397,7 +396,7 @@ const INJ_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.48,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -446,7 +445,7 @@ const LINK_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.2,
     kelly_fraction: 0.55,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -460,7 +459,7 @@ const LINK_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.55,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -474,7 +473,7 @@ const LINK_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.55,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -522,7 +521,7 @@ const PENDLE_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.4,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -536,7 +535,7 @@ const PENDLE_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -550,7 +549,7 @@ const PENDLE_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+PLATEAU_OB',
@@ -584,7 +583,7 @@ const AVAX_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.48,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -598,7 +597,7 @@ const AVAX_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.48,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -612,7 +611,7 @@ const AVAX_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.48,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -661,7 +660,7 @@ const DOT_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.55,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -675,7 +674,7 @@ const DOT_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.0,
     kelly_fraction: 0.55,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -689,7 +688,7 @@ const DOT_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.55,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -737,7 +736,7 @@ const SUI_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.2,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -751,7 +750,7 @@ const SUI_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -765,7 +764,7 @@ const SUI_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+PLATEAU_OB',
@@ -799,7 +798,7 @@ const APT_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -813,7 +812,7 @@ const APT_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -827,7 +826,7 @@ const APT_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.0,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -874,7 +873,7 @@ const OP_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.2,
     kelly_fraction: 0.45,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -888,7 +887,7 @@ const OP_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.45,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -902,7 +901,7 @@ const OP_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.45,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -949,7 +948,7 @@ const ARB_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.45,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -963,7 +962,7 @@ const ARB_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.45,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -977,7 +976,7 @@ const ARB_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.2,
     kelly_fraction: 0.45,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+PLATEAU_OB',
@@ -1010,7 +1009,7 @@ const WLD_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.4,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -1024,7 +1023,7 @@ const WLD_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.5,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
 ];
 
@@ -1043,7 +1042,7 @@ const SEI_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -1057,7 +1056,7 @@ const SEI_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
 ];
 
@@ -1077,7 +1076,7 @@ const LDO_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.45,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -1091,7 +1090,7 @@ const LDO_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.45,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -1139,7 +1138,7 @@ const RUNE_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.4,
     kelly_fraction: 0.5,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -1153,7 +1152,7 @@ const RUNE_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.5,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -1201,7 +1200,7 @@ const TIA_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.4,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -1215,7 +1214,7 @@ const TIA_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -1250,7 +1249,7 @@ const ENA_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.6,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -1264,7 +1263,7 @@ const ENA_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.4,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_NOISY+NEUTRAL',
@@ -1278,7 +1277,7 @@ const ENA_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.6,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+TRENDING+NEUTRAL',
@@ -1292,7 +1291,7 @@ const ENA_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.8,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -1306,7 +1305,7 @@ const ENA_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.6,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -1340,7 +1339,7 @@ const JUP_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -1354,7 +1353,7 @@ const JUP_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.2,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_NOISY+NEUTRAL',
@@ -1368,7 +1367,7 @@ const JUP_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.4,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+TRENDING+NEUTRAL',
@@ -1382,7 +1381,7 @@ const JUP_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.4,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -1396,7 +1395,7 @@ const JUP_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.0,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -1430,7 +1429,7 @@ const WIF_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.6,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -1444,7 +1443,7 @@ const WIF_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.5,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_NOISY+NEUTRAL',
@@ -1458,7 +1457,7 @@ const WIF_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.7,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+TRENDING+NEUTRAL',
@@ -1472,7 +1471,7 @@ const WIF_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.6,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -1486,7 +1485,7 @@ const WIF_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.9,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -1520,7 +1519,7 @@ const BNB_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.5,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -1534,7 +1533,7 @@ const BNB_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 0.8,
     kelly_fraction: 0.5,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -1548,7 +1547,7 @@ const BNB_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 0.8,
     kelly_fraction: 0.5,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_NOISY+NEUTRAL',
@@ -1562,7 +1561,7 @@ const BNB_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 0.9,
     kelly_fraction: 0.5,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'NEUTRAL+TRENDING+OB_APPROACH',
@@ -1576,7 +1575,7 @@ const BNB_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 0.9,
     kelly_fraction: 0.5,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -1610,7 +1609,7 @@ const PEPE_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -1624,7 +1623,7 @@ const PEPE_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_NOISY+NEUTRAL',
@@ -1638,7 +1637,7 @@ const PEPE_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+TRENDING+NEUTRAL',
@@ -1652,7 +1651,7 @@ const PEPE_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.4,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -1666,7 +1665,7 @@ const PEPE_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.1,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',
@@ -1700,7 +1699,7 @@ const RENDER_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -1714,7 +1713,7 @@ const RENDER_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.3,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -1728,7 +1727,7 @@ const RENDER_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.2,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_NOISY+NEUTRAL',
@@ -1742,7 +1741,7 @@ const RENDER_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.2,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'NEUTRAL+TRENDING+OS_APPROACH',
@@ -1776,7 +1775,7 @@ const STRK_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.4,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_CLEAN+NEUTRAL',
@@ -1790,7 +1789,7 @@ const STRK_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.2,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+GRIS_NOISY+NEUTRAL',
@@ -1804,7 +1803,7 @@ const STRK_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.6,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+TRENDING+NEUTRAL',
@@ -1818,7 +1817,7 @@ const STRK_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.4,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BEAR+LATERAL+NEUTRAL',
@@ -1832,7 +1831,7 @@ const STRK_IC_TABLE: IcLookupEntry[] = [
     tp_pct: 1.2,
     kelly_fraction: 0.4,
     leverage: 10,
-    entryMechanism: 'LPSY',
+    entryMechanism: 'FAILURE_SWING',
   },
   {
     key: 'BULL+PLATEAU_OS',

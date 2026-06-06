@@ -10,15 +10,18 @@
 | Capa | TF | Función | Estado backtest | Estado producción |
 |---|---|---|---|---|
 | **Capa 0** | 4h | Dirección macro + calidad de señal | ✅ SELLADA 24 símbolos | ✅ Implementada (S1_4h, vela cerrada) |
-| **Fresh Gate** | 1h | Detector de transición 4h (2+ velas 1h alineadas) | ✅ VALIDADA +3.5pp WR global | ❌ NO implementada |
-| **Capa 1** | 1h | Contexto de tesis en 1h (S1_1h) | ✅ SELLADA OPUSDT | ❌ NO implementada — informativa, no bloqueante |
-| **H3 veto** | 1h | Bloqueo última hora ventana 4h | ✅ SELLADO 24 símbolos | ❌ NO implementado |
-| **Capa 2** | 15m | Detección pico M1 (RSI≥60, declining) | ✅ VALIDADA — WR=85%+ | ❌ NO implementada — motor usa LPSY |
-| **La Lupa** | 15m | Calidad del pico: RSI height + Cardwell | ✅ VALIDADA — Score 4-8 → WR=87-94% | ❌ NO implementada |
-| **ATR SL/TP** | 15m | SL/TP dinámico basado en ATR 4h × 0.20 | ✅ CALIBRADO | ❌ Motor usa sl_pct estático por config |
-| **Score sizing** | — | Capital $25/$38/$50 según score compuesto | ✅ DEFINIDO | ❌ NO implementado |
+| **Fresh Gate** | 1h | Detector de transición 4h (2+ velas 1h alineadas) | ✅ VALIDADA +3.5pp WR global | ✅ Implementada (inline en IcMatrixService) |
+| **Capa 1** | 1h | Contexto de tesis en 1h (S1_1h) | ✅ SELLADA OPUSDT | ✅ Implementada — informativa, no bloqueante |
+| **H3 veto** | 1h | Bloqueo última hora ventana 4h | ✅ SELLADO 24 símbolos | ✅ Implementado (inline en IcMatrixService) |
+| **Capa 2** | 15m | Detección pico M1 (RSI≥60, declining) | ✅ VALIDADA — WR=85%+ | ✅ Implementada (FailureSwingEntryService) |
+| **Capa 3 — La Lupa** | 15m | Calidad del pico: RSI height + Cardwell + score | ✅ VALIDADA — Score 4-8 → WR=87-94% | ✅ Implementada (IcMatrixLupaService) |
+| **ATR SL/TP** | 15m | SL/TP dinámico basado en ATR 4h × 0.20 | ✅ CALIBRADO | ✅ Implementado (FailureSwingEntryService) |
+| **Score sizing** | — | Capital $25/$38/$50 según score Lupa | ✅ DEFINIDO | ✅ Implementado (via capitalRatio en Lupa) |
+| **Capa 4 — Trigger** | 1m | Precisión de entrada: timing exacto dentro de M1 | 🔲 Pendiente de backtest | 🔲 Pendiente de implementación |
 
-**Brecha crítica:** el motor de producción detecta señales via LPSY (Wyckoff), que está estadísticamente descartado para IC Matrix. Todo el backtest valida M1 (RSI 15m pico ≥60). La migración LPSY→M1 es el desarrollo prioritario.
+**Estado actual:** capas 0→3 implementadas y en producción. El sistema opera con M1 (WR=89.4%) + Lupa + ATR SL/TP. La Capa 4 (Trigger 1m) es el próximo desarrollo — agrega precisión de timing sin modificar el edge estadístico validado.
+
+→ Diseño completo de Capa 4: [capa-4-trigger.md](capa-4-trigger.md)
 
 ---
 
@@ -28,9 +31,14 @@
 4h cierra con S1=BEAR                    → Capa 0 activa: ventana SHORT abierta
   + 1h lleva 2+ velas consecutivas BULL  → Fresh Gate confirma: no es transición
     + hora en ventana ≠ H3               → H3 veto: no es el final de la ventana
-      + RSI 15m llega a ≥65 y declina   → M1 detectado: pico de rallly
+      + RSI 15m llega a ≥60 y declina   → M1 detectado: pico de rally
         + Score ≥4                       → Lupa: calidad de pico suficiente
-          → ENTRAR SHORT con ATR SL/TP simétrico 1:1
+          + Score 1m ≥7                  → Trigger: microestructura confirma timing
+            → ENTRAR SHORT con ATR SL/TP simétrico 1:1
+
+Data flows DOWN:  Capa 0 aprueba → Capa 1 aprueba → Capa 2 detecta → Capa 3 califica → Capa 4 afina
+Invalidation DOWN: S1_FLIP → EntryExecutorService → stopTracking() en Capa 2+4 simultáneamente
+Ejecución: siempre a través de IcMatrixExecutorService (nunca desde Capa 4 directamente)
 ```
 
 ---
@@ -92,7 +100,9 @@
 | [capa-1.md](capa-1.md) | S1_1h: Elder confirmado, stale signal, H3 veto |
 | [capa-2.md](capa-2.md) | M1/M2: failure swing 15m, mecanismo de detección |
 | [capa-3-lupa.md](capa-3-lupa.md) | La Lupa: RSI height, Cardwell, score compuesto |
+| [capa-4-trigger.md](capa-4-trigger.md) | **Trigger 1m: motor de precisión de entrada (Capa 4)** |
 | [fresh-gate.md](fresh-gate.md) | Fresh Gate: detector transición 4h via 1h consecutivos |
+| [arquitectura-servicios.md](arquitectura-servicios.md) | Diagrama de servicios, flujos de datos, estados |
 | [hallazgos-backtest-2026-06.md](hallazgos-backtest-2026-06.md) | Biblioteca completa: tests, datos, decisiones |
 | [caso-20260604.md](caso-20260604.md) | Post-mortem: -$97.71, diagnóstico, simulación filtros |
 

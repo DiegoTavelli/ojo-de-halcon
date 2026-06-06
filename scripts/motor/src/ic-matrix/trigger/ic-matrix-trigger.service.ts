@@ -1,0 +1,349 @@
+/**
+ * ic-matrix-trigger.service.ts
+ *
+ * Capa 4 — Motor de precisión de entrada a 1 minuto.
+ *
+ * Activado por FailureSwingEntryService cuando Lupa aprueba M1 (score ≥ 4).
+ * Opera al ritmo de velas de 1 minuto y evalúa microestructura institucional:
+ *   - Bloque A: herencia del score Lupa (contexto estadístico validado, ~50% del total)
+ *   - Bloque B: microestructura 1m — OB sostenido, volumen, CLV, momentum RSI
+ *
+ * Tiempo de vida: tiempo restante de la vela 15m en curso al momento de activación.
+ * Cuando expira → devuelve control a FailureSwingEntryService (ruta M2).
+ *
+ * Este servicio NUNCA ejecuta órdenes. Reporta al padre (EntryExecutorService).
+ * Este servicio NUNCA consulta capas superiores. La invalidación le llega en cascada.
+ */
+
+import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
+import { FetcherService } from '../../fetcher/fetcher.service';
+import { EntryExecutorService } from '../entry-executor/entry-executor.service';
+import { logMechanismTick } from '../ic-matrix.logger';
+import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
+
+// ─── Contexto que recibe del padre ───────────────────────────────────────────
+
+export interface TriggerContext {
+  signal: IcSignal;
+  /** RSI 15m en el momento del pico M1 */
+  m1Rsi: number;
+  /** High (SHORT) o Low (LONG) de la vela M1 — para SL estructural */
+  m1High: number;
+  /** Precio de cierre de la vela M1 */
+  m1Price: number;
+  /** Score Lupa (4-8) */
+  lupaScore: number;
+  /** Capital ratio decidido por Lupa (0.5 / 0.75 / 1.0) */
+  lupaCapitalRatio: number;
+  /**
+   * Distancia absoluta de SL en precio (pre-calculada por FailureSwing con ATR 4h).
+   * El Trigger la convierte a % usando el entryPrice real al momento de entrar.
+   */
+  slDistAbs: number;
+}
+
+// ─── Estado interno ───────────────────────────────────────────────────────────
+
+interface ActiveTrigger {
+  ctx: TriggerContext;
+  /** Timestamp hasta el cual el Trigger puede operar (cierre de la vela 15m actual) */
+  timeoutAt: number;
+  /** Historial OB de los últimos 8 ticks — detecta presión sostenida vs spike */
+  obHistory: number[];
+  /** RSI 1m del tick anterior — para detectar momentum declinando */
+  prevRsi1m: number;
+  handle: ReturnType<typeof setInterval>;
+}
+
+// ─── RSI Wilder ───────────────────────────────────────────────────────────────
+
+function calcRsi(closes: number[], period = 14): number {
+  if (closes.length <= period) return 50;
+  let ag = 0,
+    al = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d > 0) ag += d;
+    else al -= d;
+  }
+  ag /= period;
+  al /= period;
+  let rsi = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  for (let i = period + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    ag = (ag * 13 + Math.max(d, 0)) / period;
+    al = (al * 13 + Math.max(-d, 0)) / period;
+    rsi = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  }
+  return rsi;
+}
+
+// ─── Service ──────────────────────────────────────────────────────────────────
+
+@Injectable()
+export class IcMatrixTriggerService {
+  private readonly logger = new Logger(IcMatrixTriggerService.name);
+  private readonly active = new Map<string, ActiveTrigger>();
+
+  constructor(
+    private readonly fetcher: FetcherService,
+    @Inject(forwardRef(() => EntryExecutorService))
+    private readonly entryExecutor: EntryExecutorService,
+  ) {}
+
+  startTracking(ctx: TriggerContext): void {
+    if (this.active.has(ctx.signal.symbol)) return;
+
+    const now = Date.now();
+    // Tiempo de vida = tiempo restante hasta el próximo cierre de vela 15m.
+    // Floor de 60s para evitar activaciones simbólicas en el último minuto.
+    const timeoutAt = Math.max(
+      now + 60_000,
+      Math.ceil(now / 900_000) * 900_000,
+    );
+    const ttlSec = Math.round((timeoutAt - now) / 1000);
+
+    this.logger.log(
+      `[TRIGGER_1M] ${ctx.signal.symbol}: activado ${ctx.signal.direction} | lupaScore=${ctx.lupaScore} TTL=${ttlSec}s`,
+    );
+
+    const handle = setInterval(() => void this.tick(ctx.signal.symbol), 1_000);
+    this.active.set(ctx.signal.symbol, {
+      ctx,
+      timeoutAt,
+      obHistory: [],
+      prevRsi1m: 50,
+      handle,
+    });
+
+    void this.tick(ctx.signal.symbol);
+  }
+
+  stopTracking(symbol: string): void {
+    const t = this.active.get(symbol);
+    if (!t) return;
+    clearInterval(t.handle);
+    this.active.delete(symbol);
+    this.logger.log(`[TRIGGER_1M] ${symbol}: detenido (cascada externa)`);
+  }
+
+  private async tick(symbol: string): Promise<void> {
+    const trigger = this.active.get(symbol);
+    if (!trigger) return;
+
+    const { ctx, timeoutAt, obHistory } = trigger;
+    const now = Date.now();
+
+    // ── Timeout: vela 15m cerró — devolver control a FailureSwing ─────────────
+    if (now >= timeoutAt) {
+      this.logger.log(
+        `[TRIGGER_1M] ${symbol}: timeout — vela 15m cerrada sin entrada, devolviendo a M2`,
+      );
+      clearInterval(trigger.handle);
+      this.active.delete(symbol);
+      this.entryExecutor.onTriggerTimeout(symbol);
+      return;
+    }
+
+    try {
+      // ── Datos 1m (25 velas: 14 RSI warmup + margen + la en formación) ────────
+      const candles1m = await this.fetcher.symKlines(symbol, '1m', 25);
+      if (candles1m.length < 17) return;
+
+      const closed1m = candles1m.slice(0, -1);
+      const last = closed1m[closed1m.length - 1];
+
+      const closes1m = closed1m.map((c) => c.c);
+      const rsi1m = calcRsi(closes1m);
+
+      // CLV: (close - low) / (high - low) × 2 - 1 → [-1, +1]
+      // SHORT: CLV < -0.3 = cierre cerca del mínimo = wick superior dominante (distribución)
+      // LONG:  CLV > +0.3 = cierre cerca del máximo = wick inferior dominante (acumulación)
+      const spread = last.h - last.l;
+      const clv = spread > 0 ? ((last.c - last.l) / spread) * 2 - 1 : 0;
+
+      // OB proxy via taker buy volume (dato nativo de Binance klines)
+      // SHORT: sell pressure = 1 - takerBuyRatio  (alto → sellers dominantes)
+      // LONG:  buy pressure = takerBuyRatio         (alto → buyers dominantes)
+      const takerBuyRatio = last.vol > 0 ? last.takerBuyVol / last.vol : 0.5;
+      const obRatio =
+        ctx.signal.direction === 'SHORT' ? 1 - takerBuyRatio : takerBuyRatio;
+
+      // Vol 1m: comparar con promedio de las últimas 20 velas cerradas previas
+      const vol20slice = closed1m.slice(-21, -1);
+      const vol1mAvg =
+        vol20slice.length > 0
+          ? vol20slice.reduce((s, c) => s + c.vol, 0) / vol20slice.length
+          : last.vol;
+
+      // Actualizar obHistory (sliding window 8 ticks)
+      obHistory.push(obRatio);
+      if (obHistory.length > 8) obHistory.shift();
+
+      // ── RSI 15m para invalidación M1 (20 velas basta para RSI 14p) ──────────
+      const candles15m = await this.fetcher.symKlines(symbol, '15m', 20);
+      if (candles15m.length < 16) return;
+      const closes15m = candles15m.slice(0, -1).map((c) => c.c);
+      const rsi15m = calcRsi(closes15m);
+
+      // ── Invalidación M1 ───────────────────────────────────────────────────────
+      // Si el RSI 15m volvió por encima del M1, el momentum bajista se anuló.
+      // No es un veto — ese M1 simplemente ya no tiene validez.
+      const m1Invalidated =
+        ctx.signal.direction === 'SHORT'
+          ? rsi15m > ctx.m1Rsi + 2
+          : rsi15m < ctx.m1Rsi - 2;
+
+      if (m1Invalidated) {
+        this.logger.log(
+          `[TRIGGER_1M] ${symbol}: M1 invalidado — RSI15m=${rsi15m.toFixed(1)} vs M1=${ctx.m1Rsi.toFixed(1)} (+2pts threshold)`,
+        );
+        clearInterval(trigger.handle);
+        this.active.delete(symbol);
+        this.entryExecutor.onTriggerM1Invalidated(symbol);
+        return;
+      }
+
+      // ── Score ─────────────────────────────────────────────────────────────────
+      const scoreA = calcBlockA(ctx.lupaScore, ctx.lupaCapitalRatio);
+      const scoreB = calcBlockB(
+        ctx.signal.direction,
+        rsi1m,
+        trigger.prevRsi1m,
+        obHistory,
+        last.vol,
+        vol1mAvg,
+        clv,
+      );
+      const total = scoreA + scoreB;
+
+      trigger.prevRsi1m = rsi1m;
+
+      const ttlLeft = Math.round((timeoutAt - now) / 1000);
+      logMechanismTick(
+        symbol,
+        'TRIGGER_1M',
+        `A=${scoreA} B=${scoreB} total=${total}/9 | RSI1m=${rsi1m.toFixed(1)} OB=${obRatio.toFixed(2)} CLV=${clv.toFixed(2)} vol=${(last.vol / vol1mAvg).toFixed(1)}×avg`,
+        `TTL=${ttlLeft}s M1=${ctx.m1Rsi.toFixed(1)} RSI15m=${rsi15m.toFixed(1)}`,
+      );
+
+      // ── Decisión ──────────────────────────────────────────────────────────────
+      if (total >= 7) {
+        this.enter(symbol, trigger, last.c, ctx.lupaCapitalRatio, total);
+      } else if (total >= 5) {
+        this.enter(symbol, trigger, last.c, ctx.lupaCapitalRatio * 0.75, total);
+      }
+      // score 3-4: esperar; <3: dejar que expire el timeout
+    } catch (err) {
+      this.logger.error(
+        `[TRIGGER_1M] ${symbol}: error en tick — ${(err as Error).message}`,
+      );
+    }
+  }
+
+  private enter(
+    symbol: string,
+    trigger: ActiveTrigger,
+    entryPrice: number,
+    capitalRatio: number,
+    triggerScore: number,
+  ): void {
+    const { ctx } = trigger;
+    clearInterval(trigger.handle);
+    this.active.delete(symbol);
+
+    const slPct = (ctx.slDistAbs / entryPrice) * 100;
+
+    this.logger.log(
+      `[TRIGGER_1M] ${symbol}: ENTRADA ${ctx.signal.direction} @ $${entryPrice} | triggerScore=${triggerScore} lupaScore=${ctx.lupaScore} SL=${slPct.toFixed(2)}%`,
+    );
+
+    const entry: EntryReadySignal = {
+      symbol,
+      direction: ctx.signal.direction,
+      entryPrice,
+      sl_pct: slPct,
+      tp_pct: slPct,
+      capitalRatio,
+      lupaScore: ctx.lupaScore,
+      triggerScore,
+      ic4h: ctx.signal.lookup.ic4h,
+      icir: ctx.signal.lookup.icir,
+      n: ctx.signal.lookup.n,
+      leverage: ctx.signal.lookup.leverage,
+      signalType: ctx.signal.lookup.entryMechanism,
+      mechanism: 'TRIGGER_1M',
+      icContext: ctx.signal.context,
+      signalTs: ctx.signal.generatedAt,
+      entryTs: Date.now(),
+    };
+
+    this.entryExecutor.onEntryFound(entry);
+  }
+}
+
+// ─── Scoring helpers (fuera del servicio — puras, testeables) ────────────────
+
+/**
+ * Bloque A — Herencia estadística de La Lupa.
+ * Representa el modelo validado en backtest. No puede ser superado por microestructura.
+ * Rango: 2-5 pts.
+ */
+function calcBlockA(lupaScore: number, lupaCapitalRatio: number): number {
+  let pts = 0;
+
+  if (lupaScore >= 8) pts = 4;
+  else if (lupaScore >= 6) pts = 3;
+  else pts = 2; // score 4-5 (mínimo para que Trigger esté activo)
+
+  // Bonus por convicción máxima de La Lupa
+  if (lupaCapitalRatio >= 1.0) pts += 1;
+
+  return pts;
+}
+
+/**
+ * Bloque B — Microestructura institucional 1m.
+ * Cada eje es independiente. Con 3/4 o 4/4 → timing preciso.
+ * Rango: 0-4 pts.
+ */
+function calcBlockB(
+  direction: 'SHORT' | 'LONG',
+  rsi1m: number,
+  prevRsi1m: number,
+  obHistory: number[],
+  vol1m: number,
+  vol1mAvg: number,
+  clv: number,
+): number {
+  let pts = 0;
+
+  // Eje 1 — OB sostenido (presión de flujo, no spike puntual)
+  const obThreshold = 0.65;
+  if (obHistory.length >= 3) {
+    const obAvg = obHistory.reduce((s, v) => s + v, 0) / obHistory.length;
+    if (obAvg >= obThreshold) pts += 1;
+  }
+
+  // Eje 2 — Volumen: confirmación de participación institucional
+  if (vol1mAvg > 0 && vol1m >= vol1mAvg * 1.2) pts += 1;
+
+  // Eje 3 — CLV: cierre del lado correcto de la vela
+  // SHORT: CLV < -0.3 (cierre cerca del mínimo, wick superior = distribución)
+  // LONG:  CLV > +0.3 (cierre cerca del máximo, wick inferior = acumulación)
+  const clvConfirms = direction === 'SHORT' ? clv < -0.3 : clv > 0.3;
+  if (clvConfirms) pts += 1;
+
+  // Eje 4 — RSI 1m declinando en zona correcta (no en extremos)
+  // SHORT: RSI 1m en 55-75 y bajando → agotamiento real del rally
+  // LONG:  RSI 1m en 25-45 y subiendo → rebote real desde depresión
+  const rsiInZone =
+    direction === 'SHORT'
+      ? rsi1m >= 55 && rsi1m <= 75
+      : rsi1m >= 25 && rsi1m <= 45;
+  const rsiMoving =
+    direction === 'SHORT' ? rsi1m < prevRsi1m : rsi1m > prevRsi1m;
+  if (rsiInZone && rsiMoving) pts += 1;
+
+  return pts;
+}

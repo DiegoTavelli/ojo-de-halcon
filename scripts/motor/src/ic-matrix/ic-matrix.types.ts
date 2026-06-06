@@ -53,6 +53,9 @@ export interface IcContext {
 /** Mecanismo de entrada que se usará en 15m para esta señal */
 export type IcSignalType = 'LPSY' | 'FAILURE_SWING';
 
+/** Mecanismo que encontró el punto exacto de entrada */
+export type IcEntryMechanism = 'LPSY' | 'FAILURE_SWING' | 'TRIGGER_1M';
+
 export interface IcLookupEntry {
   /** Clave: "S1+S2+RSI" — e.g. "BEAR+GRIS_CLEAN+NEUTRAL" */
   key: string;
@@ -120,18 +123,30 @@ export interface EntryReadySignal {
   symbol: string;
   direction: 'SHORT' | 'LONG';
   entryPrice: number;
+  /** SL como % de distancia desde entryPrice (ATR-based, ≥0) */
   sl_pct: number;
+  /** TP como % de distancia desde entryPrice (1:1 R:R = sl_pct) */
   tp_pct: number;
-  capital: number;
-  /** IC de la señal — para trazabilidad en el trade log */
+  /**
+   * Ratio Lupa del capital: 0.5 / 0.75 / 1.0.
+   * El executor lee max_capital_usd de matrix-params y calcula:
+   *   capital = capitalRatio × max_capital_usd
+   * No hay fallback — si falta en matrix-params, la orden no se ejecuta.
+   */
+  capitalRatio: number;
+  /** Lupa score para trazabilidad en logs */
+  lupaScore: number;
+  /** IC de la señal — para trazabilidad */
   ic4h: number;
   icir: number;
   n: number;
   signalType: IcSignalType;
-  /** Leverage de la operación — viene de IcLookupEntry */
+  /** Leverage — viene de matrix-params global (o override de símbolo en el futuro) */
   leverage: number;
-  /** Mecanismo que encontró la entrada */
-  mechanism: IcSignalType;
+  /** Mecanismo que encontró la entrada (puede ser distinto al signalType original) */
+  mechanism: IcEntryMechanism;
+  /** Score del Trigger 1m (solo presente si mechanism=TRIGGER_1M) */
+  triggerScore?: number;
   /** Contexto original de la señal IC */
   icContext: IcContext;
   /** Timestamp de la señal original */

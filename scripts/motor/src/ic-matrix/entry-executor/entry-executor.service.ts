@@ -2,7 +2,7 @@
  * entry-executor.service.ts
  *
  * Director del Entry Executor. Recibe IcSignal del IC Matrix Scanner.
- * Determina el mecanismo de entrada (LPSY o FAILURE_SWING) y lo activa.
+ * Activa el mecanismo de entrada FAILURE_SWING (M1 → Lupa → Trigger).
  * Monitorea condiciones de invalidación en cada cierre 1h.
  * Persiste ventanas activas en matrix-pending.json — sobrevive a reinicios.
  */
@@ -16,9 +16,9 @@ import {
 } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
-import { ColibriService } from '../../colibri/colibri.service';
-import { LpsyEntryService } from './lpsy-entry.service';
 import { FailureSwingEntryService } from './failure-swing-entry.service';
+import { IcMatrixTriggerService } from '../trigger/ic-matrix-trigger.service';
+import { IcMatrixExecutorService } from '../executor/ic-matrix-executor.service';
 import type {
   EntryReadySignal,
   IcImpulse,
@@ -42,8 +42,12 @@ interface PersistedWindow {
     phase: 'WAITING_M1' | 'WAITING_PULLBACK' | 'WAITING_M2' | 'WAITING_BREAK';
     m1Rsi: number;
     m1Price: number;
+    m1High: number;
     pullbackRsi: number;
     pullbackPrice: number;
+    lupaScore: number;
+    enterOnM1: boolean;
+    lupaCapitalRatio: number;
   };
 }
 
@@ -77,11 +81,11 @@ export class EntryExecutorService implements OnModuleInit {
   private readonly recentEntries = new Map<string, number>();
 
   constructor(
-    private readonly colibri: ColibriService,
-    @Inject(forwardRef(() => LpsyEntryService))
-    private readonly lpsy: LpsyEntryService,
+    private readonly icExecutor: IcMatrixExecutorService,
     @Inject(forwardRef(() => FailureSwingEntryService))
     private readonly failureSwing: FailureSwingEntryService,
+    @Inject(forwardRef(() => IcMatrixTriggerService))
+    private readonly trigger: IcMatrixTriggerService,
   ) {}
 
   onModuleInit(): void {
@@ -103,9 +107,13 @@ export class EntryExecutorService implements OnModuleInit {
         }
       }
       if (this.recentEntries.size > 0) {
-        this.logger.log(`Cooldowns restaurados: ${[...this.recentEntries.keys()].join(', ')}`);
+        this.logger.log(
+          `Cooldowns restaurados: ${[...this.recentEntries.keys()].join(', ')}`,
+        );
       }
-    } catch { /* ignorar archivo corrupto */ }
+    } catch {
+      /* ignorar archivo corrupto */
+    }
   }
 
   private saveCooldowns(): void {
@@ -150,12 +158,7 @@ export class EntryExecutorService implements OnModuleInit {
           s1AtSignal: w.s1AtSignal,
         });
 
-        // Reactivar el mecanismo de tracking
-        if (w.signal.lookup.entryMechanism === 'LPSY') {
-          this.lpsy.startTracking(w.signal);
-        } else {
-          this.failureSwing.startTracking(w.signal, w.swingState);
-        }
+        this.failureSwing.startTracking(w.signal, w.swingState);
 
         restored++;
       }
@@ -196,8 +199,12 @@ export class EntryExecutorService implements OnModuleInit {
     // Cooldown: si ya hubo entrada en las últimas 4h, ignorar la señal
     const lastEntry = this.recentEntries.get(signal.symbol);
     if (lastEntry && Date.now() - lastEntry < ENTRY_COOLDOWN_MS) {
-      const minLeft = Math.round((ENTRY_COOLDOWN_MS - (Date.now() - lastEntry)) / 60000);
-      this.logger.log(`[${signal.symbol}] Cooldown activo — próxima ventana en ${minLeft}min`);
+      const minLeft = Math.round(
+        (ENTRY_COOLDOWN_MS - (Date.now() - lastEntry)) / 60000,
+      );
+      this.logger.log(
+        `[${signal.symbol}] Cooldown activo — próxima ventana en ${minLeft}min`,
+      );
       return;
     }
 
@@ -226,11 +233,7 @@ export class EntryExecutorService implements OnModuleInit {
     this.savePending();
     logWindowOpen(signal);
 
-    if (signal.lookup.entryMechanism === 'LPSY') {
-      this.lpsy.startTracking(signal);
-    } else {
-      this.failureSwing.startTracking(signal);
-    }
+    this.failureSwing.startTracking(signal);
   }
 
   async checkEntry(
@@ -286,13 +289,29 @@ export class EntryExecutorService implements OnModuleInit {
     this.recentEntries.set(entry.symbol, Date.now());
     this.saveCooldowns();
     this.savePending();
-    void this.colibri.receiveIcEntry(entry);
+    void this.icExecutor.execute(entry);
+  }
+
+  /** Llamado por IcMatrixTriggerService cuando RSI 15m volvió a superar m1Rsi+2pts */
+  onTriggerM1Invalidated(symbol: string): void {
+    this.logger.log(
+      `[${symbol}] Trigger: M1 invalidado → FailureSwing busca nuevo pico`,
+    );
+    this.failureSwing.resumeFrom(symbol, 'WAITING_M1');
+  }
+
+  /** Llamado por IcMatrixTriggerService cuando la vela 15m cerró sin entrada */
+  onTriggerTimeout(symbol: string): void {
+    this.logger.log(
+      `[${symbol}] Trigger: timeout → FailureSwing continúa hacia M2`,
+    );
+    this.failureSwing.resumeFrom(symbol, 'WAITING_PULLBACK');
   }
 
   private invalidate(symbol: string, reason: InvalidationReason): void {
     logWindowInvalidated(symbol, reason);
-    this.lpsy.stopTracking(symbol);
     this.failureSwing.stopTracking(symbol);
+    this.trigger.stopTracking(symbol);
     this.activeWindows.delete(symbol);
     this.savePending();
   }

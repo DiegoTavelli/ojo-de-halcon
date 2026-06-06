@@ -137,12 +137,14 @@ export function logWindowOpen(signal: IcSignal): void {
 
 export function logMechanismTick(
   symbol: string,
-  mechanism: 'LPSY' | 'FAILURE_SWING',
+  mechanism: 'LPSY' | 'FAILURE_SWING' | 'TRIGGER_1M',
   status: string,
   detail?: string,
 ): void {
-  const icon = mechanism === 'LPSY' ? '〜' : '⚡';
-  const color = mechanism === 'LPSY' ? YELLOW : MAG;
+  const icon =
+    mechanism === 'LPSY' ? '〜' : mechanism === 'TRIGGER_1M' ? '🎯' : '⚡';
+  const color =
+    mechanism === 'LPSY' ? YELLOW : mechanism === 'TRIGGER_1M' ? CYAN : MAG;
   process.stdout.write(
     `${color}┌─ ${icon} ${mechanism} [${symbol}] ${'─'.repeat(Math.max(0, W - symbol.length - mechanism.length - 8))}┐${R}\n` +
       `${color}|${R}  ${status}\n` +
@@ -155,14 +157,6 @@ export function logMechanismTick(
 
 export function logEntryFound(entry: EntryReadySignal): void {
   const lines: string[] = [];
-  const maxLoss = (
-    (entry.capital * entry.leverage * entry.sl_pct) /
-    100
-  ).toFixed(2);
-  const maxGain = (
-    (entry.capital * entry.leverage * entry.tp_pct) /
-    100
-  ).toFixed(2);
 
   lines.push(`${GREEN}┌─ ✅ IC MATRIX — ENTRADA ${'─'.repeat(W - 20)}┐${R}`);
   lines.push(
@@ -171,11 +165,12 @@ export function logEntryFound(entry: EntryReadySignal): void {
   );
   lines.push(`${GREEN}|${R}  ${SEP}`);
   lines.push(
-    `${GREEN}|${R}  SL: ${RED}${entry.sl_pct}%${R} ${DIM}(max pérd: $${maxLoss})${R}   ` +
-      `TP: ${GREEN}${entry.tp_pct}%${R} ${DIM}(max ganancia: $${maxGain})${R}`,
+    `${GREEN}|${R}  SL: ${RED}${entry.sl_pct.toFixed(2)}%${R}   ` +
+      `TP: ${GREEN}${entry.tp_pct.toFixed(2)}%${R}   ` +
+      `Capital ratio: ${B}${(entry.capitalRatio * 100).toFixed(0)}%${R}`,
   );
   lines.push(
-    `${GREEN}|${R}  Capital: ${B}$${entry.capital}${R} × ${entry.leverage}x   ` +
+    `${GREEN}|${R}  Lupa score: ${B}${entry.lupaScore}/8${R}   ` +
       `IC: ${B}${(entry.ic4h * 100).toFixed(0)}%${R}   ICIR: ${B}${entry.icir.toFixed(2)}${R}  ` +
       `${DIM}(N=${entry.n})${R}`,
   );
@@ -188,7 +183,7 @@ export function logEntryFound(entry: EntryReadySignal): void {
   process.stdout.write(lines.join('\n') + '\n');
   process.stdout.write(
     `ALERT:IC_MATRIX:ENTRY sym=${entry.symbol} dir=${entry.direction} price=${entry.entryPrice} ` +
-      `sl=${entry.sl_pct}% tp=${entry.tp_pct}% capital=$${entry.capital} mechanism=${entry.mechanism}\n`,
+      `sl=${entry.sl_pct.toFixed(2)}% tp=${entry.tp_pct.toFixed(2)}% ratio=${entry.capitalRatio} score=${entry.lupaScore} mechanism=${entry.mechanism}\n`,
   );
 }
 
