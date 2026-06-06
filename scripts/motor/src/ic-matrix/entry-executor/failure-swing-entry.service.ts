@@ -18,7 +18,7 @@ import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor.service';
 import { logMechanismTick } from '../ic-matrix.logger';
-import { logM1Detected, logM2Confirmed } from '../ic-matrix-user-logger';
+import { logLupaEvaluation, logM2Confirmed } from '../ic-matrix-user-logger';
 import {
   IcMatrixLupaService,
   countRsiPeaks,
@@ -398,45 +398,38 @@ export class FailureSwingEntryService {
         state.enterOnM1 = lupaResult.enterOnM1;
         state.lupaCapitalRatio = lupaResult.capitalRatio as number;
 
-        logM1Detected({
+        logLupaEvaluation({
           symbol,
           direction,
-          rsiPeak: currentRsi,
+          rsiPeak:          currentRsi,
           peakCount,
           hInWindow,
-          score: lupaResult.score,
+          rsiSlope3,
+          wickRatio,
+          ...lupaFeatures,
+          breakdown:    lupaResult.breakdown,
+          score:        lupaResult.score,
           capitalRatio: lupaResult.capitalRatio,
-          conviction: lupaResult.conviction,
-          enterOnM1: lupaResult.enterOnM1,
+          conviction:   lupaResult.conviction,
+          enterOnM1:    lupaResult.enterOnM1,
         });
-        this.logger.debug(
-          `[${symbol}] Lupa v3 breakdown: ` +
-          `rsi=${lupaResult.breakdown.rsiScore} peak=${lupaResult.breakdown.peakScore} ` +
-          `timing=${lupaResult.breakdown.timingScore} slope=${lupaResult.breakdown.slopeScore} ` +
-          `wick=${lupaResult.breakdown.wickScore} rsi4h=${lupaResult.breakdown.rsi4hScore} ` +
-          `macd=${lupaResult.breakdown.macdComboA} penalty=${lupaResult.breakdown.peakFlipPenalty} ` +
-          `= ${lupaResult.score}`,
-        );
 
         if (lupaResult.enterOnM1) {
-          // Ruta M1 agresiva: esperar 1 tick de confirmación antes de delegar al Trigger
-          // Si RSI sube y supera el candidato → era sub-pico → volver a WAITING_M1
           state.phase = 'WAITING_M1_CONFIRMATION';
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `M1 score=${lupaResult.score} ≥7 — esperando 1 tick de confirmación`,
+            `M1 confirmado (score=${lupaResult.score}≥7) — esperando 1 tick para descartar sub-pico`,
             `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)}`,
           );
           return;
         }
 
         // score < 7 → BELOW_THRESHOLD: no abrir M2, volver a esperar pico más fuerte
-        // El peakCount del próximo M1 incluirá este intento automáticamente
         logMechanismTick(
           symbol,
           'FAILURE_SWING',
-          `M1 score=${lupaResult.score} <4 — BELOW_THRESHOLD, esperando pico más fuerte`,
+          `BELOW_THRESHOLD (score=${lupaResult.score} <7) — esperando pico más fuerte`,
           `RSI=${currentRsi.toFixed(1)} peakCount=${peakCount}`,
         );
         state.phase = 'WAITING_M1';

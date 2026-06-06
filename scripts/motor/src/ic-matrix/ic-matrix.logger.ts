@@ -1,15 +1,8 @@
 /**
  * ic-matrix.logger.ts
  *
- * Funciones de display para el IC Matrix.
- * Mismo estilo visual que Colibrí — recuadros con colores ANSI, barras de progreso.
- *
- * Puntos de log:
- *   1. Señal detectada (scanner 1h)
- *   2. Ventana abierta + mecanismo activado
- *   3. Tick del mecanismo (cada 60s mientras busca entrada)
- *   4. Entrada encontrada → ejecución
- *   5. Invalidación de ventana
+ * Logs técnicos del IC Matrix — señal, ventana, tick de mecanismo, entrada, invalidación.
+ * Mismo sistema de cajas dinámicas que ic-matrix-user-logger.ts (ancho auto, timestamp ART).
  */
 
 import type {
@@ -19,7 +12,7 @@ import type {
   InvalidationReason,
 } from './ic-matrix.types';
 
-// ─── Colores ANSI ─────────────────────────────────────────────────────────────
+// ─── ANSI ─────────────────────────────────────────────────────────────────────
 
 const R = '\x1b[0m';
 const B = '\x1b[1m';
@@ -31,41 +24,82 @@ const CYAN = '\x1b[36m';
 const BLUE = '\x1b[34m';
 const MAG = '\x1b[35m';
 
-const W = 62;
-const SEP = '─'.repeat(W);
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
-// ─── Barras visuales ─────────────────────────────────────────────────────────
+/** Caracteres que ocupan 2 columnas en terminal */
+const WIDE = new Set(['🧬', '⏳', '✅', '〜', '⚡', '🎯', '✗', '↻']);
 
-/** Barra IC: 0..1 → 8 bloques */
+// eslint-disable-next-line no-control-regex
+const ANSI_RE = /\x1b\[[0-9;]*m/g;
+
+/** Longitud visible real: sin ANSI codes, wide chars cuentan 2 */
+function vis(s: string): number {
+  const stripped = s.replace(ANSI_RE, '');
+  let w = 0;
+  for (const ch of stripped) {
+    w += WIDE.has(ch) || ch.codePointAt(0)! >= 0x1f000 ? 2 : 1;
+  }
+  return w;
+}
+
+function artNow(): string {
+  return (
+    new Date(Date.now() - 3 * 3600000)
+      .toISOString()
+      .replace('T', ' ')
+      .slice(0, 19) + ' ART'
+  );
+}
+
+/** Caja con ancho dinámico y timestamp ART */
+function box(color: string, header: string, lines: string[]): void {
+  const MIN_W = 54;
+  const allW = [header, ...lines].map((s) => vis(` ${s} `));
+  const W = Math.max(MIN_W, ...allW) + 2;
+  const pad = (s: string) => s + ' '.repeat(Math.max(0, W - vis(s)));
+
+  process.stdout.write(`${DIM} ${artNow()}${R}\n`);
+  process.stdout.write(`${color}${B}┌${'─'.repeat(W)}┐${R}\n`);
+  process.stdout.write(
+    `${color}${B}│${R}${B}${pad(` ${header}`)}${R}${color}${B}│${R}\n`,
+  );
+  process.stdout.write(`${color}${B}├${'─'.repeat(W)}┤${R}\n`);
+  for (const line of lines) {
+    if (/^─+$/.test(line)) {
+      process.stdout.write(`${color}${B}├${'─'.repeat(W)}┤${R}\n`);
+    } else {
+      process.stdout.write(
+        `${color}${B}│${R}${pad(` ${line}`)}${color}${B}│${R}\n`,
+      );
+    }
+  }
+  process.stdout.write(`${color}${B}└${'─'.repeat(W)}┘${R}\n`);
+}
+
+// ─── Barras IC / ICIR ────────────────────────────────────────────────────────
+
 function icBar(ic: number): string {
   const abs = Math.abs(ic);
   const filled = Math.min(Math.round(abs * 8), 8);
-  const empty = 8 - filled;
   const color = abs >= 0.4 ? GREEN : abs >= 0.25 ? YELLOW : RED;
-  return `${color}[${'█'.repeat(filled)}${'░'.repeat(empty)}]${R}`;
+  return `${color}[${'█'.repeat(filled)}${'░'.repeat(8 - filled)}]${R}`;
 }
 
-/** Barra ICIR: 0..5 → 8 bloques */
 function icirBar(icir: number): string {
   const filled = Math.min(Math.round((icir / 5) * 8), 8);
-  const empty = 8 - filled;
   const color = icir >= 2.0 ? GREEN : icir >= 0.5 ? YELLOW : RED;
-  return `${color}[${'█'.repeat(filled)}${'░'.repeat(empty)}]${R}`;
+  return `${color}[${'█'.repeat(filled)}${'░'.repeat(8 - filled)}]${R}`;
 }
 
-/** Ícono de dirección */
 function dirIcon(direction: 'SHORT' | 'LONG'): string {
   return direction === 'LONG' ? `${GREEN}▲ LONG${R}` : `${RED}▼ SHORT${R}`;
 }
 
-/** Ícono de mecanismo */
 function mechIcon(mech: 'LPSY' | 'FAILURE_SWING'): string {
   return mech === 'LPSY'
     ? `${YELLOW}〜LPSY${R} ${DIM}(rebote fallido VSA)${R}`
     : `${MAG}⚡ FAILURE_SWING${R} ${DIM}(agotamiento RSI M1→M2)${R}`;
 }
-
-// ─── Contexto en línea ───────────────────────────────────────────────────────
 
 function ctxLine(ctx: IcContext): string {
   const s1Color = ctx.s1 === 'BULL' ? GREEN : ctx.s1 === 'BEAR' ? RED : YELLOW;
@@ -89,31 +123,15 @@ export function logSignalDetected(signal: IcSignal): void {
     context: ctx,
     resolvedCapital,
   } = signal;
-  const lines: string[] = [];
-
-  lines.push(`${CYAN}┌─ 🧬 IC MATRIX — SEÑAL ${'─'.repeat(W - 20)}┐${R}`);
-  lines.push(
-    `${CYAN}|${R}  ${B}${symbol}${R}  ${dirIcon(direction)}  ${DIM}${e.key}${R}`,
-  );
-  lines.push(`${CYAN}|${R}  ${ctxLine(ctx)}`);
-  lines.push(`${CYAN}|${R}  ${SEP}`);
-  lines.push(
-    `${CYAN}|${R}  IC(4h) ${icBar(e.ic4h)} ${B}${(e.ic4h * 100).toFixed(0)}%${R}` +
-      `  ${DIM}(correlación señal→precio)${R}`,
-  );
-  lines.push(
-    `${CYAN}|${R}  ICIR   ${icirBar(e.icir)} ${B}${e.icir.toFixed(2)}${R}` +
-      `  ${DIM}(estabilidad histórica, >2=confiable)${R}`,
-  );
-  lines.push(
-    `${CYAN}|${R}  N: ${B}${e.n}${R} obs  ` +
-      `Kelly: ${B}${(e.kelly_fraction * 100).toFixed(0)}%${R}  ` +
-      `${DIM}(leverage y sizing se fijan al ejecutar)${R}`,
-  );
-  lines.push(`${CYAN}|${R}  Mecanismo: ${mechIcon(e.entryMechanism)}`);
-  lines.push(`${CYAN}└${'─'.repeat(W + 2)}┘${R}`);
-
-  process.stdout.write(lines.join('\n') + '\n');
+  box(CYAN, `🧬 IC MATRIX — SEÑAL`, [
+    `${B}${symbol}${R}  ${dirIcon(direction)}  ${DIM}${e.key}${R}`,
+    ctxLine(ctx),
+    `${'─'.repeat(50)}`,
+    `IC(4h) ${icBar(e.ic4h)} ${B}${(e.ic4h * 100).toFixed(0)}%${R}  ${DIM}(correlación señal→precio)${R}`,
+    `ICIR   ${icirBar(e.icir)} ${B}${e.icir.toFixed(2)}${R}  ${DIM}(estabilidad histórica, >2=confiable)${R}`,
+    `N: ${B}${e.n}${R} obs  Kelly: ${B}${(e.kelly_fraction * 100).toFixed(0)}%${R}  ${DIM}(leverage y sizing se fijan al ejecutar)${R}`,
+    `Mecanismo: ${mechIcon(e.entryMechanism)}`,
+  ]);
   process.stdout.write(
     `ALERT:IC_MATRIX:SIGNAL sym=${symbol} dir=${direction} key=${e.key} ic=${e.ic4h} icir=${e.icir} capital=$${resolvedCapital}\n`,
   );
@@ -124,16 +142,13 @@ export function logSignalDetected(signal: IcSignal): void {
 export function logWindowOpen(signal: IcSignal): void {
   const { symbol, direction, lookup: e } = signal;
   const expiresIn = Math.round((signal.expiresAt - Date.now()) / 60000);
-
-  process.stdout.write(
-    `${CYAN}┌─ ⏳ IC MATRIX — VENTANA ABIERTA ${'─'.repeat(W - 28)}┐${R}\n` +
-      `${CYAN}|${R}  ${B}${symbol}${R}  ${dirIcon(direction)}  ${mechIcon(e.entryMechanism)}\n` +
-      `${CYAN}|${R}  Buscando entrada durante los próximos ${B}${expiresIn}min${R} ${DIM}(hasta cierre 4h)${R}\n` +
-      `${CYAN}└${'─'.repeat(W + 2)}┘${R}\n`,
-  );
+  box(CYAN, `⏳ IC MATRIX — VENTANA ABIERTA`, [
+    `${B}${symbol}${R}  ${dirIcon(direction)}  ${mechIcon(e.entryMechanism)}`,
+    `Buscando entrada durante los próximos ${B}${expiresIn}min${R} ${DIM}(hasta cierre 4h)${R}`,
+  ]);
 }
 
-// ─── 3. TICK DEL MECANISMO (cada 60s) ────────────────────────────────────────
+// ─── 3. TICK DEL MECANISMO (periódico) ───────────────────────────────────────
 
 export function logMechanismTick(
   symbol: string,
@@ -145,42 +160,21 @@ export function logMechanismTick(
     mechanism === 'LPSY' ? '〜' : mechanism === 'TRIGGER_1M' ? '🎯' : '⚡';
   const color =
     mechanism === 'LPSY' ? YELLOW : mechanism === 'TRIGGER_1M' ? CYAN : MAG;
-  process.stdout.write(
-    `${color}┌─ ${icon} ${mechanism} [${symbol}] ${'─'.repeat(Math.max(0, W - symbol.length - mechanism.length - 8))}┐${R}\n` +
-      `${color}|${R}  ${status}\n` +
-      (detail ? `${color}|${R}  ${DIM}${detail}${R}\n` : '') +
-      `${color}└${'─'.repeat(W + 2)}┘${R}\n`,
-  );
+  const lines = [status];
+  if (detail) lines.push(`${DIM}${detail}${R}`);
+  box(color, `${icon} ${mechanism} [${symbol}]`, lines);
 }
 
 // ─── 4. ENTRADA ENCONTRADA ────────────────────────────────────────────────────
 
 export function logEntryFound(entry: EntryReadySignal): void {
-  const lines: string[] = [];
-
-  lines.push(`${GREEN}┌─ ✅ IC MATRIX — ENTRADA ${'─'.repeat(W - 20)}┐${R}`);
-  lines.push(
-    `${GREEN}|${R}  ${B}${entry.symbol}${R}  ${dirIcon(entry.direction)}  ` +
-      `@ ${B}$${entry.entryPrice}${R}  ${DIM}via ${entry.mechanism}${R}`,
-  );
-  lines.push(`${GREEN}|${R}  ${SEP}`);
-  lines.push(
-    `${GREEN}|${R}  SL: ${RED}${entry.sl_pct.toFixed(2)}%${R}   ` +
-      `TP: ${GREEN}${entry.tp_pct.toFixed(2)}%${R}   ` +
-      `Capital ratio: ${B}${(entry.capitalRatio * 100).toFixed(0)}%${R}`,
-  );
-  lines.push(
-    `${GREEN}|${R}  Lupa score: ${B}${entry.lupaScore}/8${R}   ` +
-      `IC: ${B}${(entry.ic4h * 100).toFixed(0)}%${R}   ICIR: ${B}${entry.icir.toFixed(2)}${R}  ` +
-      `${DIM}(N=${entry.n})${R}`,
-  );
-  lines.push(
-    `${GREEN}|${R}  Contexto: ${DIM}S1=${entry.icContext.s1}  S2=${entry.icContext.s2}  ` +
-      `RSI=${entry.icContext.rsi1h.toFixed(1)}(${entry.icContext.rsiZone})${R}`,
-  );
-  lines.push(`${GREEN}└${'─'.repeat(W + 2)}┘${R}`);
-
-  process.stdout.write(lines.join('\n') + '\n');
+  box(GREEN, `✅ IC MATRIX — ENTRADA`, [
+    `${B}${entry.symbol}${R}  ${dirIcon(entry.direction)}  @ ${B}$${entry.entryPrice}${R}  ${DIM}via ${entry.mechanism}${R}`,
+    `${'─'.repeat(50)}`,
+    `SL: ${RED}${entry.sl_pct.toFixed(2)}%${R}   TP: ${GREEN}${entry.tp_pct.toFixed(2)}%${R}   Capital ratio: ${B}${(entry.capitalRatio * 100).toFixed(0)}%${R}`,
+    `Lupa score: ${B}${entry.lupaScore}/13${R}   IC: ${B}${(entry.ic4h * 100).toFixed(0)}%${R}   ICIR: ${B}${entry.icir.toFixed(2)}${R}  ${DIM}(N=${entry.n})${R}`,
+    `Contexto: ${DIM}S1=${entry.icContext.s1}  S2=${entry.icContext.s2}  RSI=${entry.icContext.rsi1h.toFixed(1)}(${entry.icContext.rsiZone})${R}`,
+  ]);
   process.stdout.write(
     `ALERT:IC_MATRIX:ENTRY sym=${entry.symbol} dir=${entry.direction} price=${entry.entryPrice} ` +
       `sl=${entry.sl_pct.toFixed(2)}% tp=${entry.tp_pct.toFixed(2)}% ratio=${entry.capitalRatio} score=${entry.lupaScore} mechanism=${entry.mechanism}\n`,
@@ -195,21 +189,17 @@ export function logWindowInvalidated(
 ): void {
   const reasonLabels: Record<InvalidationReason, string> = {
     S1_FLIP: `S1 cambió de estado (macro giró)`,
-    RSI_ZONE_EXIT: `RSI salió de zona extrema`,
+    RSI_ZONE_EXIT: `RSI salió de zona extrema sin M1`,
     OPPOSITE_SIGNAL: `llegó señal en dirección contraria`,
     EXTENDED: `ventana extendida (S1 sin cambio al cierre 4h)`,
     TIMEOUT: `sin entrada en todos los cierres 4h`,
-    H3_EXPIRED: `vela 4h en H3 — ventana consumida, próxima apertura en H0`,
+    H3_EXPIRED: `vela 4h en H3 — ventana consumida`,
   };
-
   const color = reason === 'EXTENDED' ? BLUE : YELLOW;
   const icon = reason === 'EXTENDED' ? '↻' : '✗';
-
-  process.stdout.write(
-    `${color}┌─ ${icon} IC MATRIX — VENTANA ${reason} ${'─'.repeat(Math.max(0, W - reason.length - 20))}┐${R}\n` +
-      `${color}|${R}  ${B}${symbol}${R}  ${DIM}${reasonLabels[reason]}${R}\n` +
-      `${color}└${'─'.repeat(W + 2)}┘${R}\n`,
-  );
+  box(color, `${icon} IC MATRIX — VENTANA ${reason}`, [
+    `${B}${symbol}${R}  ${DIM}${reasonLabels[reason]}${R}`,
+  ]);
 }
 
 // ─── 6. POSICIÓN CONFIRMADA POST-EJECUCIÓN ───────────────────────────────────
@@ -230,12 +220,9 @@ export function logPositionConfirmed(
     direction === 'SHORT'
       ? (((entry - tp) / entry) * 100).toFixed(2)
       : (((tp - entry) / entry) * 100).toFixed(2);
-
-  process.stdout.write(
-    `${GREEN}╔═ ✅ POSICIÓN ABIERTA ${'═'.repeat(W - 17)}╗${R}\n` +
-      `${GREEN}║${R}  ${B}${symbol}${R}  ${dirIcon(direction)}   entry: ${B}$${entry}${R}\n` +
-      `${GREEN}║${R}  SL: ${RED}$${sl}${R} ${DIM}(${slPct}% adverso)${R}   TP: ${GREEN}$${tp}${R} ${DIM}(${tpPct}% favorable)${R}\n` +
-      `${GREEN}║${R}  ${DIM}trade_id: ${tradeId}${R}\n` +
-      `${GREEN}╚${'═'.repeat(W + 2)}╝${R}\n`,
-  );
+  box(GREEN, `✅ POSICIÓN ABIERTA`, [
+    `${B}${symbol}${R}  ${dirIcon(direction)}   entry: ${B}$${entry}${R}`,
+    `SL: ${RED}$${sl}${R} ${DIM}(${slPct}% adverso)${R}   TP: ${GREEN}$${tp}${R} ${DIM}(${tpPct}% favorable)${R}`,
+    `${DIM}trade_id: ${tradeId}${R}`,
+  ]);
 }

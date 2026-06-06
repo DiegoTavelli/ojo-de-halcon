@@ -19,6 +19,7 @@ import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { EntryExecutorService } from '../entry-executor/entry-executor.service';
 import { logMechanismTick } from '../ic-matrix.logger';
+import { logTriggerScoring, logTriggerReturn } from '../ic-matrix-user-logger';
 import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
 
 // ─── Contexto que recibe del padre ───────────────────────────────────────────
@@ -52,6 +53,8 @@ interface ActiveTrigger {
   obHistory: number[];
   /** RSI 1m del tick anterior — para detectar momentum declinando */
   prevRsi1m: number;
+  /** Contador de ticks — para throttle del log visual (cada 30s) */
+  tickCount: number;
   handle: ReturnType<typeof setInterval>;
 }
 
@@ -113,6 +116,7 @@ export class IcMatrixTriggerService {
       timeoutAt,
       obHistory: [],
       prevRsi1m: 50,
+      tickCount: 0,
       handle,
     });
 
@@ -136,9 +140,8 @@ export class IcMatrixTriggerService {
 
     // ── Timeout: vela 15m cerró — devolver control a FailureSwing ─────────────
     if (now >= timeoutAt) {
-      this.logger.log(
-        `[TRIGGER_1M] ${symbol}: timeout — vela 15m cerrada sin entrada, devolviendo a WAITING_M1`,
-      );
+      const ttlLeft = 0;
+      logTriggerReturn({ symbol, direction: ctx.signal.direction, reason: 'TIMEOUT', ttlLeft });
       clearInterval(trigger.handle);
       this.active.delete(symbol);
       this.entryExecutor.onTriggerTimeout(symbol);
@@ -195,9 +198,13 @@ export class IcMatrixTriggerService {
           : rsi15m < ctx.m1Rsi - 2;
 
       if (m1Invalidated) {
-        this.logger.log(
-          `[TRIGGER_1M] ${symbol}: M1 invalidado — RSI15m=${rsi15m.toFixed(1)} vs M1=${ctx.m1Rsi.toFixed(1)} (+2pts threshold)`,
-        );
+        logTriggerReturn({
+          symbol,
+          direction: ctx.signal.direction,
+          reason:    'M1_INVALIDATED',
+          rsi15m,
+          m1Rsi:     ctx.m1Rsi,
+        });
         clearInterval(trigger.handle);
         this.active.delete(symbol);
         this.entryExecutor.onTriggerM1Invalidated(symbol);
@@ -220,12 +227,63 @@ export class IcMatrixTriggerService {
       trigger.prevRsi1m = rsi1m;
 
       const ttlLeft = Math.round((timeoutAt - now) / 1000);
-      logMechanismTick(
-        symbol,
-        'TRIGGER_1M',
-        `A=${scoreA} B=${scoreB} total=${total}/9 | RSI1m=${rsi1m.toFixed(1)} OB=${obRatio.toFixed(2)} CLV=${clv.toFixed(2)} vol=${(last.vol / vol1mAvg).toFixed(1)}×avg`,
-        `TTL=${ttlLeft}s M1=${ctx.m1Rsi.toFixed(1)} RSI15m=${rsi15m.toFixed(1)}`,
-      );
+
+      // Calcular ejes B para el log detallado
+      const obThreshold = 0.65;
+      const obAvg = obHistory.length >= 3
+        ? obHistory.reduce((s, v) => s + v, 0) / obHistory.length
+        : 0;
+      const obPts  = obHistory.length >= 3 && obAvg >= obThreshold ? 1 : 0;
+      const volPts = vol1mAvg > 0 && last.vol >= vol1mAvg * 1.2 ? 1 : 0;
+      const clvConfirms = ctx.signal.direction === 'SHORT' ? clv < -0.3 : clv > 0.3;
+      const clvPts = clvConfirms ? 1 : 0;
+      const rsiInZone = ctx.signal.direction === 'SHORT'
+        ? rsi1m >= 55 && rsi1m <= 75
+        : rsi1m >= 25 && rsi1m <= 45;
+      const rsiMoving = ctx.signal.direction === 'SHORT'
+        ? rsi1m < trigger.prevRsi1m
+        : rsi1m > trigger.prevRsi1m;
+      const rsiPts = rsiInZone && rsiMoving ? 1 : 0;
+
+      // ── Log visual cada 30 ticks (30s) para no saturar — siempre en decisión ──
+      const shouldLog = trigger.tickCount % 30 === 0 || total >= 5;
+      trigger.tickCount = (trigger.tickCount ?? 0) + 1;
+
+      if (shouldLog || total >= 5) {
+        const verdict =
+          total >= 7 ? 'ENTER_FULL' :
+          total >= 5 ? 'ENTER_REDUCED' :
+          total >= 3 ? 'WAIT' :
+          'DISCARD';
+        logTriggerScoring({
+          symbol,
+          direction:   ctx.signal.direction,
+          lupaScore:   ctx.lupaScore,
+          scoreA,
+          obAvg,
+          obThreshold,
+          obPts,
+          vol1m:       last.vol,
+          vol1mAvg,
+          volPts,
+          clv,
+          clvPts,
+          rsi1m,
+          prevRsi1m:   trigger.prevRsi1m,
+          rsiPts,
+          scoreB,
+          total,
+          ttlLeft,
+          verdict,
+        });
+      } else {
+        // Tick silencioso — solo log técnico breve
+        logMechanismTick(
+          symbol,
+          'TRIGGER_1M',
+          `A=${scoreA} B=${scoreB} tot=${total}/9 | RSI1m=${rsi1m.toFixed(1)} OB=${obRatio.toFixed(2)} CLV=${clv.toFixed(2)} TTL=${ttlLeft}s`,
+        );
+      }
 
       // ── Decisión ──────────────────────────────────────────────────────────────
       if (total >= 7) {
