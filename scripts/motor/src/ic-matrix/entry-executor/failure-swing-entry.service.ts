@@ -1,0 +1,524 @@
+/**
+ * failure-swing-entry.service.ts
+ *
+ * Mecanismo M1/M2 — Entry Executor para señales IC Matrix.
+ * Trackea el RSI 15m buscando:
+ *   M1 (agresivo):  RSI ≥60 y empieza a declinar → La Lupa evalúa calidad
+ *                   Si score ≥4: entra en M1 directamente
+ *   M2 (confirmado): RSI forma failure swing completo (Wilder): pico → pullback
+ *                    → segundo pico menor → precio rompe bajo pullback
+ *                   Si score <4: espera M2 para confirmación
+ *
+ * SL/TP: ATR dinámico 4h × 0.20 (simétrico 1:1 R:R).
+ * Capital: sizing Lupa ($25/$38/$50 según score).
+ */
+
+import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
+import { FetcherService } from '../../fetcher/fetcher.service';
+import { EntryExecutorService } from './entry-executor.service';
+import { logMechanismTick } from '../ic-matrix.logger';
+import { logM1Detected, logM2Confirmed } from '../ic-matrix-user-logger';
+import {
+  IcMatrixLupaService,
+  countRsiPeaks,
+} from '../lupa/ic-matrix-lupa.service';
+import { IcMatrixTriggerService } from '../trigger/ic-matrix-trigger.service';
+import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
+
+// ─── Estado del failure swing por símbolo ────────────────────────────────────
+
+interface SwingState {
+  signal: IcSignal;
+  m1Rsi: number;
+  m1Price: number;
+  /** High de la vela M1 — para calcular SL estructural */
+  m1High: number;
+  pullbackRsi: number;
+  pullbackPrice: number;
+  phase: 'WAITING_M1' | 'WAITING_PULLBACK' | 'WAITING_M2' | 'WAITING_BREAK';
+  /** Score Lupa calculado al detectar M1 */
+  lupaScore: number;
+  /** true = score ≥ 4, entrar en M1 sin esperar M2 */
+  enterOnM1: boolean;
+  /** Ratio de capital Lupa (0.5/0.75/1.0 × max_capital_usd) */
+  lupaCapitalRatio: number;
+}
+
+// ─── Helpers de indicadores ───────────────────────────────────────────────────
+
+/** Devuelve array RSI completo (Wilder, period=14) */
+function calcRsiArray(closes: number[], period = 14): number[] {
+  const out = new Array<number>(closes.length).fill(50);
+  if (closes.length <= period) return out;
+  let ag = 0,
+    al = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d > 0) ag += d;
+    else al -= d;
+  }
+  ag /= period;
+  al /= period;
+  out[period] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  for (let i = period + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    ag = (ag * 13 + Math.max(d, 0)) / period;
+    al = (al * 13 + Math.max(-d, 0)) / period;
+    out[i] = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+  }
+  return out;
+}
+
+/** ATR Wilder de 14 períodos, devuelve el último valor */
+function calcAtr14(highs: number[], lows: number[], closes: number[]): number {
+  const n = closes.length;
+  if (n < 15) return (highs[n - 1] - lows[n - 1]) * 1.5;
+  const tr0 = highs[0] - lows[0];
+  let atr = tr0;
+  for (let i = 1; i <= 14; i++) {
+    const tr = Math.max(
+      highs[i] - lows[i],
+      Math.abs(highs[i] - closes[i - 1]),
+      Math.abs(lows[i] - closes[i - 1]),
+    );
+    atr += tr;
+  }
+  atr /= 14;
+  for (let i = 15; i < n; i++) {
+    const tr = Math.max(
+      highs[i] - lows[i],
+      Math.abs(highs[i] - closes[i - 1]),
+      Math.abs(lows[i] - closes[i - 1]),
+    );
+    atr = (atr * 13 + tr) / 14;
+  }
+  return atr;
+}
+
+// ─── Service ─────────────────────────────────────────────────────────────────
+
+@Injectable()
+export class FailureSwingEntryService {
+  private readonly logger = new Logger(FailureSwingEntryService.name);
+
+  private readonly activePolls = new Map<
+    string,
+    ReturnType<typeof setInterval>
+  >();
+  private readonly swingStates = new Map<string, SwingState>();
+
+  constructor(
+    private readonly fetcher: FetcherService,
+    private readonly lupa: IcMatrixLupaService,
+    private readonly trigger: IcMatrixTriggerService,
+    @Inject(forwardRef(() => EntryExecutorService))
+    private readonly entryExecutor: EntryExecutorService,
+  ) {}
+
+  startTracking(
+    signal: IcSignal,
+    restoredState?: {
+      phase: SwingState['phase'];
+      m1Rsi: number;
+      m1Price: number;
+      m1High: number;
+      pullbackRsi: number;
+      pullbackPrice: number;
+      lupaScore: number;
+      enterOnM1: boolean;
+      lupaCapitalRatio: number;
+    },
+  ): void {
+    if (this.activePolls.has(signal.symbol)) return;
+
+    const restored = restoredState != null;
+    this.logger.log(
+      `[FAILURE_SWING] ${signal.symbol}: ${restored ? 'restaurando' : 'iniciando'} tracking ${signal.direction}`,
+    );
+
+    this.swingStates.set(signal.symbol, {
+      signal,
+      m1Rsi: restoredState?.m1Rsi ?? 0,
+      m1Price: restoredState?.m1Price ?? 0,
+      m1High: restoredState?.m1High ?? 0,
+      pullbackRsi: restoredState?.pullbackRsi ?? 0,
+      pullbackPrice: restoredState?.pullbackPrice ?? 0,
+      phase: restoredState?.phase ?? 'WAITING_M1',
+      lupaScore: restoredState?.lupaScore ?? 0,
+      enterOnM1: restoredState?.enterOnM1 ?? false,
+      lupaCapitalRatio: restoredState?.lupaCapitalRatio ?? 0.5,
+    });
+
+    const handle = setInterval(
+      () => void this.checkSwing(signal.symbol),
+      60_000,
+    );
+    this.activePolls.set(signal.symbol, handle);
+    void this.checkSwing(signal.symbol);
+  }
+
+  /** Expone el estado del swing para persistencia */
+  getSwingState(
+    symbol: string,
+  ):
+    | Pick<
+        SwingState,
+        | 'phase'
+        | 'm1Rsi'
+        | 'm1Price'
+        | 'm1High'
+        | 'pullbackRsi'
+        | 'pullbackPrice'
+        | 'lupaScore'
+        | 'enterOnM1'
+        | 'lupaCapitalRatio'
+      >
+    | undefined {
+    const s = this.swingStates.get(symbol);
+    if (!s) return undefined;
+    return {
+      phase: s.phase,
+      m1Rsi: s.m1Rsi,
+      m1Price: s.m1Price,
+      m1High: s.m1High,
+      pullbackRsi: s.pullbackRsi,
+      pullbackPrice: s.pullbackPrice,
+      lupaScore: s.lupaScore,
+      enterOnM1: s.enterOnM1,
+      lupaCapitalRatio: s.lupaCapitalRatio,
+    };
+  }
+
+  stopTracking(symbol: string): void {
+    const handle = this.activePolls.get(symbol);
+    if (handle) {
+      clearInterval(handle);
+      this.activePolls.delete(symbol);
+      this.swingStates.delete(symbol);
+      this.logger.log(`[FAILURE_SWING] ${symbol}: tracking detenido`);
+    }
+  }
+
+  private async checkSwing(symbol: string): Promise<void> {
+    const state = this.swingStates.get(symbol);
+    if (!state) return;
+
+    try {
+      const candles = await this.fetcher.symKlines(symbol, '15m', 60);
+      if (candles.length < 20) return;
+
+      const closes = candles.map((c) => c.c);
+      const { direction } = state.signal;
+
+      // ── WAITING_M1 — buscar M1: RSI ≥60 y declinando ────────────────────────
+      if (state.phase === 'WAITING_M1') {
+        // Excluir la vela en formación — usar solo velas cerradas
+        const closedCloses = closes.slice(0, -1);
+        const rsiArr = calcRsiArray(closedCloses);
+        const last = rsiArr.length - 1;
+        const currentRsi = rsiArr[last];
+        const prevRsi = rsiArr[last - 1];
+        const currentPrice = candles[candles.length - 2].c;
+        const currentHigh = candles[candles.length - 2].h;
+        const currentLow = candles[candles.length - 2].l;
+
+        const isM1 =
+          direction === 'SHORT'
+            ? currentRsi >= 60 && currentRsi < prevRsi
+            : currentRsi <= 40 && currentRsi > prevRsi;
+
+        if (!isM1) {
+          const threshold = direction === 'SHORT' ? '≥60' : '≤40';
+          const trend =
+            direction === 'SHORT'
+              ? currentRsi > prevRsi
+                ? `▲ subiendo (${(currentRsi - prevRsi).toFixed(1)}pp)`
+                : `▼ bajando (${(prevRsi - currentRsi).toFixed(1)}pp)`
+              : currentRsi < prevRsi
+                ? `▼ bajando (${(prevRsi - currentRsi).toFixed(1)}pp)`
+                : `▲ subiendo (${(currentRsi - prevRsi).toFixed(1)}pp)`;
+          const distToThreshold =
+            direction === 'SHORT'
+              ? `faltan ${(60 - currentRsi).toFixed(1)}pp`
+              : `faltan ${(currentRsi - 40).toFixed(1)}pp`;
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `[${direction}] Esperando M1 (RSI ${threshold} declinando) | RSI=${currentRsi.toFixed(1)} ${trend} | ${distToThreshold}`,
+            `prev=${prevRsi.toFixed(1)} | precio=$${currentPrice}`,
+          );
+          return;
+        }
+
+        // M1 detectado — evaluar La Lupa
+        const peakCount = countRsiPeaks(rsiArr, direction);
+        const ts = candles[candles.length - 2].ts * 1000;
+        const hInWindow = Math.floor(
+          (ts - Math.floor(ts / 14_400_000) * 14_400_000) / 3_600_000,
+        );
+
+        const lupaResult = this.lupa.evaluate({
+          rsiPeak: currentRsi,
+          direction,
+          peakCount,
+          hInWindow,
+        });
+
+        state.m1Rsi = currentRsi;
+        state.m1Price = currentPrice;
+        state.m1High = direction === 'SHORT' ? currentHigh : currentLow;
+        state.lupaScore = lupaResult.score;
+        state.enterOnM1 = lupaResult.enterOnM1;
+        state.lupaCapitalRatio = lupaResult.capitalRatio as number;
+
+        logM1Detected({
+          symbol,
+          direction,
+          rsiPeak: currentRsi,
+          peakCount,
+          hInWindow,
+          score: lupaResult.score,
+          capitalRatio: lupaResult.capitalRatio,
+          conviction: lupaResult.conviction,
+          enterOnM1: lupaResult.enterOnM1,
+        });
+
+        if (lupaResult.enterOnM1) {
+          // Ruta M1 agresiva: pre-calcular SL y delegar al Trigger 1m
+          const slDistAbs = await this.calcSlDistAbs(
+            symbol,
+            state.m1High,
+            currentPrice,
+          );
+          // Pausar el poll propio — Trigger toma el control
+          const pollHandle = this.activePolls.get(symbol);
+          if (pollHandle) {
+            clearInterval(pollHandle);
+            this.activePolls.delete(symbol);
+          }
+          this.trigger.startTracking({
+            signal: state.signal,
+            m1Rsi: state.m1Rsi,
+            m1High: state.m1High,
+            m1Price: state.m1Price,
+            lupaScore: state.lupaScore,
+            lupaCapitalRatio: state.lupaCapitalRatio,
+            slDistAbs,
+          });
+          return;
+        }
+
+        // Ruta M2: continuar con failure swing completo
+        state.phase = 'WAITING_PULLBACK';
+        return;
+      }
+
+      const closedRsiArr = calcRsiArray(closes.slice(0, -1));
+      const closedLast = closedRsiArr.length - 1;
+      const currentRsi = closedRsiArr[closedLast];
+      const prevRsiClosed = closedRsiArr[closedLast - 1];
+      const currentPrice = candles[candles.length - 2].c;
+
+      // ── WAITING_PULLBACK — esperar pullback de ≥5pts desde M1 ────────────────
+      if (state.phase === 'WAITING_PULLBACK') {
+        const pulledBack =
+          direction === 'SHORT'
+            ? currentRsi < state.m1Rsi - 5
+            : currentRsi > state.m1Rsi + 5;
+
+        if (pulledBack) {
+          state.pullbackRsi = currentRsi;
+          state.pullbackPrice = currentPrice;
+          state.phase = 'WAITING_M2';
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `Pullback RSI=${currentRsi.toFixed(1)} @ $${currentPrice}`,
+            `M1=${state.m1Rsi.toFixed(1)} — esperando M2`,
+          );
+        } else {
+          const pullbackTarget =
+            direction === 'SHORT' ? state.m1Rsi - 5 : state.m1Rsi + 5;
+          const distToPullback =
+            direction === 'SHORT'
+              ? (currentRsi - pullbackTarget).toFixed(1)
+              : (pullbackTarget - currentRsi).toFixed(1);
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `[${direction}] Esperando pullback (≥5pp desde M1) | RSI=${currentRsi.toFixed(1)} | necesita ${direction === 'SHORT' ? '<' : '>'}${pullbackTarget.toFixed(1)} | faltan ${distToPullback}pp`,
+            `M1=${state.m1Rsi.toFixed(1)} @ $${state.m1Price} | precio actual=$${currentPrice}`,
+          );
+        }
+        return;
+      }
+
+      // ── WAITING_M2 — buscar segundo pico menor que M1 ────────────────────────
+      if (state.phase === 'WAITING_M2') {
+        const isNewExtreme =
+          direction === 'SHORT'
+            ? currentRsi >= state.m1Rsi
+            : currentRsi <= state.m1Rsi;
+
+        if (isNewExtreme) {
+          state.m1Rsi = currentRsi;
+          state.m1Price = currentPrice;
+          state.phase = 'WAITING_PULLBACK';
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `M2 superó M1 — actualizando M1=${currentRsi.toFixed(1)}`,
+            'precio sigue subiendo, paciencia',
+          );
+          return;
+        }
+
+        const isDeclining =
+          direction === 'SHORT'
+            ? currentRsi < prevRsiClosed
+            : currentRsi > prevRsiClosed;
+        const failureConfirmed =
+          isDeclining &&
+          (direction === 'SHORT'
+            ? currentRsi < state.m1Rsi && currentRsi >= state.pullbackRsi
+            : currentRsi > state.m1Rsi && currentRsi <= state.pullbackRsi);
+
+        if (failureConfirmed) {
+          state.phase = 'WAITING_BREAK';
+          logM2Confirmed({
+            symbol,
+            direction,
+            m1Rsi: state.m1Rsi,
+            m2Rsi: currentRsi,
+            pullbackPrice: state.pullbackPrice,
+          });
+        }
+        return;
+      }
+
+      // ── WAITING_BREAK — precio rompe el nivel del pullback → ENTRADA M2 ──────
+      if (state.phase === 'WAITING_BREAK') {
+        const broke =
+          direction === 'SHORT'
+            ? currentPrice < state.pullbackPrice
+            : currentPrice > state.pullbackPrice;
+
+        if (!broke) {
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `Esperando break… precio=$${currentPrice} pullback=$${state.pullbackPrice}`,
+          );
+          return;
+        }
+
+        logMechanismTick(
+          symbol,
+          'FAILURE_SWING',
+          `✓ BREAK confirmado @ $${currentPrice} — ejecutando M2`,
+          `pullback=$${state.pullbackPrice}`,
+        );
+
+        await this.executeEntry(symbol, state, currentPrice);
+      }
+    } catch (err) {
+      this.logger.error(
+        `[FAILURE_SWING] ${symbol}: error — ${(err as Error).message}`,
+      );
+    }
+  }
+
+  /**
+   * Reanuda el tracking desde una fase específica.
+   * Llamado por EntryExecutorService cuando el Trigger termina sin entrada
+   * (timeout o M1 invalidado) para que FailureSwing continue hacia M2.
+   */
+  resumeFrom(symbol: string, phase: SwingState['phase']): void {
+    const state = this.swingStates.get(symbol);
+    if (!state) return; // ventana ya invalidada mientras Trigger corría
+
+    if (phase === 'WAITING_M1') {
+      state.m1Rsi = 0;
+      state.m1Price = 0;
+      state.m1High = 0;
+      state.lupaScore = 0;
+      state.enterOnM1 = false;
+    }
+
+    state.phase = phase;
+
+    const handle = setInterval(() => void this.checkSwing(symbol), 60_000);
+    this.activePolls.set(symbol, handle);
+    this.logger.log(
+      `[FAILURE_SWING] ${symbol}: reanudando desde ${phase} (Trigger devolvió control)`,
+    );
+  }
+
+  /**
+   * Calcula la distancia absoluta del SL en unidades de precio.
+   * Usa: distancia estructural desde m1High al precio de entrada + buffer ATR 4h × 0.20.
+   * El Trigger convierte esta distancia a % usando el entryPrice real al momento de entrar.
+   */
+  private async calcSlDistAbs(
+    symbol: string,
+    m1High: number,
+    refPrice: number,
+  ): Promise<number> {
+    const candles4h = await this.fetcher.symKlines(symbol, '4h', 20);
+    const atr = calcAtr14(
+      candles4h.map((c) => c.h),
+      candles4h.map((c) => c.l),
+      candles4h.map((c) => c.c),
+    );
+    return m1High !== 0 ? Math.abs(m1High - refPrice) + atr * 0.2 : atr * 0.2;
+  }
+
+  /** Calcula SL/TP con ATR 4h y emite la señal de entrada (ruta M2) */
+  private async executeEntry(
+    symbol: string,
+    state: SwingState,
+    entryPrice: number,
+  ): Promise<void> {
+    this.stopTracking(symbol);
+
+    const { direction } = state.signal;
+
+    let slPct: number;
+    let tpPct: number;
+
+    try {
+      const slDistAbs = await this.calcSlDistAbs(
+        symbol,
+        state.m1High,
+        entryPrice,
+      );
+      slPct = (slDistAbs / entryPrice) * 100;
+      tpPct = slPct;
+    } catch (e: unknown) {
+      throw new Error(
+        `ATR 4h fetch falló para ${symbol}: ${(e as Error).message}`,
+      );
+    }
+
+    const entry: EntryReadySignal = {
+      symbol,
+      direction,
+      entryPrice,
+      sl_pct: slPct,
+      tp_pct: tpPct,
+      capitalRatio: state.lupaCapitalRatio,
+      lupaScore: state.lupaScore,
+      ic4h: state.signal.lookup.ic4h,
+      icir: state.signal.lookup.icir,
+      n: state.signal.lookup.n,
+      leverage: state.signal.lookup.leverage,
+      signalType: state.signal.lookup.entryMechanism,
+      mechanism: 'FAILURE_SWING',
+      icContext: state.signal.context,
+      signalTs: state.signal.generatedAt,
+      entryTs: Date.now(),
+    };
+
+    this.entryExecutor.onEntryFound(entry);
+  }
+}

@@ -1,0 +1,337 @@
+/**
+ * entry-executor.service.ts
+ *
+ * Director del Entry Executor. Recibe IcSignal del IC Matrix Scanner.
+ * Activa el mecanismo de entrada FAILURE_SWING (M1 → Lupa → Trigger).
+ * Monitorea condiciones de invalidación en cada cierre 1h.
+ * Persiste ventanas activas en matrix-pending.json — sobrevive a reinicios.
+ */
+
+import {
+  Injectable,
+  Logger,
+  Inject,
+  forwardRef,
+  OnModuleInit,
+} from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
+import { FailureSwingEntryService } from './failure-swing-entry.service';
+import { IcMatrixTriggerService } from '../trigger/ic-matrix-trigger.service';
+import { IcMatrixExecutorService } from '../executor/ic-matrix-executor.service';
+import type {
+  EntryReadySignal,
+  IcImpulse,
+  IcSignal,
+  InvalidationReason,
+} from '../ic-matrix.types';
+import {
+  logWindowOpen,
+  logWindowInvalidated,
+  logEntryFound as logEntryFoundBox,
+} from '../ic-matrix.logger';
+
+// ─── Tipos de persistencia ────────────────────────────────────────────────────
+
+interface PersistedWindow {
+  signal: IcSignal;
+  startedAt: number;
+  s1AtSignal: IcImpulse;
+  /** Estado del failure swing — solo presente si mechanism=FAILURE_SWING */
+  swingState?: {
+    phase: 'WAITING_M1' | 'WAITING_PULLBACK' | 'WAITING_M2' | 'WAITING_BREAK';
+    m1Rsi: number;
+    m1Price: number;
+    m1High: number;
+    pullbackRsi: number;
+    pullbackPrice: number;
+    lupaScore: number;
+    enterOnM1: boolean;
+    lupaCapitalRatio: number;
+  };
+}
+
+interface ActiveWindow {
+  signal: IcSignal;
+  startedAt: number;
+  s1AtSignal: IcImpulse;
+}
+
+// ─── Path ─────────────────────────────────────────────────────────────────────
+
+const PENDING_PATH = path.resolve(
+  __dirname,
+  '../../../../../scripts/motor/data/matrix-pending.json',
+);
+
+const COOLDOWN_PATH = path.resolve(
+  __dirname,
+  '../../../../../scripts/motor/data/matrix-cooldowns.json',
+);
+
+// Cooldown tras una entrada: bloquea nueva ventana por 4h en el mismo símbolo
+const ENTRY_COOLDOWN_MS = 4 * 3600 * 1000;
+
+@Injectable()
+export class EntryExecutorService implements OnModuleInit {
+  private readonly logger = new Logger(EntryExecutorService.name);
+
+  private readonly activeWindows = new Map<string, ActiveWindow>();
+  /** Registra cuándo se ejecutó la última entrada por símbolo — persiste en memoria */
+  private readonly recentEntries = new Map<string, number>();
+
+  constructor(
+    private readonly icExecutor: IcMatrixExecutorService,
+    @Inject(forwardRef(() => FailureSwingEntryService))
+    private readonly failureSwing: FailureSwingEntryService,
+    @Inject(forwardRef(() => IcMatrixTriggerService))
+    private readonly trigger: IcMatrixTriggerService,
+  ) {}
+
+  onModuleInit(): void {
+    this.loadCooldowns();
+    this.loadPending();
+  }
+
+  // ─── Cooldowns ────────────────────────────────────────────────────────────
+
+  private loadCooldowns(): void {
+    try {
+      if (!fs.existsSync(COOLDOWN_PATH)) return;
+      const raw = fs.readFileSync(COOLDOWN_PATH, 'utf-8');
+      const data = JSON.parse(raw) as Record<string, number>;
+      const now = Date.now();
+      for (const [symbol, ts] of Object.entries(data)) {
+        if (now - ts < ENTRY_COOLDOWN_MS) {
+          this.recentEntries.set(symbol, ts);
+        }
+      }
+      if (this.recentEntries.size > 0) {
+        this.logger.log(
+          `Cooldowns restaurados: ${[...this.recentEntries.keys()].join(', ')}`,
+        );
+      }
+    } catch {
+      /* ignorar archivo corrupto */
+    }
+  }
+
+  private saveCooldowns(): void {
+    try {
+      const now = Date.now();
+      const data: Record<string, number> = {};
+      for (const [symbol, ts] of this.recentEntries) {
+        if (now - ts < ENTRY_COOLDOWN_MS) data[symbol] = ts; // solo los vigentes
+      }
+      fs.writeFileSync(COOLDOWN_PATH, JSON.stringify(data, null, 2));
+    } catch (e) {
+      this.logger.error(`Error guardando cooldowns: ${(e as Error).message}`);
+    }
+  }
+
+  // ─── Persistencia ─────────────────────────────────────────────────────────
+
+  private loadPending(): void {
+    try {
+      if (!fs.existsSync(PENDING_PATH)) return;
+      const raw = fs.readFileSync(PENDING_PATH, 'utf-8');
+      const persisted = JSON.parse(raw) as Record<string, PersistedWindow>;
+      const now = Date.now();
+      let restored = 0;
+
+      for (const [symbol, w] of Object.entries(persisted)) {
+        // Descartar ventanas expiradas (más de 8h)
+        if (now - w.startedAt > 8 * 3600 * 1000) continue;
+
+        // Descartar si el símbolo está en cooldown — ya hubo entrada en esta ventana
+        const lastEntry = this.recentEntries.get(symbol);
+        if (lastEntry && now - lastEntry < ENTRY_COOLDOWN_MS) {
+          this.logger.log(
+            `[${symbol}] Cooldown activo al restaurar — ventana descartada`,
+          );
+          continue;
+        }
+
+        this.activeWindows.set(symbol, {
+          signal: w.signal,
+          startedAt: w.startedAt,
+          s1AtSignal: w.s1AtSignal,
+        });
+
+        this.failureSwing.startTracking(w.signal, w.swingState);
+
+        restored++;
+      }
+
+      if (restored > 0) {
+        this.logger.log(`matrix-pending: ${restored} ventana(s) restaurada(s)`);
+      }
+    } catch {
+      // Archivo corrupto o inexistente — empezar vacío
+    }
+  }
+
+  private savePending(): void {
+    try {
+      const out: Record<string, PersistedWindow> = {};
+      for (const [symbol, w] of this.activeWindows) {
+        out[symbol] = {
+          signal: w.signal,
+          startedAt: w.startedAt,
+          s1AtSignal: w.s1AtSignal,
+          swingState:
+            w.signal.lookup.entryMechanism === 'FAILURE_SWING'
+              ? this.failureSwing.getSwingState(symbol)
+              : undefined,
+        };
+      }
+      fs.writeFileSync(PENDING_PATH, JSON.stringify(out, null, 2));
+    } catch (e) {
+      this.logger.error(
+        `Error guardando matrix-pending: ${(e as Error).message}`,
+      );
+    }
+  }
+
+  // ─── API pública ──────────────────────────────────────────────────────────
+
+  onIcSignal(signal: IcSignal): void {
+    // Cooldown: si ya hubo entrada en las últimas 4h, ignorar la señal
+    const lastEntry = this.recentEntries.get(signal.symbol);
+    if (lastEntry && Date.now() - lastEntry < ENTRY_COOLDOWN_MS) {
+      const minLeft = Math.round(
+        (ENTRY_COOLDOWN_MS - (Date.now() - lastEntry)) / 60000,
+      );
+      this.logger.log(
+        `[${signal.symbol}] Cooldown activo — próxima ventana en ${minLeft}min`,
+      );
+      return;
+    }
+
+    const existing = this.activeWindows.get(signal.symbol);
+
+    if (existing) {
+      if (existing.signal.direction !== signal.direction) {
+        this.invalidate(signal.symbol, 'OPPOSITE_SIGNAL');
+      } else {
+        this.logger.log(
+          `[${signal.symbol}] Ventana actualizada con nueva señal ${signal.lookup.key}`,
+        );
+        existing.signal = signal;
+        existing.startedAt = Date.now();
+        this.savePending();
+        return;
+      }
+    }
+
+    this.activeWindows.set(signal.symbol, {
+      signal,
+      startedAt: Date.now(),
+      s1AtSignal: signal.context.s1,
+    });
+
+    this.savePending();
+    logWindowOpen(signal);
+
+    this.failureSwing.startTracking(signal);
+  }
+
+  async checkEntry(
+    symbol: string,
+    currentS1: IcImpulse,
+    currentRsi1h: number,
+    currentPrice: number,
+  ): Promise<void> {
+    const window = this.activeWindows.get(symbol);
+    if (!window) return;
+
+    const { signal } = window;
+
+    if (currentS1 !== window.s1AtSignal) {
+      this.logger.warn(
+        `[${symbol}] S1 FLIP: ${window.s1AtSignal} → ${currentS1}`,
+      );
+      this.invalidate(symbol, 'S1_FLIP');
+      return;
+    }
+
+    const now = Date.now();
+    if (now >= signal.expiresAt) {
+      signal.expiresAt = signal.expiresAt + 4 * 3600 * 1000;
+      this.logger.log(
+        `[${symbol}] Ventana extendida al próximo cierre 4h (S1=${currentS1})`,
+      );
+      this.savePending();
+    }
+
+    this.logger.debug(
+      `[${symbol}] Ventana activa: ${signal.lookup.key} | S1=${currentS1} | RSI=${currentRsi1h.toFixed(1)} | precio=${currentPrice}`,
+    );
+  }
+
+  onEntryFound(entry: EntryReadySignal): void {
+    logEntryFoundBox(entry);
+    // Guardia de cooldown: doble check antes de ejecutar (cubre casos de restauración)
+    const lastEntry = this.recentEntries.get(entry.symbol);
+    if (lastEntry && Date.now() - lastEntry < ENTRY_COOLDOWN_MS) {
+      const minLeft = Math.round(
+        (ENTRY_COOLDOWN_MS - (Date.now() - lastEntry)) / 60000,
+      );
+      this.logger.warn(
+        `[${entry.symbol}] Cooldown activo en onEntryFound — bloqueado (${minLeft}min restantes)`,
+      );
+      this.activeWindows.delete(entry.symbol);
+      this.savePending();
+      return;
+    }
+
+    this.activeWindows.delete(entry.symbol);
+    this.recentEntries.set(entry.symbol, Date.now());
+    this.saveCooldowns();
+    this.savePending();
+    void this.icExecutor.execute(entry);
+  }
+
+  /** Llamado por IcMatrixTriggerService cuando RSI 15m volvió a superar m1Rsi+2pts */
+  onTriggerM1Invalidated(symbol: string): void {
+    this.logger.log(
+      `[${symbol}] Trigger: M1 invalidado → FailureSwing busca nuevo pico`,
+    );
+    this.failureSwing.resumeFrom(symbol, 'WAITING_M1');
+  }
+
+  /** Llamado por IcMatrixTriggerService cuando la vela 15m cerró sin entrada */
+  onTriggerTimeout(symbol: string): void {
+    this.logger.log(
+      `[${symbol}] Trigger: timeout → FailureSwing continúa hacia M2`,
+    );
+    this.failureSwing.resumeFrom(symbol, 'WAITING_PULLBACK');
+  }
+
+  private invalidate(symbol: string, reason: InvalidationReason): void {
+    logWindowInvalidated(symbol, reason);
+    this.failureSwing.stopTracking(symbol);
+    this.trigger.stopTracking(symbol);
+    this.activeWindows.delete(symbol);
+    this.savePending();
+  }
+
+  getActiveWindows(): Record<
+    string,
+    { symbol: string; key: string; direction: string; since: string }
+  > {
+    const result: Record<
+      string,
+      { symbol: string; key: string; direction: string; since: string }
+    > = {};
+    for (const [symbol, w] of this.activeWindows) {
+      result[symbol] = {
+        symbol,
+        key: w.signal.lookup.key,
+        direction: w.signal.direction,
+        since: new Date(w.startedAt).toISOString(),
+      };
+    }
+    return result;
+  }
+}

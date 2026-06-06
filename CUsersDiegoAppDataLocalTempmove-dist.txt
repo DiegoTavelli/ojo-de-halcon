@@ -1,0 +1,178 @@
+═══════════════════════════════════════════════════════════════
+ MOVE DISTRIBUTION ANALYZER
+ Pregunta: cuando las señales top disparan, ¿cuánto se mueve el precio?
+ ¿Debería el TP ser 1%, 2%, 3%, o 5%?
+═══════════════════════════════════════════════════════════════
+
+⟳ SOLUSDT... 9360h
+⟳ ATOMUSDT... 9360h
+⟳ DOTUSDT... 9360h
+⟳ AVAXUSDT... 9360h
+⟳ LINKUSDT... 9360h
+
+════════════════════════════════════════════════════════════
+ BEAR+TREND+OB → SHORT   (N=44)
+════════════════════════════════════════════════════════════
+ Movimiento favorable máximo en 24h:
+   Promedio: 11.58%  |  Mediana: 4.72%  |  P80: 9.19%
+ Max Adverse Excursion (MAE):
+   Promedio: 1.53%  |  SL 1% tocado antes del max: 43%
+ Horas hasta el máximo favorable:
+   Promedio: 11.02h  |  Mediana: 9.00h
+ ¿Qué % alcanzó cada target dentro de 24h?
+    0.5%: 100%  ████████████████████
+      1%: 100%  ████████████████████
+    1.5%: 100%  ████████████████████
+      2%:  91%  ██████████████████
+      3%:  86%  █████████████████
+      5%:  48%  ██████████
+ Conclusión TP óptimo:
+   ✅ TP 1% es el correcto — 100% alcanza 1%, movimientos más cortos
+
+════════════════════════════════════════════════════════════
+ BULL+TREND+OS → LONG   (N=37)
+════════════════════════════════════════════════════════════
+ Movimiento favorable máximo en 24h:
+   Promedio: 5.78%  |  Mediana: 4.98%  |  P80: 6.85%
+ Max Adverse Excursion (MAE):
+   Promedio: 2.89%  |  SL 1% tocado antes del max: 73%
+ Horas hasta el máximo favorable:
+   Promedio: 7.11h  |  Mediana: 4.00h
+ ¿Qué % alcanzó cada target dentro de 24h?
+    0.5%: 100%  ████████████████████
+      1%: 100%  ████████████████████
+    1.5%:  97%  ███████████████████
+      2%:  97%  ███████████████████
+      3%:  89%  ██████████████████
+      5%:  49%  ██████████
+ Conclusión TP óptimo:
+   ✅ TP 1% es el correcto — 100% alcanza 1%, movimientos más cortos
+
+════════════════════════════════════════════════════════════
+ BEAR+GRISN+OB → SHORT   (N=25)
+════════════════════════════════════════════════════════════
+ Movimiento favorable máximo en 24h:
+   Promedio: 5.09%  |  Mediana: 4.62%  |  P80: 7.40%
+ Max Adverse Excursion (MAE):
+   Promedio: 0.94%  |  SL 1% tocado antes del max: 40%
+ Horas hasta el máximo favorable:
+   Promedio: 11.52h  |  Mediana: 11.00h
+ ¿Qué % alcanzó cada target dentro de 24h?
+    0.5%: 100%  ████████████████████
+      1%: 100%  ████████████████████
+    1.5%: 100%  ████████████████████
+      2%:  96%  ███████████████████
+      3%:  84%  █████████████████
+      5%:  48%  ██████████
+ Conclusión TP óptimo:
+   ✅ TP 1% es el correcto — 100% alcanza 1%, movimientos más cortos
+
+════════════════════════════════════════════════════════════
+ BULL+GRISN+OS → LONG   (N=20)
+════════════════════════════════════════════════════════════
+ Movimiento favorable máximo en 24h:
+   Promedio: 8.67%  |  Mediana: 7.30%  |  P80: 8.64%
+ Max Adverse Excursion (MAE):
+   Promedio: 0.64%  |  SL 1% tocado antes del max: 15%
+ Horas hasta el máximo favorable:
+   Promedio: 9.25h  |  Mediana: 9.00h
+ ¿Qué % alcanzó cada target dentro de 24h?
+    0.5%: 100%  ████████████████████
+      1%: 100%  ████████████████████
+    1.5%: 100%  ████████████████████
+      2%:  95%  ███████████████████
+      3%:  95%  ███████████████████
+      5%:  85%  █████████████████
+ Conclusión TP óptimo:
+   ✅ TP 3% viable — 95% alcanza 3%, solo 15% toca SL antes
+
+════════════════════════════════════════════════════════════
+ BEAR+LAT+FS_TOP → SHORT   (N=134)
+════════════════════════════════════════════════════════════
+ Movimiento favorable máximo en 24h:
+   Promedio: 4.43%  |  Mediana: 3.96%  |  P80: 6.05%
+ Max Adverse Excursion (MAE):
+   Promedio: 2.14%  |  SL 1% tocado antes del max: 55%
+ Horas hasta el máximo favorable:
+   Promedio: 13.13h  |  Mediana: 13.00h
+ ¿Qué % alcanzó cada target dentro de 24h?
+    0.5%:  99%  ████████████████████
+      1%:  96%  ███████████████████
+    1.5%:  93%  ███████████████████
+      2%:  84%  █████████████████
+      3%:  66%  █████████████
+      5%:  31%  ██████
+ Conclusión TP óptimo:
+   ✅ TP 1% es el correcto — 96% alcanza 1%, movimientos más cortos
+
+════════════════════════════════════════════════════════════
+ BULL+LAT+FS_BOT → LONG   (N=103)
+════════════════════════════════════════════════════════════
+ Movimiento favorable máximo en 24h:
+   Promedio: 4.86%  |  Mediana: 4.28%  |  P80: 6.71%
+ Max Adverse Excursion (MAE):
+   Promedio: 2.07%  |  SL 1% tocado antes del max: 50%
+ Horas hasta el máximo favorable:
+   Promedio: 12.59h  |  Mediana: 11.00h
+ ¿Qué % alcanzó cada target dentro de 24h?
+    0.5%:  99%  ████████████████████
+      1%:  98%  ████████████████████
+    1.5%:  90%  ██████████████████
+      2%:  80%  ████████████████
+      3%:  63%  █████████████
+      5%:  39%  ████████
+ Conclusión TP óptimo:
+   ✅ TP 1% es el correcto — 98% alcanza 1%, movimientos más cortos
+
+════════════════════════════════════════════════════════════
+ BEAR+GRISC+CC_UP → SHORT   (N=90)
+════════════════════════════════════════════════════════════
+ Movimiento favorable máximo en 24h:
+   Promedio: 3.87%  |  Mediana: 3.64%  |  P80: 5.71%
+ Max Adverse Excursion (MAE):
+   Promedio: 1.87%  |  SL 1% tocado antes del max: 44%
+ Horas hasta el máximo favorable:
+   Promedio: 10.46h  |  Mediana: 10.00h
+ ¿Qué % alcanzó cada target dentro de 24h?
+    0.5%:  98%  ████████████████████
+      1%:  93%  ███████████████████
+    1.5%:  84%  █████████████████
+      2%:  74%  ███████████████
+      3%:  58%  ████████████
+      5%:  30%  ██████
+ Conclusión TP óptimo:
+   ✅ TP 1% es el correcto — 93% alcanza 1%, movimientos más cortos
+
+════════════════════════════════════════════════════════════
+ BULL+GRISC+CC_DN → LONG   (N=116)
+════════════════════════════════════════════════════════════
+ Movimiento favorable máximo en 24h:
+   Promedio: 4.22%  |  Mediana: 3.82%  |  P80: 6.34%
+ Max Adverse Excursion (MAE):
+   Promedio: 2.72%  |  SL 1% tocado antes del max: 53%
+ Horas hasta el máximo favorable:
+   Promedio: 12.45h  |  Mediana: 14.00h
+ ¿Qué % alcanzó cada target dentro de 24h?
+    0.5%:  98%  ████████████████████
+      1%:  95%  ███████████████████
+    1.5%:  90%  ██████████████████
+      2%:  76%  ███████████████
+      3%:  57%  ███████████
+      5%:  37%  ███████
+ Conclusión TP óptimo:
+   ✅ TP 1% es el correcto — 95% alcanza 1%, movimientos más cortos
+
+
+════════════════════════════════════════════════════════════
+ RESUMEN — ¿Qué estrategia de salida usar por señal?
+════════════════════════════════════════════════════════════
+ Señal                    | SL1% toca | TP1% | TP2% | TP3% | Recomendación
+────────────────────────────────────────────────────────────────────────────────
+ BEAR+TREND+OB             |   43%     | 100% |  91% |  86% | TP 1%
+ BULL+TREND+OS             |   73%     | 100% |  97% |  89% | TP 1%
+ BEAR+GRISN+OB             |   40%     | 100% |  96% |  84% | TP 1%
+ BULL+GRISN+OS             |   15%     | 100% |  95% |  95% | TP 3%
+ BEAR+LAT+FS_TOP           |   55%     |  96% |  84% |  66% | TP 1%
+ BULL+LAT+FS_BOT           |   50%     |  98% |  80% |  63% | TP 1%
+ BEAR+GRISC+CC_UP          |   44%     |  93% |  74% |  58% | TP 1%
+ BULL+GRISC+CC_DN          |   53%     |  95% |  76% |  57% | TP 1%

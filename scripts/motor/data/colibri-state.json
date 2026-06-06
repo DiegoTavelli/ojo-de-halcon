@@ -52,5 +52,8 @@
   },
   "TIAUSDT": {
     "open": false
+  },
+  "JUPUSDT": {
+    "open": false
   }
 }

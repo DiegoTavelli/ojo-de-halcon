@@ -1,0 +1,156 @@
+/**
+ * ic-matrix.types.ts
+ *
+ * Tipos del IC Matrix Scanner y el Entry Executor.
+ * El IcSignal es el contrato entre el scanner (1h) y el entry executor (15m).
+ * El EntryReadySignal es el contrato entre el entry executor y ColibriService.
+ */
+
+// ─── Screen 1 — MACD 4h Impulse ──────────────────────────────────────────────
+
+export type IcImpulse = 'BULL' | 'BEAR' | 'NEUTRAL';
+
+// ─── Screen 2 — CI + ADX Regime (1h) ─────────────────────────────────────────
+
+export type IcRegime = 'LATERAL' | 'GRIS_CLEAN' | 'GRIS_NOISY' | 'TRENDING';
+
+// ─── Screen 3 — RSI 1h Zone ───────────────────────────────────────────────────
+
+export type IcRsiZone =
+  | 'PLATEAU_OB'
+  | 'PLATEAU_OS'
+  | 'OB_APPROACH'
+  | 'OS_APPROACH'
+  | 'EXTREME_OB'
+  | 'EXTREME_OS'
+  | 'NEUTRAL';
+
+// ─── Contexto completo al momento de la señal ─────────────────────────────────
+
+export interface IcContext {
+  /** Screen 1: MACD 4h del símbolo propio */
+  s1: IcImpulse;
+  /** Screen 1 BTC: MACD 4h de BTC (contexto macro global) */
+  s1Btc: IcImpulse;
+  /** Screen 2: régimen CI+ADX en 1h */
+  s2: IcRegime;
+  /** Screen 3: zona RSI 1h */
+  rsiZone: IcRsiZone;
+  /** Valor crudo del RSI 1h al momento de la señal */
+  rsi1h: number;
+  /** Valor crudo del CI14 1h */
+  ci14: number;
+  /** Valor crudo del ADX14 1h */
+  adx14: number;
+  /** Precio de cierre de la vela 1h que disparó la señal */
+  price: number;
+  /** Timestamp Unix ms del cierre de la vela 1h */
+  ts: number;
+}
+
+// ─── Entrada en la tabla IC por símbolo ───────────────────────────────────────
+
+/** Mecanismo de entrada que se usará en 15m para esta señal */
+export type IcSignalType = 'LPSY' | 'FAILURE_SWING';
+
+/** Mecanismo que encontró el punto exacto de entrada */
+export type IcEntryMechanism = 'LPSY' | 'FAILURE_SWING' | 'TRIGGER_1M';
+
+export interface IcLookupEntry {
+  /** Clave: "S1+S2+RSI" — e.g. "BEAR+GRIS_CLEAN+NEUTRAL" */
+  key: string;
+  direction: 'SHORT' | 'LONG';
+  ic4h: number;
+  icir: number;
+  n: number;
+  /** Movimiento promedio favorable (mag_win del backtest) */
+  magWin: number;
+  /** Movimiento promedio adverso en absoluto (mag_loss del backtest) */
+  magLoss: number;
+  /** SL sugerido = magLoss × 1.2 */
+  sl_pct: number;
+  /** TP sugerido = magWin × 0.8 */
+  tp_pct: number;
+  /**
+   * Fracción Kelly del capital máximo por símbolo.
+   * capital_actual = max_capital_usd (de colibri-params) × kelly_fraction
+   * Ejemplo: kelly_fraction=0.60, max=100 → $60 de margen
+   */
+  kelly_fraction: number;
+  /** Leverage — definido por símbolo en la tabla IC */
+  leverage: number;
+  /** Mecanismo de entrada en 15m — LPSY para continuación, FAILURE_SWING para reversión */
+  entryMechanism: IcSignalType;
+}
+
+// ─── Señal que emite el IC Matrix Scanner ─────────────────────────────────────
+
+export interface IcSignal {
+  symbol: string;
+  direction: 'SHORT' | 'LONG';
+  /** Contexto completo de los 3 screens al momento de la señal */
+  context: IcContext;
+  /** Entrada de la tabla IC que matcheó */
+  lookup: IcLookupEntry;
+  /**
+   * Capital efectivo resuelto por el scanner = max_capital_usd × kelly_fraction.
+   * Pre-calculado una vez en IcMatrixService para que los entry services lo usen directo.
+   */
+  resolvedCapital: number;
+  /** Precio de referencia = cierre de la vela 1h que generó la señal */
+  refPrice: number;
+  /** Timestamp de generación de la señal */
+  generatedAt: number;
+  /**
+   * Expira al próximo cierre de vela 4h.
+   * Si S1 no cambió en ese cierre → el Entry Executor extiende automáticamente.
+   */
+  expiresAt: number;
+}
+
+// ─── Señal de invalidación ────────────────────────────────────────────────────
+
+export type InvalidationReason =
+  | 'S1_FLIP' // MACD 4h cambió de estado
+  | 'RSI_ZONE_EXIT' // RSI salió de la zona extrema (EXTREME_OB/OS rompe hacia arriba sin short)
+  | 'OPPOSITE_SIGNAL' // llegó señal en dirección contraria
+  | 'EXTENDED' // S1 igual al próximo 4h → ventana extendida (no es invalidación real)
+  | 'TIMEOUT'; // se agotaron todos los cierres 4h sin entrada
+
+// ─── Señal que emite el Entry Executor cuando encontró entrada ────────────────
+
+export interface EntryReadySignal {
+  symbol: string;
+  direction: 'SHORT' | 'LONG';
+  entryPrice: number;
+  /** SL como % de distancia desde entryPrice (ATR-based, ≥0) */
+  sl_pct: number;
+  /** TP como % de distancia desde entryPrice (1:1 R:R = sl_pct) */
+  tp_pct: number;
+  /**
+   * Ratio Lupa del capital: 0.5 / 0.75 / 1.0.
+   * El executor lee max_capital_usd de matrix-params y calcula:
+   *   capital = capitalRatio × max_capital_usd
+   * No hay fallback — si falta en matrix-params, la orden no se ejecuta.
+   */
+  capitalRatio: number;
+  /** Lupa score para trazabilidad en logs */
+  lupaScore: number;
+  /** IC de la señal — para trazabilidad */
+  ic4h: number;
+  icir: number;
+  n: number;
+  signalType: IcSignalType;
+  /** Leverage — viene de matrix-params global (o override de símbolo en el futuro) */
+  leverage: number;
+  /** Mecanismo que encontró la entrada (puede ser distinto al signalType original) */
+  mechanism: IcEntryMechanism;
+  /** Score del Trigger 1m (solo presente si mechanism=TRIGGER_1M) */
+  triggerScore?: number;
+  /** Contexto original de la señal IC */
+  icContext: IcContext;
+  /** Timestamp de la señal original */
+  signalTs: number;
+  /** Timestamp de la entrada encontrada */
+  entryTs: number;
+}

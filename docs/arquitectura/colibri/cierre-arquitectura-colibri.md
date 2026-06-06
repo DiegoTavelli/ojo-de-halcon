@@ -341,20 +341,60 @@ FASE 1 — Prerequisitos motor ✅ COMPLETO
   ✅ colibri.service.ts: check de coherencia paso 3.65
   ✅ ColibribbdualService: ruta separada BB_DUAL_V2 con ThesisWatcher base
 
-FASE 2 — Completar prerequisitos (PENDIENTE)
-  ☐ Bifurcación live-operations → colibri/t1et/ y colibri/bb-dual/
-  ☐ ThesisWatcher tick 2 → activar pressure_1m (diseño interconexión pendiente)
-  ☐ ColibriGuardBbDual (cuando ThesisWatcher tick 2 esté diseñado)
-  ☐ colibri-params.json: agregar sección bb_dual por símbolo
-      { enabled, capital, leverage, sl_pct, stale_threshold_pct, thesis_break_grace_ticks }
+FASE 2 — Completar prerequisitos ✅ COMPLETO (2026-06-03)
+  ✅ Bifurcación live-operations → DECISIÓN: NO separar carpetas
+       Motivo: trade_id con prefijo de estrategia es suficiente para trazabilidad
+       Reemplaza la separación por carpetas — grep por ID encuentra todo
+  ✅ ThesisWatcher tick 2 → conectado a ColibriGuard.escalatePressure()
+       Tick 1: warning | Tick 2: guard.escalatePressure() (score 2, 8min) | Tick 3: closeMarket
+  ✅ ColibriGuard integrado en BB_DUAL_V2
+       guard.start() post-entrada con config relajada (score 4, 20min, 4 velas)
+       onGuardClose() limpia thesisMap + sharedState
+       ColibriGuardModule importado en ColibribbdualModule
+  ✅ colibri-params.json: sección bb_dual agregada en los 17 símbolos
+       { enabled: false, capital: 200, leverage: 10, sl_pct: 1.0,
+         stale_threshold_pct: 0.35, thesis_break_grace_ticks: 3 }
+  ✅ ColibriGuardService.escalatePressure() — nuevo método API pública
+       Parchea umbrales de pressure en caliente sobre posición abierta
+       Llamado desde ThesisWatcher tick 2 cuando tesis se debilita
+  ✅ Reconciler: gap cerrado — limpiar ThesisWatcher + guard al cerrar externamente
+       Detecta estrategia por prefijo trade_id (COL-BB- vs COL-T1ET-)
+       Llama bbDual.onPositionClosed() + colibriGuard.stop() para BB_DUAL_V2
+       Llama colibriGuard.stop() como seguridad para T1+ET también
 
-FASE 3 — bb-scanner-v2 (nuevo proceso PM2)
-  ☐ Mismo patrón que ema-scanner-v2 (TypeScript, PM2 standalone)
-  ☐ Lee /squeeze/:sym del motor (CI, sqzOn, bbMid, bbUpper, bbLower)
-  ☐ Calcula: mecha, bb_dual (fast 4×4), tp_pct dinámico
-  ☐ Dedup propio por tiempo (90min) — independiente del squeeze state
-  ☐ POST /colibri/signal con: source='BB_DUAL_V2', bb_dual, bb_pct, bb_mid, tp_pct, ci14
+FASE 2b — Trazabilidad live-operations ✅ COMPLETO (2026-06-03)
+  ✅ Prefijos de trade_id renombrados:
+       T1+ET:     COL-T1ET-YYYYMMDD-SYMBOL-DIR-XXXX
+       BB_DUAL_V2: COL-BB-YYYYMMDD-SYMBOL-DIR-XXXX
+  ✅ trade_id en registro OPEN de pressure-1m (antes solo en filename)
+  ✅ trade_id en cada línea de peak2-quality (antes: sin trade_id)
+  ✅ trade_id en cada línea de lpsy (antes: sin trade_id)
+  ✅ EntryFilterContext.tradeId — fluye desde pending/signal al rsi-pattern.filter
+  ✅ squeeze-state.json movido a live-operations/colibri/squeeze/squeeze-state.json
+  
+  Búsqueda cruzada: grep "COL-T1ET-20260603-SOLUSDT-SHORT-1234" live-operations/**/*
+  encuentra pressure-1m, peak2-quality, lpsy, trades, events en un solo comando.
+
+FASE 3 — bb-scanner-v2 (nuevo proceso PM2) ← PRÓXIMO
+  ☐ Estructura: scripts/bb-scanner/ — mismo patrón que scripts/scanner/
+      main.ts: bootstrap genérico (idéntico al ema-scanner)
+      bb-dual-detector.ts: lee /squeeze/:sym, evalúa gates BB_DUAL_V2
+        Gates: sqzOn=false, CI>50, precio toca bbUpper/bbLower,
+               mecha≥40% en dirección, btcBias no contrario, hourUTC<18
+        Calcula: tp_pct = |entry - bbMid| / entry × 100
+                 bb_dual = true si fast4x4 (período=4, std=4) también roto
+      bb-dual-dedup.ts: cooldown 90min por symbol+direction (NO por sqzDur)
+        Persiste en live-operations/scanner-bb-dedup-state.json
+      ecosystem.config.js: proceso PM2 'bb-scanner-v2', mismo env que ema-scanner
   ☐ 1 símbolo piloto: ATOM (WR=79%, N=2/mes)
+  
+  PENDIENTE — Bonus fast4x4 (capital premium):
+    Cuando el scanner detecta bb_dual=true (ambas bandas rotas):
+      → señal premium: capital $300 en lugar de $200
+      → registrar en el trade: bb_dual_bonus: true para análisis posterior
+    No activar todavía — esperar 20+ trades base para comparar
+    Implementar: bb_dual field ya está en ColibriSignal, solo falta
+    que colibri-bb-dual.service lea bb_dual=true y use capital premium desde params
 
 FASE 4 — Piloto y validación
   ☐ Activar ATOM únicamente
@@ -370,9 +410,97 @@ FASE 5 — Zona gris (CI 59-62)
 
 ---
 
-## 8. Pendientes de arquitectura futura (post-cierre productivo)
+## 8. Pendientes de arquitectura — mesa de trabajo
 
-### 8.1 MongoDB / Mongoose migration
+### 8.0 Log de régimen en terminal ✅ IMPLEMENTADO (2026-06-03)
+
+Al arrancar el motor, se emite un bloque estilizado por símbolo mostrando CI14 actual,
+zona de régimen y qué estrategia está activa/inactiva. Si en cualquier señal posterior
+el CI cambia de zona, se emite el mismo bloque con tag "← CAMBIO DE RÉGIMEN".
+
+```
+┌─ 🟢 COLIBRÍ RÉGIMEN ─────────────────────────────────────┐
+|  SOLUSDT  CI14=44.2  →  T1+ET EXCLUSIVO
+|  ─────────────────────────────────────────────────────────
+|  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+|  BB_DUAL   ❌ INACTIVO  (mean-reversion lateral, toque de banda)
+|  CI<50→T1ET  50-56→gris-T1ET  56-62→gris-BB  >62→BB_DUAL
+└──────────────────────────────────────────────────────────┘
+```
+
+ALERT machine-readable: `ALERT:COLIBRI:REGIME sym=X ci14=Y zone=Z reason=STARTUP|CHANGE`
+
+### 8.1 Hysteresis de cambio de régimen — pendiente de diseño y mesa de trabajo
+
+**El problema:** el CI14 puede oscilar entre dos zonas en períodos cortos (ej: 48-52 rebota
+entre T1ET_ONLY y T1ET_PREFERRED). El sistema actual cambia de régimen en cada señal que
+encuentra un CI diferente — esto puede generar flip-flop y confusión operativa.
+
+**Propuesta pendiente de validar:**
+
+1. **Tiempo mínimo entre cambios:** no cambiar de zona hasta que el nuevo CI se mantenga
+   estable por ≥ 3 ticks consecutivos (3 × 60s = 3 min). El `ColibriRegimeService` ya
+   tiene cache TTL 60s — agregar un contador de ticks estables por zona.
+
+2. **Zona de transición explícita:** cuando CI oscila en 48-52, declarar
+   `zone = TRANSITION` durante las primeras N velas. En TRANSITION:
+   - No emitir ningún nuevo trade (modelo en pausa)
+   - Mostrar en terminal: "⏳ COLIBRÍ RÉGIMEN — TRANSICIÓN (esperando estabilización)"
+   - Timeout: si después de 2h sigue en TRANSITION → asumir zona nueva como confirmada
+
+3. **Rangos por zona** (a validar con datos reales):
+   - T1ET → BB_DUAL: requiere CI > 56 por 3+ ticks (no solo CI > 50)
+   - BB_DUAL → T1ET: requiere CI < 50 por 3+ ticks (no solo CI < 56)
+   - Esto añade hysteresis de ±6 puntos CI en cada dirección
+
+Activar después de tener 20+ trades reales y poder observar los cambios de régimen en producción.
+
+### 8.2 Time stop BB_DUAL_V2 — pendiente de diseño
+
+El backtest valida 10 velas 15m (2.5h) como time stop máximo. No está implementado.
+
+Opciones de implementación:
+A) Dentro de ThesisWatcher: trackear `openTs` en `ThesisState` y cerrar market si
+   `Date.now() - openTs > 10 * 15 * 60 * 1000`
+B) Dentro de ColibriGuard: usar `pressureNoProgressMinutes` como proxy (ya existe)
+   — el time stop "no progress" en 20min es más agresivo, cubre parcialmente
+
+Recomendación: opción A directamente en ThesisWatcher — es un cierre por tiempo,
+no por presión, y mantiene la separación de concerns. El guard maneja momentum adverso;
+el ThesisWatcher maneja régimen y tiempo.
+
+Activar después de cerrar el scanner y tener los primeros trades reales.
+
+### 8.3 Capital premium fast4×4 (bb_dual bonus) — listo para activar
+
+El campo `bb_dual: true` ya fluye del bb-scanner-v2 al motor en el payload.
+El motor lo recibe en `ColibriSignal.bb_dual`.
+
+**Qué falta:** una línea en `colibri-bb-dual.service.ts` al calcular `effectiveCapital`:
+```typescript
+const effectiveCapital = result.bbDual
+  ? bbDualParams.capital_premium ?? bbDualParams.capital  // $300 si fast4×4
+  : bbDualParams.capital;                                 // $200 base
+```
+Y agregar `capital_premium: 300` en `colibri-params.json` por símbolo piloto.
+
+**Cuándo activar:** después de 20+ trades base validados — para poder comparar
+WR y PnL con y sin bonus antes de escalar el capital.
+
+### 8.4 Piloto ATOM — activar primer trade real
+
+Cuando se decida iniciar producción BB_DUAL_V2, el único cambio necesario es:
+```json
+// colibri-params.json → ATOMUSDT → bb_dual:
+"enabled": true   ← cambiar de false a true
+```
+El scanner ya corre, el motor ya está preparado. Solo este flag habilita la ejecución.
+
+---
+
+## 9. Pendientes de arquitectura futura (post-cierre productivo)
+
+### 9.1 MongoDB / Mongoose migration
 
 Cuando el modelo esté cerrado y validado en producción, migrar los JSON a esquemas Mongoose:
 - `capital-state.json` → Schema CapitalState
@@ -382,15 +510,15 @@ Cuando el modelo esté cerrado y validado en producción, migrar los JSON a esqu
 
 **Condición:** después de que el ciclo JSON esté completamente validado. La estructura actual ya es prácticamente un schema — el mapeo es directo. No cambiar lógica de negocio, solo la capa de persistencia. Resultado: interfaz gráfica conectada sin nuevas abstracciones.
 
-### 8.2 TP T1+ET → ~2%
+### 9.2 TP T1+ET → ~2%
 
 Los datos de producción avalan que ~2% TP supera el 1% actual para T1+ET. Es una calibración, no una refactorización. Activar después de cerrar el ciclo productivo con BB_DUAL_V2.
 
-### 8.3 Signal flip
+### 9.3 Signal flip
 
 Cuando llega señal opuesta con score alto mientras hay posición abierta → cerrar la posición actual y entrar en la contraria. Pendiente post-30 trades reales para tener suficiente data.
 
-### 8.4 Sizing proporcional (Colibrí)
+### 9.4 Sizing proporcional (Colibrí)
 
 Pool de capital que crece con ganancias + sizing proporcional al pool. Backtest: +$2,476 vs +$888 fixed, DD 7.1%. Activar cuando Diego lo pida explícitamente.
 

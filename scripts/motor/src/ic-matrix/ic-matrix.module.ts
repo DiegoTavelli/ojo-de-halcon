@@ -1,0 +1,27 @@
+/**
+ * ic-matrix.module.ts
+ */
+
+import { Module } from '@nestjs/common';
+import { IcMatrixService } from './ic-matrix.service';
+import { EntryExecutorService } from './entry-executor/entry-executor.service';
+import { FailureSwingEntryService } from './entry-executor/failure-swing-entry.service';
+import { IcMatrixLupaService } from './lupa/ic-matrix-lupa.service';
+import { IcMatrixTriggerService } from './trigger/ic-matrix-trigger.service';
+import { IcMatrixExecutorService } from './executor/ic-matrix-executor.service';
+import { FetcherModule } from '../fetcher/fetcher.module';
+import { ExecutorModule } from '../executor/executor.module';
+
+@Module({
+  imports: [FetcherModule, ExecutorModule],
+  providers: [
+    IcMatrixService,
+    EntryExecutorService,
+    FailureSwingEntryService,
+    IcMatrixLupaService,
+    IcMatrixTriggerService,
+    IcMatrixExecutorService,
+  ],
+  exports: [IcMatrixService, EntryExecutorService, IcMatrixExecutorService],
+})
+export class IcMatrixModule {}

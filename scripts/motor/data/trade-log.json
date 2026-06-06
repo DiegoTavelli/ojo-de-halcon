@@ -530,6 +530,76 @@
       "outcome": "SL_HIT",
       "pnl": -4.83,
       "note": "src=binance score=6 conviction=ALTA"
+    },
+    {
+      "date": "2026-06-04",
+      "symbol": "PENDLEUSDT",
+      "model": "COLIBRI",
+      "direction": "SHORT",
+      "entry": 1.3228013,
+      "exit_price": 1.3243,
+      "qty": 604,
+      "margin": 79.9,
+      "leverage": 10,
+      "outcome": "SL_HIT",
+      "pnl": -1.71,
+      "note": "src=binance score=46 conviction=MEDIA"
+    },
+    {
+      "date": "2026-06-04",
+      "symbol": "PENDLEUSDT",
+      "model": "COLIBRI",
+      "direction": "SHORT",
+      "entry": 1.3228,
+      "exit_price": 1.32195281,
+      "qty": 604,
+      "margin": 79.9,
+      "leverage": 10,
+      "outcome": "SL_HIT",
+      "pnl": -0.57,
+      "note": "src=binance score=? conviction=?"
+    },
+    {
+      "date": "2026-06-04",
+      "symbol": "PENDLEUSDT",
+      "model": "COLIBRI",
+      "direction": "SHORT",
+      "entry": 1.3322068,
+      "exit_price": 1.3309,
+      "qty": 600,
+      "margin": 79.93,
+      "leverage": 10,
+      "outcome": "SL_HIT",
+      "pnl": -9.34,
+      "note": "src=binance score=46 conviction=MEDIA"
+    },
+    {
+      "date": "2026-06-04",
+      "symbol": "RUNEUSDT",
+      "model": "COLIBRI",
+      "direction": "SHORT",
+      "entry": 0.3589,
+      "exit_price": 0.35436072,
+      "qty": 2785,
+      "margin": 99.95,
+      "leverage": 10,
+      "outcome": "SL_HIT",
+      "pnl": 11.66,
+      "note": "src=binance score=49 conviction=MEDIA"
+    },
+    {
+      "date": "2026-06-04",
+      "symbol": "NEARUSDT",
+      "model": "COLIBRI",
+      "direction": "SHORT",
+      "entry": 2.367,
+      "exit_price": 2.431,
+      "qty": 398,
+      "margin": 94.21,
+      "leverage": 10,
+      "outcome": "SL_HIT",
+      "pnl": -26.44,
+      "note": "src=binance score=46 conviction=MEDIA"
     }
   ]
 }

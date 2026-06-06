@@ -1,0 +1,1337 @@
+10|motor  | 2026-06-03 03:24:42: [Nest] 38328  - 03/06/2026, 3:24:42     LOG [NestApplication] Nest application successfully started +60ms
+10|motor  | 2026-06-03 03:24:42: [SERVER] Motor corriendo — http://localhost:7331
+10|motor  | 2026-06-03 03:24:42: [SERVER] Endpoints: GET /status | GET /signal/pending | POST /signal/:id/fetch | POST /signal/:id/decision | GET /trades/today
+10|motor  | 2026-06-03 03:24:55: ┌─ 🐦 COLIBRÍ — RÉGIMEN INICIAL ───────────────────────────────────┐
+10|motor  | 2026-06-03 03:24:55: |  CI < 50 → T1ET  │  50-56 → gris T1ET  │  56-62 → gris BB  │  > 62 → BB_DUAL
+10|motor  | 2026-06-03 03:24:55: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 03:24:55: |  🟢 T1+ET  EXCLUSIVO
+10|motor  | 2026-06-03 03:24:55: |     SOL  NEAR  AVAX  DOT  LINK  SUI  APT  OP  ATOM  ARB  LDO  PENDLE  INJ  WLD  SEI  RUNE  TIA
+10|motor  | 2026-06-03 03:24:55: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 03:24:55: |  T1+ET   ✅ activo en 17/17 símbolos
+10|motor  | 2026-06-03 03:24:55: |  BB_DUAL ✅ activo en 0/17 símbolos
+10|motor  | 2026-06-03 03:24:55: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 03:24:55:   ALERT:COLIBRI:REGIME_STARTUP t1et=17 bb_dual=0 total=17
+10|motor  | 2026-06-03 06:59:27: [Nest] 38328  - 03/06/2026, 6:59:27     LOG [ColibriController] Signal recibida: RUNEUSDT SHORT score=6
+10|motor  | 2026-06-03 06:59:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 06:59:28: |  RUNEUSDT  ▼ SHORT  score=4
+10|motor  | 2026-06-03 06:59:28: |  BB_DUAL_V2 RUNE — PASS (SHORT 60% WR, LONG 73% WR — monitorear SHORT)
+10|motor  | 2026-06-03 06:59:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 06:59:28: ┌─ 🔵 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 06:59:28: |  RUNEUSDT  CI14=64.9
+10|motor  | 2026-06-03 06:59:28: |  T1ET_ONLY  →  BB_DUAL EXCLUSIVO
+10|motor  | 2026-06-03 06:59:28: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 06:59:28: |  T1+ET     ❌ INACTIVO   (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 06:59:28: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 06:59:28: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 06:59:28:   ALERT:COLIBRI:REGIME_CHANGE sym=RUNEUSDT ci14=64.9 prev=T1ET_ONLY zone=BBDUAL_ONLY
+10|motor  | 2026-06-03 06:59:28: ALERT:COLIBRI_BBD:ENTRY_APPROVED sym=RUNEUSDT dir=SHORT score=4 capital=100.00 leverage=10x tradeId=COL-BB-20260603-RUNEUSDT-SHORT-8442
+10|motor  | 2026-06-03 06:59:30: [Nest] 38328  - 03/06/2026, 6:59:30     LOG [PriceService] exchangeInfo cargado: 765 símbolos
+10|motor  | 2026-06-03 06:59:32: [Nest] 38328  - 03/06/2026, 6:59:32     LOG [PriceService] exchangeInfo cargado: 765 símbolos
+10|motor  | 2026-06-03 06:59:33: [Nest] 38328  - 03/06/2026, 6:59:33     LOG [ExecutorService] LIMIT placed: RUNEUSDT SHORT qty=2448 price=0.4083 orderId=15497303808
+10|motor  | 2026-06-03 06:59:50: [Nest] 38328  - 03/06/2026, 6:59:50    WARN [ExecutorService] LIMIT_NO_FILL RUNEUSDT SHORT @ 0.4083 — cancelada
+10|motor  | 2026-06-03 06:59:50: [Nest] 38328  - 03/06/2026, 6:59:50    WARN [ExecutorService] LIMIT_NO_FILL retry RUNEUSDT SHORT — reintento agresivo 0.1%
+10|motor  | 2026-06-03 06:59:50: [Nest] 38328  - 03/06/2026, 6:59:50     LOG [ExecutorService] LIMIT placed: RUNEUSDT SHORT qty=2449 price=0.4083 orderId=15497303890
+10|motor  | 2026-06-03 07:00:07: [Nest] 38328  - 03/06/2026, 7:00:07    WARN [ExecutorService] LIMIT_NO_FILL RUNEUSDT SHORT @ 0.4083 — cancelada
+10|motor  | 2026-06-03 07:00:07: [Nest] 38328  - 03/06/2026, 7:00:07    WARN [ExecutorService] LIMIT_NO_FILL RUNEUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:00:07: [Nest] 38328  - 03/06/2026, 7:00:07   ERROR [ColibribbdualService] [RUNEUSDT] Error en ejecución: LIMIT_NO_FILL RUNEUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:00:07: ALERT:TRADE_ERROR BBD sym=RUNEUSDT err=LIMIT_NO_FILL RUNEUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:00:07: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:00:07: |  ?  ?  Error ejecución: LIMIT_NO_FILL RUNEUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:00:07: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:00:44: ┌─ ⚠ CAPITAL ORPHAN ───────────────────────────────┐
+10|motor  | 2026-06-03 07:00:44: |  RUNEUSDT  margin=$12.41  sin estrategia registrada
+10|motor  | 2026-06-03 07:00:44: └──────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:00:44:   ALERT:CAPITAL:ORPHAN symbol=RUNEUSDT margin=$12.41
+10|motor  | 2026-06-03 07:00:44: [Nest] 38328  - 03/06/2026, 7:00:44     LOG [CapitalReconcilerService] Reconciler: RUNEUSDT SHORT — no coincide con ninguna estrategia → orphaned
+10|motor  | 2026-06-03 07:31:27: [Nest] 38328  - 03/06/2026, 7:31:27     LOG [ColibriController] Signal recibida: ARBUSDT SHORT score=4
+10|motor  | 2026-06-03 07:31:27: [Nest] 38328  - 03/06/2026, 7:31:27     LOG [ColibriController] Signal recibida: APTUSDT SHORT score=5
+10|motor  | 2026-06-03 07:31:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:31:28: |  ARBUSDT  ▼ SHORT  score=4
+10|motor  | 2026-06-03 07:31:28: |  BB_DUAL_V2 ARB — PASS (SHORT 69% WR, LONG 71% WR)
+10|motor  | 2026-06-03 07:31:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:31:28: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 07:31:28: |  ARBUSDT  CI14=58.3
+10|motor  | 2026-06-03 07:31:28: |  T1ET_ONLY  →  T1+ET + BB_DUAL  (zona gris — BB_DUAL preferido)
+10|motor  | 2026-06-03 07:31:28: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 07:31:28: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 07:31:28: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 07:31:28: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:31:28:   ALERT:COLIBRI:REGIME_CHANGE sym=ARBUSDT ci14=58.3 prev=T1ET_ONLY zone=BBDUAL_PREFERRED
+10|motor  | 2026-06-03 07:31:28: ALERT:COLIBRI_BBD:ENTRY_APPROVED sym=ARBUSDT dir=SHORT score=4 capital=100.00 leverage=10x tradeId=COL-BB-20260603-ARBUSDT-SHORT-8421
+10|motor  | 2026-06-03 07:31:29: [Nest] 38328  - 03/06/2026, 7:31:29     LOG [ExecutorService] LIMIT placed: ARBUSDT SHORT qty=10330.5 price=0.0968 orderId=15772324684
+10|motor  | 2026-06-03 07:31:46: [Nest] 38328  - 03/06/2026, 7:31:46    WARN [ExecutorService] LIMIT_NO_FILL ARBUSDT SHORT @ 0.0968 — cancelada
+10|motor  | 2026-06-03 07:31:46: [Nest] 38328  - 03/06/2026, 7:31:46    WARN [ExecutorService] LIMIT_NO_FILL retry ARBUSDT SHORT — reintento agresivo 0.1%
+10|motor  | 2026-06-03 07:31:47: [Nest] 38328  - 03/06/2026, 7:31:47     LOG [ExecutorService] LIMIT placed: ARBUSDT SHORT qty=10341.2 price=0.0967 orderId=15772327709
+10|motor  | 2026-06-03 07:31:50: [Nest] 38328  - 03/06/2026, 7:31:50     LOG [ExecutorService] LIMIT filled: ARBUSDT SHORT qty=10341.2 price=0.0967
+10|motor  | 2026-06-03 07:31:52: [Nest] 38328  - 03/06/2026, 7:31:52     LOG [ExecutorService] [algo] SL algoId=3000001728418436 @ 0.0977 | TP algoId=3000001728418464 @ 0.0952
+10|motor  | 2026-06-03 07:31:52: ALERT:COLIBRI_BBD:ENTERED sym=ARBUSDT dir=SHORT entry=0.0967 tp=0.0952 sl=0.0977 tradeId=COL-BB-20260603-ARBUSDT-SHORT-8421
+10|motor  | 2026-06-03 07:31:52: ┌─ 👁  COLIBRI GUARD — INICIADO ──────────────────────┐
+10|motor  | 2026-06-03 07:31:52: |  ARBUSDT  side=SHORT  leverage=10x
+10|motor  | 2026-06-03 07:31:52: |  entry=0.0967  tp=0.0952  dist=1.55%
+10|motor  | 2026-06-03 07:31:52: |  slAlgoId=3000001728418436  tpAlgoId=3000001728418464  be=999%→sl+999%  pl=999%→99900%dist
+10|motor  | 2026-06-03 07:31:52: └──────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:31:53: [Nest] 38328  - 03/06/2026, 7:31:53     LOG [Pressure1mService] [ARBUSDT] Pressure1m iniciado — baseline1m=341454 baseline5m=2398506 mode=ACTIVE
+10|motor  | 2026-06-03 07:32:27: [Nest] 38328  - 03/06/2026, 7:32:27     LOG [ColibriController] Signal recibida: ARBUSDT SHORT score=4
+10|motor  | 2026-06-03 07:32:27: [Nest] 38328  - 03/06/2026, 7:32:27     LOG [ColibriService] [ARBUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:32:43: ┌─ ⚠ CAPITAL ORPHAN ───────────────────────────────┐
+10|motor  | 2026-06-03 07:32:43: |  ARBUSDT  margin=$100  sin estrategia registrada
+10|motor  | 2026-06-03 07:32:43: └──────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:32:43:   ALERT:CAPITAL:ORPHAN symbol=ARBUSDT margin=$100
+10|motor  | 2026-06-03 07:32:43: [Nest] 38328  - 03/06/2026, 7:32:43     LOG [CapitalReconcilerService] Reconciler: ARBUSDT SHORT — no coincide con ninguna estrategia → orphaned
+10|motor  | 2026-06-03 07:33:27: [Nest] 38328  - 03/06/2026, 7:33:27     LOG [ColibriController] Signal recibida: APTUSDT SHORT score=5
+10|motor  | 2026-06-03 07:33:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:33:28: |  APTUSDT  ▼ SHORT  score=4
+10|motor  | 2026-06-03 07:33:28: |  BB_DUAL_V2 APT — PASS (SHORT 65% WR, LONG 86% WR)
+10|motor  | 2026-06-03 07:33:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:33:28: ┌─ 🔵 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 07:33:28: |  APTUSDT  CI14=62.9
+10|motor  | 2026-06-03 07:33:28: |  T1ET_ONLY  →  BB_DUAL EXCLUSIVO
+10|motor  | 2026-06-03 07:33:28: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 07:33:28: |  T1+ET     ❌ INACTIVO   (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 07:33:28: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 07:33:28: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:33:28:   ALERT:COLIBRI:REGIME_CHANGE sym=APTUSDT ci14=62.9 prev=T1ET_ONLY zone=BBDUAL_ONLY
+10|motor  | 2026-06-03 07:33:28: ALERT:COLIBRI_BBD:ENTRY_APPROVED sym=APTUSDT dir=SHORT score=4 capital=100.00 leverage=10x tradeId=COL-BB-20260603-APTUSDT-SHORT-8490
+10|motor  | 2026-06-03 07:33:29: [Nest] 38328  - 03/06/2026, 7:33:29     LOG [ExecutorService] LIMIT placed: APTUSDT SHORT qty=1164.8 price=0.8585 orderId=20181110109
+10|motor  | 2026-06-03 07:33:33: [Nest] 38328  - 03/06/2026, 7:33:33     LOG [ExecutorService] LIMIT filled: APTUSDT SHORT qty=1164.8 price=0.8585
+10|motor  | 2026-06-03 07:33:35: [Nest] 38328  - 03/06/2026, 7:33:35     LOG [ExecutorService] [algo] SL algoId=3000001728430318 @ 0.8671 | TP algoId=3000001728430363 @ 0.8491
+10|motor  | 2026-06-03 07:33:35: ALERT:COLIBRI_BBD:ENTERED sym=APTUSDT dir=SHORT entry=0.8585 tp=0.8491 sl=0.8671 tradeId=COL-BB-20260603-APTUSDT-SHORT-8490
+10|motor  | 2026-06-03 07:33:35: ┌─ 👁  COLIBRI GUARD — INICIADO ──────────────────────┐
+10|motor  | 2026-06-03 07:33:35: |  APTUSDT  side=SHORT  leverage=10x
+10|motor  | 2026-06-03 07:33:35: |  entry=0.8585  tp=0.8491  dist=1.09%
+10|motor  | 2026-06-03 07:33:35: |  slAlgoId=3000001728430318  tpAlgoId=3000001728430363  be=999%→sl+999%  pl=999%→99900%dist
+10|motor  | 2026-06-03 07:33:35: └──────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:33:35: [Nest] 38328  - 03/06/2026, 7:33:35     LOG [Pressure1mService] [APTUSDT] Pressure1m iniciado — baseline1m=41172 baseline5m=136062 mode=ACTIVE
+10|motor  | 2026-06-03 07:34:43: ┌─ ⚠ CAPITAL ORPHAN ───────────────────────────────┐
+10|motor  | 2026-06-03 07:34:43: |  APTUSDT  margin=$100  sin estrategia registrada
+10|motor  | 2026-06-03 07:34:43: └──────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:34:43:   ALERT:CAPITAL:ORPHAN symbol=APTUSDT margin=$100
+10|motor  | 2026-06-03 07:34:43: [Nest] 38328  - 03/06/2026, 7:34:43     LOG [CapitalReconcilerService] Reconciler: APTUSDT SHORT — no coincide con ninguna estrategia → orphaned
+10|motor  | 2026-06-03 07:36:27: [Nest] 38328  - 03/06/2026, 7:36:27     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=5
+10|motor  | 2026-06-03 07:36:27: [Nest] 38328  - 03/06/2026, 7:36:27     LOG [ColibriController] Signal recibida: APTUSDT SHORT score=5
+10|motor  | 2026-06-03 07:36:27: [Nest] 38328  - 03/06/2026, 7:36:27     LOG [ColibriService] [APTUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:36:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:36:28: |  DOTUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 07:36:28: |  BB_DUAL_V2 DOT — PASS (SHORT 78% WR, LONG 74% WR)
+10|motor  | 2026-06-03 07:36:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:36:28: ┌─ 🔵 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 07:36:28: |  DOTUSDT  CI14=64.8
+10|motor  | 2026-06-03 07:36:28: |  T1ET_ONLY  →  BB_DUAL EXCLUSIVO
+10|motor  | 2026-06-03 07:36:28: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 07:36:28: |  T1+ET     ❌ INACTIVO   (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 07:36:28: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 07:36:28: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:36:28:   ALERT:COLIBRI:REGIME_CHANGE sym=DOTUSDT ci14=64.8 prev=T1ET_ONLY zone=BBDUAL_ONLY
+10|motor  | 2026-06-03 07:36:28: ALERT:COLIBRI_BBD:ENTRY_APPROVED sym=DOTUSDT dir=SHORT score=5 capital=100.00 leverage=10x tradeId=COL-BB-20260603-DOTUSDT-SHORT-8513
+10|motor  | 2026-06-03 07:36:29: [Nest] 38328  - 03/06/2026, 7:36:29     LOG [ExecutorService] LIMIT placed: DOTUSDT SHORT qty=894.4 price=1.118 orderId=32677606719
+10|motor  | 2026-06-03 07:36:46: [Nest] 38328  - 03/06/2026, 7:36:46    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT @ 1.118 — cancelada
+10|motor  | 2026-06-03 07:36:46: [Nest] 38328  - 03/06/2026, 7:36:46    WARN [ExecutorService] LIMIT_NO_FILL retry DOTUSDT SHORT — reintento agresivo 0.1%
+10|motor  | 2026-06-03 07:36:47: [Nest] 38328  - 03/06/2026, 7:36:47     LOG [ExecutorService] LIMIT placed: DOTUSDT SHORT qty=894.4 price=1.118 orderId=32677611857
+10|motor  | 2026-06-03 07:37:04: [Nest] 38328  - 03/06/2026, 7:37:04    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT @ 1.118 — cancelada
+10|motor  | 2026-06-03 07:37:04: [Nest] 38328  - 03/06/2026, 7:37:04    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:37:04: [Nest] 38328  - 03/06/2026, 7:37:04   ERROR [ColibribbdualService] [DOTUSDT] Error en ejecución: LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:37:04: ALERT:TRADE_ERROR BBD sym=DOTUSDT err=LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:37:04: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:37:04: |  ?  ?  Error ejecución: LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:37:04: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:37:27: [Nest] 38328  - 03/06/2026, 7:37:27     LOG [ColibriController] Signal recibida: APTUSDT SHORT score=5
+10|motor  | 2026-06-03 07:37:27: [Nest] 38328  - 03/06/2026, 7:37:27     LOG [ColibriService] [APTUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:37:27: [Nest] 38328  - 03/06/2026, 7:37:27     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=5
+10|motor  | 2026-06-03 07:37:27: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:37:27: |  DOTUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 07:37:27: |  BB_DUAL_V2 DOT — PASS (SHORT 78% WR, LONG 74% WR)
+10|motor  | 2026-06-03 07:37:27: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:37:28: ALERT:COLIBRI_BBD:ENTRY_APPROVED sym=DOTUSDT dir=SHORT score=5 capital=100.00 leverage=10x tradeId=COL-BB-20260603-DOTUSDT-SHORT-8270
+10|motor  | 2026-06-03 07:37:29: [Nest] 38328  - 03/06/2026, 7:37:29     LOG [ExecutorService] LIMIT placed: DOTUSDT SHORT qty=893.6 price=1.119 orderId=32677618069
+10|motor  | 2026-06-03 07:37:46: [Nest] 38328  - 03/06/2026, 7:37:46    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT @ 1.119 — cancelada
+10|motor  | 2026-06-03 07:37:46: [Nest] 38328  - 03/06/2026, 7:37:46    WARN [ExecutorService] LIMIT_NO_FILL retry DOTUSDT SHORT — reintento agresivo 0.1%
+10|motor  | 2026-06-03 07:37:47: [Nest] 38328  - 03/06/2026, 7:37:47     LOG [ExecutorService] LIMIT placed: DOTUSDT SHORT qty=893.6 price=1.119 orderId=32677620215
+10|motor  | 2026-06-03 07:38:04: [Nest] 38328  - 03/06/2026, 7:38:04    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT @ 1.119 — cancelada
+10|motor  | 2026-06-03 07:38:04: [Nest] 38328  - 03/06/2026, 7:38:04   ERROR [ColibribbdualService] [DOTUSDT] Error en ejecución: LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:38:04: [Nest] 38328  - 03/06/2026, 7:38:04    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:38:04: ALERT:TRADE_ERROR BBD sym=DOTUSDT err=LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:38:04: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:38:04: |  ?  ?  Error ejecución: LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:38:04: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:40:09: ALERT:PRESSURE:WARNING sym=ARBUSDT exitScore=2.9 cvd=1.78
+10|motor  | 2026-06-03 07:40:27: [Nest] 38328  - 03/06/2026, 7:40:27     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=6
+10|motor  | 2026-06-03 07:40:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:40:28: |  DOTUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 07:40:28: |  BB_DUAL_V2 DOT — PASS (SHORT 78% WR, LONG 74% WR)
+10|motor  | 2026-06-03 07:40:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:40:28: ALERT:COLIBRI_BBD:ENTRY_APPROVED sym=DOTUSDT dir=SHORT score=5 capital=100.00 leverage=10x tradeId=COL-BB-20260603-DOTUSDT-SHORT-8512
+10|motor  | 2026-06-03 07:40:29: [Nest] 38328  - 03/06/2026, 7:40:29     LOG [ExecutorService] LIMIT placed: DOTUSDT SHORT qty=892 price=1.121 orderId=32677650324
+10|motor  | 2026-06-03 07:40:46: [Nest] 38328  - 03/06/2026, 7:40:46    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT @ 1.121 — cancelada
+10|motor  | 2026-06-03 07:40:46: [Nest] 38328  - 03/06/2026, 7:40:46    WARN [ExecutorService] LIMIT_NO_FILL retry DOTUSDT SHORT — reintento agresivo 0.1%
+10|motor  | 2026-06-03 07:40:47: [Nest] 38328  - 03/06/2026, 7:40:47     LOG [ExecutorService] LIMIT placed: DOTUSDT SHORT qty=892.8 price=1.12 orderId=32677654574
+10|motor  | 2026-06-03 07:41:04: [Nest] 38328  - 03/06/2026, 7:41:04    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT @ 1.12 — cancelada
+10|motor  | 2026-06-03 07:41:04: [Nest] 38328  - 03/06/2026, 7:41:04   ERROR [ColibribbdualService] [DOTUSDT] Error en ejecución: LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:41:04: [Nest] 38328  - 03/06/2026, 7:41:04    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:41:04: ALERT:TRADE_ERROR BBD sym=DOTUSDT err=LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:41:04: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:41:04: |  ?  ?  Error ejecución: LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:41:04: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:41:27: [Nest] 38328  - 03/06/2026, 7:41:27     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=6
+10|motor  | 2026-06-03 07:41:27: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:41:27: |  DOTUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 07:41:27: |  BB_DUAL_V2 DOT — PASS (SHORT 78% WR, LONG 74% WR)
+10|motor  | 2026-06-03 07:41:27: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:41:27: [Nest] 38328  - 03/06/2026, 7:41:27     LOG [ColibriController] Signal recibida: APTUSDT SHORT score=5
+10|motor  | 2026-06-03 07:41:27: [Nest] 38328  - 03/06/2026, 7:41:27     LOG [ColibriService] [APTUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:41:27: [Nest] 38328  - 03/06/2026, 7:41:27     LOG [ColibriController] Signal recibida: ARBUSDT SHORT score=4
+10|motor  | 2026-06-03 07:41:27: [Nest] 38328  - 03/06/2026, 7:41:27     LOG [ColibriService] [ARBUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:41:28: ALERT:COLIBRI_BBD:ENTRY_APPROVED sym=DOTUSDT dir=SHORT score=5 capital=100.00 leverage=10x tradeId=COL-BB-20260603-DOTUSDT-SHORT-8220
+10|motor  | 2026-06-03 07:41:29: [Nest] 38328  - 03/06/2026, 7:41:29     LOG [ExecutorService] LIMIT placed: DOTUSDT SHORT qty=892.8 price=1.12 orderId=32677661343
+10|motor  | 2026-06-03 07:41:46: [Nest] 38328  - 03/06/2026, 7:41:46    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT @ 1.12 — cancelada
+10|motor  | 2026-06-03 07:41:46: [Nest] 38328  - 03/06/2026, 7:41:46    WARN [ExecutorService] LIMIT_NO_FILL retry DOTUSDT SHORT — reintento agresivo 0.1%
+10|motor  | 2026-06-03 07:41:47: [Nest] 38328  - 03/06/2026, 7:41:47     LOG [ExecutorService] LIMIT placed: DOTUSDT SHORT qty=892.8 price=1.12 orderId=32677664361
+10|motor  | 2026-06-03 07:42:03: [Nest] 38328  - 03/06/2026, 7:42:03    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT @ 1.12 — cancelada
+10|motor  | 2026-06-03 07:42:03: [Nest] 38328  - 03/06/2026, 7:42:03   ERROR [ColibribbdualService] [DOTUSDT] Error en ejecución: LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:42:03: [Nest] 38328  - 03/06/2026, 7:42:03    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:42:03: ALERT:TRADE_ERROR BBD sym=DOTUSDT err=LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:42:03: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:42:03: |  ?  ?  Error ejecución: LIMIT_NO_FILL DOTUSDT SHORT — sin fill tras 2 intentos
+10|motor  | 2026-06-03 07:42:03: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:42:27: [Nest] 38328  - 03/06/2026, 7:42:27     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=6
+10|motor  | 2026-06-03 07:42:27: [Nest] 38328  - 03/06/2026, 7:42:27     LOG [ColibriController] Signal recibida: ARBUSDT SHORT score=4
+10|motor  | 2026-06-03 07:42:27: [Nest] 38328  - 03/06/2026, 7:42:27     LOG [ColibriService] [ARBUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:42:27: [Nest] 38328  - 03/06/2026, 7:42:27     LOG [ColibriController] Signal recibida: APTUSDT SHORT score=5
+10|motor  | 2026-06-03 07:42:27: [Nest] 38328  - 03/06/2026, 7:42:27     LOG [ColibriService] [APTUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:43:27: [Nest] 38328  - 03/06/2026, 7:43:27     LOG [ColibriController] Signal recibida: APTUSDT SHORT score=5
+10|motor  | 2026-06-03 07:43:27: [Nest] 38328  - 03/06/2026, 7:43:27     LOG [ColibriService] [APTUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:43:27: [Nest] 38328  - 03/06/2026, 7:43:27     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=6
+10|motor  | 2026-06-03 07:43:27: [Nest] 38328  - 03/06/2026, 7:43:27     LOG [ColibriController] Signal recibida: ARBUSDT SHORT score=4
+10|motor  | 2026-06-03 07:43:27: [Nest] 38328  - 03/06/2026, 7:43:27     LOG [ColibriService] [ARBUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:43:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:43:28: |  DOTUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 07:43:28: |  BB_DUAL_V2 DOT — PASS (SHORT 78% WR, LONG 74% WR)
+10|motor  | 2026-06-03 07:43:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:43:28: ALERT:COLIBRI_BBD:ENTRY_APPROVED sym=DOTUSDT dir=SHORT score=5 capital=100.00 leverage=10x tradeId=COL-BB-20260603-DOTUSDT-SHORT-8543
+10|motor  | 2026-06-03 07:43:29: [Nest] 38328  - 03/06/2026, 7:43:29     LOG [ExecutorService] LIMIT placed: DOTUSDT SHORT qty=892.8 price=1.12 orderId=32677679698
+10|motor  | 2026-06-03 07:43:46: [Nest] 38328  - 03/06/2026, 7:43:46    WARN [ExecutorService] LIMIT_NO_FILL DOTUSDT SHORT @ 1.12 — cancelada
+10|motor  | 2026-06-03 07:43:46: [Nest] 38328  - 03/06/2026, 7:43:46    WARN [ExecutorService] LIMIT_NO_FILL retry DOTUSDT SHORT — reintento agresivo 0.1%
+10|motor  | 2026-06-03 07:43:47: [Nest] 38328  - 03/06/2026, 7:43:47     LOG [ExecutorService] LIMIT placed: DOTUSDT SHORT qty=892.8 price=1.12 orderId=32677681446
+10|motor  | 2026-06-03 07:44:03: [Nest] 38328  - 03/06/2026, 7:44:03     LOG [ExecutorService] LIMIT filled: DOTUSDT SHORT qty=892.8 price=1.12
+10|motor  | 2026-06-03 07:44:06: [Nest] 38328  - 03/06/2026, 7:44:06     LOG [ExecutorService] [algo] SL algoId=3000001728506883 @ 1.131 | TP algoId=3000001728506925 @ 1.11
+10|motor  | 2026-06-03 07:44:06: ALERT:COLIBRI_BBD:ENTERED sym=DOTUSDT dir=SHORT entry=1.12 tp=1.11 sl=1.131 tradeId=COL-BB-20260603-DOTUSDT-SHORT-8543
+10|motor  | 2026-06-03 07:44:06: ┌─ 👁  COLIBRI GUARD — INICIADO ──────────────────────┐
+10|motor  | 2026-06-03 07:44:06: |  DOTUSDT  side=SHORT  leverage=10x
+10|motor  | 2026-06-03 07:44:06: |  entry=1.12  tp=1.11  dist=0.89%
+10|motor  | 2026-06-03 07:44:06: |  slAlgoId=3000001728506883  tpAlgoId=3000001728506925  be=999%→sl+999%  pl=999%→99900%dist
+10|motor  | 2026-06-03 07:44:06: └──────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:44:06: [Nest] 38328  - 03/06/2026, 7:44:06     LOG [Pressure1mService] [DOTUSDT] Pressure1m iniciado — baseline1m=29910 baseline5m=205789 mode=ACTIVE
+10|motor  | 2026-06-03 07:44:27: [Nest] 38328  - 03/06/2026, 7:44:27     LOG [ColibriController] Signal recibida: ARBUSDT SHORT score=6
+10|motor  | 2026-06-03 07:44:27: [Nest] 38328  - 03/06/2026, 7:44:27     LOG [ColibriService] [ARBUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:44:27: [Nest] 38328  - 03/06/2026, 7:44:27     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=6
+10|motor  | 2026-06-03 07:44:27: [Nest] 38328  - 03/06/2026, 7:44:27     LOG [ColibriService] [DOTUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:44:27: [Nest] 38328  - 03/06/2026, 7:44:27     LOG [ColibriController] Signal recibida: APTUSDT SHORT score=6
+10|motor  | 2026-06-03 07:44:27: [Nest] 38328  - 03/06/2026, 7:44:27     LOG [ColibriService] [APTUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:44:44: ┌─ ⚠ CAPITAL ORPHAN ───────────────────────────────┐
+10|motor  | 2026-06-03 07:44:44: |  DOTUSDT  margin=$99.99  sin estrategia registrada
+10|motor  | 2026-06-03 07:44:44: └──────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:44:44:   ALERT:CAPITAL:ORPHAN symbol=DOTUSDT margin=$99.99
+10|motor  | 2026-06-03 07:44:44: [Nest] 38328  - 03/06/2026, 7:44:44     LOG [CapitalReconcilerService] Reconciler: DOTUSDT SHORT — no coincide con ninguna estrategia → orphaned
+10|motor  | 2026-06-03 07:45:44: ALERT:COLIBRI_BBD:THESIS_BREAK sym=DOTUSDT dir=SHORT ticks=1 reason=sqzOn=true
+10|motor  | 2026-06-03 07:46:44: ALERT:COLIBRI_BBD:THESIS_BREAK sym=DOTUSDT dir=SHORT ticks=2 reason=sqzOn=true
+10|motor  | 2026-06-03 07:46:44: ALERT:COLIBRI_GUARD:PRESSURE_ESCALATED sym=DOTUSDT score_thr=2 loss_zone=0.3 no_progress=8m
+10|motor  | 2026-06-03 07:46:44: [Nest] 38328  - 03/06/2026, 7:46:44    WARN [ColibriGuard] DOTUSDT: pressure escalada por ThesisWatcher
+10|motor  | 2026-06-03 07:46:44: ALERT:COLIBRI_BBD:THESIS_PRESSURE sym=DOTUSDT dir=SHORT ticks=2
+10|motor  | 2026-06-03 07:47:44: ALERT:COLIBRI_BBD:THESIS_BREAK sym=DOTUSDT dir=SHORT ticks=3 reason=sqzOn=true
+10|motor  | 2026-06-03 07:47:44: [Nest] 38328  - 03/06/2026, 7:47:44    WARN [ColibribbdualService] [DOTUSDT] ThesisWatcher: 3 ticks rota → cierre MARKET
+10|motor  | 2026-06-03 07:47:45: [Nest] 38328  - 03/06/2026, 7:47:45     LOG [Pressure1mService] [DOTUSDT] Pressure1m detenido — 4 velas | cvd_final=0.51
+10|motor  | 2026-06-03 07:47:45: [Nest] 38328  - 03/06/2026, 7:47:45     LOG [ColibriGuard] DOTUSDT: watcher detenido
+10|motor  | 2026-06-03 07:47:47: [Nest] 38328  - 03/06/2026, 7:47:47    WARN [CapitalStateService] [colibri] onClose: DOTUSDT no encontrado en operations — posición manual o ya removida
+10|motor  | 2026-06-03 07:47:47: ALERT:COLIBRI_BBD:THESIS_CLOSE sym=DOTUSDT dir=SHORT entry=1.1200 exit=1.1220 pnl=-2.79 fees=0.5009 src=binance
+10|motor  | 2026-06-03 07:48:43: [Nest] 38328  - 03/06/2026, 7:48:43     LOG [CapitalReconcilerService] Reconciler: DOTUSDT huérfana cerrada en Binance — removida
+10|motor  | 2026-06-03 07:48:44: [Nest] 38328  - 03/06/2026, 7:48:44    WARN [ColibriService] [reconciler] DOTUSDT cerrado externamente — pnl_real=$-2.2865 closePrice=1.122
+10|motor  | 2026-06-03 07:48:44: [Nest] 38328  - 03/06/2026, 7:48:44    WARN [CapitalStateService] [colibri] onClose: DOTUSDT no encontrado en operations — posición manual o ya removida
+10|motor  | 2026-06-03 07:48:44: [Nest] 38328  - 03/06/2026, 7:48:44     LOG [ColibriGuard] DOTUSDT: watcher detenido
+10|motor  | 2026-06-03 07:48:44: ALERT:COLIBRI_BBD:RECONCILER_CLOSE sym=DOTUSDT tradeId=COL-BB-20260603-DOTUSDT-SHORT-8543
+10|motor  | 2026-06-03 07:51:28: [Nest] 38328  - 03/06/2026, 7:51:28     LOG [ColibriController] Signal recibida: ARBUSDT SHORT score=6
+10|motor  | 2026-06-03 07:51:28: [Nest] 38328  - 03/06/2026, 7:51:28     LOG [ColibriService] [ARBUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:51:28: [Nest] 38328  - 03/06/2026, 7:51:28     LOG [ColibriController] Signal recibida: ATOMUSDT SHORT score=5
+10|motor  | 2026-06-03 07:51:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 07:51:28: |  ATOMUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 07:51:28: |  BB_DUAL_V2 ATOM — PASS (SHORT 92% WR, LONG 64% WR en backtest)
+10|motor  | 2026-06-03 07:51:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:51:28: ┌─ 🔵 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 07:51:28: |  ATOMUSDT  CI14=62.3
+10|motor  | 2026-06-03 07:51:28: |  T1ET_ONLY  →  BB_DUAL EXCLUSIVO
+10|motor  | 2026-06-03 07:51:28: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 07:51:28: |  T1+ET     ❌ INACTIVO   (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 07:51:28: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 07:51:28: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:51:28:   ALERT:COLIBRI:REGIME_CHANGE sym=ATOMUSDT ci14=62.3 prev=T1ET_ONLY zone=BBDUAL_ONLY
+10|motor  | 2026-06-03 07:51:28: ALERT:COLIBRI_BBD:ENTRY_APPROVED sym=ATOMUSDT dir=SHORT score=5 capital=100.00 leverage=10x tradeId=COL-BB-20260603-ATOMUSDT-SHORT-8671
+10|motor  | 2026-06-03 07:51:29: [Nest] 38328  - 03/06/2026, 7:51:29     LOG [ExecutorService] LIMIT placed: ATOMUSDT SHORT qty=528.82 price=1.89 orderId=24475647318
+10|motor  | 2026-06-03 07:51:33: [Nest] 38328  - 03/06/2026, 7:51:33     LOG [ExecutorService] LIMIT filled: ATOMUSDT SHORT qty=528.82 price=1.89
+10|motor  | 2026-06-03 07:51:35: [Nest] 38328  - 03/06/2026, 7:51:35     LOG [ExecutorService] [algo] SL algoId=3000001728560850 @ 1.909 | TP algoId=3000001728560901 @ 1.876
+10|motor  | 2026-06-03 07:51:35: ALERT:COLIBRI_BBD:ENTERED sym=ATOMUSDT dir=SHORT entry=1.89 tp=1.876 sl=1.909 tradeId=COL-BB-20260603-ATOMUSDT-SHORT-8671
+10|motor  | 2026-06-03 07:51:35: ┌─ 👁  COLIBRI GUARD — INICIADO ──────────────────────┐
+10|motor  | 2026-06-03 07:51:35: |  ATOMUSDT  side=SHORT  leverage=10x
+10|motor  | 2026-06-03 07:51:35: |  entry=1.89  tp=1.876  dist=0.74%
+10|motor  | 2026-06-03 07:51:35: |  slAlgoId=3000001728560850  tpAlgoId=3000001728560901  be=999%→sl+999%  pl=999%→99900%dist
+10|motor  | 2026-06-03 07:51:35: └──────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:51:35: [Nest] 38328  - 03/06/2026, 7:51:35     LOG [Pressure1mService] [ATOMUSDT] Pressure1m iniciado — baseline1m=13063 baseline5m=30444 mode=ACTIVE
+10|motor  | 2026-06-03 07:52:10: ┌─ 🔴 PRESSURE EXIT ───────────────────────────────────┐
+10|motor  | 2026-06-03 07:52:10: |  [COND-B]  APTUSDT  ▼ SHORT  min=17  price=0.8626  entry=0.8585
+10|motor  | 2026-06-03 07:52:10: |  exitScore=0.6  cvd=1.71  pnl=-0.48%  pnl_real=-4.78% (10x)
+10|motor  | 2026-06-03 07:52:10: |  condB-nofollow: 20min maxMove=0.070% < 0.2% avgNti=-0.007
+10|motor  | 2026-06-03 07:52:10: └────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:52:10: ALERT:PRESSURE:EXIT_ACTIVE sym=APTUSDT tag=[COND-B] t=17 condB-nofollow: 20min maxMove=0.070% < 0.2% avgNti=-0.007
+10|motor  | 2026-06-03 07:52:10: ALERT:COLIBRI:PRESSURE_EXIT sym=APTUSDT condB-nofollow: 20min maxMove=0.070% < 0.2% avgNti=-0.007
+10|motor  | 2026-06-03 07:52:10: [Nest] 38328  - 03/06/2026, 7:52:10     LOG [Pressure1mService] [APTUSDT] Pressure1m detenido — 20 velas | cvd_final=1.71
+10|motor  | 2026-06-03 07:52:10: [Nest] 38328  - 03/06/2026, 7:52:10     LOG [ColibriGuard] APTUSDT: watcher detenido
+10|motor  | 2026-06-03 07:52:12: [Nest] 38328  - 03/06/2026, 7:52:12    WARN [CapitalStateService] [colibri] onClose: APTUSDT no encontrado en operations — posición manual o ya removida
+10|motor  | 2026-06-03 07:52:12: ALERT:COLIBRI_BBD:SL_HIT sym=APTUSDT dir=SHORT entry=0.8585 exit=0.8623 pnl=-5.42 fees=0.5022 src=binance
+10|motor  | 2026-06-03 07:52:44: ┌─ ⚠ CAPITAL ORPHAN ───────────────────────────────┐
+10|motor  | 2026-06-03 07:52:44: |  ATOMUSDT  margin=$99.95  sin estrategia registrada
+10|motor  | 2026-06-03 07:52:44: └──────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:52:44:   ALERT:CAPITAL:ORPHAN symbol=ATOMUSDT margin=$99.95
+10|motor  | 2026-06-03 07:52:44: [Nest] 38328  - 03/06/2026, 7:52:44     LOG [CapitalReconcilerService] Reconciler: ATOMUSDT SHORT — no coincide con ninguna estrategia → orphaned
+10|motor  | 2026-06-03 07:52:44: [Nest] 38328  - 03/06/2026, 7:52:44     LOG [CapitalReconcilerService] Reconciler: APTUSDT huérfana cerrada en Binance — removida
+10|motor  | 2026-06-03 07:52:44: ╔═ 🔴 BALANCE DROP ════════════════════════════════╗
+10|motor  | 2026-06-03 07:52:44: ║  Binance: $594.92  esperado: $600.00  diff: -$5.08
+10|motor  | 2026-06-03 07:52:44: ║  ¿retiro manual o pérdida no registrada?
+10|motor  | 2026-06-03 07:52:44: ╚══════════════════════════════════════════════════╝
+10|motor  | 2026-06-03 07:52:44:   ALERT:CAPITAL:BALANCE_DROP balance_binance=$594.92 expected=$600.00 diff=-$5.08
+10|motor  | 2026-06-03 07:52:44: [Nest] 38328  - 03/06/2026, 7:52:44    WARN [CapitalStateService] Balance drop: Binance=$594.92 expected=$600.00 diff=-$5.08
+10|motor  | 2026-06-03 07:53:28: [Nest] 38328  - 03/06/2026, 7:53:28     LOG [ColibriController] Signal recibida: ATOMUSDT SHORT score=5
+10|motor  | 2026-06-03 07:53:28: [Nest] 38328  - 03/06/2026, 7:53:28     LOG [ColibriService] [ATOMUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:54:28: [Nest] 38328  - 03/06/2026, 7:54:28     LOG [ColibriController] Signal recibida: ATOMUSDT SHORT score=6
+10|motor  | 2026-06-03 07:54:28: [Nest] 38328  - 03/06/2026, 7:54:28     LOG [ColibriService] [ATOMUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:55:28: [Nest] 38328  - 03/06/2026, 7:55:28     LOG [ColibriController] Signal recibida: ATOMUSDT SHORT score=5
+10|motor  | 2026-06-03 07:55:28: [Nest] 38328  - 03/06/2026, 7:55:28     LOG [ColibriService] [ATOMUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 07:58:09: ┌─ 🔴 PRESSURE EXIT ───────────────────────────────────┐
+10|motor  | 2026-06-03 07:58:09: |  [CLASSIC]  ARBUSDT  ▼ SHORT  min=25  price=0.0974  entry=0.0967
+10|motor  | 2026-06-03 07:58:09: |  exitScore=3.4  cvd=6.17  pnl=-0.72%  pnl_real=-7.24% (10x)
+10|motor  | 2026-06-03 07:58:09: |  exitScore=3.4 net=0.56 vsBase=3.3x price=0.0974
+10|motor  | 2026-06-03 07:58:09: └────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 07:58:09: ALERT:PRESSURE:EXIT_ACTIVE sym=ARBUSDT tag=[CLASSIC] t=25 exitScore=3.4 net=0.56 vsBase=3.3x price=0.0974
+10|motor  | 2026-06-03 07:58:09: ALERT:COLIBRI:PRESSURE_EXIT sym=ARBUSDT exitScore=3.4 net=0.56 vsBase=3.3x price=0.0974
+10|motor  | 2026-06-03 07:58:10: [Nest] 38328  - 03/06/2026, 7:58:10     LOG [Pressure1mService] [ARBUSDT] Pressure1m detenido — 27 velas | cvd_final=6.17
+10|motor  | 2026-06-03 07:58:10: [Nest] 38328  - 03/06/2026, 7:58:10     LOG [ColibriGuard] ARBUSDT: watcher detenido
+10|motor  | 2026-06-03 07:58:10: ALERT:PRESSURE:WARNING sym=ATOMUSDT exitScore=3.6 cvd=2.27
+10|motor  | 2026-06-03 07:58:12: [Nest] 38328  - 03/06/2026, 7:58:12    WARN [CapitalStateService] [colibri] onClose: ARBUSDT no encontrado en operations — posición manual o ya removida
+10|motor  | 2026-06-03 07:58:12: ALERT:COLIBRI_BBD:SL_HIT sym=ARBUSDT dir=SHORT entry=0.0967 exit=0.0976 pnl=-10.32 fees=0.5047 src=binance
+10|motor  | 2026-06-03 07:58:43: [Nest] 38328  - 03/06/2026, 7:58:43     LOG [CapitalReconcilerService] Reconciler: ARBUSDT huérfana cerrada en Binance — removida
+10|motor  | 2026-06-03 07:59:09: ALERT:PRESSURE:WARNING sym=ATOMUSDT exitScore=3.2 cvd=1.86
+10|motor  | 2026-06-03 08:00:09: ALERT:PRESSURE:WARNING sym=ATOMUSDT exitScore=2.9 cvd=2.14
+10|motor  | 2026-06-03 08:00:28: [Nest] 38328  - 03/06/2026, 8:00:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=4
+10|motor  | 2026-06-03 08:02:28: [Nest] 38328  - 03/06/2026, 8:02:28     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=4
+10|motor  | 2026-06-03 08:02:28: [Nest] 38328  - 03/06/2026, 8:02:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=4
+10|motor  | 2026-06-03 08:02:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 08:02:28: |  DOTUSDT  SHORT  BB_DUAL cooldown activo — misma señal hace 18min
+10|motor  | 2026-06-03 08:02:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:02:28: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 08:02:28: |  DOTUSDT  CI14=51.7
+10|motor  | 2026-06-03 08:02:28: |  BBDUAL_ONLY  →  T1+ET + BB_DUAL  (zona gris — T1+ET preferido)
+10|motor  | 2026-06-03 08:02:28: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 08:02:28: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 08:02:28: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 08:02:28: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:02:28:   ALERT:COLIBRI:REGIME_CHANGE sym=DOTUSDT ci14=51.7 prev=BBDUAL_ONLY zone=T1ET_PREFERRED
+10|motor  | 2026-06-03 08:03:28: [Nest] 38328  - 03/06/2026, 8:03:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=4
+10|motor  | 2026-06-03 08:04:28: [Nest] 38328  - 03/06/2026, 8:04:28     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=4
+10|motor  | 2026-06-03 08:04:28: [Nest] 38328  - 03/06/2026, 8:04:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=4
+10|motor  | 2026-06-03 08:04:28: [Nest] 38328  - 03/06/2026, 8:04:28     LOG [ColibriController] Signal recibida: ATOMUSDT SHORT score=4
+10|motor  | 2026-06-03 08:04:28: [Nest] 38328  - 03/06/2026, 8:04:28     LOG [ColibriService] [ATOMUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 08:04:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 08:04:28: |  DOTUSDT  SHORT  BB_DUAL cooldown activo — misma señal hace 20min
+10|motor  | 2026-06-03 08:04:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:05:28: [Nest] 38328  - 03/06/2026, 8:05:28     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=4
+10|motor  | 2026-06-03 08:05:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 08:05:28: |  DOTUSDT  SHORT  BB_DUAL cooldown activo — misma señal hace 21min
+10|motor  | 2026-06-03 08:05:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:05:28: [Nest] 38328  - 03/06/2026, 8:05:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=4
+10|motor  | 2026-06-03 08:06:28: [Nest] 38328  - 03/06/2026, 8:06:28     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=4
+10|motor  | 2026-06-03 08:06:28: [Nest] 38328  - 03/06/2026, 8:06:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=4
+10|motor  | 2026-06-03 08:06:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 08:06:28: |  DOTUSDT  SHORT  BB_DUAL cooldown activo — misma señal hace 22min
+10|motor  | 2026-06-03 08:06:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:07:28: [Nest] 38328  - 03/06/2026, 8:07:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=6
+10|motor  | 2026-06-03 08:07:28: [Nest] 38328  - 03/06/2026, 8:07:28     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=6
+10|motor  | 2026-06-03 08:07:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 08:07:28: |  DOTUSDT  SHORT  BB_DUAL cooldown activo — misma señal hace 23min
+10|motor  | 2026-06-03 08:07:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:08:28: [Nest] 38328  - 03/06/2026, 8:08:28     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=6
+10|motor  | 2026-06-03 08:08:28: [Nest] 38328  - 03/06/2026, 8:08:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=6
+10|motor  | 2026-06-03 08:08:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 08:08:28: |  DOTUSDT  SHORT  BB_DUAL cooldown activo — misma señal hace 24min
+10|motor  | 2026-06-03 08:08:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:09:28: [Nest] 38328  - 03/06/2026, 8:09:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=6
+10|motor  | 2026-06-03 08:09:28: [Nest] 38328  - 03/06/2026, 8:09:28     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=6
+10|motor  | 2026-06-03 08:09:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 08:09:28: |  DOTUSDT  SHORT  BB_DUAL cooldown activo — misma señal hace 25min
+10|motor  | 2026-06-03 08:09:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:10:28: [Nest] 38328  - 03/06/2026, 8:10:28     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=6
+10|motor  | 2026-06-03 08:10:28: [Nest] 38328  - 03/06/2026, 8:10:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=6
+10|motor  | 2026-06-03 08:10:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 08:10:28: |  DOTUSDT  SHORT  BB_DUAL cooldown activo — misma señal hace 26min
+10|motor  | 2026-06-03 08:10:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:11:28: [Nest] 38328  - 03/06/2026, 8:11:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=6
+10|motor  | 2026-06-03 08:11:28: [Nest] 38328  - 03/06/2026, 8:11:28     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=6
+10|motor  | 2026-06-03 08:11:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 08:11:28: |  DOTUSDT  SHORT  BB_DUAL cooldown activo — misma señal hace 27min
+10|motor  | 2026-06-03 08:11:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:12:28: [Nest] 38328  - 03/06/2026, 8:12:28     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=6
+10|motor  | 2026-06-03 08:12:28: [Nest] 38328  - 03/06/2026, 8:12:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=6
+10|motor  | 2026-06-03 08:12:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 08:12:28: |  DOTUSDT  SHORT  BB_DUAL cooldown activo — misma señal hace 28min
+10|motor  | 2026-06-03 08:12:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:13:28: [Nest] 38328  - 03/06/2026, 8:13:28     LOG [ColibriController] Signal recibida: DOTUSDT SHORT score=6
+10|motor  | 2026-06-03 08:13:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 08:13:28: |  DOTUSDT  SHORT  BB_DUAL cooldown activo — misma señal hace 29min
+10|motor  | 2026-06-03 08:13:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:13:28: [Nest] 38328  - 03/06/2026, 8:13:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=6
+10|motor  | 2026-06-03 08:17:10: ┌─ 🔴 PRESSURE EXIT ───────────────────────────────────┐
+10|motor  | 2026-06-03 08:17:10: |  [COND-B]  ATOMUSDT  ▼ SHORT  min=24  price=1.907  entry=1.89
+10|motor  | 2026-06-03 08:17:10: |  exitScore=0.2  cvd=1.55  pnl=-0.90%  pnl_real=-8.99% (10x)
+10|motor  | 2026-06-03 08:17:10: |  condB-nofollow: 27min maxMove=0.106% < 0.2% avgNti=0.080
+10|motor  | 2026-06-03 08:17:10: └────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:17:10: ALERT:PRESSURE:EXIT_ACTIVE sym=ATOMUSDT tag=[COND-B] t=24 condB-nofollow: 27min maxMove=0.106% < 0.2% avgNti=0.080
+10|motor  | 2026-06-03 08:17:10: ALERT:COLIBRI:PRESSURE_EXIT sym=ATOMUSDT condB-nofollow: 27min maxMove=0.106% < 0.2% avgNti=0.080
+10|motor  | 2026-06-03 08:17:10: [Nest] 38328  - 03/06/2026, 8:17:10     LOG [Pressure1mService] [ATOMUSDT] Pressure1m detenido — 27 velas | cvd_final=1.55
+10|motor  | 2026-06-03 08:17:10: [Nest] 38328  - 03/06/2026, 8:17:10     LOG [ColibriGuard] ATOMUSDT: watcher detenido
+10|motor  | 2026-06-03 08:17:12: [Nest] 38328  - 03/06/2026, 8:17:12    WARN [CapitalStateService] [colibri] onClose: ATOMUSDT no encontrado en operations — posición manual o ya removida
+10|motor  | 2026-06-03 08:17:12: ALERT:COLIBRI_BBD:SL_HIT sym=ATOMUSDT dir=SHORT entry=1.8900 exit=1.9070 pnl=-10.00 fees=0.5042 src=binance
+10|motor  | 2026-06-03 08:18:44: [Nest] 38328  - 03/06/2026, 8:18:44     LOG [CapitalReconcilerService] Reconciler: ATOMUSDT huérfana cerrada en Binance — removida
+10|motor  | 2026-06-03 08:18:44: ╔═ 🔴 BALANCE DROP ════════════════════════════════╗
+10|motor  | 2026-06-03 08:18:44: ║  Binance: $575.62  esperado: $600.00  diff: -$24.38
+10|motor  | 2026-06-03 08:18:44: ║  ¿retiro manual o pérdida no registrada?
+10|motor  | 2026-06-03 08:18:44: ╚══════════════════════════════════════════════════╝
+10|motor  | 2026-06-03 08:18:44:   ALERT:CAPITAL:BALANCE_DROP balance_binance=$575.62 expected=$600.00 diff=-$24.38
+10|motor  | 2026-06-03 08:18:44: [Nest] 38328  - 03/06/2026, 8:18:44    WARN [CapitalStateService] Balance drop: Binance=$575.62 expected=$600.00 diff=-$24.38
+10|motor  | 2026-06-03 08:54:28: [Nest] 38328  - 03/06/2026, 8:54:28     LOG [ColibriController] Signal recibida: INJUSDT LONG score=6
+10|motor  | 2026-06-03 08:54:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 08:54:28: |  INJUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 08:54:28: |  BB_DUAL_V2 INJ LONG — PASS (77% WR)
+10|motor  | 2026-06-03 08:54:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:54:28: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 08:54:28: |  INJUSDT  CI14=59.1
+10|motor  | 2026-06-03 08:54:28: |  T1ET_ONLY  →  T1+ET + BB_DUAL  (zona gris — BB_DUAL preferido)
+10|motor  | 2026-06-03 08:54:28: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 08:54:28: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 08:54:28: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 08:54:28: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:54:28:   ALERT:COLIBRI:REGIME_CHANGE sym=INJUSDT ci14=59.1 prev=T1ET_ONLY zone=BBDUAL_PREFERRED
+10|motor  | 2026-06-03 08:54:29: ALERT:COLIBRI_BBD:ENTRY_APPROVED sym=INJUSDT dir=LONG score=5 capital=100.00 leverage=10x tradeId=COL-BB-20260603-INJUSDT-LONG-9130
+10|motor  | 2026-06-03 08:54:30: [Nest] 38328  - 03/06/2026, 8:54:30     LOG [ExecutorService] LIMIT placed: INJUSDT LONG qty=151 price=6.623 orderId=13043808185
+10|motor  | 2026-06-03 08:54:37: [Nest] 38328  - 03/06/2026, 8:54:37     LOG [ExecutorService] LIMIT filled: INJUSDT LONG qty=151 price=6.623
+10|motor  | 2026-06-03 08:54:39: [Nest] 38328  - 03/06/2026, 8:54:39     LOG [ExecutorService] [algo] SL algoId=3000001729025563 @ 6.557 | TP algoId=3000001729025605 @ 6.783
+10|motor  | 2026-06-03 08:54:39: ALERT:COLIBRI_BBD:ENTERED sym=INJUSDT dir=LONG entry=6.623 tp=6.783 sl=6.557 tradeId=COL-BB-20260603-INJUSDT-LONG-9130
+10|motor  | 2026-06-03 08:54:39: ┌─ 👁  COLIBRI GUARD — INICIADO ──────────────────────┐
+10|motor  | 2026-06-03 08:54:39: |  INJUSDT  side=LONG  leverage=10x
+10|motor  | 2026-06-03 08:54:39: |  entry=6.623  tp=6.783  dist=2.42%
+10|motor  | 2026-06-03 08:54:39: |  slAlgoId=3000001729025563  tpAlgoId=3000001729025605  be=999%→sl+999%  pl=999%→99900%dist
+10|motor  | 2026-06-03 08:54:39: └──────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:54:39: [Nest] 38328  - 03/06/2026, 8:54:39     LOG [Pressure1mService] [INJUSDT] Pressure1m iniciado — baseline1m=10634 baseline5m=39654 mode=ACTIVE
+10|motor  | 2026-06-03 08:54:44: ┌─ ⚠ CAPITAL ORPHAN ───────────────────────────────┐
+10|motor  | 2026-06-03 08:54:44: |  INJUSDT  margin=$100.01  sin estrategia registrada
+10|motor  | 2026-06-03 08:54:44: └──────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 08:54:44:   ALERT:CAPITAL:ORPHAN symbol=INJUSDT margin=$100.01
+10|motor  | 2026-06-03 08:54:44: [Nest] 38328  - 03/06/2026, 8:54:44     LOG [CapitalReconcilerService] Reconciler: INJUSDT LONG — no coincide con ninguna estrategia → orphaned
+10|motor  | 2026-06-03 08:55:28: [Nest] 38328  - 03/06/2026, 8:55:28     LOG [ColibriController] Signal recibida: INJUSDT LONG score=6
+10|motor  | 2026-06-03 08:55:28: [Nest] 38328  - 03/06/2026, 8:55:28     LOG [ColibriService] [INJUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 08:56:28: [Nest] 38328  - 03/06/2026, 8:56:28     LOG [ColibriController] Signal recibida: INJUSDT LONG score=6
+10|motor  | 2026-06-03 08:56:28: [Nest] 38328  - 03/06/2026, 8:56:28     LOG [ColibriService] [INJUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 08:57:28: [Nest] 38328  - 03/06/2026, 8:57:28     LOG [ColibriController] Signal recibida: INJUSDT LONG score=6
+10|motor  | 2026-06-03 08:57:28: [Nest] 38328  - 03/06/2026, 8:57:28     LOG [ColibriService] [INJUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 08:58:28: [Nest] 38328  - 03/06/2026, 8:58:28     LOG [ColibriController] Signal recibida: INJUSDT LONG score=6
+10|motor  | 2026-06-03 08:58:28: [Nest] 38328  - 03/06/2026, 8:58:28     LOG [ColibriService] [INJUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 08:59:28: [Nest] 38328  - 03/06/2026, 8:59:28     LOG [ColibriController] Signal recibida: INJUSDT LONG score=6
+10|motor  | 2026-06-03 08:59:28: [Nest] 38328  - 03/06/2026, 8:59:28     LOG [ColibriService] [INJUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 09:03:10: ALERT:PRESSURE:WARNING sym=INJUSDT exitScore=3.7 cvd=0.89
+10|motor  | 2026-06-03 09:04:10: ALERT:PRESSURE:WARNING sym=INJUSDT exitScore=3.8 cvd=0.87
+10|motor  | 2026-06-03 09:05:10: ALERT:PRESSURE:WARNING sym=INJUSDT exitScore=3.6 cvd=0.82
+10|motor  | 2026-06-03 09:10:28: [Nest] 38328  - 03/06/2026, 9:10:28     LOG [ColibriController] Signal recibida: INJUSDT LONG score=6
+10|motor  | 2026-06-03 09:10:28: [Nest] 38328  - 03/06/2026, 9:10:28     LOG [ColibriService] [INJUSDT] SKIP: posición ya abierta
+10|motor  | 2026-06-03 09:13:10: ┌─ 🔴 PRESSURE EXIT ───────────────────────────────────┐
+10|motor  | 2026-06-03 09:13:10: |  [COND-B]  INJUSDT  ▲ LONG  min=17  price=6.593  entry=6.623
+10|motor  | 2026-06-03 09:13:10: |  exitScore=0.8  cvd=-0.61  pnl=-0.45%  pnl_real=-4.53% (10x)
+10|motor  | 2026-06-03 09:13:10: |  condB-nofollow: 20min maxMove=0.121% < 0.2% avgNti=-0.109
+10|motor  | 2026-06-03 09:13:10: └────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:13:10: ALERT:PRESSURE:EXIT_ACTIVE sym=INJUSDT tag=[COND-B] t=17 condB-nofollow: 20min maxMove=0.121% < 0.2% avgNti=-0.109
+10|motor  | 2026-06-03 09:13:10: ALERT:COLIBRI:PRESSURE_EXIT sym=INJUSDT condB-nofollow: 20min maxMove=0.121% < 0.2% avgNti=-0.109
+10|motor  | 2026-06-03 09:13:11: [Nest] 38328  - 03/06/2026, 9:13:11     LOG [Pressure1mService] [INJUSDT] Pressure1m detenido — 20 velas | cvd_final=-0.61
+10|motor  | 2026-06-03 09:13:11: [Nest] 38328  - 03/06/2026, 9:13:11     LOG [ColibriGuard] INJUSDT: watcher detenido
+10|motor  | 2026-06-03 09:13:13: [Nest] 38328  - 03/06/2026, 9:13:13    WARN [CapitalStateService] [colibri] onClose: INJUSDT no encontrado en operations — posición manual o ya removida
+10|motor  | 2026-06-03 09:13:13: ALERT:COLIBRI_BBD:SL_HIT sym=INJUSDT dir=LONG entry=6.6230 exit=6.5889 pnl=-6.14 fees=0.4975 src=binance
+10|motor  | 2026-06-03 09:14:28: [Nest] 38328  - 03/06/2026, 9:14:28     LOG [ColibriController] Signal recibida: INJUSDT LONG score=4
+10|motor  | 2026-06-03 09:14:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:14:28: |  INJUSDT  LONG  BB_DUAL cooldown activo — misma señal hace 20min
+10|motor  | 2026-06-03 09:14:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:14:28: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 09:14:28: |  INJUSDT  CI14=53.1
+10|motor  | 2026-06-03 09:14:28: |  BBDUAL_PREFERRED  →  T1+ET + BB_DUAL  (zona gris — T1+ET preferido)
+10|motor  | 2026-06-03 09:14:28: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 09:14:28: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 09:14:28: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 09:14:28: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:14:28:   ALERT:COLIBRI:REGIME_CHANGE sym=INJUSDT ci14=53.1 prev=BBDUAL_PREFERRED zone=T1ET_PREFERRED
+10|motor  | 2026-06-03 09:14:44: [Nest] 38328  - 03/06/2026, 9:14:44     LOG [CapitalReconcilerService] Reconciler: INJUSDT huérfana cerrada en Binance — removida
+10|motor  | 2026-06-03 09:17:28: [Nest] 38328  - 03/06/2026, 9:17:28     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 09:17:28: [Nest] 38328  - 03/06/2026, 9:17:28     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=4
+10|motor  | 2026-06-03 09:17:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:17:28: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:17:28: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 09:17:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:17:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:17:28: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:17:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:17:28: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 09:17:28: |  SOLUSDT  CI14=56.7
+10|motor  | 2026-06-03 09:17:28: |  T1ET_ONLY  →  T1+ET + BB_DUAL  (zona gris — BB_DUAL preferido)
+10|motor  | 2026-06-03 09:17:28: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 09:17:28: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 09:17:28: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 09:17:28: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:17:28:   ALERT:COLIBRI:REGIME_CHANGE sym=SOLUSDT ci14=56.7 prev=T1ET_ONLY zone=BBDUAL_PREFERRED
+10|motor  | 2026-06-03 09:17:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:17:28: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 09:17:28: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:17:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:17:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:17:28: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:17:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:17:28: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 09:17:28: |  LINKUSDT  CI14=50.9
+10|motor  | 2026-06-03 09:17:28: |  T1ET_ONLY  →  T1+ET + BB_DUAL  (zona gris — T1+ET preferido)
+10|motor  | 2026-06-03 09:17:28: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 09:17:28: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 09:17:28: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 09:17:28: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:17:28:   ALERT:COLIBRI:REGIME_CHANGE sym=LINKUSDT ci14=50.9 prev=T1ET_ONLY zone=T1ET_PREFERRED
+10|motor  | 2026-06-03 09:18:28: [Nest] 38328  - 03/06/2026, 9:18:28     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 09:18:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:18:28: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:18:28: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 09:18:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:18:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:18:28: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:18:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:18:28: [Nest] 38328  - 03/06/2026, 9:18:28     LOG [ColibriController] Signal recibida: SUIUSDT LONG score=4
+10|motor  | 2026-06-03 09:18:28: [Nest] 38328  - 03/06/2026, 9:18:28     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=6
+10|motor  | 2026-06-03 09:18:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:18:28: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 09:18:28: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:18:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:18:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:18:28: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:18:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:18:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:18:28: |  SUIUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:18:28: |  BB_DUAL_V2 SUI — PASS (SHORT 73% WR, LONG 73% WR)
+10|motor  | 2026-06-03 09:18:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:18:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:18:28: |  SUIUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:18:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:18:28: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 09:18:28: |  SUIUSDT  CI14=60.3
+10|motor  | 2026-06-03 09:18:28: |  T1ET_ONLY  →  T1+ET + BB_DUAL  (zona gris — BB_DUAL preferido)
+10|motor  | 2026-06-03 09:18:28: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 09:18:28: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 09:18:28: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 09:18:28: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:18:28:   ALERT:COLIBRI:REGIME_CHANGE sym=SUIUSDT ci14=60.3 prev=T1ET_ONLY zone=BBDUAL_PREFERRED
+10|motor  | 2026-06-03 09:19:28: [Nest] 38328  - 03/06/2026, 9:19:28     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=6
+10|motor  | 2026-06-03 09:19:28: [Nest] 38328  - 03/06/2026, 9:19:28     LOG [ColibriController] Signal recibida: SUIUSDT LONG score=6
+10|motor  | 2026-06-03 09:19:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:19:28: |  SUIUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:19:28: |  BB_DUAL_V2 SUI — PASS (SHORT 73% WR, LONG 73% WR)
+10|motor  | 2026-06-03 09:19:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:19:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:19:28: |  SUIUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:19:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:19:28: [Nest] 38328  - 03/06/2026, 9:19:28     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=6
+10|motor  | 2026-06-03 09:19:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:19:28: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:19:28: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 09:19:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:19:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:19:28: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:19:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:19:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:19:28: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 09:19:28: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:19:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:19:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:19:28: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:19:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:21:28: [Nest] 38328  - 03/06/2026, 9:21:28     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 09:21:28: [Nest] 38328  - 03/06/2026, 9:21:28     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=6
+10|motor  | 2026-06-03 09:21:28: [Nest] 38328  - 03/06/2026, 9:21:28     LOG [ColibriController] Signal recibida: SUIUSDT LONG score=4
+10|motor  | 2026-06-03 09:21:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:21:28: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:21:28: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 09:21:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:21:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:21:28: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:21:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:21:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:21:28: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 09:21:28: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:21:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:21:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:21:28: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:21:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:21:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:21:28: |  SUIUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:21:28: |  BB_DUAL_V2 SUI — PASS (SHORT 73% WR, LONG 73% WR)
+10|motor  | 2026-06-03 09:21:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:21:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:21:28: |  SUIUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:21:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:22:28: [Nest] 38328  - 03/06/2026, 9:22:28     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 09:22:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:22:28: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:22:28: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 09:22:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:22:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:22:28: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:22:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:22:28: [Nest] 38328  - 03/06/2026, 9:22:28     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=6
+10|motor  | 2026-06-03 09:22:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:22:28: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 09:22:28: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:22:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:22:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:22:28: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:22:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:22:28: [Nest] 38328  - 03/06/2026, 9:22:28     LOG [ColibriController] Signal recibida: SUIUSDT LONG score=6
+10|motor  | 2026-06-03 09:22:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:22:28: |  SUIUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:22:28: |  BB_DUAL_V2 SUI — PASS (SHORT 73% WR, LONG 73% WR)
+10|motor  | 2026-06-03 09:22:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:22:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:22:28: |  SUIUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:22:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:23:28: [Nest] 38328  - 03/06/2026, 9:23:28     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 09:23:28: [Nest] 38328  - 03/06/2026, 9:23:28     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=6
+10|motor  | 2026-06-03 09:23:28: [Nest] 38328  - 03/06/2026, 9:23:28     LOG [ColibriController] Signal recibida: SUIUSDT LONG score=6
+10|motor  | 2026-06-03 09:23:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:23:28: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:23:28: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 09:23:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:23:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:23:28: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:23:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:23:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:23:28: |  SUIUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:23:28: |  BB_DUAL_V2 SUI — PASS (SHORT 73% WR, LONG 73% WR)
+10|motor  | 2026-06-03 09:23:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:23:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:23:28: |  SUIUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:23:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:23:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:23:28: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 09:23:28: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:23:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:23:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:23:28: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:23:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:24:28: [Nest] 38328  - 03/06/2026, 9:24:28     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=6
+10|motor  | 2026-06-03 09:24:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:24:28: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:24:28: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 09:24:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:24:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:24:28: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:24:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:24:28: [Nest] 38328  - 03/06/2026, 9:24:28     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=6
+10|motor  | 2026-06-03 09:24:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:24:28: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 09:24:28: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:24:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:24:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:24:28: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:24:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:24:28: [Nest] 38328  - 03/06/2026, 9:24:28     LOG [ColibriController] Signal recibida: SUIUSDT LONG score=6
+10|motor  | 2026-06-03 09:24:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:24:28: |  SUIUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:24:28: |  BB_DUAL_V2 SUI — PASS (SHORT 73% WR, LONG 73% WR)
+10|motor  | 2026-06-03 09:24:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:24:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:24:28: |  SUIUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:24:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:25:28: [Nest] 38328  - 03/06/2026, 9:25:28     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=6
+10|motor  | 2026-06-03 09:25:28: [Nest] 38328  - 03/06/2026, 9:25:28     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=6
+10|motor  | 2026-06-03 09:25:28: [Nest] 38328  - 03/06/2026, 9:25:28     LOG [ColibriController] Signal recibida: SUIUSDT LONG score=6
+10|motor  | 2026-06-03 09:25:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:25:28: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:25:28: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 09:25:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:25:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:25:28: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:25:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:25:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:25:28: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 09:25:28: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:25:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:25:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:25:28: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:25:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:25:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:25:28: |  SUIUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:25:28: |  BB_DUAL_V2 SUI — PASS (SHORT 73% WR, LONG 73% WR)
+10|motor  | 2026-06-03 09:25:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:25:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:25:28: |  SUIUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:25:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:26:28: [Nest] 38328  - 03/06/2026, 9:26:28     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=6
+10|motor  | 2026-06-03 09:26:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:26:28: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:26:28: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 09:26:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:26:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:26:28: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:26:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:26:28: [Nest] 38328  - 03/06/2026, 9:26:28     LOG [ColibriController] Signal recibida: SUIUSDT LONG score=4
+10|motor  | 2026-06-03 09:26:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:26:28: |  SUIUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:26:28: |  BB_DUAL_V2 SUI — PASS (SHORT 73% WR, LONG 73% WR)
+10|motor  | 2026-06-03 09:26:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:26:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:26:28: |  SUIUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:26:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:26:28: [Nest] 38328  - 03/06/2026, 9:26:28     LOG [ColibriController] Signal recibida: INJUSDT LONG score=4
+10|motor  | 2026-06-03 09:26:28: [Nest] 38328  - 03/06/2026, 9:26:28     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=6
+10|motor  | 2026-06-03 09:26:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:26:28: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 09:26:28: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:26:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:26:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:26:28: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:26:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:26:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:26:28: |  INJUSDT  LONG  BB_DUAL cooldown activo — misma señal hace 32min
+10|motor  | 2026-06-03 09:26:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:27:28: [Nest] 38328  - 03/06/2026, 9:27:28     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=6
+10|motor  | 2026-06-03 09:27:28: [Nest] 38328  - 03/06/2026, 9:27:28     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=6
+10|motor  | 2026-06-03 09:27:28: [Nest] 38328  - 03/06/2026, 9:27:28     LOG [ColibriController] Signal recibida: SUIUSDT LONG score=4
+10|motor  | 2026-06-03 09:27:28: [Nest] 38328  - 03/06/2026, 9:27:28     LOG [ColibriController] Signal recibida: INJUSDT LONG score=4
+10|motor  | 2026-06-03 09:27:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:27:28: |  INJUSDT  LONG  BB_DUAL cooldown activo — misma señal hace 33min
+10|motor  | 2026-06-03 09:27:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:27:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:27:28: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 09:27:28: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:27:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:27:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:27:28: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:27:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:27:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:27:28: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:27:28: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 09:27:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:27:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:27:28: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:27:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:27:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:27:28: |  SUIUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:27:28: |  BB_DUAL_V2 SUI — PASS (SHORT 73% WR, LONG 73% WR)
+10|motor  | 2026-06-03 09:27:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:27:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:27:28: |  SUIUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:27:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:28:28: [Nest] 38328  - 03/06/2026, 9:28:28     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=6
+10|motor  | 2026-06-03 09:28:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:28:28: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:28:28: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 09:28:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:28:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:28:28: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:28:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:28:28: [Nest] 38328  - 03/06/2026, 9:28:28     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=6
+10|motor  | 2026-06-03 09:28:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:28:28: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 09:28:28: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:28:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:28:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:28:28: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:28:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:28:28: [Nest] 38328  - 03/06/2026, 9:28:28     LOG [ColibriController] Signal recibida: INJUSDT LONG score=4
+10|motor  | 2026-06-03 09:28:28: [Nest] 38328  - 03/06/2026, 9:28:28     LOG [ColibriController] Signal recibida: SUIUSDT LONG score=4
+10|motor  | 2026-06-03 09:28:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:28:28: |  SUIUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:28:28: |  BB_DUAL_V2 SUI — PASS (SHORT 73% WR, LONG 73% WR)
+10|motor  | 2026-06-03 09:28:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:28:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:28:28: |  SUIUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:28:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:28:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:28:28: |  INJUSDT  LONG  BB_DUAL cooldown activo — misma señal hace 34min
+10|motor  | 2026-06-03 09:28:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:29:28: [Nest] 38328  - 03/06/2026, 9:29:28     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=6
+10|motor  | 2026-06-03 09:29:28: [Nest] 38328  - 03/06/2026, 9:29:28     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=6
+10|motor  | 2026-06-03 09:29:28: [Nest] 38328  - 03/06/2026, 9:29:28     LOG [ColibriController] Signal recibida: SUIUSDT LONG score=6
+10|motor  | 2026-06-03 09:29:28: [Nest] 38328  - 03/06/2026, 9:29:28     LOG [ColibriController] Signal recibida: INJUSDT LONG score=6
+10|motor  | 2026-06-03 09:29:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:29:28: |  INJUSDT  LONG  BB_DUAL cooldown activo — misma señal hace 35min
+10|motor  | 2026-06-03 09:29:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:29:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:29:28: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:29:28: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 09:29:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:29:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:29:28: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:29:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:29:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:29:28: |  SUIUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 09:29:28: |  BB_DUAL_V2 SUI — PASS (SHORT 73% WR, LONG 73% WR)
+10|motor  | 2026-06-03 09:29:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:29:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:29:28: |  SUIUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:29:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:29:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:29:28: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 09:29:28: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:29:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:29:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:29:28: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:29:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:32:28: [Nest] 38328  - 03/06/2026, 9:32:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=6
+10|motor  | 2026-06-03 09:32:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:32:28: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 09:32:28: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:32:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:32:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:32:28: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:32:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:32:28: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 09:32:28: |  NEARUSDT  CI14=58.9
+10|motor  | 2026-06-03 09:32:28: |  T1ET_ONLY  →  T1+ET + BB_DUAL  (zona gris — BB_DUAL preferido)
+10|motor  | 2026-06-03 09:32:28: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 09:32:28: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 09:32:28: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 09:32:28: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:32:28:   ALERT:COLIBRI:REGIME_CHANGE sym=NEARUSDT ci14=58.9 prev=T1ET_ONLY zone=BBDUAL_PREFERRED
+10|motor  | 2026-06-03 09:33:28: [Nest] 38328  - 03/06/2026, 9:33:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 09:33:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:33:28: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 09:33:28: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:33:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:33:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:33:28: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:33:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:34:28: [Nest] 38328  - 03/06/2026, 9:34:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 09:34:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:34:29: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 09:34:29: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:34:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:34:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:34:29: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:34:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:35:28: [Nest] 38328  - 03/06/2026, 9:35:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 09:35:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:35:28: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 09:35:28: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:35:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:35:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:35:28: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:35:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:35:28: [Nest] 38328  - 03/06/2026, 9:35:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=4
+10|motor  | 2026-06-03 09:36:28: [Nest] 38328  - 03/06/2026, 9:36:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=4
+10|motor  | 2026-06-03 09:38:28: [Nest] 38328  - 03/06/2026, 9:38:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=4
+10|motor  | 2026-06-03 09:39:28: [Nest] 38328  - 03/06/2026, 9:39:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=4
+10|motor  | 2026-06-03 09:40:28: [Nest] 38328  - 03/06/2026, 9:40:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=4
+10|motor  | 2026-06-03 09:42:28: [Nest] 38328  - 03/06/2026, 9:42:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=4
+10|motor  | 2026-06-03 09:43:28: [Nest] 38328  - 03/06/2026, 9:43:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=6
+10|motor  | 2026-06-03 09:44:28: [Nest] 38328  - 03/06/2026, 9:44:28     LOG [ColibriController] Signal recibida: PENDLEUSDT SHORT score=6
+10|motor  | 2026-06-03 09:47:28: [Nest] 38328  - 03/06/2026, 9:47:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 09:47:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:47:29: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 09:47:29: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 09:47:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:47:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:47:29: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:47:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:57:28: [Nest] 38328  - 03/06/2026, 9:57:28     LOG [ColibriController] Signal recibida: ATOMUSDT SHORT score=4
+10|motor  | 2026-06-03 09:57:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:57:29: |  ATOMUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 09:57:29: |  BB_DUAL_V2 ATOM — PASS (SHORT 92% WR, LONG 64% WR en backtest)
+10|motor  | 2026-06-03 09:57:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:57:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:57:29: |  ATOMUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:57:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:57:29: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 09:57:29: |  ATOMUSDT  CI14=50.7
+10|motor  | 2026-06-03 09:57:29: |  BBDUAL_ONLY  →  T1+ET + BB_DUAL  (zona gris — T1+ET preferido)
+10|motor  | 2026-06-03 09:57:29: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 09:57:29: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 09:57:29: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 09:57:29: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:57:29:   ALERT:COLIBRI:REGIME_CHANGE sym=ATOMUSDT ci14=50.7 prev=BBDUAL_ONLY zone=T1ET_PREFERRED
+10|motor  | 2026-06-03 09:58:28: [Nest] 38328  - 03/06/2026, 9:58:28     LOG [ColibriController] Signal recibida: ATOMUSDT SHORT score=4
+10|motor  | 2026-06-03 09:58:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:58:28: |  ATOMUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 09:58:28: |  BB_DUAL_V2 ATOM — PASS (SHORT 92% WR, LONG 64% WR en backtest)
+10|motor  | 2026-06-03 09:58:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 09:58:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 09:58:28: |  ATOMUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 09:58:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:18:28: [Nest] 38328  - 03/06/2026, 10:18:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 10:18:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:18:29: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 10:18:29: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:18:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:18:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:18:29: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:18:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:18:29: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 10:18:29: |  NEARUSDT  CI14=55.2
+10|motor  | 2026-06-03 10:18:29: |  BBDUAL_PREFERRED  →  T1+ET + BB_DUAL  (zona gris — T1+ET preferido)
+10|motor  | 2026-06-03 10:18:29: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 10:18:29: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 10:18:29: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 10:18:29: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:18:29:   ALERT:COLIBRI:REGIME_CHANGE sym=NEARUSDT ci14=55.2 prev=BBDUAL_PREFERRED zone=T1ET_PREFERRED
+10|motor  | 2026-06-03 10:22:29: [Nest] 38328  - 03/06/2026, 10:22:29     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 10:23:29: [Nest] 38328  - 03/06/2026, 10:23:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 10:24:28: [Nest] 38328  - 03/06/2026, 10:24:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 10:24:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:24:29: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 10:24:29: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:24:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:24:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:24:29: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:24:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:25:28: [Nest] 38328  - 03/06/2026, 10:25:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=6
+10|motor  | 2026-06-03 10:25:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:25:28: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 10:25:28: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:25:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:25:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:25:28: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:25:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:26:28: [Nest] 38328  - 03/06/2026, 10:26:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=6
+10|motor  | 2026-06-03 10:26:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:26:29: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 10:26:29: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:26:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:26:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:26:29: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:26:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:27:28: [Nest] 38328  - 03/06/2026, 10:27:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=6
+10|motor  | 2026-06-03 10:27:28: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:27:28: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 10:27:28: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:27:28: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:27:28: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:27:28: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:27:28: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:28:29: [Nest] 38328  - 03/06/2026, 10:28:29     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=6
+10|motor  | 2026-06-03 10:29:28: [Nest] 38328  - 03/06/2026, 10:29:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=6
+10|motor  | 2026-06-03 10:29:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:29:29: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 10:29:29: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:29:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:29:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:29:29: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:29:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:31:29: [Nest] 38328  - 03/06/2026, 10:31:29     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 10:32:28: [Nest] 38328  - 03/06/2026, 10:32:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 10:32:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:32:29: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 10:32:29: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:32:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:32:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:32:29: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:32:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:34:29: [Nest] 38328  - 03/06/2026, 10:34:29     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 10:34:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:34:29: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 10:34:29: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:34:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:34:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:34:29: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:34:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:36:28: [Nest] 38328  - 03/06/2026, 10:36:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 10:36:29: [Nest] 38328  - 03/06/2026, 10:36:29     LOG [ColibriController] Signal recibida: WLDUSDT SHORT score=4
+10|motor  | 2026-06-03 10:36:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:36:29: |  WLDUSDT  ▼ SHORT  score=4
+10|motor  | 2026-06-03 10:36:29: |  BB_DUAL_V2 WLD — PASS (SHORT 64% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:36:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:36:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:36:29: |  WLDUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:36:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:36:29: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 10:36:29: |  WLDUSDT  CI14=50.8
+10|motor  | 2026-06-03 10:36:29: |  T1ET_ONLY  →  T1+ET + BB_DUAL  (zona gris — T1+ET preferido)
+10|motor  | 2026-06-03 10:36:29: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 10:36:29: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 10:36:29: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 10:36:29: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:36:29:   ALERT:COLIBRI:REGIME_CHANGE sym=WLDUSDT ci14=50.8 prev=T1ET_ONLY zone=T1ET_PREFERRED
+10|motor  | 2026-06-03 10:37:28: [Nest] 38328  - 03/06/2026, 10:37:28     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 10:37:29: [Nest] 38328  - 03/06/2026, 10:37:29     LOG [ColibriController] Signal recibida: WLDUSDT SHORT score=4
+10|motor  | 2026-06-03 10:37:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:37:29: |  WLDUSDT  ▼ SHORT  score=4
+10|motor  | 2026-06-03 10:37:29: |  BB_DUAL_V2 WLD — PASS (SHORT 64% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:37:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:37:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:37:29: |  WLDUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:37:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:38:29: [Nest] 38328  - 03/06/2026, 10:38:29     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 10:38:29: [Nest] 38328  - 03/06/2026, 10:38:29     LOG [ColibriController] Signal recibida: WLDUSDT SHORT score=4
+10|motor  | 2026-06-03 10:38:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:38:29: |  WLDUSDT  ▼ SHORT  score=4
+10|motor  | 2026-06-03 10:38:29: |  BB_DUAL_V2 WLD — PASS (SHORT 64% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:38:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:38:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:38:29: |  WLDUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:38:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:39:29: [Nest] 38328  - 03/06/2026, 10:39:29     LOG [ColibriController] Signal recibida: WLDUSDT SHORT score=6
+10|motor  | 2026-06-03 10:39:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:39:29: |  WLDUSDT  ▼ SHORT  score=4
+10|motor  | 2026-06-03 10:39:29: |  BB_DUAL_V2 WLD — PASS (SHORT 64% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:39:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:39:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:39:29: |  WLDUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:39:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:39:29: [Nest] 38328  - 03/06/2026, 10:39:29     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=6
+10|motor  | 2026-06-03 10:39:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:39:29: |  NEARUSDT  ▼ SHORT  score=5
+10|motor  | 2026-06-03 10:39:29: |  BB_DUAL_V2 NEAR — PASS (SHORT 83% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:39:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:39:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:39:29: |  NEARUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:39:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:40:29: [Nest] 38328  - 03/06/2026, 10:40:29     LOG [ColibriController] Signal recibida: WLDUSDT SHORT score=6
+10|motor  | 2026-06-03 10:40:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:40:29: |  WLDUSDT  ▼ SHORT  score=4
+10|motor  | 2026-06-03 10:40:29: |  BB_DUAL_V2 WLD — PASS (SHORT 64% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:40:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:40:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:40:29: |  WLDUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:40:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:41:29: [Nest] 38328  - 03/06/2026, 10:41:29     LOG [ColibriController] Signal recibida: WLDUSDT SHORT score=6
+10|motor  | 2026-06-03 10:41:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:41:29: |  WLDUSDT  ▼ SHORT  score=4
+10|motor  | 2026-06-03 10:41:29: |  BB_DUAL_V2 WLD — PASS (SHORT 64% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:41:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:41:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:41:29: |  WLDUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:41:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:42:29: [Nest] 38328  - 03/06/2026, 10:42:29     LOG [ColibriController] Signal recibida: WLDUSDT SHORT score=4
+10|motor  | 2026-06-03 10:42:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:42:29: |  WLDUSDT  ▼ SHORT  score=4
+10|motor  | 2026-06-03 10:42:29: |  BB_DUAL_V2 WLD — PASS (SHORT 64% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:42:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:42:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:42:29: |  WLDUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:42:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:43:29: [Nest] 38328  - 03/06/2026, 10:43:29     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 10:43:29: [Nest] 38328  - 03/06/2026, 10:43:29     LOG [ColibriController] Signal recibida: WLDUSDT SHORT score=6
+10|motor  | 2026-06-03 10:43:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:43:29: |  WLDUSDT  ▼ SHORT  score=4
+10|motor  | 2026-06-03 10:43:29: |  BB_DUAL_V2 WLD — PASS (SHORT 64% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:43:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:43:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:43:29: |  WLDUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:43:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:44:29: [Nest] 38328  - 03/06/2026, 10:44:29     LOG [ColibriController] Signal recibida: NEARUSDT SHORT score=4
+10|motor  | 2026-06-03 10:44:29: [Nest] 38328  - 03/06/2026, 10:44:29     LOG [ColibriController] Signal recibida: WLDUSDT SHORT score=6
+10|motor  | 2026-06-03 10:44:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:44:29: |  WLDUSDT  ▼ SHORT  score=4
+10|motor  | 2026-06-03 10:44:29: |  BB_DUAL_V2 WLD — PASS (SHORT 64% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:44:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:44:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:44:29: |  WLDUSDT  SHORT  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:44:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:47:29: [Nest] 38328  - 03/06/2026, 10:47:29     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 10:47:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:47:29: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 10:47:29: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 10:47:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:47:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:47:29: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:47:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:47:29: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 10:47:29: |  SOLUSDT  CI14=52.8
+10|motor  | 2026-06-03 10:47:29: |  BBDUAL_PREFERRED  →  T1+ET + BB_DUAL  (zona gris — T1+ET preferido)
+10|motor  | 2026-06-03 10:47:29: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 10:47:29: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 10:47:29: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 10:47:29: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:47:29:   ALERT:COLIBRI:REGIME_CHANGE sym=SOLUSDT ci14=52.8 prev=BBDUAL_PREFERRED zone=T1ET_PREFERRED
+10|motor  | 2026-06-03 10:50:29: [Nest] 38328  - 03/06/2026, 10:50:29     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=6
+10|motor  | 2026-06-03 10:50:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:50:29: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 10:50:29: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 10:50:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:50:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:50:29: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:50:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:51:29: [Nest] 38328  - 03/06/2026, 10:51:29     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 10:51:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:51:29: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 10:51:29: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 10:51:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:51:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:51:29: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:51:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:51:29: [Nest] 38328  - 03/06/2026, 10:51:29     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=4
+10|motor  | 2026-06-03 10:51:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:51:29: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 10:51:29: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 10:51:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 10:51:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 10:51:29: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 10:51:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:08:29: [Nest] 38328  - 03/06/2026, 11:08:29     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 11:08:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:08:29: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 11:08:29: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 11:08:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:08:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:08:29: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 11:08:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:10:29: [Nest] 38328  - 03/06/2026, 11:10:29     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 11:10:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:10:29: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 11:10:29: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 11:10:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:10:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:10:29: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 11:10:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:11:29: [Nest] 38328  - 03/06/2026, 11:11:29     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 11:11:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:11:29: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 11:11:29: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 11:11:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:11:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:11:29: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 11:11:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:12:29: [Nest] 38328  - 03/06/2026, 11:12:29     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 11:12:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:12:29: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 11:12:29: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 11:12:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:12:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:12:29: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 11:12:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:13:29: [Nest] 38328  - 03/06/2026, 11:13:29     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=6
+10|motor  | 2026-06-03 11:13:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:13:29: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 11:13:29: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 11:13:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:13:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:13:29: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 11:13:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:14:29: [Nest] 38328  - 03/06/2026, 11:14:29     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=6
+10|motor  | 2026-06-03 11:14:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:14:29: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 11:14:29: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 11:14:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:14:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:14:29: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 11:14:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:35:29: [Nest] 38328  - 03/06/2026, 11:35:29     LOG [ColibriController] Signal recibida: AVAXUSDT LONG score=4
+10|motor  | 2026-06-03 11:35:29: [Nest] 38328  - 03/06/2026, 11:35:29     LOG [ColibriController] Signal recibida: RUNEUSDT LONG score=4
+10|motor  | 2026-06-03 11:35:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:35:29: |  AVAXUSDT  ▲ LONG  score=6
+10|motor  | 2026-06-03 11:35:29: |  BB_DUAL_V2 AVAX — PASS (SHORT 100% WR, LONG 67% WR)
+10|motor  | 2026-06-03 11:35:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:35:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:35:29: |  AVAXUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 11:35:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:35:29: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 11:35:29: |  AVAXUSDT  CI14=56.8
+10|motor  | 2026-06-03 11:35:29: |  T1ET_ONLY  →  T1+ET + BB_DUAL  (zona gris — BB_DUAL preferido)
+10|motor  | 2026-06-03 11:35:29: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 11:35:29: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 11:35:29: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 11:35:29: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:35:29:   ALERT:COLIBRI:REGIME_CHANGE sym=AVAXUSDT ci14=56.8 prev=T1ET_ONLY zone=BBDUAL_PREFERRED
+10|motor  | 2026-06-03 11:35:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:35:29: |  RUNEUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 11:35:29: |  BB_DUAL_V2 RUNE — PASS (SHORT 60% WR, LONG 73% WR — monitorear SHORT)
+10|motor  | 2026-06-03 11:35:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:35:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:35:29: |  RUNEUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 11:35:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:35:29: ┌─ 🟡 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 11:35:29: |  RUNEUSDT  CI14=59.1
+10|motor  | 2026-06-03 11:35:29: |  BBDUAL_ONLY  →  T1+ET + BB_DUAL  (zona gris — BB_DUAL preferido)
+10|motor  | 2026-06-03 11:35:29: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 11:35:29: |  T1+ET     ✅ ACTIVO    (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 11:35:29: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 11:35:29: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:35:29:   ALERT:COLIBRI:REGIME_CHANGE sym=RUNEUSDT ci14=59.1 prev=BBDUAL_ONLY zone=BBDUAL_PREFERRED
+10|motor  | 2026-06-03 11:36:29: [Nest] 38328  - 03/06/2026, 11:36:29     LOG [ColibriController] Signal recibida: AVAXUSDT LONG score=4
+10|motor  | 2026-06-03 11:36:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:36:29: |  AVAXUSDT  ▲ LONG  score=6
+10|motor  | 2026-06-03 11:36:29: |  BB_DUAL_V2 AVAX — PASS (SHORT 100% WR, LONG 67% WR)
+10|motor  | 2026-06-03 11:36:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:36:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:36:29: |  AVAXUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 11:36:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:36:29: [Nest] 38328  - 03/06/2026, 11:36:29     LOG [ColibriController] Signal recibida: RUNEUSDT LONG score=4
+10|motor  | 2026-06-03 11:36:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:36:29: |  RUNEUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 11:36:29: |  BB_DUAL_V2 RUNE — PASS (SHORT 60% WR, LONG 73% WR — monitorear SHORT)
+10|motor  | 2026-06-03 11:36:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:36:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:36:29: |  RUNEUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 11:36:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:37:29: [Nest] 38328  - 03/06/2026, 11:37:29     LOG [ColibriController] Signal recibida: AVAXUSDT LONG score=4
+10|motor  | 2026-06-03 11:37:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:37:29: |  AVAXUSDT  ▲ LONG  score=6
+10|motor  | 2026-06-03 11:37:29: |  BB_DUAL_V2 AVAX — PASS (SHORT 100% WR, LONG 67% WR)
+10|motor  | 2026-06-03 11:37:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 11:37:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 11:37:29: |  AVAXUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 11:37:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:11:29: [Nest] 38328  - 03/06/2026, 12:11:29     LOG [ColibriController] Signal recibida: AVAXUSDT LONG score=4
+10|motor  | 2026-06-03 12:11:29: [Nest] 38328  - 03/06/2026, 12:11:29     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=4
+10|motor  | 2026-06-03 12:11:30: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:11:30: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 12:11:30: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 12:11:30: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:11:30: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:11:30: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:11:30: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:11:30: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:11:30: |  AVAXUSDT  ▲ LONG  score=6
+10|motor  | 2026-06-03 12:11:30: |  BB_DUAL_V2 AVAX — PASS (SHORT 100% WR, LONG 67% WR)
+10|motor  | 2026-06-03 12:11:30: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:11:30: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:11:30: |  AVAXUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:11:30: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:12:44: [Nest] 38328  - 03/06/2026, 12:12:44     LOG [CapitalReconcilerService] Reconciler: RUNEUSDT huérfana cerrada en Binance — removida
+10|motor  | 2026-06-03 12:13:29: [Nest] 38328  - 03/06/2026, 12:13:29     LOG [ColibriController] Signal recibida: ARBUSDT LONG score=5
+10|motor  | 2026-06-03 12:13:30: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:13:30: |  ARBUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 12:13:30: |  BB_DUAL_V2 ARB — PASS (SHORT 69% WR, LONG 71% WR)
+10|motor  | 2026-06-03 12:13:30: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:13:30: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:13:30: |  ARBUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:13:30: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:13:30: ┌─ 🔵 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 12:13:30: |  ARBUSDT  CI14=63.1
+10|motor  | 2026-06-03 12:13:30: |  BBDUAL_PREFERRED  →  BB_DUAL EXCLUSIVO
+10|motor  | 2026-06-03 12:13:30: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 12:13:30: |  T1+ET     ❌ INACTIVO   (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 12:13:30: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 12:13:30: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:13:30:   ALERT:COLIBRI:REGIME_CHANGE sym=ARBUSDT ci14=63.1 prev=BBDUAL_PREFERRED zone=BBDUAL_ONLY
+10|motor  | 2026-06-03 12:14:29: [Nest] 38328  - 03/06/2026, 12:14:29     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=6
+10|motor  | 2026-06-03 12:14:29: [Nest] 38328  - 03/06/2026, 12:14:29     LOG [ColibriController] Signal recibida: ARBUSDT LONG score=5
+10|motor  | 2026-06-03 12:14:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:14:29: |  ARBUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 12:14:29: |  BB_DUAL_V2 ARB — PASS (SHORT 69% WR, LONG 71% WR)
+10|motor  | 2026-06-03 12:14:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:14:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:14:29: |  ARBUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:14:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:14:30: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:14:30: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 12:14:30: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 12:14:30: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:14:30: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:14:30: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:14:30: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:19:29: [Nest] 38328  - 03/06/2026, 12:19:29     LOG [ColibriController] Signal recibida: AVAXUSDT LONG score=5
+10|motor  | 2026-06-03 12:19:29: [Nest] 38328  - 03/06/2026, 12:19:29     LOG [ColibriController] Signal recibida: ARBUSDT LONG score=5
+10|motor  | 2026-06-03 12:19:30: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:19:30: |  AVAXUSDT  ▲ LONG  score=6
+10|motor  | 2026-06-03 12:19:30: |  BB_DUAL_V2 AVAX — PASS (SHORT 100% WR, LONG 67% WR)
+10|motor  | 2026-06-03 12:19:30: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:19:30: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:19:30: |  AVAXUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:19:30: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:19:30: ┌─ 🔵 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 12:19:30: |  AVAXUSDT  CI14=68.1
+10|motor  | 2026-06-03 12:19:30: |  BBDUAL_PREFERRED  →  BB_DUAL EXCLUSIVO
+10|motor  | 2026-06-03 12:19:30: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 12:19:30: |  T1+ET     ❌ INACTIVO   (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 12:19:30: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 12:19:30: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:19:30:   ALERT:COLIBRI:REGIME_CHANGE sym=AVAXUSDT ci14=68.1 prev=BBDUAL_PREFERRED zone=BBDUAL_ONLY
+10|motor  | 2026-06-03 12:19:30: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:19:30: |  ARBUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 12:19:30: |  BB_DUAL_V2 ARB — PASS (SHORT 69% WR, LONG 71% WR)
+10|motor  | 2026-06-03 12:19:30: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:19:30: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:19:30: |  ARBUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:19:30: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:20:29: [Nest] 38328  - 03/06/2026, 12:20:29     LOG [ColibriController] Signal recibida: ARBUSDT LONG score=5
+10|motor  | 2026-06-03 12:20:29: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:20:29: |  ARBUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 12:20:29: |  BB_DUAL_V2 ARB — PASS (SHORT 69% WR, LONG 71% WR)
+10|motor  | 2026-06-03 12:20:29: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:20:29: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:20:29: |  ARBUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:20:29: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:24:29: [Nest] 38328  - 03/06/2026, 12:24:29     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 12:24:29: [Nest] 38328  - 03/06/2026, 12:24:29     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=5
+10|motor  | 2026-06-03 12:24:30: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:24:30: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 12:24:30: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 12:24:30: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:24:30: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:24:30: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:24:30: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:24:30: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:24:30: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 12:24:30: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:24:30: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:24:30: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:24:30: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:24:30: ┌─ 🔵 COLIBRÍ — CAMBIO DE RÉGIMEN ─────────────────────────────────┐
+10|motor  | 2026-06-03 12:24:30: |  LINKUSDT  CI14=62.6
+10|motor  | 2026-06-03 12:24:30: |  T1ET_PREFERRED  →  BB_DUAL EXCLUSIVO
+10|motor  | 2026-06-03 12:24:30: |  ────────────────────────────────────────────────────────────────
+10|motor  | 2026-06-03 12:24:30: |  T1+ET     ❌ INACTIVO   (momentum post-squeeze, failure swing RSI)
+10|motor  | 2026-06-03 12:24:30: |  BB_DUAL   ✅ ACTIVO    (mean-reversion lateral, toque de banda)
+10|motor  | 2026-06-03 12:24:30: └──────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:24:30:   ALERT:COLIBRI:REGIME_CHANGE sym=LINKUSDT ci14=62.6 prev=T1ET_PREFERRED zone=BBDUAL_ONLY
+10|motor  | 2026-06-03 12:26:29: [Nest] 38328  - 03/06/2026, 12:26:29     LOG [ColibriController] Signal recibida: SOLUSDT LONG score=4
+10|motor  | 2026-06-03 12:26:29: [Nest] 38328  - 03/06/2026, 12:26:29     LOG [ColibriController] Signal recibida: AVAXUSDT LONG score=5
+10|motor  | 2026-06-03 12:26:29: [Nest] 38328  - 03/06/2026, 12:26:29     LOG [ColibriController] Signal recibida: LINKUSDT LONG score=5
+10|motor  | 2026-06-03 12:26:29: [Nest] 38328  - 03/06/2026, 12:26:29     LOG [ColibriController] Signal recibida: ARBUSDT LONG score=5
+10|motor  | 2026-06-03 12:26:30: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:26:30: |  SOLUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 12:26:30: |  BB_DUAL_V2 SOL — PASS (SHORT 67% WR, LONG 78% WR)
+10|motor  | 2026-06-03 12:26:30: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:26:30: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:26:30: |  SOLUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:26:30: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:26:30: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:26:30: |  AVAXUSDT  ▲ LONG  score=6
+10|motor  | 2026-06-03 12:26:30: |  BB_DUAL_V2 AVAX — PASS (SHORT 100% WR, LONG 67% WR)
+10|motor  | 2026-06-03 12:26:30: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:26:30: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:26:30: |  AVAXUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:26:30: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:26:30: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:26:30: |  ARBUSDT  ▲ LONG  score=4
+10|motor  | 2026-06-03 12:26:30: |  BB_DUAL_V2 ARB — PASS (SHORT 69% WR, LONG 71% WR)
+10|motor  | 2026-06-03 12:26:30: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:26:30: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:26:30: |  ARBUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:26:30: └────────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:26:30: ┌─ 🦋 BB_DUAL_V2 ──────────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:26:30: |  LINKUSDT  ▲ LONG  score=5
+10|motor  | 2026-06-03 12:26:30: |  BB_DUAL_V2 LINK — PASS (SHORT 75% WR, LONG 70% WR)
+10|motor  | 2026-06-03 12:26:30: └──────────────────────────────────────────────────────────────┘
+10|motor  | 2026-06-03 12:26:30: ┌─ 🦋 BB_DUAL_V2 — SKIP ─────────────────────────────────────────┐
+10|motor  | 2026-06-03 12:26:30: |  LINKUSDT  LONG  Capital disponible $600.00 < piso mínimo $50 para colibri
+10|motor  | 2026-06-03 12:26:30: └────────────────────────────────────────────────────────────────┘
+PS D:\PROGRAMACION\binance bot\binance-mcp> ^C
+PS D:\PROGRAMACION\binance bot\binance-mcp> pm2 delete all
+[PM2] Applying action deleteProcessId on app [all](ids: [ 10, 11, 12 ])
+[PM2] [ema-scanner-v2](11) ✓
+[PM2] [bb-scanner-v2](12) ✓
+[PM2] [motor](10) ✓
+┌────┬──────────────────┬─────────────┬─────────┬─────────┬──────────┬────────┬──────┬───────────┬──────────┬──────────┬──────────┬──────────┐
+│ id │ name             │ namespace   │ version │ mode    │ pid      │ uptime │ ↺    │ status    │ cpu      │ mem      │ user     │ watching │
+└────┴──────────────────┴─────────────┴─────────┴─────────┴──────────┴────────┴──────┴───────────┴──────────┴──────────┴──────────┴──────────┘
+Module
+┌────┬──────────────────────────────┬───────────────┬──────────┬──────────┬──────┬──────────┬──────────┬──────────┐
+│ id │ module                       │ version       │ pid      │ status   │ ↺    │ cpu      │ mem      │ user     │
+├────┼──────────────────────────────┼───────────────┼──────────┼──────────┼──────┼──────────┼──────────┼──────────┤
+│ 0  │ pm2-logrotate                │ 3.0.0         │ 20504    │ online   │ 0    │ 0%       │ 57.0mb   │ Diego    │
+└────┴──────────────────────────────┴───────────────┴──────────┴──────────┴──────┴──────────┴──────────┴──────────┘
+PS D:\PROGRAMACION\binance bot\binance-mcp>
