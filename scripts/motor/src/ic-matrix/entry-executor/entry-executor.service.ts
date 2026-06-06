@@ -39,7 +39,7 @@ interface PersistedWindow {
   s1AtSignal: IcImpulse;
   /** Estado del failure swing — solo presente si mechanism=FAILURE_SWING */
   swingState?: {
-    phase: 'WAITING_M1' | 'WAITING_PULLBACK' | 'WAITING_M2' | 'WAITING_BREAK';
+    phase: 'WAITING_M1' | 'WAITING_M1_CONFIRMATION' | 'WAITING_PULLBACK' | 'WAITING_M2' | 'WAITING_BREAK';
     m1Rsi: number;
     m1Price: number;
     m1High: number;
@@ -314,9 +314,9 @@ export class EntryExecutorService implements OnModuleInit {
   /** Llamado por IcMatrixTriggerService cuando la vela 15m cerró sin entrada */
   onTriggerTimeout(symbol: string): void {
     this.logger.log(
-      `[${symbol}] Trigger: timeout → FailureSwing continúa hacia M2`,
+      `[${symbol}] Trigger: timeout → FailureSwing vuelve a WAITING_M1 (M2 deshabilitado)`,
     );
-    this.failureSwing.resumeFrom(symbol, 'WAITING_PULLBACK');
+    this.failureSwing.resumeFrom(symbol, 'WAITING_M1');
   }
 
   private invalidate(symbol: string, reason: InvalidationReason): void {

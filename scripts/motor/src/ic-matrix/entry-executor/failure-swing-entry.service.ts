@@ -35,7 +35,12 @@ interface SwingState {
   m1High: number;
   pullbackRsi: number;
   pullbackPrice: number;
-  phase: 'WAITING_M1' | 'WAITING_PULLBACK' | 'WAITING_M2' | 'WAITING_BREAK';
+  phase:
+    | 'WAITING_M1'
+    | 'WAITING_M1_CONFIRMATION'
+    | 'WAITING_PULLBACK'
+    | 'WAITING_M2'
+    | 'WAITING_BREAK';
   /** Score Lupa calculado al detectar M1 */
   lupaScore: number;
   /** true = score ≥ 4, entrar en M1 sin esperar M2 */
@@ -238,9 +243,11 @@ export class FailureSwingEntryService {
           // oportunidad se consumió — el precio se movió sin generar el pico M1.
           state.m1WaitTicks += 1;
           if (direction === 'SHORT') {
-            if (currentRsi > state.m1RsiExtreme) state.m1RsiExtreme = currentRsi;
+            if (currentRsi > state.m1RsiExtreme)
+              state.m1RsiExtreme = currentRsi;
           } else {
-            if (currentRsi < state.m1RsiExtreme) state.m1RsiExtreme = currentRsi;
+            if (currentRsi < state.m1RsiExtreme)
+              state.m1RsiExtreme = currentRsi;
           }
           if (state.m1WaitTicks >= 120) {
             const reachedMidzone =
@@ -316,32 +323,29 @@ export class FailureSwingEntryService {
         });
 
         if (lupaResult.enterOnM1) {
-          // Ruta M1 agresiva: pre-calcular SL y delegar al Trigger 1m
-          const slDistAbs = await this.calcSlDistAbs(
+          // Ruta M1 agresiva: entrar en confirmación de 1 tick antes de delegar al Trigger
+          // Si RSI sube en el tick siguiente → invalidar candidato y volver a WAITING_M1
+          state.phase = 'WAITING_M1_CONFIRMATION';
+          logMechanismTick(
             symbol,
-            state.m1High,
-            currentPrice,
+            'FAILURE_SWING',
+            `M1 score=${lupaResult.score} ≥4 — esperando 1 tick de confirmación`,
+            `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)}`,
           );
-          // Pausar el poll propio — Trigger toma el control
-          const pollHandle = this.activePolls.get(symbol);
-          if (pollHandle) {
-            clearInterval(pollHandle);
-            this.activePolls.delete(symbol);
-          }
-          this.trigger.startTracking({
-            signal: state.signal,
-            m1Rsi: state.m1Rsi,
-            m1High: state.m1High,
-            m1Price: state.m1Price,
-            lupaScore: state.lupaScore,
-            lupaCapitalRatio: state.lupaCapitalRatio,
-            slDistAbs,
-          });
           return;
         }
 
-        // Ruta M2: continuar con failure swing completo
-        state.phase = 'WAITING_PULLBACK';
+        // score < 4 → BELOW_THRESHOLD: no abrir M2, volver a esperar nuevo pico
+        // El peakCount del próximo M1 incluirá este intento automáticamente
+        logMechanismTick(
+          symbol,
+          'FAILURE_SWING',
+          `M1 score=${lupaResult.score} <4 — BELOW_THRESHOLD, esperando pico más fuerte`,
+          `RSI=${currentRsi.toFixed(1)} peakCount=${peakCount}`,
+        );
+        state.phase = 'WAITING_M1';
+        state.m1WaitTicks = 0;
+        state.m1RsiExtreme = state.signal.direction === 'SHORT' ? 0 : 100;
         return;
       }
 
@@ -350,6 +354,60 @@ export class FailureSwingEntryService {
       const currentRsi = closedRsiArr[closedLast];
       const prevRsiClosed = closedRsiArr[closedLast - 1];
       const currentPrice = candles[candles.length - 2].c;
+      const currentHigh2 = candles[candles.length - 2].h;
+      const currentLow2 = candles[candles.length - 2].l;
+
+      // ── WAITING_M1_CONFIRMATION — confirmar que RSI sigue declinando (no sub-pico) ──
+      if (state.phase === 'WAITING_M1_CONFIRMATION') {
+        const { direction } = state.signal;
+
+        // RSI superó el M1 candidato → era un sub-pico, no el techo real
+        const exceededCandidate =
+          direction === 'SHORT'
+            ? currentRsi >= state.m1Rsi
+            : currentRsi <= state.m1Rsi;
+
+        if (exceededCandidate) {
+          // Actualizar referencia al nuevo máximo — el próximo pico tendrá más peakCount
+          state.m1Rsi = currentRsi;
+          state.m1Price = currentPrice;
+          state.m1High = direction === 'SHORT' ? currentHigh2 : currentLow2;
+          state.lupaScore = 0;
+          state.enterOnM1 = false;
+          state.phase = 'WAITING_M1';
+          state.m1WaitTicks = 0;
+          state.m1RsiExtreme = direction === 'SHORT' ? currentRsi : currentRsi;
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `M1 candidato superado → actualizando referencia M1=${currentRsi.toFixed(1)}, volviendo a WAITING_M1`,
+            `precio=$${currentPrice}`,
+          );
+          return;
+        }
+
+        // RSI confirma decline → delegar al Trigger 1m
+        const slDistAbs = await this.calcSlDistAbs(
+          symbol,
+          state.m1High,
+          state.m1Price,
+        );
+        const pollHandle = this.activePolls.get(symbol);
+        if (pollHandle) {
+          clearInterval(pollHandle);
+          this.activePolls.delete(symbol);
+        }
+        this.trigger.startTracking({
+          signal: state.signal,
+          m1Rsi: state.m1Rsi,
+          m1High: state.m1High,
+          m1Price: state.m1Price,
+          lupaScore: state.lupaScore,
+          lupaCapitalRatio: state.lupaCapitalRatio,
+          slDistAbs,
+        });
+        return;
+      }
 
       // ── WAITING_PULLBACK — esperar pullback de ≥5pts desde M1 ────────────────
       if (state.phase === 'WAITING_PULLBACK') {
