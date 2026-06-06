@@ -257,9 +257,9 @@ export class IcMatrixService implements OnModuleInit {
   private scheduleNextScan() {
     const now = Date.now();
     const nextHour = Math.ceil(now / 3_600_000) * 3_600_000;
-    const delay = nextHour - now + 5_000; // +5s de margen para que Binance tenga la vela cerrada
+    const delay = nextHour - now + 30_000; // +30s de margen — garantiza que Binance publicó la vela cerrada
     this.logger.log(
-      `Próximo scan en ${Math.round(delay / 1000)}s (${new Date(nextHour + 5000).toISOString()})`,
+      `Próximo scan en ${Math.round(delay / 1000)}s (${new Date(nextHour + 30000).toISOString()})`,
     );
     this.cronHandle = setTimeout(() => {
       this.runScan()
