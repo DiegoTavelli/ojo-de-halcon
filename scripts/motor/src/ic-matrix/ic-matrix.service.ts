@@ -337,6 +337,8 @@ export class IcMatrixService implements OnModuleInit {
     const hInWindow = Math.floor((ts - floor4h) / 3_600_000);
     if (hInWindow === 3) {
       logH3Vetoed({ symbol, hInWindow });
+      // Ventana 4h consumida — cerrar mecanismo activo si lo hay
+      this.entryExecutor.onH3Expired(symbol);
       return;
     }
 

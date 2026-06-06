@@ -115,7 +115,8 @@ export type InvalidationReason =
   | 'RSI_ZONE_EXIT' // RSI salió de la zona extrema (EXTREME_OB/OS rompe hacia arriba sin short)
   | 'OPPOSITE_SIGNAL' // llegó señal en dirección contraria
   | 'EXTENDED' // S1 igual al próximo 4h → ventana extendida (no es invalidación real)
-  | 'TIMEOUT'; // se agotaron todos los cierres 4h sin entrada
+  | 'TIMEOUT' // se agotaron todos los cierres 4h sin entrada
+  | 'H3_EXPIRED'; // la vela 4h entró en H3 — ventana consumida, esperar próxima
 
 // ─── Señal que emite el Entry Executor cuando encontró entrada ────────────────
 
