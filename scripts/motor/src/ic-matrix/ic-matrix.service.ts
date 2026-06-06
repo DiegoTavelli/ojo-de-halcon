@@ -17,6 +17,7 @@ import { FetcherService } from '../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
 import { IC_TABLES, IC_THRESHOLDS } from './ic-matrix.config';
 import { logSignalDetected } from './ic-matrix.logger';
+import { logFreshGateBlocked, logH3Vetoed } from './ic-matrix-user-logger';
 import type {
   IcContext,
   IcImpulse,
@@ -335,9 +336,7 @@ export class IcMatrixService implements OnModuleInit {
     const floor4h = Math.floor(ts / 14_400_000) * 14_400_000;
     const hInWindow = Math.floor((ts - floor4h) / 3_600_000);
     if (hInWindow === 3) {
-      this.logger.debug(
-        `${symbol}: H3 veto — hora ${hInWindow}/3 de ventana 4h`,
-      );
+      logH3Vetoed({ symbol, hInWindow });
       return;
     }
 
@@ -397,9 +396,12 @@ export class IcMatrixService implements OnModuleInit {
       const flipTarget: IcImpulse =
         entry.direction === 'SHORT' ? 'BULL' : 'BEAR';
       if (s1_1h_last === flipTarget && s1_1h_prev === flipTarget) {
-        this.logger.log(
-          `${symbol}: Fresh Gate bloqueado — 2x S1_1h=${flipTarget} (dir=${entry.direction})`,
-        );
+        logFreshGateBlocked({
+          symbol,
+          direction: entry.direction,
+          s1Last: s1_1h_last,
+          s1Prev: s1_1h_prev,
+        });
         continue;
       }
 

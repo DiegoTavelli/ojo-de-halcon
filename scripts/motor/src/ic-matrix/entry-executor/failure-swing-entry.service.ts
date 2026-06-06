@@ -17,6 +17,7 @@ import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor.service';
 import { logMechanismTick } from '../ic-matrix.logger';
+import { logM1Detected, logM2Confirmed } from '../ic-matrix-user-logger';
 import {
   IcMatrixLupaService,
   countRsiPeaks,
@@ -44,27 +45,6 @@ interface SwingState {
 }
 
 // ─── Helpers de indicadores ───────────────────────────────────────────────────
-
-function calcRsi(closes: number[], period = 14): number {
-  if (closes.length <= period) return 50;
-  let ag = 0,
-    al = 0;
-  for (let i = 1; i <= period; i++) {
-    const d = closes[i] - closes[i - 1];
-    if (d > 0) ag += d;
-    else al -= d;
-  }
-  ag /= period;
-  al /= period;
-  let rsi = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
-  for (let i = period + 1; i < closes.length; i++) {
-    const d = closes[i] - closes[i - 1];
-    ag = (ag * 13 + Math.max(d, 0)) / period;
-    al = (al * 13 + Math.max(-d, 0)) / period;
-    rsi = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
-  }
-  return rsi;
-}
 
 /** Devuelve array RSI completo (Wilder, period=14) */
 function calcRsiArray(closes: number[], period = 14): number[] {
@@ -166,7 +146,7 @@ export class FailureSwingEntryService {
       phase: restoredState?.phase ?? 'WAITING_M1',
       lupaScore: restoredState?.lupaScore ?? 0,
       enterOnM1: restoredState?.enterOnM1 ?? false,
-      lupaCapitalRatio: restoredState?.lupaCapitalRatio ?? 25,
+      lupaCapitalRatio: restoredState?.lupaCapitalRatio ?? 0.5,
     });
 
     const handle = setInterval(
@@ -224,7 +204,7 @@ export class FailureSwingEntryService {
     if (!state) return;
 
     try {
-      const candles = await this.fetcher.symKlines(symbol, '15m', 35);
+      const candles = await this.fetcher.symKlines(symbol, '15m', 60);
       if (candles.length < 20) return;
 
       const closes = candles.map((c) => c.c);
@@ -277,14 +257,17 @@ export class FailureSwingEntryService {
         state.enterOnM1 = lupaResult.enterOnM1;
         state.lupaCapitalRatio = lupaResult.capitalRatio as number;
 
-        logMechanismTick(
+        logM1Detected({
           symbol,
-          'FAILURE_SWING',
-          `M1 detectado RSI=${currentRsi.toFixed(1)} score=${lupaResult.score} conviction=${lupaResult.conviction}`,
-          lupaResult.enterOnM1
-            ? `→ ENTRADA M1 directa (score≥4)`
-            : `→ esperando M2 (score<4)`,
-        );
+          direction,
+          rsiPeak: currentRsi,
+          peakCount,
+          hInWindow,
+          score: lupaResult.score,
+          capitalRatio: lupaResult.capitalRatio,
+          conviction: lupaResult.conviction,
+          enterOnM1: lupaResult.enterOnM1,
+        });
 
         if (lupaResult.enterOnM1) {
           // Ruta M1 agresiva: pre-calcular SL y delegar al Trigger 1m
@@ -316,7 +299,10 @@ export class FailureSwingEntryService {
         return;
       }
 
-      const currentRsi = calcRsi(closes.slice(0, -1));
+      const closedRsiArr = calcRsiArray(closes.slice(0, -1));
+      const closedLast = closedRsiArr.length - 1;
+      const currentRsi = closedRsiArr[closedLast];
+      const prevRsiClosed = closedRsiArr[closedLast - 1];
       const currentPrice = candles[candles.length - 2].c;
 
       // ── WAITING_PULLBACK — esperar pullback de ≥5pts desde M1 ────────────────
@@ -366,19 +352,25 @@ export class FailureSwingEntryService {
           return;
         }
 
-        const failureConfirmed =
+        const isDeclining =
           direction === 'SHORT'
+            ? currentRsi < prevRsiClosed
+            : currentRsi > prevRsiClosed;
+        const failureConfirmed =
+          isDeclining &&
+          (direction === 'SHORT'
             ? currentRsi < state.m1Rsi && currentRsi >= state.pullbackRsi
-            : currentRsi > state.m1Rsi && currentRsi <= state.pullbackRsi;
+            : currentRsi > state.m1Rsi && currentRsi <= state.pullbackRsi);
 
         if (failureConfirmed) {
           state.phase = 'WAITING_BREAK';
-          logMechanismTick(
+          logM2Confirmed({
             symbol,
-            'FAILURE_SWING',
-            `⚡ FAILURE SWING M1=${state.m1Rsi.toFixed(1)} → M2=${currentRsi.toFixed(1)}`,
-            `esperando break bajo $${state.pullbackPrice}`,
-          );
+            direction,
+            m1Rsi: state.m1Rsi,
+            m2Rsi: currentRsi,
+            pullbackPrice: state.pullbackPrice,
+          });
         }
         return;
       }

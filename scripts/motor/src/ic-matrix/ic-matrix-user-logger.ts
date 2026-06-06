@@ -1,15 +1,24 @@
 /**
  * ic-matrix-user-logger.ts
  *
- * Logger centralizado orientado al usuario para el IC Matrix.
- * Cada función imprime una caja visual con contexto + línea raw al final.
+ * Logger visual orientado al usuario — IC Matrix.
+ * Cada función corresponde a un evento real del flujo y se llama desde el servicio correcto.
+ *
+ * Flujo de eventos conectados:
+ *   1. Fresh Gate bloqueado     → ic-matrix.service.ts (dentro del loop de entries)
+ *   2. H3 veto                  → ic-matrix.service.ts (antes del loop, sin direction disponible)
+ *   3. M1 detectado + Lupa      → failure-swing-entry.service.ts
+ *   4. Failure Swing M2         → failure-swing-entry.service.ts
+ *   5. Entrada ejecutada        → ic-matrix-executor.service.ts
+ *   6. Veto por params/concurr. → ic-matrix-executor.service.ts
+ *   7. Error de ejecución       → ic-matrix-executor.service.ts
  *
  * Convención de colores:
- *   🟢 Verde   — entrada ejecutada / señal fuerte
- *   🟡 Amarillo — esperando / análisis en curso
- *   🔵 Azul    — veto / bloqueo (no es error, es filtro correcto)
- *   🔴 Rojo    — error crítico / loss exit
- *   ⚪ Gris    — información de contexto
+ *   🟢 Verde   — entrada ejecutada / M1 con convicción alta
+ *   🟡 Amarillo — M1 con convicción media
+ *   🔵 Azul    — veto / filtro correcto (no es error)
+ *   🔴 Rojo    — error crítico / entrada SHORT ejecutada
+ *   ⚪ Gris    — M1 con convicción baja
  */
 
 // ─── ANSI helpers ─────────────────────────────────────────────────────────────
@@ -21,7 +30,6 @@ const GREEN = '\x1b[32m';
 const YELLOW = '\x1b[33m';
 const BLUE = '\x1b[34m';
 const RED = '\x1b[31m';
-const CYAN = '\x1b[36m';
 const MAGENTA = '\x1b[35m';
 const WHITE = '\x1b[37m';
 
@@ -45,47 +53,14 @@ function box(
     process.stdout.write(`${color}${B}│${R}${padded}${color}${B}│${R}\n`);
   }
   process.stdout.write(`${color}${B}└${border}┘${R}\n`);
-  // Línea raw — útil para grep/análisis posterior
   const rawLine = Object.entries(rawData)
     .map(([k, v]) => `${k}=${String(v)}`)
     .join(' ');
   process.stdout.write(`${DIM}  ↳ raw: ${rawLine}${R}\n`);
 }
 
-// ─── 1. Señal detectada (Capa 0 → Capa 1) ────────────────────────────────────
-
-export function logSignalDetected(params: {
-  symbol: string;
-  direction: 'SHORT' | 'LONG';
-  key: string;
-  ic4h: number;
-  icir: number;
-  s1: string;
-  s1Btc: string;
-  s2: string;
-  rsi1h: number;
-  price: number;
-}): void {
-  const { symbol, direction, key, ic4h, icir, s1, s1Btc, s2, rsi1h, price } =
-    params;
-  const dirColor = direction === 'SHORT' ? RED : GREEN;
-  const arrow = direction === 'SHORT' ? '▼' : '▲';
-  box(
-    CYAN,
-    '📡',
-    `SEÑAL IC — ${symbol} ${dirColor}${B}${arrow} ${direction}${R}`,
-    [
-      `Régimen  : ${key}`,
-      `IC 4h    : ${ic4h.toFixed(3)}  ICIR: ${icir.toFixed(2)}`,
-      `Contexto : S1=${s1}  S1_BTC=${s1Btc}  S2=${s2}`,
-      `RSI 1h   : ${rsi1h.toFixed(1)}   Precio: $${price}`,
-      `¿Por qué entra? IC 4h < -0.3 + contexto validado en tabla IC`,
-    ],
-    { symbol, direction, key, ic4h, icir, s1, s1Btc, s2, rsi1h, price },
-  );
-}
-
-// ─── 2. Fresh Gate — veto por transición 1h ──────────────────────────────────
+// ─── 1. Fresh Gate — veto por transición 1h ──────────────────────────────────
+// Llamado desde: ic-matrix.service.ts → scanSymbol() → dentro del for(keyCandidates)
 
 export function logFreshGateBlocked(params: {
   symbol: string;
@@ -97,43 +72,39 @@ export function logFreshGateBlocked(params: {
   box(
     BLUE,
     '🚪',
-    `FRESH GATE — ${symbol} bloqueado`,
+    `FRESH GATE — ${symbol} ${direction} bloqueado`,
     [
-      `Dirección   : ${direction}`,
-      `S1_1h últimas: ${s1Prev} → ${s1Last}  (2 velas consecutivas opuestas)`,
-      `¿Por qué veta? 2+ velas 1h en contra = transición estructural,`,
-      `              no pullback. Protege contra reversión 4h en curso.`,
-      `              +3.5pp WR global en backtest (24 símbolos).`,
+      `S1_1h: ${s1Prev} → ${s1Last}  (2 velas consecutivas opuestas)`,
+      `¿Por qué? 2+ velas 1h en contra = transición estructural, no pullback.`,
+      `         +3.5pp WR global en backtest (24 símbolos).`,
     ],
     { symbol, direction, s1Last, s1Prev },
   );
 }
 
-// ─── 3. H3 — veto por hora tardía en ventana 4h ──────────────────────────────
+// ─── 2. H3 — veto por hora tardía en ventana 4h ──────────────────────────────
+// Llamado desde: ic-matrix.service.ts → scanSymbol() → antes del loop (direction desconocida)
 
 export function logH3Vetoed(params: {
   symbol: string;
-  direction: 'SHORT' | 'LONG';
   hInWindow: number;
 }): void {
-  const { symbol, direction, hInWindow } = params;
+  const { symbol, hInWindow } = params;
   box(
     BLUE,
     '⏰',
     `H3 VETO — ${symbol} hora ${hInWindow}/3`,
     [
-      `Dirección : ${direction}`,
-      `Hora 4h   : ${hInWindow} de 3 (0=inicio, 3=última hora)`,
-      `¿Por qué veta? Señales en H3 (última hora ventana 4h) tienen`,
-      `              WR -6.8pp SHORT / -9.6pp LONG vs base.`,
-      `              La señal llega tarde — el precio ya recorrió parte`,
-      `              del movimiento y el SL tiene más ruido relativo.`,
+      `Hora en ventana 4h: ${hInWindow} (0=inicio … 3=última hora → vetada)`,
+      `¿Por qué? WR -6.8pp SHORT / -9.6pp LONG en H3 vs base.`,
+      `         La señal llega tarde — precio ya recorrió parte del movimiento.`,
     ],
-    { symbol, direction, hInWindow },
+    { symbol, hInWindow },
   );
 }
 
-// ─── 4. M1 detectado — evaluación Lupa ───────────────────────────────────────
+// ─── 3. M1 detectado — evaluación Lupa ───────────────────────────────────────
+// Llamado desde: failure-swing-entry.service.ts → checkSwing() → fase WAITING_M1
 
 export function logM1Detected(params: {
   symbol: string;
@@ -143,10 +114,8 @@ export function logM1Detected(params: {
   hInWindow: number;
   score: number;
   capitalRatio: number;
-  conviction: string;
+  conviction: 'LOW' | 'MEDIUM' | 'HIGH';
   enterOnM1: boolean;
-  maxCapital: number;
-  capitalUsd: number;
 }): void {
   const {
     symbol,
@@ -158,25 +127,21 @@ export function logM1Detected(params: {
     capitalRatio,
     conviction,
     enterOnM1,
-    maxCapital,
-    capitalUsd,
   } = params;
   const color =
     conviction === 'HIGH' ? GREEN : conviction === 'MEDIUM' ? YELLOW : WHITE;
-  const path = enterOnM1
-    ? `→ ENTRADA M1 directa (score≥4)`
-    : `→ Esperando M2 (score<4)`;
+  const ruta = enterOnM1
+    ? `→ TRIGGER 1m activado (score≥4, entrada agresiva)`
+    : `→ Esperando M2 (score<4, confirmación conservadora)`;
   box(
     color,
     '🔍',
     `LUPA M1 — ${symbol} ${direction}`,
     [
-      `RSI pico  : ${rsiPeak.toFixed(1)}   Picos prev: ${peakCount}   H en 4h: ${hInWindow}`,
-      `Score     : ${score}/8  Convicción: ${conviction}`,
-      `Capital   : ${capitalRatio * 100}% de $${maxCapital} = $${capitalUsd.toFixed(0)}`,
-      `Decisión  : ${path}`,
-      `¿Por qué? RSI alto en downtrend = agotamiento (Cardwell 1994).`,
-      `          Score alto → R:R positivo estadísticamente validado.`,
+      `RSI pico  : ${rsiPeak.toFixed(1)}   Picos previos: ${peakCount}   H en 4h: ${hInWindow}`,
+      `Score     : ${score}/8   Convicción: ${conviction}   Capital: ${(capitalRatio * 100).toFixed(0)}% del pool`,
+      `Decisión  : ${ruta}`,
+      `¿Por qué? RSI en zona extrema + downtrend = agotamiento (Cardwell 1994).`,
     ],
     {
       symbol,
@@ -188,12 +153,12 @@ export function logM1Detected(params: {
       capitalRatio,
       conviction,
       enterOnM1: enterOnM1 ? 1 : 0,
-      capitalUsd,
     },
   );
 }
 
-// ─── 5. Failure swing M2 confirmado ──────────────────────────────────────────
+// ─── 4. Failure Swing M2 confirmado → esperando break ────────────────────────
+// Llamado desde: failure-swing-entry.service.ts → checkSwing() → fase WAITING_M2
 
 export function logM2Confirmed(params: {
   symbol: string;
@@ -201,25 +166,25 @@ export function logM2Confirmed(params: {
   m1Rsi: number;
   m2Rsi: number;
   pullbackPrice: number;
-  entryPrice: number;
 }): void {
-  const { symbol, direction, m1Rsi, m2Rsi, pullbackPrice, entryPrice } = params;
+  const { symbol, direction, m1Rsi, m2Rsi, pullbackPrice } = params;
+  const breakLabel = direction === 'SHORT' ? 'bajo' : 'sobre';
   box(
-    GREEN,
+    MAGENTA,
     '⚡',
     `FAILURE SWING M2 — ${symbol} ${direction}`,
     [
-      `M1 RSI   : ${m1Rsi.toFixed(1)}  →  M2 RSI: ${m2Rsi.toFixed(1)}  (M2 < M1 ✓)`,
-      `Pullback : $${pullbackPrice}   Break entry: $${entryPrice}`,
-      `¿Por qué entra? Wilder failure swing completo: pico RSI → pullback`,
-      `               → segundo pico menor → precio rompe bajo pullback.`,
-      `               Confirmación más conservadora que M1 (score<4).`,
+      `M1 RSI: ${m1Rsi.toFixed(1)}  →  M2 RSI: ${m2Rsi.toFixed(1)}  (M2 < M1 ✓ patrón Wilder)`,
+      `Esperando break de precio ${breakLabel} $${pullbackPrice}`,
+      `¿Por qué? Agotamiento confirmado: precio no recuperó el extremo anterior.`,
+      `         La entrada se activa cuando el precio rompe el nivel del pullback.`,
     ],
-    { symbol, direction, m1Rsi, m2Rsi, pullbackPrice, entryPrice },
+    { symbol, direction, m1Rsi, m2Rsi, pullbackPrice },
   );
 }
 
-// ─── 6. Entrada ejecutada ─────────────────────────────────────────────────────
+// ─── 5. Entrada ejecutada ─────────────────────────────────────────────────────
+// Llamado desde: ic-matrix-executor.service.ts → execute()
 
 export function logEntryExecuted(params: {
   symbol: string;
@@ -262,8 +227,7 @@ export function logEntryExecuted(params: {
       `Precio    : $${entryPrice}   Margen: $${capitalUsd.toFixed(0)} × ${leverage}x = $${notional.toFixed(0)} notional`,
       `SL        : $${slPrice}  (${slPct.toFixed(2)}%)  algoId=${slAlgoId}`,
       `TP        : $${tpPrice}  (${tpPct.toFixed(2)}%)  algoId=${tpAlgoId}`,
-      `Mecanismo : ${mechanism}   Lupa score: ${lupaScore}/8`,
-      `R:R       : 1:1 simétrico ATR-dinámico`,
+      `Mecanismo : ${mechanism}   Lupa score: ${lupaScore}/8   R:R 1:1 ATR-dinámico`,
     ],
     {
       symbol,
@@ -283,7 +247,8 @@ export function logEntryExecuted(params: {
   );
 }
 
-// ─── 7. Veto por concurrencia / params ───────────────────────────────────────
+// ─── 6. Veto por concurrencia / params ───────────────────────────────────────
+// Llamado desde: ic-matrix-executor.service.ts → execute()
 
 export function logEntryVetoed(params: {
   symbol: string;
@@ -301,53 +266,8 @@ export function logEntryVetoed(params: {
   );
 }
 
-// ─── 8. Invalidación de ventana ───────────────────────────────────────────────
-
-export function logWindowInvalidated(params: {
-  symbol: string;
-  reason: string;
-  s1Before: string;
-  s1Now: string;
-}): void {
-  const { symbol, reason, s1Before, s1Now } = params;
-  box(
-    YELLOW,
-    '🔄',
-    `VENTANA INVALIDADA — ${symbol}`,
-    [
-      `Razón  : ${reason}`,
-      `S1     : ${s1Before} → ${s1Now}`,
-      `¿Por qué? El contexto 4h cambió — la tesis ya no es válida.`,
-      `         Seguir esperando entrada sería operar en contexto adverso.`,
-    ],
-    { symbol, reason, s1Before, s1Now },
-  );
-}
-
-// ─── 9. Scan Capa 0 sin señal ────────────────────────────────────────────────
-
-export function logCapa0NoSignal(params: {
-  symbol: string;
-  s1: string;
-  s2: string | null;
-  rsi1h: number;
-  freshGateOk: boolean;
-  h3Vetoed: boolean;
-}): void {
-  const { symbol, s1, s2, rsi1h, freshGateOk, h3Vetoed } = params;
-  const reason = h3Vetoed
-    ? 'H3 vetado'
-    : !freshGateOk
-      ? 'Fresh Gate bloqueado'
-      : s2 === null
-        ? 'Régimen ambiguo (CI/ADX)'
-        : 'Sin match en tabla IC';
-  process.stdout.write(
-    `${DIM}  [IC] ${symbol} — sin señal: ${reason} | S1=${s1} S2=${s2 ?? '?'} RSI1h=${rsi1h.toFixed(1)}${R}\n`,
-  );
-}
-
-// ─── 10. Error crítico de ejecución ──────────────────────────────────────────
+// ─── 7. Error crítico de ejecución ───────────────────────────────────────────
+// Llamado desde: ic-matrix-executor.service.ts → execute()
 
 export function logExecutionError(params: {
   symbol: string;

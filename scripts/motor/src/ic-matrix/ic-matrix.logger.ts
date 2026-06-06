@@ -106,9 +106,8 @@ export function logSignalDetected(signal: IcSignal): void {
       `  ${DIM}(estabilidad histórica, >2=confiable)${R}`,
   );
   lines.push(
-    `${CYAN}|${R}  N: ${B}${e.n}${R} obs  ` +
-      `SL: ${RED}${e.sl_pct}%${R}  TP: ${GREEN}${e.tp_pct}%${R}  ` +
-      `Capital: ${B}$${resolvedCapital}${R} × ${e.leverage}x`,
+    `${CYAN}|${R}  N: ${B}${e.n}${R} obs  Leverage: ${B}${e.leverage}x${R}  ` +
+      `Kelly: ${B}${(e.kelly_fraction * 100).toFixed(0)}%${R}`,
   );
   lines.push(`${CYAN}|${R}  Mecanismo: ${mechIcon(e.entryMechanism)}`);
   lines.push(`${CYAN}└${'─'.repeat(W + 2)}┘${R}`);
