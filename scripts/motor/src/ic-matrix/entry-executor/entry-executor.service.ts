@@ -39,7 +39,12 @@ interface PersistedWindow {
   s1AtSignal: IcImpulse;
   /** Estado del failure swing — solo presente si mechanism=FAILURE_SWING */
   swingState?: {
-    phase: 'WAITING_M1' | 'WAITING_M1_CONFIRMATION' | 'WAITING_PULLBACK' | 'WAITING_M2' | 'WAITING_BREAK';
+    phase:
+      | 'WAITING_M1'
+      | 'WAITING_M1_CONFIRMATION'
+      | 'WAITING_PULLBACK'
+      | 'WAITING_M2'
+      | 'WAITING_BREAK';
     m1Rsi: number;
     m1Price: number;
     m1High: number;
