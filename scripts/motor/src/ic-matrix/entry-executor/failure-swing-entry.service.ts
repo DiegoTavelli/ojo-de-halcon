@@ -228,10 +228,24 @@ export class FailureSwingEntryService {
             : currentRsi <= 40 && currentRsi > prevRsi;
 
         if (!isM1) {
+          const threshold = direction === 'SHORT' ? '≥60' : '≤40';
+          const trend =
+            direction === 'SHORT'
+              ? currentRsi > prevRsi
+                ? `▲ subiendo (${(currentRsi - prevRsi).toFixed(1)}pp)`
+                : `▼ bajando (${(prevRsi - currentRsi).toFixed(1)}pp)`
+              : currentRsi < prevRsi
+                ? `▼ bajando (${(prevRsi - currentRsi).toFixed(1)}pp)`
+                : `▲ subiendo (${(currentRsi - prevRsi).toFixed(1)}pp)`;
+          const distToThreshold =
+            direction === 'SHORT'
+              ? `faltan ${(60 - currentRsi).toFixed(1)}pp`
+              : `faltan ${(currentRsi - 40).toFixed(1)}pp`;
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `Esperando M1… RSI=${currentRsi.toFixed(1)} (prev=${prevRsi.toFixed(1)})`,
+            `[${direction}] Esperando M1 (RSI ${threshold} declinando) | RSI=${currentRsi.toFixed(1)} ${trend} | ${distToThreshold}`,
+            `prev=${prevRsi.toFixed(1)} | precio=$${currentPrice}`,
           );
           return;
         }
@@ -323,10 +337,17 @@ export class FailureSwingEntryService {
             `M1=${state.m1Rsi.toFixed(1)} — esperando M2`,
           );
         } else {
+          const pullbackTarget =
+            direction === 'SHORT' ? state.m1Rsi - 5 : state.m1Rsi + 5;
+          const distToPullback =
+            direction === 'SHORT'
+              ? (currentRsi - pullbackTarget).toFixed(1)
+              : (pullbackTarget - currentRsi).toFixed(1);
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `Esperando pullback… RSI M1=${state.m1Rsi.toFixed(1)} actual=${currentRsi.toFixed(1)}`,
+            `[${direction}] Esperando pullback (≥5pp desde M1) | RSI=${currentRsi.toFixed(1)} | necesita ${direction === 'SHORT' ? '<' : '>'}${pullbackTarget.toFixed(1)} | faltan ${distToPullback}pp`,
+            `M1=${state.m1Rsi.toFixed(1)} @ $${state.m1Price} | precio actual=$${currentPrice}`,
           );
         }
         return;
