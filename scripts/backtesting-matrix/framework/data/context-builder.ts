@@ -1,0 +1,128 @@
+/**
+ * framework/data/context-builder.ts
+ *
+ * Construye Maps de contexto ricos para cada barra 4h y 1h.
+ * El scanner de señales 15m consume estos Maps para lookup O(1).
+ *
+ * Principio: devolver TODO. El consumidor filtra lo que necesita.
+ * No hay "solo lo necesario para producción" aquí — este módulo es la biblioteca.
+ */
+
+import type { Candle, ImpulseState } from '../indicators/index';
+import {
+  calcWilderRsi,
+  calcImpulseArray,
+  calcMacd,
+  calcAtr,
+  hourIn4hWindow,
+} from '../indicators/index';
+
+// ─── Tipos de contexto ────────────────────────────────────────────────────────
+
+export interface BarContext4h {
+  ts:           number;
+  o: number; h: number; l: number; c: number; v: number;  // OHLCV raw
+  rsi:          number;         // Wilder RSI 14
+  s1:           ImpulseState;   // MACD impulse (EMA13 + hist)
+  atr:          number;         // ATR Wilder 14
+  ema13:        number;         // EMA13 (tendencia)
+  macdLine:     number;         // EMA12 - EMA26
+  macdSignal:   number;         // EMA9 de macdLine
+  macdHist:     number;         // macdLine - macdSignal
+  macdHistSlope: number;        // hist[i] - hist[i-1]
+  hInWindow:    number;         // 0-3: posición de esta barra en ventana 4h
+}
+
+export interface BarContext1h {
+  ts:           number;
+  o: number; h: number; l: number; c: number; v: number;
+  rsi:          number;
+  s1:           ImpulseState;
+  ema13:        number;
+  macdLine:     number;
+  macdSignal:   number;
+  macdHist:     number;
+  macdHistSlope: number;
+}
+
+// ─── Build 4h context map ─────────────────────────────────────────────────────
+
+export function build4hContextMap(candles4h: Candle[]): Map<number, BarContext4h> {
+  const closes = candles4h.map((c) => c.c);
+  const rsiArr  = calcWilderRsi(closes);
+  const s1Arr   = calcImpulseArray(closes);
+  const atrArr  = calcAtr(candles4h);
+  const macd    = calcMacd(closes);
+
+  const map = new Map<number, BarContext4h>();
+  for (let i = 1; i < candles4h.length; i++) {
+    if (isNaN(rsiArr[i]) || isNaN(atrArr[i])) continue;
+    const c = candles4h[i];
+    map.set(c.ts, {
+      ts:           c.ts,
+      o: c.o, h: c.h, l: c.l, c: c.c, v: c.v,
+      rsi:          rsiArr[i],
+      s1:           s1Arr[i],
+      atr:          atrArr[i],
+      ema13:        macd.ema13[i],
+      macdLine:     macd.macdLine[i],
+      macdSignal:   macd.signal[i],
+      macdHist:     macd.hist[i],
+      macdHistSlope: macd.hist[i] - macd.hist[i - 1],
+      hInWindow:    hourIn4hWindow(c.ts),
+    });
+  }
+  return map;
+}
+
+// ─── Build 1h context map ─────────────────────────────────────────────────────
+
+export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h> {
+  const closes = candles1h.map((c) => c.c);
+  const rsiArr  = calcWilderRsi(closes);
+  const s1Arr   = calcImpulseArray(closes);
+  const macd    = calcMacd(closes);
+
+  const map = new Map<number, BarContext1h>();
+  for (let i = 1; i < candles1h.length; i++) {
+    if (isNaN(rsiArr[i])) continue;
+    const c = candles1h[i];
+    map.set(c.ts, {
+      ts:           c.ts,
+      o: c.o, h: c.h, l: c.l, c: c.c, v: c.v,
+      rsi:          rsiArr[i],
+      s1:           s1Arr[i],
+      ema13:        macd.ema13[i],
+      macdLine:     macd.macdLine[i],
+      macdSignal:   macd.signal[i],
+      macdHist:     macd.hist[i],
+      macdHistSlope: macd.hist[i] - macd.hist[i - 1],
+    });
+  }
+  return map;
+}
+
+// ─── Lookup helpers ───────────────────────────────────────────────────────────
+
+const SLOT_4H = 14_400_000;
+const SLOT_1H  =  3_600_000;
+
+/** Devuelve el contexto 4h más reciente cuyo ts ≤ ts15m. */
+export function lookup4h(
+  ts15m: number,
+  map4h: Map<number, BarContext4h>,
+): BarContext4h | null {
+  const slot = Math.floor(ts15m / SLOT_4H) * SLOT_4H;
+  // La vela 4h cierra AL FINAL del slot — buscamos la anterior
+  const prev = slot - SLOT_4H;
+  return map4h.get(prev) ?? map4h.get(slot) ?? null;
+}
+
+/** Devuelve el contexto 1h cuyo slot coincide con ts15m. */
+export function lookup1h(
+  ts15m: number,
+  map1h: Map<number, BarContext1h>,
+): BarContext1h | null {
+  const slot = Math.floor(ts15m / SLOT_1H) * SLOT_1H;
+  return map1h.get(slot) ?? null;
+}

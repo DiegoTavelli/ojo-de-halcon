@@ -42,6 +42,10 @@ interface SwingState {
   enterOnM1: boolean;
   /** Ratio de capital Lupa (0.5/0.75/1.0 × max_capital_usd) */
   lupaCapitalRatio: number;
+  /** Ticks acumulados en WAITING_M1 (1 tick = 60s) */
+  m1WaitTicks: number;
+  /** RSI extremo visto en WAITING_M1: máximo para SHORT, mínimo para LONG */
+  m1RsiExtreme: number;
 }
 
 // ─── Helpers de indicadores ───────────────────────────────────────────────────
@@ -147,6 +151,8 @@ export class FailureSwingEntryService {
       lupaScore: restoredState?.lupaScore ?? 0,
       enterOnM1: restoredState?.enterOnM1 ?? false,
       lupaCapitalRatio: restoredState?.lupaCapitalRatio ?? 0.5,
+      m1WaitTicks: 0,
+      m1RsiExtreme: signal.direction === 'SHORT' ? 0 : 100,
     });
 
     const handle = setInterval(
@@ -228,6 +234,32 @@ export class FailureSwingEntryService {
             : currentRsi <= 40 && currentRsi > prevRsi;
 
         if (!isM1) {
+          // RSI zone exit: si en 2h el RSI nunca llegó a la zona media (50), la
+          // oportunidad se consumió — el precio se movió sin generar el pico M1.
+          state.m1WaitTicks += 1;
+          if (direction === 'SHORT') {
+            if (currentRsi > state.m1RsiExtreme) state.m1RsiExtreme = currentRsi;
+          } else {
+            if (currentRsi < state.m1RsiExtreme) state.m1RsiExtreme = currentRsi;
+          }
+          if (state.m1WaitTicks >= 120) {
+            const reachedMidzone =
+              direction === 'SHORT'
+                ? state.m1RsiExtreme >= 50
+                : state.m1RsiExtreme <= 50;
+            if (!reachedMidzone) {
+              this.logger.log(
+                `[${symbol}] RSI zone exit: 2h sin llegar a zona media ` +
+                  `(extremo visto: ${state.m1RsiExtreme.toFixed(1)}) — oportunidad consumida`,
+              );
+              this.entryExecutor.onRsiZoneExit(symbol);
+              return;
+            }
+            // Llegó a la zona media pero no al extremo → dar otras 2h
+            state.m1WaitTicks = 0;
+            state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
+          }
+
           const threshold = direction === 'SHORT' ? '≥60' : '≤40';
           const trend =
             direction === 'SHORT'

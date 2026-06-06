@@ -292,6 +292,17 @@ export class EntryExecutorService implements OnModuleInit {
     void this.icExecutor.execute(entry);
   }
 
+  /** Llamado por FailureSwingEntryService cuando 2h sin RSI llegar a zona media */
+  onRsiZoneExit(symbol: string): void {
+    this.invalidate(symbol, 'RSI_ZONE_EXIT');
+  }
+
+  /** Llamado por IcMatrixService cuando la vela 4h entra en H3 — ventana consumida */
+  onH3Expired(symbol: string): void {
+    if (!this.activeWindows.has(symbol)) return;
+    this.invalidate(symbol, 'H3_EXPIRED');
+  }
+
   /** Llamado por IcMatrixTriggerService cuando RSI 15m volvió a superar m1Rsi+2pts */
   onTriggerM1Invalidated(symbol: string): void {
     this.logger.log(
