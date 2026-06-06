@@ -1,0 +1,35 @@
+{
+  "_comment": "Parámetros IC Matrix. SL/TP son ATR-dinámicos (× 0.20). Sizing es Lupa: 50%/75%/100% de max_capital_usd según score.",
+  "global": {
+    "enabled": true,
+    "long_enabled": true,
+    "max_concurrent": 20,
+    "leverage": 5
+  },
+  "symbols": {
+    "SOLUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "NEARUSDT":     { "enabled": true, "max_capital_usd": 50 },
+    "ATOMUSDT":     { "enabled": true, "max_capital_usd": 50 },
+    "INJUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "LINKUSDT":     { "enabled": true, "max_capital_usd": 50 },
+    "PENDLEUSDT":   { "enabled": true, "max_capital_usd": 50 },
+    "AVAXUSDT":     { "enabled": true, "max_capital_usd": 50 },
+    "DOTUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "SUIUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "APTUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "OPUSDT":       { "enabled": true, "max_capital_usd": 50 },
+    "ARBUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "LDOUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "WLDUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "SEIUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "RUNEUSDT":     { "enabled": true, "max_capital_usd": 50 },
+    "TIAUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "ENAUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "JUPUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "WIFUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "BNBUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "1000PEPEUSDT": { "enabled": true, "max_capital_usd": 50 },
+    "RENDERUSDT":   { "enabled": true, "max_capital_usd": 50 },
+    "STRKUSDT":     { "enabled": true, "max_capital_usd": 50 }
+  }
+}

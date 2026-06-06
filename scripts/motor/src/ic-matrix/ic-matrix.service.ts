@@ -17,6 +17,7 @@ import { FetcherService } from '../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
 import { IC_TABLES, IC_THRESHOLDS } from './ic-matrix.config';
 import { logSignalDetected } from './ic-matrix.logger';
+import { logFreshGateBlocked, logH3Vetoed } from './ic-matrix-user-logger';
 import type {
   IcContext,
   IcImpulse,
@@ -218,7 +219,7 @@ export class IcMatrixService implements OnModuleInit {
 
   private readonly paramsPath = resolve(
     __dirname,
-    '../../../../scripts/motor/data/colibri-params.json',
+    '../../../../scripts/motor/data/matrix-params.json',
   );
 
   /** Lee max_capital_usd del símbolo desde colibri-params.json. Default: 100. */
@@ -322,6 +323,34 @@ export class IcMatrixService implements OnModuleInit {
       candlesBtc4h.slice(0, -1) as unknown as Candle[],
     );
 
+    // ── P0: Invalidación por S1 flip — SIEMPRE antes de evaluar nueva señal ──
+    // checkEntry() detecta si S1 cambió desde que la ventana abrió y la invalida.
+    // Sin esta llamada, ventanas activas sobreviven aunque el régimen 4h se revierta.
+    // Causa directa del incidente 2026-06-04: 6 SHORTs durante reversión BTC.
+    await this.entryExecutor.checkEntry(symbol, s1, rsi1h, price);
+
+    // ── P1: H3 veto — bloquear última hora de la ventana 4h ──────────────────
+    // Usa ts de la vela Binance (no Date.now()) — sincronía exacta con el mercado.
+    // Binance abre velas 4h en 00:00/04:00/08:00/12:00/16:00/20:00 UTC.
+    // WR en H3: SHORT 73.9% vs base 82.5%, LONG 70.8% vs base 82.8%. Vetado.
+    const floor4h = Math.floor(ts / 14_400_000) * 14_400_000;
+    const hInWindow = Math.floor((ts - floor4h) / 3_600_000);
+    if (hInWindow === 3) {
+      logH3Vetoed({ symbol, hInWindow });
+      return;
+    }
+
+    // ── P2: Fresh Gate — detectar transición estructural via 1h ──────────────
+    // 2+ velas 1h consecutivas con S1 opuesto = flip en curso, no pullback.
+    // calcImpulse ya existe en este archivo — reutilizar sin nuevo fetch.
+    // 1 sola vela opuesta = pullback normal (Elder) → no bloquear.
+    const s1_1h_last: IcImpulse = calcImpulse(
+      candles1h.slice(0, -1) as unknown as Candle[], // última cerrada
+    );
+    const s1_1h_prev: IcImpulse = calcImpulse(
+      candles1h.slice(0, -2) as unknown as Candle[], // penúltima cerrada
+    );
+
     // ── S2 régimen ────────────────────────────────────────────────────────────
     const s2 = getCiRegime(ci14, adx14);
     if (!s2) return; // zona ambigua — no emitir señal
@@ -356,12 +385,29 @@ export class IcMatrixService implements OnModuleInit {
       // Chequear umbrales mínimos
       if (
         Math.abs(entry.ic4h) < IC_THRESHOLDS.minIc4h ||
-        (entry.icir < IC_THRESHOLDS.minIcir && entry.entryMechanism !== 'FAILURE_SWING') // FAILURE_SWING puede tener ICIR=0 con IC=1.000
+        (entry.icir < IC_THRESHOLDS.minIcir &&
+          entry.entryMechanism !== 'FAILURE_SWING') // FAILURE_SWING puede tener ICIR=0 con IC=1.000
       )
         continue;
 
+      // Fresh Gate: si 2+ velas 1h consecutivas tienen S1 opuesto → transición estructural
+      // SHORT bloqueado si 2+ BULL seguidas. LONG bloqueado si 2+ BEAR seguidas.
+      // +3.5pp WR global validado en 24 símbolos. 1 sola vela opuesta = pullback Elder → OK.
+      const flipTarget: IcImpulse =
+        entry.direction === 'SHORT' ? 'BULL' : 'BEAR';
+      if (s1_1h_last === flipTarget && s1_1h_prev === flipTarget) {
+        logFreshGateBlocked({
+          symbol,
+          direction: entry.direction,
+          s1Last: s1_1h_last,
+          s1Prev: s1_1h_prev,
+        });
+        continue;
+      }
+
       const maxCapital = this.getMaxCapital(symbol);
-      const resolvedCapital = Math.round(maxCapital * entry.kelly_fraction * 100) / 100;
+      const resolvedCapital =
+        Math.round(maxCapital * entry.kelly_fraction * 100) / 100;
 
       const signal: IcSignal = {
         symbol,

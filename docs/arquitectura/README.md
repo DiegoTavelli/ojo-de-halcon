@@ -7,6 +7,21 @@ Cada sección tiene su propio README con el detalle.
 
 ## Secciones
 
+### [ic-matrix/](ic-matrix/README.md) — IC Matrix (Pilar 2 Direccional) ⭐
+
+Sistema de señales basado en Information Coefficient multi-capa: 4h define dirección,
+1h valida tesis, 15m provee timing. Fundamento cuantitativo de toda la operativa direccional.
+
+| Archivo | Contenido |
+|---|---|
+| [ic-matrix/README.md](ic-matrix/README.md) | Visión general, estado de capas, framework Elder+IC |
+| [ic-matrix/capa-0.md](ic-matrix/capa-0.md) | IC 4h sellado: IC=-0.60, ICIR=4.36, LPSY descartado |
+| [ic-matrix/capa-1.md](ic-matrix/capa-1.md) | S1_1h: WR=63.1% en BULL, stale=3.7%, Elder confirmado |
+| [ic-matrix/capa-2.md](ic-matrix/capa-2.md) | M1/M2 15m: en validación, hipótesis IC Score→mecanismo |
+| [ic-matrix/caso-20260604.md](ic-matrix/caso-20260604.md) | Post-mortem -$97.71: diagnóstico, simulación, lecciones |
+
+---
+
 ### [colibri/](colibri/README.md) — Sistema Colibrí (Pilar 2)
 Scalping automatizado en Binance Futures. Scanner BB → filtro per-símbolo
 → RSI pattern 15m → guard post-entrada.

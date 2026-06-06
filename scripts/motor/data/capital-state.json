@@ -1,7 +1,7 @@
 {
   "_comment": "Fuente de verdad del capital IC Matrix. wallet_balance_usd = USDT disponible en la cuenta. El reconciler actualiza wallet_balance_usd cada 2 min.",
-  "wallet_balance_usd": 998.37,
-  "last_sync": "2026-06-04T07:44:43.933Z",
+  "wallet_balance_usd": 500,
+  "last_sync": "2026-06-06T01:18:57.483Z",
   "strategies": {
     "ic_matrix": {
       "currency": "USDT",
@@ -16,19 +16,5 @@
       "operations": []
     }
   },
-  "orphaned_operations": [
-    {
-      "symbol": "PENDLEUSDT",
-      "model": "auto",
-      "direction": "SHORT",
-      "opened": "2026-06-04",
-      "entry_price": 1.322800662251,
-      "qty": 1208,
-      "margin_usd": 159.79,
-      "leverage": 10,
-      "sl_algo_id": 0,
-      "tp_algo_id": 0,
-      "note": "Detectado por reconciler. unrealizedPnl=NaN"
-    }
-  ]
+  "orphaned_operations": []
 }

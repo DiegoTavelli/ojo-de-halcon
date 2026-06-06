@@ -1,1 +1,446 @@
-{}
+{
+  "APTUSDT": {
+    "signal": {
+      "symbol": "APTUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 40.265945634108604,
+        "ci14": 47.28824236669508,
+        "adx14": 48.967737696872575,
+        "price": 0.7653,
+        "ts": 1780574400000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.369,
+        "icir": 2.8,
+        "n": 5000,
+        "magWin": 1.4,
+        "magLoss": 1.9,
+        "sl_pct": 2.3,
+        "tp_pct": 1.1,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 80,
+      "refPrice": 0.7653,
+      "generatedAt": 1780578008371,
+      "expiresAt": 1780588800000
+    },
+    "startedAt": 1780578008371,
+    "s1AtSignal": "BEAR"
+  },
+  "WLDUSDT": {
+    "signal": {
+      "symbol": "WLDUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "GRIS_NOISY",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 48.64516419278976,
+        "ci14": 55.16060689661522,
+        "adx14": 21.174032940014285,
+        "price": 0.4979,
+        "ts": 1780578000000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.478,
+        "icir": 2.25,
+        "n": 4035,
+        "magWin": 1.79,
+        "magLoss": 2.25,
+        "sl_pct": 2.7,
+        "tp_pct": 1.4,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 80,
+      "refPrice": 0.4979,
+      "generatedAt": 1780581609192,
+      "expiresAt": 1780588800000
+    },
+    "startedAt": 1780581609192,
+    "s1AtSignal": "BEAR"
+  },
+  "STRKUSDT": {
+    "signal": {
+      "symbol": "STRKUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "GRIS_NOISY",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 56.77903654462534,
+        "ci14": 54.176187472580544,
+        "adx14": 24.088272702204623,
+        "price": 0.03666,
+        "ts": 1780578000000
+      },
+      "lookup": {
+        "key": "BEAR+GRIS_NOISY+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.512,
+        "icir": 1.6,
+        "n": 611,
+        "magWin": 2,
+        "magLoss": 2.44,
+        "sl_pct": 2.9,
+        "tp_pct": 1.6,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 80,
+      "refPrice": 0.03666,
+      "generatedAt": 1780581612629,
+      "expiresAt": 1780588800000
+    },
+    "startedAt": 1780581612630,
+    "s1AtSignal": "BEAR"
+  },
+  "LINKUSDT": {
+    "signal": {
+      "symbol": "LINKUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "GRIS_NOISY",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 44.50540467807802,
+        "ci14": 54.95584364952998,
+        "adx14": 44.199317570809036,
+        "price": 8.086,
+        "ts": 1780578000000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.493,
+        "icir": 3.92,
+        "n": 6842,
+        "magWin": 1.47,
+        "magLoss": 1.98,
+        "sl_pct": 2.4,
+        "tp_pct": 1.2,
+        "kelly_fraction": 0.55,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 110,
+      "refPrice": 8.086,
+      "generatedAt": 1780581606680,
+      "expiresAt": 1780588800000
+    },
+    "startedAt": 1780581606680,
+    "s1AtSignal": "BEAR"
+  },
+  "DOTUSDT": {
+    "signal": {
+      "symbol": "DOTUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 45.08867339350065,
+        "ci14": 48.15285593599857,
+        "adx14": 44.47408329162187,
+        "price": 1.055,
+        "ts": 1780578000000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.511,
+        "icir": 3.74,
+        "n": 7087,
+        "magWin": 1.41,
+        "magLoss": 1.93,
+        "sl_pct": 2.3,
+        "tp_pct": 1.1,
+        "kelly_fraction": 0.55,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 110,
+      "refPrice": 1.055,
+      "generatedAt": 1780581607621,
+      "expiresAt": 1780588800000
+    },
+    "startedAt": 1780581607621,
+    "s1AtSignal": "BEAR"
+  },
+  "SUIUSDT": {
+    "signal": {
+      "symbol": "SUIUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "GRIS_NOISY",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 47.89100396235079,
+        "ci14": 51.32687522945113,
+        "adx14": 39.23908363693007,
+        "price": 0.7979,
+        "ts": 1780578000000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.476,
+        "icir": 4.93,
+        "n": 4352,
+        "magWin": 1.47,
+        "magLoss": 2,
+        "sl_pct": 2.4,
+        "tp_pct": 1.2,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 80,
+      "refPrice": 0.7979,
+      "generatedAt": 1780581607933,
+      "expiresAt": 1780588800000
+    },
+    "startedAt": 1780581607934,
+    "s1AtSignal": "BEAR"
+  },
+  "ARBUSDT": {
+    "signal": {
+      "symbol": "ARBUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "GRIS_NOISY",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 48.722187977246335,
+        "ci14": 52.101740664588505,
+        "adx14": 44.25354676422616,
+        "price": 0.0912,
+        "ts": 1780578000000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.522,
+        "icir": 3.81,
+        "n": 4500,
+        "magWin": 1.4,
+        "magLoss": 1.78,
+        "sl_pct": 2.1,
+        "tp_pct": 1.1,
+        "kelly_fraction": 0.45,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 90,
+      "refPrice": 0.0912,
+      "generatedAt": 1780581608879,
+      "expiresAt": 1780588800000
+    },
+    "startedAt": 1780581608879,
+    "s1AtSignal": "BEAR"
+  },
+  "WIFUSDT": {
+    "signal": {
+      "symbol": "WIFUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 42.74844588767023,
+        "ci14": 45.05272205971374,
+        "adx14": 30.85658028671205,
+        "price": 0.1723,
+        "ts": 1780578000000
+      },
+      "lookup": {
+        "key": "BEAR+TRENDING+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.408,
+        "icir": 1.92,
+        "n": 1311,
+        "magWin": 1.95,
+        "magLoss": 2.59,
+        "sl_pct": 3.1,
+        "tp_pct": 1.6,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 80,
+      "refPrice": 0.1723,
+      "generatedAt": 1780581611382,
+      "expiresAt": 1780588800000
+    },
+    "startedAt": 1780581611382,
+    "s1AtSignal": "BEAR"
+  },
+  "1000PEPEUSDT": {
+    "signal": {
+      "symbol": "1000PEPEUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 42.38771386118621,
+        "ci14": 49.88931389300524,
+        "adx14": 48.308976508922214,
+        "price": 0.0029962,
+        "ts": 1780578000000
+      },
+      "lookup": {
+        "key": "BEAR+TRENDING+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.427,
+        "icir": 1.5,
+        "n": 1724,
+        "magWin": 1.73,
+        "magLoss": 2.16,
+        "sl_pct": 2.6,
+        "tp_pct": 1.4,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 80,
+      "refPrice": 0.0029962,
+      "generatedAt": 1780581612008,
+      "expiresAt": 1780588800000
+    },
+    "startedAt": 1780581612009,
+    "s1AtSignal": "BEAR"
+  },
+  "SOLUSDT": {
+    "signal": {
+      "symbol": "SOLUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "GRIS_NOISY",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 43.67855189298783,
+        "ci14": 52.15857619628757,
+        "adx14": 57.074841403148966,
+        "price": 70.05,
+        "ts": 1780574400000
+      },
+      "lookup": {
+        "key": "BEAR+GRIS_NOISY+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.53,
+        "icir": 1.21,
+        "n": 501,
+        "magWin": 1.01,
+        "magLoss": 1.84,
+        "sl_pct": 2.2,
+        "tp_pct": 0.8,
+        "kelly_fraction": 0.5,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 100,
+      "refPrice": 70.05,
+      "generatedAt": 1780581605362,
+      "expiresAt": 1780588800000
+    },
+    "startedAt": 1780581605362,
+    "s1AtSignal": "BEAR"
+  },
+  "ATOMUSDT": {
+    "signal": {
+      "symbol": "ATOMUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "GRIS_NOISY",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 46.08602745778206,
+        "ci14": 53.003990451883325,
+        "adx14": 37.83350387896108,
+        "price": 1.802,
+        "ts": 1780574400000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.48,
+        "icir": 3.28,
+        "n": 7411,
+        "magWin": 1.49,
+        "magLoss": 1.95,
+        "sl_pct": 2.3,
+        "tp_pct": 1.2,
+        "kelly_fraction": 0.48,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 96,
+      "refPrice": 1.802,
+      "generatedAt": 1780581606046,
+      "expiresAt": 1780588800000
+    },
+    "startedAt": 1780581606046,
+    "s1AtSignal": "BEAR"
+  },
+  "RUNEUSDT": {
+    "signal": {
+      "symbol": "RUNEUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 44.59872234883589,
+        "ci14": 43.30994967390271,
+        "adx14": 39.077534853223774,
+        "price": 0.3707,
+        "ts": 1780578000000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.486,
+        "icir": 4.35,
+        "n": 7075,
+        "magWin": 1.72,
+        "magLoss": 2.38,
+        "sl_pct": 2.9,
+        "tp_pct": 1.4,
+        "kelly_fraction": 0.5,
+        "leverage": 10,
+        "entryMechanism": "LPSY"
+      },
+      "resolvedCapital": 100,
+      "refPrice": 0.3707,
+      "generatedAt": 1780581610126,
+      "expiresAt": 1780588800000
+    },
+    "startedAt": 1780581610126,
+    "s1AtSignal": "BEAR"
+  }
+}

@@ -235,3 +235,7 @@
 2026-06-02T17:20:05.796Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=RUNEUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
 2026-06-02T17:20:06.023Z | ALERT:COLIBRI:CAPITAL_BLOCK sym=SEIUSDT | Capital disponible $634.50 < piso mínimo $100 para colibri
 2026-06-04T07:43:17.010Z | ALERT:COLIBRI:SL_HIT sym=PENDLEUSDT dir=SHORT entry=1.3228 exit=1.3243 pnl=-1.31 fees=0.3999 src=binance
+2026-06-04T08:09:06.070Z | ALERT:COLIBRI:SL_HIT sym=PENDLEUSDT dir=SHORT entry=1.3228 exit=1.3220 pnl=0.23 fees=0.7985 src=binance
+2026-06-04T08:32:16.689Z | ALERT:COLIBRI:SL_HIT sym=PENDLEUSDT dir=SHORT entry=1.3322 exit=1.3309 pnl=-9.17 fees=0.1745 src=binance
+2026-06-04T09:03:47.139Z | ALERT:COLIBRI:SL_HIT sym=RUNEUSDT dir=SHORT entry=0.3589 exit=0.3544 pnl=12.15 fees=0.4934 src=binance
+2026-06-04T11:54:17.582Z | ALERT:COLIBRI:SL_HIT sym=NEARUSDT dir=SHORT entry=2.3670 exit=2.4310 pnl=-25.96 fees=0.4838 src=binance

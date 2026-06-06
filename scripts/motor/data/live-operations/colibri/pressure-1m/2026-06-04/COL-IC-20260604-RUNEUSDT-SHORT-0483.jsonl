@@ -1,0 +1,6 @@
+{"type":"OPEN","trade_id":"COL-IC-20260604-RUNEUSDT-SHORT-0483","symbol":"RUNEUSDT","direction":"SHORT","entryPrice":0.3589,"baseline":29099,"baselineSpread":0.001175,"baseline5m":0,"mode":"ACTIVE"}
+{"t":-2,"dir":"bear","net":-0.796,"vol":110434,"vsBase":3.8,"body":0.7,"clv":-0.4,"spreadRatio":0.851,"evr":1.07,"price":0.3598,"exitScore":0,"cvdRunning":-0.796,"wouldExit":false}
+{"t":-1,"dir":"bear","net":-0.385,"vol":67663,"vsBase":2.33,"body":0.692,"clv":-0.846,"spreadRatio":1.106,"evr":2.87,"price":0.3588,"exitScore":0,"cvdRunning":-1.181,"wouldExit":false}
+{"t":0,"dir":"bear","net":-0.569,"vol":32132,"vsBase":1.1,"body":0.5,"clv":0,"spreadRatio":1.362,"evr":2.39,"price":0.3579,"exitScore":0,"cvdRunning":-1.75,"wouldExit":false}
+{"t":1,"dir":"bear","net":0.277,"vol":78508,"vsBase":2.7,"body":0.944,"clv":-1,"spreadRatio":1.532,"evr":5.53,"price":0.3562,"exitScore":0.64,"cvdRunning":-1.473,"wouldExit":false}
+{"type":"CLOSE","outcome":"UNKNOWN","candles":4,"durationMin":3,"cvdFinal":-1.473}

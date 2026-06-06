@@ -2163,7 +2163,9 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
   // Bypasea el filtro por símbolo — la validación estadística ya la hizo la matriz.
 
   async receiveIcEntry(entry: import('../ic-matrix/ic-matrix.types').EntryReadySignal): Promise<void> {
-    const { symbol, direction, entryPrice, sl_pct, tp_pct, capital } = entry;
+    const { symbol, direction, entryPrice, sl_pct, tp_pct } = entry;
+    // capital ya no existe en EntryReadySignal — receiveIcEntry es legacy (no se llama en el nuevo flujo)
+    const capital = 0;
 
     // Lock de concurrencia: evita doble entrada si receiveIcEntry es llamado
     // simultáneamente antes de que this.state[symbol].open se actualice (~2s de delay)
@@ -2180,11 +2182,24 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     const paramsFile = this.loadParams();
     if (!paramsFile?.global.enabled) {
       this.logger.warn(`[IC] Colibrí deshabilitado globalmente — señal ignorada`);
+      this.icEntryLock.delete(symbol);
       return;
     }
 
     if (direction === 'LONG' && !paramsFile.global.long_enabled) {
       this.logger.warn(`[IC] LONGs deshabilitados globalmente — señal ignorada`);
+      this.icEntryLock.delete(symbol);
+      return;
+    }
+
+    // Límite de posiciones simultáneas — protección ante correlación de mercado
+    const maxConcurrent = (paramsFile.global as Record<string, unknown>)['max_concurrent_ic_positions'] as number ?? 3;
+    const openCount = Object.values(this.state).filter((s) => s?.open).length;
+    if (openCount >= maxConcurrent) {
+      this.logger.warn(
+        `[IC] ${symbol}: límite de posiciones simultáneas alcanzado (${openCount}/${maxConcurrent}) — señal ignorada`,
+      );
+      this.icEntryLock.delete(symbol);
       return;
     }
 
@@ -2192,7 +2207,7 @@ export class ColibriService implements OnModuleInit, OnModuleDestroy {
     const budgetCheck = this.capitalState.preTradeCheck('ic_matrix', {
       symbol,
       direction,
-      margin_usd: entry.capital,
+      margin_usd: capital,
       leverage: entry.leverage,
       sl_pct: entry.sl_pct,
     });
