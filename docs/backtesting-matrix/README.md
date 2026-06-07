@@ -151,3 +151,4 @@ Todos estos se calculan en `feature-extractor.ts` y están disponibles en cualqu
 | `ic-matrix-feature-research.ts` | ¿Qué features predicen el outcome? ¿Lupa v3 supera v1? | Validado OOS |
 | `ic-matrix-lupav3-noh3.ts` | ¿Lupa v3 sin filtro H3 mejora N sin perder WR? | Pendiente resultado |
 | `ic-matrix-exhaustion-m1-55.ts` | ¿RSI 55-59 + velocity/depth → agotamiento válido? | **CERRADO — umbral 60/40 confirmado** |
+| `ic-matrix-btc-context-guard.ts` | ¿Vetar señales con BTC FS contrario tiene edge? | **CERRADO — veto invertido: BTC FS contrario = mejor WR (84.8%), no peor** |
