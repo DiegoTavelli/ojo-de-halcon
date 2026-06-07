@@ -28,7 +28,7 @@ import {
   logExecutionError,
 } from '../ic-matrix-user-logger';
 
-// ─── Tipos ────────────────────────────────────────────────────────────────────
+// ─── Interfaces internas ─────────────────────────────────────────────────────
 
 interface MatrixSymbolParams {
   enabled: boolean;
@@ -62,6 +62,27 @@ export interface IcMatrixPosition {
   openedAt: number;
 }
 
+// ─── Tipos ────────────────────────────────────────────────────────────────────
+
+export interface IcMatrixTradeRecord {
+  symbol: string;
+  direction: 'SHORT' | 'LONG';
+  entryPrice: number;
+  exitPrice: number;
+  capitalUsd: number;
+  leverage: number;
+  slPct: number;
+  tpPct: number;
+  pnlUsd: number;
+  pnlPct: number;
+  outcome: 'TP' | 'SL' | 'MANUAL';
+  lupaScore: number;
+  mechanism: string;
+  openedAt: number;
+  closedAt: number;
+  durationMs: number;
+}
+
 // ─── Paths ────────────────────────────────────────────────────────────────────
 
 const PARAMS_PATH = path.resolve(
@@ -72,6 +93,11 @@ const PARAMS_PATH = path.resolve(
 const STATE_PATH = path.resolve(
   __dirname,
   '../../../../../scripts/motor/data/ic-matrix-state.json',
+);
+
+const TRADES_PATH = path.resolve(
+  __dirname,
+  '../../../../../scripts/motor/data/ic-matrix-trades.json',
 );
 
 // ─── Service ─────────────────────────────────────────────────────────────────
@@ -218,18 +244,63 @@ export class IcMatrixExecutorService {
     }
   }
 
-  /** Cierra la posición del estado local. Llamar cuando Binance reporta cierre (TP/SL/manual). */
-  closePosition(symbol: string): void {
+  /** Cierra la posición del estado local y persiste el trade en ic-matrix-trades.json. */
+  closePosition(
+    symbol: string,
+    exitPrice: number,
+    outcome: 'TP' | 'SL' | 'MANUAL',
+  ): void {
     const state = this.readState();
-    if (!state[symbol]) return;
+    const pos = state[symbol];
+    if (!pos) return;
+
+    const closedAt = Date.now();
+    const durationMs = closedAt - pos.openedAt;
+
+    // PnL: para SHORT, precio baja = ganancia
+    const priceDelta =
+      pos.direction === 'SHORT'
+        ? (pos.entryPrice - exitPrice) / pos.entryPrice
+        : (exitPrice - pos.entryPrice) / pos.entryPrice;
+    const pnlPct = priceDelta * pos.leverage * 100;
+    const pnlUsd = priceDelta * pos.leverage * pos.capitalUsd;
+
+    const record: IcMatrixTradeRecord = {
+      symbol,
+      direction: pos.direction,
+      entryPrice: pos.entryPrice,
+      exitPrice,
+      capitalUsd: pos.capitalUsd,
+      leverage: pos.leverage,
+      slPct: pos.slPct,
+      tpPct: pos.tpPct,
+      pnlUsd: Math.round(pnlUsd * 100) / 100,
+      pnlPct: Math.round(pnlPct * 100) / 100,
+      outcome,
+      lupaScore: pos.lupaScore,
+      mechanism: pos.mechanism,
+      openedAt: pos.openedAt,
+      closedAt,
+      durationMs,
+    };
+
+    this.appendTrade(record);
+
     delete state[symbol];
     fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
-    this.logger.log(`[${symbol}] posición removida de ic-matrix-state.json`);
+    this.logger.log(
+      `[${symbol}] ${outcome} @ $${exitPrice} | PnL: ${pnlPct > 0 ? '+' : ''}${pnlPct.toFixed(2)}% ($${record.pnlUsd > 0 ? '+' : ''}${record.pnlUsd})`,
+    );
   }
 
   /** Devuelve las posiciones abiertas actualmente. */
   getOpenPositions(): Record<string, IcMatrixPosition> {
     return this.readState();
+  }
+
+  /** Devuelve el historial completo de trades cerrados. */
+  getTradeHistory(): IcMatrixTradeRecord[] {
+    return this.readTrades();
   }
 
   // ─── Privados ──────────────────────────────────────────────────────────────
@@ -252,5 +323,26 @@ export class IcMatrixExecutorService {
     const state = this.readState();
     state[symbol] = position;
     fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
+  }
+
+  private readTrades(): IcMatrixTradeRecord[] {
+    try {
+      const raw = fs.readFileSync(TRADES_PATH, 'utf-8');
+      return JSON.parse(raw) as IcMatrixTradeRecord[];
+    } catch {
+      return [];
+    }
+  }
+
+  private appendTrade(record: IcMatrixTradeRecord): void {
+    try {
+      const trades = this.readTrades();
+      trades.push(record);
+      fs.writeFileSync(TRADES_PATH, JSON.stringify(trades, null, 2));
+    } catch (e) {
+      this.logger.error(
+        `Error guardando trade en ic-matrix-trades.json: ${(e as Error).message}`,
+      );
+    }
   }
 }

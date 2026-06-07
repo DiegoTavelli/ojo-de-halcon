@@ -145,8 +145,8 @@ export class EntryExecutorService implements OnModuleInit {
       let restored = 0;
 
       for (const [symbol, w] of Object.entries(persisted)) {
-        // Descartar ventanas expiradas (más de 8h)
-        if (now - w.startedAt > 8 * 3600 * 1000) continue;
+        // Descartar ventanas expiradas (más de 12h — igual que TIMEOUT en checkEntry)
+        if (now - w.startedAt > 12 * 3600 * 1000) continue;
 
         // Descartar si el símbolo está en cooldown — ya hubo entrada en esta ventana
         const lastEntry = this.recentEntries.get(symbol);
