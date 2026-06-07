@@ -505,11 +505,14 @@ export function logScanMatrix(
   }
 
   const signals: string[] = [];
+  const sinCategoria: string[] = [];
   for (const r of results) {
-    const s2key = r.s2 ?? 'TRENDING';
-    const key = `${r.s1}:${s2key}`;
+    if (!r.s2) {
+      sinCategoria.push(r.symbol.replace('USDT', ''));
+      continue;
+    }
+    const key = `${r.s1}:${r.s2}`;
     if (key in cells) {
-      // Mostrar símbolo sin USDT para compactar
       const name = r.symbol.replace('USDT', '');
       cells[key].push(name);
     }
@@ -585,6 +588,12 @@ export function logScanMatrix(
     process.stdout.write(`${sigLine}\n`);
   } else {
     process.stdout.write(`${DIM}  Sin señales emitidas en este scan${R}\n`);
+  }
+  // Símbolos sin régimen S2 definido
+  if (sinCategoria.length > 0) {
+    process.stdout.write(
+      `${DIM}  Sin categoría S2: ${sinCategoria.join(', ')}${R}\n`,
+    );
   }
 }
 
