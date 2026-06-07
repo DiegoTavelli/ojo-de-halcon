@@ -14,9 +14,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { FetcherService } from '../fetcher/fetcher.service';
-import { ExecutorService } from '../executor/executor.service';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
-import { IcMatrixExecutorService } from './executor/ic-matrix-executor.service';
 import { IC_TABLES, IC_THRESHOLDS } from './ic-matrix.config';
 import { logSignalDetected } from './ic-matrix.logger';
 import { logFreshGateBlocked } from './ic-matrix-user-logger';
@@ -240,8 +238,6 @@ export class IcMatrixService implements OnModuleInit {
   constructor(
     private readonly fetcher: FetcherService,
     private readonly entryExecutor: EntryExecutorService,
-    private readonly icMatrixExecutor: IcMatrixExecutorService,
-    private readonly executor: ExecutorService,
   ) {}
 
   onModuleInit() {
@@ -252,16 +248,6 @@ export class IcMatrixService implements OnModuleInit {
     void this.runScan();
     // Luego programa el ciclo regular en cada cierre de vela 1h
     this.scheduleNextScan();
-    // Watcher liviano: verifica cierres de posición cada 5 min cuando hay algo abierto
-    this.schedulePositionWatcher();
-  }
-
-  private schedulePositionWatcher(): void {
-    setInterval(() => {
-      const open = this.icMatrixExecutor.getOpenPositions();
-      if (Object.keys(open).length === 0) return;
-      void this.checkClosedPositions();
-    }, 5 * 60 * 1000);
   }
 
   /**
@@ -285,7 +271,6 @@ export class IcMatrixService implements OnModuleInit {
   /** Corre el scan IC para todos los símbolos activos */
   async runScan(): Promise<void> {
     this.logger.log('IC Matrix scan — inicio');
-    await this.checkClosedPositions();
     for (const symbol of this.symbols) {
       try {
         await this.scanSymbol(symbol);
@@ -298,44 +283,6 @@ export class IcMatrixService implements OnModuleInit {
     this.logger.log('IC Matrix scan — completado');
   }
 
-  /**
-   * Detecta posiciones que cerraron en Binance (TP/SL hit) y registra el trade.
-   * Compara ic-matrix-state.json contra posiciones reales en Binance.
-   */
-  private async checkClosedPositions(): Promise<void> {
-    const openInState = this.icMatrixExecutor.getOpenPositions();
-    if (Object.keys(openInState).length === 0) return;
-
-    let binanceSymbols: Set<string>;
-    try {
-      const binancePositions = await this.executor.getOpenPositions();
-      binanceSymbols = new Set(binancePositions.map((p) => p.symbol));
-    } catch (e) {
-      this.logger.warn(
-        `checkClosedPositions: no se pudo consultar Binance — ${(e as Error).message}`,
-      );
-      return;
-    }
-
-    for (const [symbol, pos] of Object.entries(openInState)) {
-      if (binanceSymbols.has(symbol)) continue;
-
-      // Posición cerrada — obtener precio de cierre desde últimos fills
-      const fillPrice = await this.executor.getLastFillPrice(symbol);
-      const exitPrice = fillPrice ?? pos.tpPrice;
-
-      // Determinar TP vs SL por proximidad al precio configurado
-      const toTp = Math.abs(exitPrice - pos.tpPrice) / pos.entryPrice;
-      const toSl = Math.abs(exitPrice - pos.slPrice) / pos.entryPrice;
-      const outcome: 'TP' | 'SL' | 'MANUAL' = fillPrice
-        ? toTp < toSl
-          ? 'TP'
-          : 'SL'
-        : 'MANUAL';
-
-      this.icMatrixExecutor.closePosition(symbol, exitPrice, outcome);
-    }
-  }
 
   private async scanSymbol(symbol: string): Promise<void> {
     const table = IC_TABLES[symbol];
