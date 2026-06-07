@@ -4,7 +4,10 @@ import * as path from 'path';
 import * as fs from 'fs';
 
 // Carga .env base y luego el específico del entorno (testnet sobreescribe producción)
-for (const file of ['../../../../build/.env', `../../../../build/.env.${process.env.BINANCE_ENV || 'production'}`]) {
+for (const file of [
+  '../../../../build/.env',
+  `../../../../build/.env.${process.env.BINANCE_ENV || 'production'}`,
+]) {
   const p = path.resolve(__dirname, file);
   if (fs.existsSync(p)) {
     const lines = fs.readFileSync(p, 'utf-8').split('\n');
@@ -15,15 +18,71 @@ for (const file of ['../../../../build/.env', `../../../../build/.env.${process.
   }
 }
 
-const BASE_FAPI = process.env.BINANCE_ENV === 'testnet'
-  ? 'https://testnet.binancefuture.com'
-  : 'https://fapi.binance.com';
+const BASE_FAPI =
+  process.env.BINANCE_ENV === 'testnet'
+    ? 'https://testnet.binancefuture.com'
+    : 'https://fapi.binance.com';
+
+// ─── Token bucket — rate limiter global para todas las llamadas a Binance ─────
+// Límite Binance Futures: 1200 req/min = 20 req/s. Usamos 18 para dejar margen.
+// Con 20 símbolos en Trigger (2 calls/tick cada 1s) = 40 req/s → el bucket
+// introduce latencia proporcional en lugar de dejar que Binance devuelva 429.
+
+const BUCKET_RATE = 18; // tokens que se recargan por segundo
+const BUCKET_MAX = 36; // burst máximo: 2 segundos de tokens acumulados
+
+let bucketTokens = BUCKET_MAX;
+let bucketLastRefill = Date.now();
+const bucketQueue: Array<() => void> = [];
+let bucketDraining = false;
+
+function refillBucket(): void {
+  const now = Date.now();
+  const elapsed = (now - bucketLastRefill) / 1000;
+  bucketTokens = Math.min(BUCKET_MAX, bucketTokens + elapsed * BUCKET_RATE);
+  bucketLastRefill = now;
+}
+
+function drainQueue(): void {
+  if (bucketDraining) return;
+  bucketDraining = true;
+  const step = (): void => {
+    refillBucket();
+    while (bucketQueue.length > 0 && bucketTokens >= 1) {
+      bucketTokens -= 1;
+      const next = bucketQueue.shift()!;
+      next();
+    }
+    if (bucketQueue.length > 0) {
+      // Próxima recarga en ~55ms (≈1/18s)
+      setTimeout(step, 55);
+    } else {
+      bucketDraining = false;
+    }
+  };
+  step();
+}
+
+function acquireToken(): Promise<void> {
+  refillBucket();
+  if (bucketTokens >= 1) {
+    bucketTokens -= 1;
+    return Promise.resolve();
+  }
+  return new Promise<void>((resolve) => {
+    bucketQueue.push(resolve);
+    drainQueue();
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 @Injectable()
 export class FetcherService {
   private readonly logger = new Logger(FetcherService.name);
 
-  private get<T>(url: string): Promise<T> {
+  private async get<T>(url: string): Promise<T> {
+    await acquireToken();
     return new Promise((resolve, reject) => {
       https
         .get(url, (res) => {
@@ -82,9 +141,9 @@ export class FetcherService {
     symbol: string,
     limit = 3,
   ): Promise<{ fundingRate: number; fundingTime: number }[]> {
-    const data = await this.get<
-      { fundingRate: string; fundingTime: number }[]
-    >(`${BASE_FAPI}/fapi/v1/fundingRate?symbol=${symbol}&limit=${limit}`);
+    const data = await this.get<{ fundingRate: string; fundingTime: number }[]>(
+      `${BASE_FAPI}/fapi/v1/fundingRate?symbol=${symbol}&limit=${limit}`,
+    );
     return data.map((d) => ({
       fundingRate: parseFloat(d.fundingRate) * 100,
       fundingTime: d.fundingTime,
@@ -144,7 +203,17 @@ export class FetcherService {
     symbol: string,
     interval: string,
     limit: number,
-  ): Promise<{ ts: number; o: number; h: number; l: number; c: number; vol: number; takerBuyVol: number }[]> {
+  ): Promise<
+    {
+      ts: number;
+      o: number;
+      h: number;
+      l: number;
+      c: number;
+      vol: number;
+      takerBuyVol: number;
+    }[]
+  > {
     const raw = await this.get<unknown[][]>(
       `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
     );

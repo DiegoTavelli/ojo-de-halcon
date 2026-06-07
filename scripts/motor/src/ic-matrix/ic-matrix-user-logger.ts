@@ -24,7 +24,7 @@ const GREEN = '\x1b[32m';
 const YELLOW = '\x1b[33m';
 const BLUE = '\x1b[34m';
 const RED = '\x1b[31m';
-const MAGENTA = '\x1b[35m';
+// const MAGENTA = '\x1b[35m'; // reservado
 const CYAN = '\x1b[36m';
 const WHITE = '\x1b[37m';
 
@@ -477,6 +477,124 @@ export function logExecutionError(params: {
     `Error : ${error}`,
     `Acción: posición NO abierta — verificar manualmente.`,
   ]);
+}
+
+// ─── 8. Scan matrix — resumen horario agrupado S1 × S2 ─────────────────────
+
+export interface ScanSymbolResult {
+  symbol: string;
+  s1: string;
+  s2: string | null;
+  signalEmitted: boolean;
+  direction?: 'SHORT' | 'LONG';
+}
+
+export function logScanMatrix(
+  results: ScanSymbolResult[],
+  scanHour: string,
+): void {
+  const S1_ROWS = ['BULL', 'BEAR', 'NEUTRAL'] as const;
+  const S2_COLS = ['LATERAL', 'GRIS_CLEAN', 'GRIS_NOISY', 'TRENDING'] as const;
+
+  // Agrupar símbolos por celda S1×S2
+  const cells: Record<string, string[]> = {};
+  for (const r of S1_ROWS) {
+    for (const c of S2_COLS) {
+      cells[`${r}:${c}`] = [];
+    }
+  }
+
+  const signals: string[] = [];
+  const sinCategoria: string[] = [];
+  for (const r of results) {
+    if (!r.s2) {
+      sinCategoria.push(r.symbol.replace('USDT', ''));
+      continue;
+    }
+    const key = `${r.s1}:${r.s2}`;
+    if (key in cells) {
+      const name = r.symbol.replace('USDT', '');
+      cells[key].push(name);
+    }
+    if (r.signalEmitted && r.direction) {
+      signals.push(`${r.symbol} ${r.direction}`);
+    }
+  }
+
+  // Calcular ancho de cada columna S2 (máximo entre header y contenido)
+  const colWidths = S2_COLS.map((col) => {
+    const maxContent = Math.max(
+      ...S1_ROWS.map((row) => cells[`${row}:${col}`].join(' ').length),
+    );
+    return Math.max(col.length, maxContent, 4);
+  });
+
+  const rowLabelW = 8; // 'NEUTRAL ' = 7 + 1 padding
+
+  const totalW =
+    rowLabelW + 1 + colWidths.reduce((s, w) => s + w + 3, 0); // separadores
+
+  // Helpers de tabla
+  const hLine = (
+    left: string,
+    mid: string,
+    right: string,
+    fill = '─',
+  ): string => {
+    const segments = [fill.repeat(rowLabelW + 1)];
+    for (const w of colWidths) segments.push(fill.repeat(w + 2));
+    return left + segments.join(mid) + right;
+  };
+
+  const cell = (content: string, width: number): string =>
+    ` ${content.padEnd(width)} `;
+
+  const ts = `${DIM} ${artNow()}${R}`;
+  const title = ` 🌐 SCAN ${scanHour} — ${results.length} símbolos`;
+  const titlePadded = title + ' '.repeat(Math.max(0, totalW - vis(title)));
+
+  process.stdout.write(`${ts}\n`);
+  process.stdout.write(`${CYAN}${B}┌${'─'.repeat(totalW)}┐${R}\n`);
+  process.stdout.write(`${CYAN}${B}│${R}${B}${titlePadded}${R}${CYAN}${B}│${R}\n`);
+  process.stdout.write(`${CYAN}${B}${hLine('├', '┬', '┤')}${R}\n`);
+
+  // Header row
+  let headerRow = `${CYAN}${B}│${R}${' '.repeat(rowLabelW + 1)}`;
+  for (let i = 0; i < S2_COLS.length; i++) {
+    headerRow += `${CYAN}${B}│${R}${DIM}${cell(S2_COLS[i], colWidths[i])}${R}`;
+  }
+  headerRow += `${CYAN}${B}│${R}\n`;
+  process.stdout.write(headerRow);
+  process.stdout.write(`${CYAN}${B}${hLine('├', '┼', '┤')}${R}\n`);
+
+  // Data rows
+  for (const row of S1_ROWS) {
+    const rowColor =
+      row === 'BULL' ? GREEN : row === 'BEAR' ? RED : DIM;
+    let line = `${CYAN}${B}│${R}${rowColor}${B}${row.padEnd(rowLabelW)} ${R}`;
+    for (let i = 0; i < S2_COLS.length; i++) {
+      const content = cells[`${row}:${S2_COLS[i]}`].join(' ');
+      line += `${CYAN}${B}│${R}${cell(content, colWidths[i])}`;
+    }
+    line += `${CYAN}${B}│${R}\n`;
+    process.stdout.write(line);
+  }
+
+  process.stdout.write(`${CYAN}${B}${hLine('└', '┴', '┘')}${R}\n`);
+
+  // Señales emitidas
+  if (signals.length > 0) {
+    const sigLine = `  Señales: ${signals.map((s) => `${GREEN}${B}${s} ✓${R}`).join('  ')}`;
+    process.stdout.write(`${sigLine}\n`);
+  } else {
+    process.stdout.write(`${DIM}  Sin señales emitidas en este scan${R}\n`);
+  }
+  // Símbolos sin régimen S2 definido
+  if (sinCategoria.length > 0) {
+    process.stdout.write(
+      `${DIM}  Sin categoría S2: ${sinCategoria.join(', ')}${R}\n`,
+    );
+  }
 }
 
 // ─── Compat — H3 removido pero export vacío por si hay imports residuales ───

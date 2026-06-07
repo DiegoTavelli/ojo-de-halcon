@@ -4,6 +4,7 @@
 
 import { Module } from '@nestjs/common';
 import { IcMatrixService } from './ic-matrix.service';
+import { IcMatrixController } from './ic-matrix.controller';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
 import { FailureSwingEntryService } from './entry-executor/failure-swing-entry.service';
 import { IcMatrixLupaService } from './lupa/ic-matrix-lupa.service';
@@ -14,6 +15,7 @@ import { ExecutorModule } from '../executor/executor.module';
 
 @Module({
   imports: [FetcherModule, ExecutorModule],
+  controllers: [IcMatrixController],
   providers: [
     IcMatrixService,
     EntryExecutorService,
