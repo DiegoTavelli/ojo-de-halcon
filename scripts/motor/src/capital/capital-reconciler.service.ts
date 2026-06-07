@@ -5,6 +5,7 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { ExecutorService } from '../executor/executor.service';
+import { IcMatrixExecutorService } from '../ic-matrix/executor/ic-matrix-executor.service';
 import { CapitalStateService, CapitalOperation } from './capital-state.service';
 import { TradeLogService } from './trade-log.service';
 
@@ -19,6 +20,7 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
     private readonly executor: ExecutorService,
     private readonly capital: CapitalStateService,
     private readonly tradeLog: TradeLogService,
+    private readonly icMatrixExecutor: IcMatrixExecutorService,
   ) {}
 
   onModuleInit(): void {
@@ -146,6 +148,27 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
             `Reconciler: ${op.symbol} [${strategy}] cerrada en Binance pero seguía en JSON — removida`,
           );
         }
+      }
+
+      // 3b. IC Matrix — posiciones en ic-matrix-state.json pero NO en Binance → cerradas
+      const icOpen = this.icMatrixExecutor.getOpenPositions();
+      for (const [symbol, pos] of Object.entries(icOpen)) {
+        // positionSide en Binance Hedge Mode es 'SHORT' o 'LONG' (uppercase)
+        const key = `${symbol}:${pos.direction}`;
+        if (binanceKeys.has(key)) continue;
+
+        const fillPrice = await this.executor.getLastFillPrice(symbol);
+        const exitPrice = fillPrice ?? pos.tpPrice;
+
+        const toTp = Math.abs(exitPrice - pos.tpPrice) / pos.entryPrice;
+        const toSl = Math.abs(exitPrice - pos.slPrice) / pos.entryPrice;
+        const outcome: 'TP' | 'SL' | 'MANUAL' = fillPrice
+          ? toTp < toSl
+            ? 'TP'
+            : 'SL'
+          : 'MANUAL';
+
+        this.icMatrixExecutor.closePosition(symbol, exitPrice, outcome);
       }
 
       // 3. Actualizar balance DESPUÉS de reconciliar posiciones para que hadReconcilerClose
