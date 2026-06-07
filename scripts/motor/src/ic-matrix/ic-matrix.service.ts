@@ -17,7 +17,11 @@ import { FetcherService } from '../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
 import { IC_TABLES, IC_THRESHOLDS } from './ic-matrix.config';
 import { logSignalDetected } from './ic-matrix.logger';
-import { logFreshGateBlocked } from './ic-matrix-user-logger';
+import {
+  logFreshGateBlocked,
+  logScanMatrix,
+  type ScanSymbolResult,
+} from './ic-matrix-user-logger';
 import type {
   IcContext,
   IcImpulse,
@@ -271,9 +275,11 @@ export class IcMatrixService implements OnModuleInit {
   /** Corre el scan IC para todos los símbolos activos */
   async runScan(): Promise<void> {
     this.logger.log('IC Matrix scan — inicio');
+    const scanResults: ScanSymbolResult[] = [];
     for (const symbol of this.symbols) {
       try {
-        await this.scanSymbol(symbol);
+        const result = await this.scanSymbol(symbol);
+        if (result) scanResults.push(result);
       } catch (err) {
         this.logger.error(
           `Error escaneando ${symbol}: ${(err as Error).message}`,
@@ -281,12 +287,15 @@ export class IcMatrixService implements OnModuleInit {
       }
     }
     this.logger.log('IC Matrix scan — completado');
+    const now = new Date(Date.now() - 3 * 3600000);
+    const scanHour = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')} ART`;
+    logScanMatrix(scanResults, scanHour);
   }
 
 
-  private async scanSymbol(symbol: string): Promise<void> {
+  private async scanSymbol(symbol: string): Promise<ScanSymbolResult | null> {
     const table = IC_TABLES[symbol];
-    if (!table || table.length === 0) return;
+    if (!table || table.length === 0) return null;
 
     // ── Fetch klines ─────────────────────────────────────────────────────────
     const [candles1h, candles4h, candlesBtc4h] = await Promise.all([
@@ -297,7 +306,7 @@ export class IcMatrixService implements OnModuleInit {
 
     if (candles1h.length < 50 || candles4h.length < 35) {
       this.logger.warn(`${symbol}: datos insuficientes`);
-      return;
+      return null;
     }
 
     // ── Calcular indicadores en la última vela 1h cerrada ────────────────────
@@ -349,7 +358,7 @@ export class IcMatrixService implements OnModuleInit {
 
     // ── S2 régimen ────────────────────────────────────────────────────────────
     const s2 = getCiRegime(ci14, adx14);
-    if (!s2) return; // zona ambigua — no emitir señal
+    if (!s2) return { symbol, s1, s2: null, signalEmitted: false }; // zona ambigua — aparece en tabla pero no emite señal
 
     // ── RSI zone ─────────────────────────────────────────────────────────────
     const rsiZone = getRsiZone(rsi1hArr, last);
@@ -373,6 +382,9 @@ export class IcMatrixService implements OnModuleInit {
       price,
       ts,
     };
+
+    let signalEmitted = false;
+    let signalDirection: 'SHORT' | 'LONG' | undefined;
 
     for (const key of keyCandidates) {
       const entry = table.find((e) => e.key === key);
@@ -417,9 +429,12 @@ export class IcMatrixService implements OnModuleInit {
       };
 
       logSignalDetected(signal);
-
       this.entryExecutor.onIcSignal(signal);
+      signalEmitted = true;
+      signalDirection = entry.direction;
       break; // una señal por símbolo por hora — la más específica que matcheó
     }
+
+    return { symbol, s1, s2, signalEmitted, direction: signalDirection };
   }
 }
