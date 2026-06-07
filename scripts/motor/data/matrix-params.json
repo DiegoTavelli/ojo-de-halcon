@@ -3,8 +3,8 @@
   "global": {
     "enabled": true,
     "long_enabled": true,
-    "max_concurrent": 20,
-    "leverage": 5
+    "max_concurrent": 5,
+    "leverage": 10
   },
   "symbols": {
     "SOLUSDT":      { "enabled": true, "max_capital_usd": 50 },
@@ -30,6 +30,8 @@
     "BNBUSDT":      { "enabled": true, "max_capital_usd": 50 },
     "1000PEPEUSDT": { "enabled": true, "max_capital_usd": 50 },
     "RENDERUSDT":   { "enabled": true, "max_capital_usd": 50 },
-    "STRKUSDT":     { "enabled": true, "max_capital_usd": 50 }
+    "STRKUSDT":     { "enabled": true, "max_capital_usd": 50 },
+    "XRPUSDT":      { "enabled": true, "max_capital_usd": 50 },
+    "ETHUSDT":      { "enabled": true, "max_capital_usd": 50 }
   }
 }

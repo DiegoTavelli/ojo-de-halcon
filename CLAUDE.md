@@ -153,6 +153,23 @@ Señal primaria: ZachXBT Nivel 2-3. Investigación 4 capas obligatoria.
 
 ---
 
+## IC Matrix — incorporar un símbolo nuevo
+
+Cuando se agrega un símbolo al IC Matrix hay exactamente **dos archivos** que tocar.
+Si falta cualquiera de los dos, el motor scanea y detecta señal pero explota al ejecutar.
+
+**Paso 1 — `scripts/motor/src/ic-matrix/ic-matrix.config.ts`**
+- Agregar la tabla estadística del símbolo (`XXX_IC_TABLE`)
+- Registrarlo en `IC_TABLES` al final del archivo
+
+**Paso 2 — `scripts/motor/data/matrix-params.json`**
+- Agregar entrada en `symbols`: `"XXXUSDT": { "enabled": true, "max_capital_usd": 50 }`
+- Si se omite este paso el executor lanza un Error y la orden no se ejecuta
+
+No hay más lugares. El motor deriva el universo activo directamente de `Object.keys(IC_TABLES)`.
+
+---
+
 ## Arquitectura del motor — mapa rápido
 
 ```
