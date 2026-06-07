@@ -29,7 +29,7 @@ const CYAN = '\x1b[36m';
 const WHITE = '\x1b[37m';
 
 /** Caracteres que ocupan 2 columnas en terminal (emoji y símbolos fullwidth) */
-const WIDE = new Set(['🧬', '⏳', '✅', '〜', '⚡', '🎯', '🚫', '↻', '✗']);
+const WIDE = new Set(['🧬', '⏳', '✅', '〜', '⚡', '🎯', '🚫']);
 
 // eslint-disable-next-line no-control-regex
 const ANSI_RE = /\x1b\[[0-9;]*m/g;

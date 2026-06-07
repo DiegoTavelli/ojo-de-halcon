@@ -261,6 +261,12 @@ export class EntryExecutorService implements OnModuleInit {
     }
 
     const now = Date.now();
+    // Cap duro: máximo 3 velas 4h (12h) desde la señal original
+    if (now - window.startedAt > 12 * 3600 * 1000) {
+      this.invalidate(symbol, 'TIMEOUT');
+      return;
+    }
+
     if (now >= signal.expiresAt) {
       signal.expiresAt = signal.expiresAt + 4 * 3600 * 1000;
       this.logger.log(
@@ -297,9 +303,17 @@ export class EntryExecutorService implements OnModuleInit {
     void this.icExecutor.execute(entry);
   }
 
-  /** Llamado por FailureSwingEntryService cuando 2h sin RSI llegar a zona media */
-  onRsiZoneExit(symbol: string): void {
-    this.invalidate(symbol, 'RSI_ZONE_EXIT');
+  /**
+   * Llamado por FailureSwingEntryService cuando 2h sin RSI llegar a zona media.
+   * No mata la ventana — resetea el swing a WAITING_M1 para re-armarse si el RSI
+   * vuelve a zona extrema dentro de la misma vela 4h (o la siguiente si S1 aguanta).
+   */
+  onRsiZoneReset(symbol: string): void {
+    if (!this.activeWindows.has(symbol)) return;
+    this.logger.log(
+      `[${symbol}] RSI_ZONE_RESET → FailureSwing re-armado en WAITING_M1`,
+    );
+    this.failureSwing.resumeFrom(symbol, 'WAITING_M1');
   }
 
   /** Llamado por IcMatrixService cuando la vela 4h entra en H3 — ventana consumida */

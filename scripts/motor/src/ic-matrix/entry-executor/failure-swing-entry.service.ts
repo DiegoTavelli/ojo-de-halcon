@@ -329,7 +329,7 @@ export class FailureSwingEntryService {
                 `[${symbol}] RSI zone exit: 2h sin llegar a zona media ` +
                   `(extremo visto: ${state.m1RsiExtreme.toFixed(1)}) — oportunidad consumida`,
               );
-              this.entryExecutor.onRsiZoneExit(symbol);
+              this.entryExecutor.onRsiZoneReset(symbol);
               return;
             }
             // Llegó a la zona media pero no al extremo → dar otras 2h
