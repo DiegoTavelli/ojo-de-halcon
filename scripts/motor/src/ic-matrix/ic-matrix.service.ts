@@ -272,6 +272,79 @@ export class IcMatrixService implements OnModuleInit {
     }, delay);
   }
 
+  /** Estado actual de un símbolo: S1, S2, RSI zone y si está en tabla */
+  async getSymbolState(symbol: string): Promise<{
+    symbol: string;
+    price: number;
+    s1: IcImpulse;
+    s1Btc: IcImpulse;
+    s2: string | null;
+    rsiZone: IcRsiZone | null;
+    rsi1h: number;
+    ci14: number;
+    adx14: number;
+    matchKey: string | null;
+    inTable: boolean;
+  } | null> {
+    const sym = symbol.toUpperCase();
+    const [candles1h, candles4h, candlesBtc4h] = await Promise.all([
+      this.fetcher.symKlines(sym, '1h', 60),
+      this.fetcher.symKlines(sym, '4h', 40),
+      this.fetcher.symKlines('BTCUSDT', '4h', 40),
+    ]);
+    if (candles1h.length < 50 || candles4h.length < 35) return null;
+
+    const closes1h = candles1h.map((c) => c.c);
+    const highs1h = candles1h.map((c) => c.h);
+    const lows1h = candles1h.map((c) => c.l);
+    const rsi1hArr = calcRsi(closes1h);
+    const ci1hArr = calcCI(highs1h, lows1h, closes1h);
+    const adx1hArr = calcADX(highs1h, lows1h, closes1h);
+    const last = candles1h.length - 2;
+    const rsi1h = rsi1hArr[last];
+    const ci14 = ci1hArr[last];
+    const adx14 = adx1hArr[last];
+    const price = candles1h[last].c;
+    const s1: IcImpulse = calcImpulse(
+      candles4h.slice(0, -1) as unknown as Candle[],
+    );
+    const s1Btc: IcImpulse = calcImpulse(
+      candlesBtc4h.slice(0, -1) as unknown as Candle[],
+    );
+    const s2 = getCiRegime(ci14, adx14);
+    const rsiZone = s2 ? getRsiZone(rsi1hArr, last) : null;
+
+    const table = IC_TABLES[sym] ?? [];
+    let matchKey: string | null = null;
+    if (s2 && rsiZone) {
+      const candidates = [
+        `${s1}+${s2}+${rsiZone}`,
+        `${s1}+${rsiZone}`,
+        `${s2}+${rsiZone}`,
+      ];
+      for (const k of candidates) {
+        if (table.find((e) => e.key === k)) {
+          matchKey = k;
+          break;
+        }
+      }
+    }
+
+    return {
+      symbol: sym,
+      price,
+      s1,
+      s1Btc,
+      s2,
+      rsiZone,
+      rsi1h,
+      ci14,
+      adx14,
+      matchKey,
+      inTable: table.length > 0,
+    };
+  }
+
   /** Corre el scan IC para todos los símbolos activos */
   async runScan(): Promise<void> {
     this.logger.log('IC Matrix scan — inicio');
@@ -291,7 +364,6 @@ export class IcMatrixService implements OnModuleInit {
     const scanHour = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')} ART`;
     logScanMatrix(scanResults, scanHour);
   }
-
 
   private async scanSymbol(symbol: string): Promise<ScanSymbolResult | null> {
     const table = IC_TABLES[symbol];
