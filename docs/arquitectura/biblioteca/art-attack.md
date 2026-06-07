@@ -119,6 +119,47 @@ El sistema nunca entra solo en RSI — espera la confirmación del precio.
 
 ---
 
+## Alexander Elder — El creador del Triple Screen
+
+> *"The goal of a successful trader is to make the best trades.
+> Money is secondary."*
+> — *Trading for a Living*, 1993
+
+Elder es el arquitecto del Triple Screen, el esqueleto sobre el cual construimos el motor IC Matrix.
+Su contribución no fue una señal nueva — fue una *arquitectura de decisión*:
+la misma situación de mercado tiene significados opuestos según el timeframe en que la mirás.
+Lo que parece sobrecomprado en 15m puede ser un pullback saludable en 4h.
+
+> *"The Triple Screen requires you to look at every trade in at least two timeframes.
+> If you like what you see in the lower timeframe, scroll up and make sure the higher
+> timeframe agrees. If it does, you have a trade."*
+
+Esto es exactamente C0 (4h como árbitro) + entrada 15m. Nosotros lo formalizamos con IC.
+Elder lo describió cualitativamente. El motor lo mide estadísticamente.
+
+**Force Index — el ingrediente pendiente:**
+
+> *"The Force Index measures the power behind every price move.
+> It combines price and volume into a single indicator."*
+
+```
+FI = Volumen × (Cierre_actual - Cierre_anterior)
+```
+
+Elder diseñó el Triple Screen para usarse *con* el Force Index, no con el RSI.
+Nosotros adoptamos el esqueleto pero lo rellenamos con el oscilador de Wilder.
+Probar FI como señal de entrada es volver a la arquitectura original de Elder
+y medir con ICIR si su intuición sobre volumen+precio tiene edge real en cripto.
+
+**Por qué Force Index funciona en cripto (aclaración importante):**
+"Cierre" en la fórmula es el cierre de cualquier vela — 15m, 1h, 4h.
+No tiene relación con aperturas/cierres de sesión bursátil.
+El mercado cripto opera 24/7, sus velas tienen cierre en cada período, y la fórmula
+se computa exactamente igual. La única consideración: volumen en perpetuos
+puede distorsionarse cerca de los resets de funding (cada 4h).
+
+---
+
 ## David Weis — Volumen como voto
 
 > *"El volumen es el voto del mercado. Si el precio sube sin volumen, el mercado se abstiene."*

@@ -39,7 +39,12 @@ interface PersistedWindow {
   s1AtSignal: IcImpulse;
   /** Estado del failure swing — solo presente si mechanism=FAILURE_SWING */
   swingState?: {
-    phase: 'WAITING_M1' | 'WAITING_PULLBACK' | 'WAITING_M2' | 'WAITING_BREAK';
+    phase:
+      | 'WAITING_M1'
+      | 'WAITING_M1_CONFIRMATION'
+      | 'WAITING_PULLBACK'
+      | 'WAITING_M2'
+      | 'WAITING_BREAK';
     m1Rsi: number;
     m1Price: number;
     m1High: number;
@@ -140,8 +145,8 @@ export class EntryExecutorService implements OnModuleInit {
       let restored = 0;
 
       for (const [symbol, w] of Object.entries(persisted)) {
-        // Descartar ventanas expiradas (más de 8h)
-        if (now - w.startedAt > 8 * 3600 * 1000) continue;
+        // Descartar ventanas expiradas (más de 12h — igual que TIMEOUT en checkEntry)
+        if (now - w.startedAt > 12 * 3600 * 1000) continue;
 
         // Descartar si el símbolo está en cooldown — ya hubo entrada en esta ventana
         const lastEntry = this.recentEntries.get(symbol);
@@ -256,6 +261,12 @@ export class EntryExecutorService implements OnModuleInit {
     }
 
     const now = Date.now();
+    // Cap duro: máximo 3 velas 4h (12h) desde la señal original
+    if (now - window.startedAt > 12 * 3600 * 1000) {
+      this.invalidate(symbol, 'TIMEOUT');
+      return;
+    }
+
     if (now >= signal.expiresAt) {
       signal.expiresAt = signal.expiresAt + 4 * 3600 * 1000;
       this.logger.log(
@@ -292,9 +303,17 @@ export class EntryExecutorService implements OnModuleInit {
     void this.icExecutor.execute(entry);
   }
 
-  /** Llamado por FailureSwingEntryService cuando 2h sin RSI llegar a zona media */
-  onRsiZoneExit(symbol: string): void {
-    this.invalidate(symbol, 'RSI_ZONE_EXIT');
+  /**
+   * Llamado por FailureSwingEntryService cuando 2h sin RSI llegar a zona media.
+   * No mata la ventana — resetea el swing a WAITING_M1 para re-armarse si el RSI
+   * vuelve a zona extrema dentro de la misma vela 4h (o la siguiente si S1 aguanta).
+   */
+  onRsiZoneReset(symbol: string): void {
+    if (!this.activeWindows.has(symbol)) return;
+    this.logger.log(
+      `[${symbol}] RSI_ZONE_RESET → FailureSwing re-armado en WAITING_M1`,
+    );
+    this.failureSwing.resumeFrom(symbol, 'WAITING_M1');
   }
 
   /** Llamado por IcMatrixService cuando la vela 4h entra en H3 — ventana consumida */
@@ -314,9 +333,9 @@ export class EntryExecutorService implements OnModuleInit {
   /** Llamado por IcMatrixTriggerService cuando la vela 15m cerró sin entrada */
   onTriggerTimeout(symbol: string): void {
     this.logger.log(
-      `[${symbol}] Trigger: timeout → FailureSwing continúa hacia M2`,
+      `[${symbol}] Trigger: timeout → FailureSwing vuelve a WAITING_M1 (M2 deshabilitado)`,
     );
-    this.failureSwing.resumeFrom(symbol, 'WAITING_PULLBACK');
+    this.failureSwing.resumeFrom(symbol, 'WAITING_M1');
   }
 
   private invalidate(symbol: string, reason: InvalidationReason): void {

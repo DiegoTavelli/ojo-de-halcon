@@ -14,10 +14,12 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { FetcherService } from '../fetcher/fetcher.service';
+import { ExecutorService } from '../executor/executor.service';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
+import { IcMatrixExecutorService } from './executor/ic-matrix-executor.service';
 import { IC_TABLES, IC_THRESHOLDS } from './ic-matrix.config';
 import { logSignalDetected } from './ic-matrix.logger';
-import { logFreshGateBlocked, logH3Vetoed } from './ic-matrix-user-logger';
+import { logFreshGateBlocked } from './ic-matrix-user-logger';
 import type {
   IcContext,
   IcImpulse,
@@ -238,6 +240,8 @@ export class IcMatrixService implements OnModuleInit {
   constructor(
     private readonly fetcher: FetcherService,
     private readonly entryExecutor: EntryExecutorService,
+    private readonly icMatrixExecutor: IcMatrixExecutorService,
+    private readonly executor: ExecutorService,
   ) {}
 
   onModuleInit() {
@@ -248,6 +252,16 @@ export class IcMatrixService implements OnModuleInit {
     void this.runScan();
     // Luego programa el ciclo regular en cada cierre de vela 1h
     this.scheduleNextScan();
+    // Watcher liviano: verifica cierres de posición cada 5 min cuando hay algo abierto
+    this.schedulePositionWatcher();
+  }
+
+  private schedulePositionWatcher(): void {
+    setInterval(() => {
+      const open = this.icMatrixExecutor.getOpenPositions();
+      if (Object.keys(open).length === 0) return;
+      void this.checkClosedPositions();
+    }, 5 * 60 * 1000);
   }
 
   /**
@@ -271,6 +285,7 @@ export class IcMatrixService implements OnModuleInit {
   /** Corre el scan IC para todos los símbolos activos */
   async runScan(): Promise<void> {
     this.logger.log('IC Matrix scan — inicio');
+    await this.checkClosedPositions();
     for (const symbol of this.symbols) {
       try {
         await this.scanSymbol(symbol);
@@ -281,6 +296,45 @@ export class IcMatrixService implements OnModuleInit {
       }
     }
     this.logger.log('IC Matrix scan — completado');
+  }
+
+  /**
+   * Detecta posiciones que cerraron en Binance (TP/SL hit) y registra el trade.
+   * Compara ic-matrix-state.json contra posiciones reales en Binance.
+   */
+  private async checkClosedPositions(): Promise<void> {
+    const openInState = this.icMatrixExecutor.getOpenPositions();
+    if (Object.keys(openInState).length === 0) return;
+
+    let binanceSymbols: Set<string>;
+    try {
+      const binancePositions = await this.executor.getOpenPositions();
+      binanceSymbols = new Set(binancePositions.map((p) => p.symbol));
+    } catch (e) {
+      this.logger.warn(
+        `checkClosedPositions: no se pudo consultar Binance — ${(e as Error).message}`,
+      );
+      return;
+    }
+
+    for (const [symbol, pos] of Object.entries(openInState)) {
+      if (binanceSymbols.has(symbol)) continue;
+
+      // Posición cerrada — obtener precio de cierre desde últimos fills
+      const fillPrice = await this.executor.getLastFillPrice(symbol);
+      const exitPrice = fillPrice ?? pos.tpPrice;
+
+      // Determinar TP vs SL por proximidad al precio configurado
+      const toTp = Math.abs(exitPrice - pos.tpPrice) / pos.entryPrice;
+      const toSl = Math.abs(exitPrice - pos.slPrice) / pos.entryPrice;
+      const outcome: 'TP' | 'SL' | 'MANUAL' = fillPrice
+        ? toTp < toSl
+          ? 'TP'
+          : 'SL'
+        : 'MANUAL';
+
+      this.icMatrixExecutor.closePosition(symbol, exitPrice, outcome);
+    }
   }
 
   private async scanSymbol(symbol: string): Promise<void> {
@@ -329,18 +383,11 @@ export class IcMatrixService implements OnModuleInit {
     // Causa directa del incidente 2026-06-04: 6 SHORTs durante reversión BTC.
     await this.entryExecutor.checkEntry(symbol, s1, rsi1h, price);
 
-    // ── P1: H3 veto — bloquear última hora de la ventana 4h ──────────────────
-    // Usa ts de la vela Binance (no Date.now()) — sincronía exacta con el mercado.
-    // Binance abre velas 4h en 00:00/04:00/08:00/12:00/16:00/20:00 UTC.
-    // WR en H3: SHORT 73.9% vs base 82.5%, LONG 70.8% vs base 82.8%. Vetado.
+    // H3 veto removido — OOS backtest (2024-06 → 2026-06) confirmó que las señales
+    // en H3 con Lupa v3 ≥7 tienen WR 72-77%, igual o mejor que el universo general.
+    // El filtro eliminaba 166 operaciones válidas por símbolo sin mejorar el WR neto.
     const floor4h = Math.floor(ts / 14_400_000) * 14_400_000;
     const hInWindow = Math.floor((ts - floor4h) / 3_600_000);
-    if (hInWindow === 3) {
-      logH3Vetoed({ symbol, hInWindow });
-      // Ventana 4h consumida — cerrar mecanismo activo si lo hay
-      this.entryExecutor.onH3Expired(symbol);
-      return;
-    }
 
     // ── P2: Fresh Gate — detectar transición estructural via 1h ──────────────
     // 2+ velas 1h consecutivas con S1 opuesto = flip en curso, no pullback.

@@ -1232,6 +1232,24 @@ export class ExecutorService implements OnModuleInit {
     }
   }
 
+  /**
+   * Precio del último fill para un símbolo (cierre de posición).
+   * Retorna null si no hay trades recientes o la consulta falla.
+   */
+  async getLastFillPrice(symbol: string): Promise<number | null> {
+    try {
+      const trades = await this.getAuth<
+        { price: string; qty: string; time: number }[]
+      >('/fapi/v1/userTrades', { symbol, limit: 5 });
+      if (!trades || trades.length === 0) return null;
+      // El trade más reciente tiene el fill price del cierre
+      const last = trades.reduce((a, b) => (a.time > b.time ? a : b));
+      return parseFloat(last.price);
+    } catch {
+      return null;
+    }
+  }
+
   // ─────────────────────────────────────────────────────────────────────────────
 
   launchMonitor(
