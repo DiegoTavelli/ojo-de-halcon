@@ -170,6 +170,28 @@ No hay más lugares. El motor deriva el universo activo directamente de `Object.
 
 ---
 
+## Testing — Framework de backtesting IC Matrix
+
+→ Documentación completa: `docs/backtesting-matrix/README.md`
+
+**Dónde están los tests:**
+```
+scripts/backtesting-matrix/
+├── framework/    ← BASE SÓLIDA — nunca modificar en un experimento
+└── tests/        ← aquí va cada experimento (un archivo por prueba)
+```
+
+**Cómo correr:**
+```bash
+cd scripts/backtesting-matrix
+../motor/node_modules/.bin/ts-node --transpile-only tests/<nombre-del-test>.ts
+```
+
+**Regla fundamental:** el framework no se toca. Solo se crean archivos nuevos en `tests/`.
+Si una feature falta en el extractor, es una decisión de arquitectura separada con su propia validación.
+
+---
+
 ## Arquitectura del motor — mapa rápido
 
 ```
