@@ -474,7 +474,16 @@ export class EntryExecutorService implements OnModuleInit {
 
   getFailureSwingStates(): Map<
     string,
-    { phase: string; m1Rsi: number; lupaScore: number; lupaCapitalRatio: number; mechanism: string; direction: string }
+    {
+      phase: string;
+      m1Rsi: number;
+      lupaScore: number;
+      lupaCapitalRatio: number;
+      mechanism: string;
+      direction: string;
+      currentRsi?: number;
+      prevRsi?: number;
+    }
   > {
     return this.failureSwing.getAllSwingStates();
   }

@@ -72,6 +72,9 @@ export interface IcMatrixPosition {
   sl_algo_id: number;
   tp_algo_id: number;
   ts_open: string;
+  /** PnL no realizado en USD — actualizado por el reconciler cada 2 min */
+  pnl_usd?: number;
+  pnl_updated_at?: string;
 }
 
 export interface IcMatrixTradeRecord {
@@ -381,6 +384,16 @@ export class IcMatrixExecutorService {
 
   getOpenPositions(): Record<string, IcMatrixPosition> {
     return this.readPositions();
+  }
+
+  /** Actualiza pnl_usd en active.json sin modificar ningún otro campo. */
+  updatePositionPnl(symbol: string, pnlUsd: number): void {
+    const positions = this.readPositions();
+    const pos = positions[symbol];
+    if (!pos) return;
+    pos.pnl_usd = Math.round(pnlUsd * 100) / 100;
+    pos.pnl_updated_at = new Date().toISOString();
+    fs.writeFileSync(POSITIONS_PATH, JSON.stringify(positions, null, 2));
   }
 
   getTodayTrades(): IcMatrixTradeRecord[] {

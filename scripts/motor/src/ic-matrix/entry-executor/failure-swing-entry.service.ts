@@ -52,6 +52,10 @@ interface SwingState {
   m1WaitTicks: number;
   /** RSI extremo visto en WAITING_M1: máximo para SHORT, mínimo para LONG */
   m1RsiExtreme: number;
+  /** Último RSI cerrado visto en WAITING_M1 — para exponer al endpoint de estado */
+  lastTickRsi?: number;
+  /** RSI de la vela anterior al último tick */
+  lastTickPrevRsi?: number;
 }
 
 // ─── Helpers de indicadores ───────────────────────────────────────────────────
@@ -280,6 +284,8 @@ export class FailureSwingEntryService {
       lupaCapitalRatio: number;
       mechanism: string;
       direction: string;
+      currentRsi?: number;
+      prevRsi?: number;
     }
   > {
     const out = new Map<
@@ -291,6 +297,8 @@ export class FailureSwingEntryService {
         lupaCapitalRatio: number;
         mechanism: string;
         direction: string;
+        currentRsi?: number;
+        prevRsi?: number;
       }
     >();
     for (const [symbol, s] of this.swingStates) {
@@ -301,6 +309,8 @@ export class FailureSwingEntryService {
         lupaCapitalRatio: s.lupaCapitalRatio,
         mechanism: s.signal.lookup.entryMechanism,
         direction: s.signal.direction,
+        currentRsi: s.lastTickRsi,
+        prevRsi: s.lastTickPrevRsi,
       });
     }
     return out;
@@ -386,6 +396,8 @@ export class FailureSwingEntryService {
             direction === 'SHORT'
               ? `faltan ${(60 - currentRsi).toFixed(1)}pp`
               : `faltan ${(currentRsi - 40).toFixed(1)}pp`;
+          state.lastTickRsi = currentRsi;
+          state.lastTickPrevRsi = prevRsi;
           logMechanismTick(
             symbol,
             'FAILURE_SWING',

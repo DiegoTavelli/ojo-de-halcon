@@ -554,17 +554,84 @@ export class IcMatrixService implements OnModuleInit {
               lupaScore: swing.lupaScore,
               lupaCapitalRatio: swing.lupaCapitalRatio,
               mechanism: swing.mechanism,
+              currentRsi: swing.currentRsi,
+              prevRsi: swing.prevRsi,
             }
           : undefined,
         // Capa 3 — Trigger 1m (solo cuando activo)
         trigger: trigger ?? undefined,
+        position: undefined as
+          | {
+              entry_price: number;
+              sl_price: number;
+              tp_price: number;
+              capital_usd: number;
+              pnl_usd: number | null;
+              pnl_updated_at: string | null;
+            }
+          | undefined,
         updatedAt: now,
       };
     });
 
-    // Símbolos del universo que NO tienen ventana activa → fase WAITING_S1
-    for (const symbol of this.symbols) {
+    // Posiciones abiertas desde positions/active.json (fuente de verdad del motor)
+    let openPositions = 0;
+    let inUseUsd = 0;
+    const icPositions: Record<
+      string,
+      {
+        direction: string;
+        entry_price: number;
+        sl_price: number;
+        tp_price: number;
+        capital_usd: number;
+        pnl_usd?: number;
+        pnl_updated_at?: string;
+      }
+    > = {};
+    try {
+      const posPath = resolve(
+        __dirname,
+        '../../../../scripts/motor/data/live-operations/matrix/positions/active.json',
+      );
+      const posRaw = readFileSync(posPath, 'utf-8');
+      const posData = JSON.parse(posRaw) as typeof icPositions;
+      Object.assign(icPositions, posData);
+      openPositions = Object.keys(posData).length;
+      inUseUsd = Object.values(posData).reduce(
+        (s, p) => s + (p.capital_usd ?? 0),
+        0,
+      );
+    } catch {
+      /* sin posiciones abiertas */
+    }
+
+    // Símbolos con posición abierta → POSITION_OPEN (no tienen ventana activa)
+    for (const [symbol, pos] of Object.entries(icPositions)) {
       if (!activeWindows[symbol]) {
+        symbolList.push({
+          symbol,
+          phase: 'POSITION_OPEN',
+          direction: pos.direction as 'SHORT' | 'LONG',
+          signal: undefined,
+          swing: undefined,
+          trigger: undefined,
+          position: {
+            entry_price: pos.entry_price,
+            sl_price: pos.sl_price,
+            tp_price: pos.tp_price,
+            capital_usd: pos.capital_usd,
+            pnl_usd: pos.pnl_usd ?? null,
+            pnl_updated_at: pos.pnl_updated_at ?? null,
+          },
+          updatedAt: now,
+        });
+      }
+    }
+
+    // Símbolos del universo que NO tienen ventana activa ni posición → fase WAITING_S1
+    for (const symbol of this.symbols) {
+      if (!activeWindows[symbol] && !icPositions[symbol]) {
         symbolList.push({
           symbol,
           phase: 'WAITING_S1',
@@ -572,6 +639,7 @@ export class IcMatrixService implements OnModuleInit {
           signal: undefined,
           swing: undefined,
           trigger: undefined,
+          position: undefined,
           updatedAt: now,
         });
       }
@@ -581,28 +649,6 @@ export class IcMatrixService implements OnModuleInit {
     const recentlyInvalidated: Record<string, unknown> = {};
     for (const [symbol, v] of invalidated) {
       recentlyInvalidated[symbol] = v;
-    }
-
-    // Posiciones abiertas desde positions/active.json (fuente de verdad del motor)
-    let openPositions = 0;
-    let inUseUsd = 0;
-    try {
-      const posPath = resolve(
-        __dirname,
-        '../../../../scripts/motor/data/live-operations/matrix/positions/active.json',
-      );
-      const posRaw = readFileSync(posPath, 'utf-8');
-      const posData = JSON.parse(posRaw) as Record<
-        string,
-        { capital_usd?: number }
-      >;
-      openPositions = Object.keys(posData).length;
-      inUseUsd = Object.values(posData).reduce(
-        (s, p) => s + (p.capital_usd ?? 0),
-        0,
-      );
-    } catch {
-      /* sin posiciones abiertas */
     }
 
     // Capital desde capital-state.json
