@@ -436,6 +436,7 @@ export class FailureSwingEntryService {
           hInWindow,
           rsiSlope3,
           wickRatio,
+          rsi1h: state.signal.context.rsi1h,
           ...lupaFeatures,
         });
 
