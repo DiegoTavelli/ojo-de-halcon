@@ -270,6 +270,20 @@ export class FailureSwingEntryService {
     };
   }
 
+  /** Expone el estado de todos los swings activos para el endpoint /ic-matrix/status */
+  getAllSwingStates(): Map<string, { phase: string; m1Rsi: number; lupaScore: number; direction: string }> {
+    const out = new Map<string, { phase: string; m1Rsi: number; lupaScore: number; direction: string }>();
+    for (const [symbol, s] of this.swingStates) {
+      out.set(symbol, {
+        phase: s.phase,
+        m1Rsi: s.m1Rsi,
+        lupaScore: s.lupaScore,
+        direction: s.signal.direction,
+      });
+    }
+    return out;
+  }
+
   stopTracking(symbol: string): void {
     const handle = this.activePolls.get(symbol);
     if (handle) {

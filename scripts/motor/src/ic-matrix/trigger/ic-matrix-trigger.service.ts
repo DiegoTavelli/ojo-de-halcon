@@ -16,11 +16,18 @@
  */
 
 import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
+import * as fs from 'fs';
+import * as path from 'path';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { EntryExecutorService } from '../entry-executor/entry-executor.service';
 import { logMechanismTick } from '../ic-matrix.logger';
 import { logTriggerScoring, logTriggerReturn } from '../ic-matrix-user-logger';
 import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
+
+const TRIGGER_STATE_PATH = path.resolve(
+  __dirname,
+  '../../../../../scripts/motor/data/matrix-trigger-state.json',
+);
 
 // ─── Contexto que recibe del padre ───────────────────────────────────────────
 
@@ -56,6 +63,23 @@ interface ActiveTrigger {
   /** Contador de ticks — para throttle del log visual (cada 30s) */
   tickCount: number;
   handle: ReturnType<typeof setInterval>;
+  /** Último tick guardado en JSON — throttle 5s */
+  lastWriteAt: number;
+  /** Último snapshot del tick para exposición vía API */
+  lastSnapshot?: TriggerSnapshot;
+}
+
+export interface TriggerSnapshot {
+  direction: 'SHORT' | 'LONG';
+  lupaScore: number;
+  scoreA: number;
+  scoreB: number;
+  total: number;
+  rsi1m: number;
+  obAvg: number;
+  clv: number;
+  ttlLeft: number;
+  updatedAt: number;
 }
 
 // ─── RSI Wilder ───────────────────────────────────────────────────────────────
@@ -118,6 +142,7 @@ export class IcMatrixTriggerService {
       prevRsi1m: 50,
       tickCount: 0,
       handle,
+      lastWriteAt: 0,
     });
 
     void this.tick(ctx.signal.symbol);
@@ -128,6 +153,7 @@ export class IcMatrixTriggerService {
     if (!t) return;
     clearInterval(t.handle);
     this.active.delete(symbol);
+    this.clearTriggerStateFile(symbol);
     this.logger.log(`[TRIGGER_1M] ${symbol}: detenido (cascada externa)`);
   }
 
@@ -285,6 +311,13 @@ export class IcMatrixTriggerService {
         );
       }
 
+      // ── Snapshot en memoria + JSON throttled cada 5s ──────────────────────────
+      trigger.lastSnapshot = { direction: ctx.signal.direction, lupaScore: ctx.lupaScore, scoreA, scoreB, total, rsi1m, obAvg, clv, ttlLeft, updatedAt: now };
+      if (now - trigger.lastWriteAt >= 5_000) {
+        trigger.lastWriteAt = now;
+        this.writeTriggerState();
+      }
+
       // ── Decisión ──────────────────────────────────────────────────────────────
       if (total >= 7) {
         this.enter(symbol, trigger, last.c, ctx.lupaCapitalRatio, total);
@@ -337,6 +370,38 @@ export class IcMatrixTriggerService {
     };
 
     this.entryExecutor.onEntryFound(entry);
+  }
+
+  // ─── API pública ─────────────────────────────────────────────────────────────
+
+  getTriggerStates(): Map<string, TriggerSnapshot> {
+    const out = new Map<string, TriggerSnapshot>();
+    for (const [symbol, t] of this.active) {
+      if (t.lastSnapshot) out.set(symbol, t.lastSnapshot);
+    }
+    return out;
+  }
+
+  private writeTriggerState(): void {
+    try {
+      const out: Record<string, TriggerSnapshot> = {};
+      for (const [symbol, t] of this.active) {
+        if (t.lastSnapshot) out[symbol] = t.lastSnapshot;
+      }
+      fs.writeFileSync(TRIGGER_STATE_PATH, JSON.stringify(out, null, 2));
+    } catch (e) {
+      this.logger.error(`Error guardando matrix-trigger-state: ${(e as Error).message}`);
+    }
+  }
+
+  private clearTriggerStateFile(symbol: string): void {
+    try {
+      if (!fs.existsSync(TRIGGER_STATE_PATH)) return;
+      const raw = fs.readFileSync(TRIGGER_STATE_PATH, 'utf-8');
+      const data = JSON.parse(raw) as Record<string, unknown>;
+      delete data[symbol];
+      fs.writeFileSync(TRIGGER_STATE_PATH, JSON.stringify(data, null, 2));
+    } catch { /* ignorar */ }
   }
 }
 
