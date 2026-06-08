@@ -83,7 +83,9 @@ function box(
       process.stdout.write(`${color}${B}├${'─'.repeat(W)}┤${R}\n`);
     } else {
       const content = ` ${line}`;
-      process.stdout.write(`${color}${B}│${R}${pad(content)}${color}${B}│${R}\n`);
+      process.stdout.write(
+        `${color}${B}│${R}${pad(content)}${color}${B}│${R}\n`,
+      );
     }
   }
   if (footer !== undefined) {
@@ -531,8 +533,7 @@ export function logScanMatrix(
 
   const rowLabelW = 8; // 'NEUTRAL ' = 7 + 1 padding
 
-  const totalW =
-    rowLabelW + 1 + colWidths.reduce((s, w) => s + w + 3, 0); // separadores
+  const totalW = rowLabelW + 1 + colWidths.reduce((s, w) => s + w + 3, 0); // separadores
 
   // Helpers de tabla
   const hLine = (
@@ -555,7 +556,9 @@ export function logScanMatrix(
 
   process.stdout.write(`${ts}\n`);
   process.stdout.write(`${CYAN}${B}┌${'─'.repeat(totalW)}┐${R}\n`);
-  process.stdout.write(`${CYAN}${B}│${R}${B}${titlePadded}${R}${CYAN}${B}│${R}\n`);
+  process.stdout.write(
+    `${CYAN}${B}│${R}${B}${titlePadded}${R}${CYAN}${B}│${R}\n`,
+  );
   process.stdout.write(`${CYAN}${B}${hLine('├', '┬', '┤')}${R}\n`);
 
   // Header row
@@ -569,8 +572,7 @@ export function logScanMatrix(
 
   // Data rows
   for (const row of S1_ROWS) {
-    const rowColor =
-      row === 'BULL' ? GREEN : row === 'BEAR' ? RED : DIM;
+    const rowColor = row === 'BULL' ? GREEN : row === 'BEAR' ? RED : DIM;
     let line = `${CYAN}${B}│${R}${rowColor}${B}${row.padEnd(rowLabelW)} ${R}`;
     for (let i = 0; i < S2_COLS.length; i++) {
       const content = cells[`${row}:${S2_COLS[i]}`].join(' ');

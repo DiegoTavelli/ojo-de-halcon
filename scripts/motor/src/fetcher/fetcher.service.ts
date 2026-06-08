@@ -184,12 +184,14 @@ export class FetcherService {
     interval: '1h' | '4h' | '1d',
     limit: number,
   ): Promise<object[]> {
-    const raw = await this.get<
-      [number, string, string, string, string, string][]
-    >(
+    const raw = await this.get<unknown>(
       `${BASE_FAPI}/fapi/v1/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`,
     );
-    return raw.map(([ts, o, h, l, c, v]) => ({
+    if (!Array.isArray(raw)) {
+      this.logger.warn(`btcKlines(${interval}): respuesta inesperada → ${JSON.stringify(raw).slice(0, 120)}`);
+      return [];
+    }
+    return (raw as [number, string, string, string, string, string][]).map(([ts, o, h, l, c, v]) => ({
       ts: Math.floor(ts / 1000),
       o: parseFloat(o),
       h: parseFloat(h),
@@ -214,10 +216,14 @@ export class FetcherService {
       takerBuyVol: number;
     }[]
   > {
-    const raw = await this.get<unknown[][]>(
+    const raw = await this.get<unknown>(
       `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
     );
-    return raw.map((k) => ({
+    if (!Array.isArray(raw)) {
+      this.logger.warn(`symKlines(${symbol},${interval}): respuesta inesperada → ${JSON.stringify(raw).slice(0, 120)}`);
+      return [];
+    }
+    return (raw as unknown[][]).map((k) => ({
       ts: Math.floor((k[0] as number) / 1000),
       o: parseFloat(k[1] as string),
       h: parseFloat(k[2] as string),

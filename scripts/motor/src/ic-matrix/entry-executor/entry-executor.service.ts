@@ -74,8 +74,15 @@ const COOLDOWN_PATH = path.resolve(
   '../../../../../scripts/motor/data/matrix-cooldowns.json',
 );
 
+const INVALIDATED_PATH = path.resolve(
+  __dirname,
+  '../../../../../scripts/motor/data/matrix-invalidated.json',
+);
+
 // Cooldown tras una entrada: bloquea nueva ventana por 4h en el mismo símbolo
 const ENTRY_COOLDOWN_MS = 4 * 3600 * 1000;
+// Tombstone de invalidación visible en UI por 60s
+const INVALIDATED_TTL_MS = 60 * 1000;
 
 @Injectable()
 export class EntryExecutorService implements OnModuleInit {
@@ -84,6 +91,8 @@ export class EntryExecutorService implements OnModuleInit {
   private readonly activeWindows = new Map<string, ActiveWindow>();
   /** Registra cuándo se ejecutó la última entrada por símbolo — persiste en memoria */
   private readonly recentEntries = new Map<string, number>();
+  /** Tombstones de invalidación reciente — visibles en UI por INVALIDATED_TTL_MS */
+  private readonly recentlyInvalidated = new Map<string, { reason: InvalidationReason; direction: string; key: string; invalidatedAt: number }>();
 
   constructor(
     private readonly icExecutor: IcMatrixExecutorService,
@@ -339,11 +348,34 @@ export class EntryExecutorService implements OnModuleInit {
   }
 
   private invalidate(symbol: string, reason: InvalidationReason): void {
+    const window = this.activeWindows.get(symbol);
     logWindowInvalidated(symbol, reason);
     this.failureSwing.stopTracking(symbol);
     this.trigger.stopTracking(symbol);
+    if (window) {
+      this.recentlyInvalidated.set(symbol, {
+        reason,
+        direction: window.signal.direction,
+        key: window.signal.lookup.key,
+        invalidatedAt: Date.now(),
+      });
+      this.saveInvalidated();
+    }
     this.activeWindows.delete(symbol);
     this.savePending();
+  }
+
+  private saveInvalidated(): void {
+    try {
+      const now = Date.now();
+      const out: Record<string, unknown> = {};
+      for (const [symbol, v] of this.recentlyInvalidated) {
+        if (now - v.invalidatedAt < INVALIDATED_TTL_MS) out[symbol] = v;
+      }
+      fs.writeFileSync(INVALIDATED_PATH, JSON.stringify(out, null, 2));
+    } catch (e) {
+      this.logger.error(`Error guardando matrix-invalidated: ${(e as Error).message}`);
+    }
   }
 
   getActiveWindows(): Record<
@@ -363,5 +395,46 @@ export class EntryExecutorService implements OnModuleInit {
       };
     }
     return result;
+  }
+
+  /** Señal completa por símbolo — para enriquecer el endpoint de estado */
+  getActiveWindowSignals(): Map<string, {
+    key: string; direction: string; generatedAt: number; startedAt: number;
+    ic4h: number; icir: number; n: number; s1: string;
+  }> {
+    const out = new Map<string, {
+      key: string; direction: string; generatedAt: number; startedAt: number;
+      ic4h: number; icir: number; n: number; s1: string;
+    }>();
+    for (const [symbol, w] of this.activeWindows) {
+      out.set(symbol, {
+        key:         w.signal.lookup.key,
+        direction:   w.signal.direction,
+        generatedAt: w.signal.generatedAt,
+        startedAt:   w.startedAt,
+        ic4h:        w.signal.lookup.ic4h,
+        icir:        w.signal.lookup.icir,
+        n:           w.signal.lookup.n,
+        s1:          w.s1AtSignal,
+      });
+    }
+    return out;
+  }
+
+  getFailureSwingStates(): Map<string, { phase: string; m1Rsi: number; lupaScore: number; direction: string }> {
+    return this.failureSwing.getAllSwingStates();
+  }
+
+  getTriggerStates() {
+    return this.trigger.getTriggerStates();
+  }
+
+  /** Tombstones de invalidaciones recientes — limpia los expirados en cada llamada */
+  getRecentlyInvalidated(): Map<string, { reason: string; direction: string; key: string; invalidatedAt: number }> {
+    const now = Date.now();
+    for (const [symbol, v] of this.recentlyInvalidated) {
+      if (now - v.invalidatedAt >= INVALIDATED_TTL_MS) this.recentlyInvalidated.delete(symbol);
+    }
+    return this.recentlyInvalidated;
   }
 }

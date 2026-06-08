@@ -509,4 +509,96 @@ export class IcMatrixService implements OnModuleInit {
 
     return { symbol, s1, s2, signalEmitted, direction: signalDirection };
   }
+
+  /**
+   * Estado en tiempo real para el endpoint GET /ic-matrix/status.
+   * Combina símbolos activos (ventanas abiertas con swing state) + capital state.
+   */
+  getLiveStatus() {
+    const now = Date.now();
+
+    // Capas de datos
+    const activeWindows  = this.entryExecutor.getActiveWindows();
+    const signalData     = this.entryExecutor.getActiveWindowSignals();
+    const swingStates    = this.entryExecutor.getFailureSwingStates();
+    const triggerStates  = this.entryExecutor.getTriggerStates();
+    const invalidated    = this.entryExecutor.getRecentlyInvalidated();
+
+    const symbolList = Object.keys(activeWindows).map((symbol) => {
+      const w       = activeWindows[symbol];
+      const sig     = signalData.get(symbol);
+      const swing   = swingStates.get(symbol);
+      const trigger = triggerStates.get(symbol);
+      return {
+        symbol,
+        phase:      swing?.phase ?? 'WAITING_M1',
+        direction:  w.direction,
+        // Capa 1 — señal IC
+        signal: sig ? {
+          key:         sig.key,
+          generatedAt: sig.generatedAt,
+          startedAt:   sig.startedAt,
+          ic4h:        sig.ic4h,
+          icir:        sig.icir,
+          n:           sig.n,
+          s1:          sig.s1,
+        } : undefined,
+        // Capa 2 — Lupa + Failure Swing
+        swing: swing ? {
+          phase:    swing.phase,
+          m1Rsi:    swing.m1Rsi,
+          lupaScore: swing.lupaScore,
+        } : undefined,
+        // Capa 3 — Trigger 1m (solo cuando activo)
+        trigger: trigger ?? undefined,
+        updatedAt: now,
+      };
+    });
+
+    // Símbolos del universo que NO tienen ventana activa → fase WAITING_S1
+    for (const symbol of this.symbols) {
+      if (!activeWindows[symbol]) {
+        symbolList.push({ symbol, phase: 'WAITING_S1', direction: '', signal: undefined, swing: undefined, trigger: undefined, updatedAt: now });
+      }
+    }
+
+    // Tombstones de invalidaciones recientes
+    const recentlyInvalidated: Record<string, unknown> = {};
+    for (const [symbol, v] of invalidated) {
+      recentlyInvalidated[symbol] = v;
+    }
+
+    // Capital desde capital-state.json
+    let capital = { totalUsd: 0, availableUsd: 0, inUseUsd: 0, openPositions: 0, maxConcurrent: 5, dailyBudgetUsd: 50, dailyUsedUsd: 0, updatedAt: Date.now() };
+    try {
+      const capitalPath = resolve(__dirname, '../../../../scripts/motor/data/capital-state.json');
+      const raw = readFileSync(capitalPath, 'utf-8');
+      const cs  = JSON.parse(raw) as {
+        strategies?: { ic_matrix?: { capital_usd?: number; available_usd?: number; margin_in_use_usd?: number; daily_risk_budget_usd?: number; daily_risk_used_usd?: number; operations?: unknown[] } };
+      };
+      const ic = cs.strategies?.ic_matrix;
+      if (ic) {
+        // maxConcurrent desde matrix-params.json
+        let maxConcurrent = 5;
+        try {
+          const paramsRaw = readFileSync(this.paramsPath, 'utf-8');
+          const params = JSON.parse(paramsRaw) as { global?: { max_concurrent?: number } };
+          maxConcurrent = params.global?.max_concurrent ?? 5;
+        } catch { /* usa default */ }
+
+        capital = {
+          totalUsd:       ic.capital_usd ?? 0,
+          availableUsd:   ic.available_usd ?? 0,
+          inUseUsd:       ic.margin_in_use_usd ?? 0,
+          openPositions:  Array.isArray(ic.operations) ? ic.operations.length : 0,
+          maxConcurrent,
+          dailyBudgetUsd: ic.daily_risk_budget_usd ?? 50,
+          dailyUsedUsd:   ic.daily_risk_used_usd ?? 0,
+          updatedAt:      Date.now(),
+        };
+      }
+    } catch { /* usa defaults */ }
+
+    return { symbols: symbolList, capital, recentlyInvalidated };
+  }
 }
