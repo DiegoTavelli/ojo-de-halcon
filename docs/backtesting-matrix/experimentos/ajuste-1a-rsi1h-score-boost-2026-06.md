@@ -1,7 +1,7 @@
 # Experimento: Ajuste 1A — Score Boost por RSI 1h Bajo
 **Fecha:** 2026-06-08  
 **Autor:** Diego + Claude  
-**Tests:** `ic-matrix-grpc-anatomy.ts` · `ic-matrix-rsi1h-split.ts` · `ic-matrix-rsi1h-adjustments.ts` · `ic-matrix-1a-temporal-split.ts` · `ic-matrix-1a-live-rsi56.ts`  
+**Tests:** `ic-matrix-grpc-anatomy.ts` · `ic-matrix-rsi1h-split.ts` · `ic-matrix-rsi1h-adjustments.ts` · `ic-matrix-1a-temporal-split.ts` · `ic-matrix-1a-live-rsi56.ts` · `ic-matrix-1a-v3.ts` · `ic-matrix-1a-boost2-v3.ts`  
 **OOS:** 2024-06-01 → hoy
 
 ---
@@ -39,50 +39,29 @@ Para un SHORT en 15m:
 - 1h debería estar en **inicio** del pullback alcista (RSI < 55), con recorrido disponible
 - Si RSI 1h ≥ 60, el pullback ya está maduro — el recorrido está consumido, menor WR
 
-## Ajuste 1A — definición
+## Ajuste 1A — definición final (Boost+2)
 
-> Agregar señales **score=3** cuando `ctx1h.rsi < 55` (SHORT) o `ctx1h.rsi > 45` (LONG).  
+> Bajar el `enterThreshold` efectivo de 7 a **5** cuando `ctx1h.rsi < 55` (SHORT) o `ctx1h.rsi > 45` (LONG).  
 > El umbral de M1 en 15m (RSI ≥60/≤40) y todos los filtros existentes permanecen sin cambio.
 
 En producción: `ctx1h.rsi` = RSI-14 de la última vela 1h cerrada al momento del M1.
 
-## Validación
+Se evaluaron dos variantes (boost+1 = threshold 6, boost+2 = threshold 5). Se implementó boost+2 tras validación.
 
-### Paso 1 — Ajustes comparados (15 símbolos)
+## Validación sobre Lupa v1 (histórico — universo incorrecto)
 
-| Variante | N | WR | ΔWR | ΔN |
-|---|---|---|---|---|
-| Baseline score≥4 | 7445 | 71.1% ±1.0% | — | — |
-| **1A boost eff≥4** | **11449** | **72.0% ±0.8%** | **+1.0pp** | **+4004** |
-| 1B boost eff≥5 | 4138 | 73.9% ±1.3% | +2.9pp | -3307 |
-| Ajuste 2 score≥5 si alto | 5756 | 72.6% ±1.2% | +1.5pp | -1689 |
+Los pasos 1-4 iniciales usaron `sig.score ≥ 4` (Lupa v1) en lugar de `lupaScoreV3 ≥ 7`.
+Los hallazgos conceptuales son válidos; los números exactos reflejan el universo v1.
 
-Señales agregadas por 1A (score=3 + rsi1h bajo): **WR=73.8% ±1.4%** — más alto que baseline.  
-Control negativo score=3 + rsi1h alto: WR=63.2% — confirma la gradiente.
+### Paso 1-3 — Resumen sobre v1
 
-### Paso 2 — Split temporal (15 símbolos)
-
-| Período | Baseline | 1A agregadas | Δ |
-|---|---|---|---|
-| H1 2024-06→2025-06 | WR=72.0% N=3679 | WR=73.8% N=2002 | +1.8pp |
-| H2 2025-06→hoy | WR=70.2% N=3766 | WR=73.8% N=2002 | +3.6pp |
-
-**Degradación H1→H2: 0.0pp.** El patrón es estructural, no depende del régimen.
-
-### Paso 3 — 25 símbolos
-
-| | N | WR | ΔWR |
+| Variante | N | WR | ΔWR |
 |---|---|---|---|
 | Baseline score≥4 | 11902 | 71.7% ±0.8% | — |
-| **1A agregadas** | **6397** | **73.4% ±1.1%** | **+1.7pp** |
+| 1A agregadas (sc3+bajo) | 6397 | 73.4% ±1.1% | +1.7pp |
 | Control MID | 3872 | 67.7% | — |
-| Control HIGH | 3108 | 64.0% | — |
-
-Simetría SHORT/LONG: **0.2pp**. Sin sesgo direccional.
 
 ### Paso 4 — RSI-56 live vs ctx1h.rsi
-
-Se comparó usar RSI-56 desde 15m (equivalente RSI-14 en 1h, actualizado cada 15m) vs la vela 1h cerrada.
 
 | Grupo | N | WR | Interpretación |
 |---|---|---|---|
@@ -90,50 +69,92 @@ Se comparó usar RSI-56 desde 15m (equivalente RSI-14 en 1h, actualizado cada 15
 | SOLO_C (closed sí, live no) | 130 | **96.9%** | live rechazaría erróneamente |
 | SOLO_L (live sí, closed no) | 3556 | **60.9%** | live agrega señales débiles |
 
-**Conclusión paso 4:** `ctx1h.rsi` (vela cerrada) es más preciso que RSI-56 live para esta condición. El cierre 1h filtra movimientos intracandle ruidosos. **Mantener vela cerrada.**
+**Conclusión:** `ctx1h.rsi` (vela cerrada) es más preciso. **Mantener vela cerrada.**
 
-## Conclusiones finales
+## Validación sobre Lupa v3 (producción) — definitiva
 
-1. **1A validado en todas las dimensiones**: temporal (cero degradación), universo amplio (25 símbolos), simetría SHORT/LONG.
+### Baseline v3 (test `ic-matrix-1a-v3.ts`)
 
-2. **El mecanismo es claro**: señales con rsi1h bajo son más tempranas en el pullback 1h — más recorrido disponible para el trade.
+| Grupo | N | WR | ΔWR vs base |
+|---|---|---|---|
+| Baseline (v3 ≥7) | 11152 | 72.0% ±0.8% | — |
+| sc6 + rsi1h bajo | 2604 | 75.9% ±1.6% | +4.0pp |
+| sc6 + rsi1h alto (control) | 3788 | 66.9% | — |
+| sc5 + rsi1h bajo | 2287 | 75.0% ±1.8% | +3.0pp |
 
-3. **Fuente correcta**: `ctx1h.rsi` (vela cerrada), no RSI-56 live. El live agrega ruido (-12pp WR en señales nuevas).
+**Hallazgo clave:** sc5+bajo ≈ sc6+bajo en WR (75.0% vs 75.9%). Ambos sobre baseline (72.0%). Esto sugiere que rsi1h bajo compensa **2 puntos de score**, no 1.
 
-4. **Impacto en producción**: +54% de señales operables (N=6397 sobre base=11902) con WR promedio superior al baseline.
+### Boost+2 validado (test `ic-matrix-1a-boost2-v3.ts`)
 
-## Implementación en motor
+Hipótesis: threshold efectivo 5 (no 6) cuando rsi1h bajo.
 
-### Dónde tocar
+| Variante | N | WR | ΔWR | ΔN |
+|---|---|---|---|---|
+| Baseline (v3 ≥7) | 11152 | 72.0% | — | — |
+| Boost+1 (v3≥7 \| sc6+bajo) | 13756 | 72.8% | +0.8pp | +2604 |
+| **Boost+2 (v3≥7 \| ≥5+bajo)** | **16043** | **73.0%** | **+1.0pp** | **+4891** |
 
-`scripts/motor/src/ic-matrix/failure-swing-entry/failure-swing-entry.service.ts`
+Señales marginales añadidas:
+- sc6+bajo: WR=75.9% ±1.6%
+- sc5+bajo: WR=75.0% ±1.8%
 
-La condición actual de score mínimo:
+### Split temporal boost+2 (estabilidad)
+
+| Período | Baseline | sc5+bajo añadidos | Δ H1→H2 |
+|---|---|---|---|
+| H1 2024-06→2025-06 | WR=72.0% | WR=74.5% | — |
+| H2 2025-06→hoy | WR=72.0% | WR=77.1% | +2.6pp ✓ |
+
+Criterios aprobados:
+- [✓] WR(sc5+bajo) ≥ baseline−3%
+- [✓] WR(sc5+bajo) > WR(sc5+alto) — rsi1h discrimina en score=5
+- [✓] N(sc5+bajo) ≥ 200
+- [✓] Degradación temporal < 8pp
+
+## Estado de implementación
+
+**✅ Implementado y desplegado en producción** — 2026-06-08
+
+### Archivos modificados
+
+**`scripts/motor/src/ic-matrix/lupa/ic-matrix-lupa.service.ts`**
+
+Añadido `rsi1h?: number` a `LupaInput` y nueva lógica de threshold:
+
 ```typescript
-if (lupaScore < 4) return; // descartar score bajo
+// Ajuste 1A boost+2: rsi1h bajo (<55 SHORT / >45 LONG) compensa 2 pts de score.
+// Validado OOS 2024-06→hoy, 25 símbolos: sc5+bajo WR=75.0% vs baseline WR=72.0%.
+const rsi1hLow =
+  input.rsi1h != null
+    ? input.direction === 'SHORT'
+      ? input.rsi1h < 55
+      : input.rsi1h > 45
+    : false;
+const enterThreshold = hasV3Features ? (rsi1hLow ? 5 : 7) : 4;
 ```
 
-Nueva condición con Ajuste 1A:
+El `4` es un safety net de backward-compatibility para cuando los features v3 (wickRatio, rsiSlope3, rsi4hDirectional) son todos null (e.g., falla de fetch). En operación normal de producción nunca se alcanza.
+
+**`scripts/motor/src/ic-matrix/entry-executor/failure-swing-entry.service.ts`**
+
+Añadido `rsi1h: state.signal.context.rsi1h` al call de `lupa.evaluate()`:
+
 ```typescript
-const rsi1hLow = dir === 'SHORT'
-  ? ctx1h.rsi < 55
-  : ctx1h.rsi > 45;
-if (lupaScore < 4 && !(lupaScore === 3 && rsi1hLow)) return;
+const lupaResult = this.lupa.evaluate({
+  rsiPeak: currentRsi,
+  direction,
+  peakCount,
+  hInWindow,
+  rsiSlope3,
+  wickRatio,
+  rsi1h: state.signal.context.rsi1h,  // ← Ajuste 1A
+  ...lupaFeatures,
+});
 ```
 
-### Datos disponibles en contexto
+`state.signal.context.rsi1h` es `IcContext.rsi1h` — RSI-14 de la última vela 1h cerrada en el momento de detección del M1.
 
-`ctx1h` ya está disponible en el failure swing — viene del `IcSignal` que incluye `ctx1h: BarContext1h` con campo `rsi: number`.
+## Monitoreo en producción
 
-### Flag de control sugerido
-
-Agregar a `matrix-params.json` o a la config un flag `rsi1hBoostEnabled: true` para poder desactivar sin redeploy si se observa degradación en producción.
-
-## Próximos pasos
-
-1. ~~Validar 1A con split temporal~~ ✅
-2. ~~Validar 1A con 25 símbolos~~ ✅  
-3. ~~Validar RSI-56 live vs ctx1h.rsi~~ ✅
-4. Implementar en motor con flag de control
-5. Monitorear primeras 2 semanas: comparar WR de señales score=3+boost vs score≥4
-6. Revisar si `ctx1h.rsi` está siempre disponible en el path de ejecución del motor
+Primeras 2 semanas: comparar WR de señales `score=5+boost` vs `score≥7` baseline.
+Señal de alerta: si WR(score=5+boost) cae por debajo de 65% sostenido en ≥30 trades.
