@@ -26,7 +26,7 @@ import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
 
 const TRIGGER_STATE_PATH = path.resolve(
   __dirname,
-  '../../../../../scripts/motor/data/matrix-trigger-state.json',
+  '../../../../../scripts/motor/data/live-operations/matrix/state/trigger-state.json',
 );
 
 // ─── Contexto que recibe del padre ───────────────────────────────────────────
@@ -350,6 +350,7 @@ export class IcMatrixTriggerService {
     );
 
     const entry: EntryReadySignal = {
+      tradeId: this.entryExecutor.getTradeId(symbol),
       symbol,
       direction: ctx.signal.direction,
       entryPrice,

@@ -518,37 +518,41 @@ export class IcMatrixService implements OnModuleInit {
     const now = Date.now();
 
     // Capas de datos
-    const activeWindows  = this.entryExecutor.getActiveWindows();
-    const signalData     = this.entryExecutor.getActiveWindowSignals();
-    const swingStates    = this.entryExecutor.getFailureSwingStates();
-    const triggerStates  = this.entryExecutor.getTriggerStates();
-    const invalidated    = this.entryExecutor.getRecentlyInvalidated();
+    const activeWindows = this.entryExecutor.getActiveWindows();
+    const signalData = this.entryExecutor.getActiveWindowSignals();
+    const swingStates = this.entryExecutor.getFailureSwingStates();
+    const triggerStates = this.entryExecutor.getTriggerStates();
+    const invalidated = this.entryExecutor.getRecentlyInvalidated();
 
     const symbolList = Object.keys(activeWindows).map((symbol) => {
-      const w       = activeWindows[symbol];
-      const sig     = signalData.get(symbol);
-      const swing   = swingStates.get(symbol);
+      const w = activeWindows[symbol];
+      const sig = signalData.get(symbol);
+      const swing = swingStates.get(symbol);
       const trigger = triggerStates.get(symbol);
       return {
         symbol,
-        phase:      swing?.phase ?? 'WAITING_M1',
-        direction:  w.direction,
+        phase: swing?.phase ?? 'WAITING_M1',
+        direction: w.direction,
         // Capa 1 — señal IC
-        signal: sig ? {
-          key:         sig.key,
-          generatedAt: sig.generatedAt,
-          startedAt:   sig.startedAt,
-          ic4h:        sig.ic4h,
-          icir:        sig.icir,
-          n:           sig.n,
-          s1:          sig.s1,
-        } : undefined,
+        signal: sig
+          ? {
+              key: sig.key,
+              generatedAt: sig.generatedAt,
+              startedAt: sig.startedAt,
+              ic4h: sig.ic4h,
+              icir: sig.icir,
+              n: sig.n,
+              s1: sig.s1,
+            }
+          : undefined,
         // Capa 2 — Lupa + Failure Swing
-        swing: swing ? {
-          phase:    swing.phase,
-          m1Rsi:    swing.m1Rsi,
-          lupaScore: swing.lupaScore,
-        } : undefined,
+        swing: swing
+          ? {
+              phase: swing.phase,
+              m1Rsi: swing.m1Rsi,
+              lupaScore: swing.lupaScore,
+            }
+          : undefined,
         // Capa 3 — Trigger 1m (solo cuando activo)
         trigger: trigger ?? undefined,
         updatedAt: now,
@@ -558,7 +562,15 @@ export class IcMatrixService implements OnModuleInit {
     // Símbolos del universo que NO tienen ventana activa → fase WAITING_S1
     for (const symbol of this.symbols) {
       if (!activeWindows[symbol]) {
-        symbolList.push({ symbol, phase: 'WAITING_S1', direction: '', signal: undefined, swing: undefined, trigger: undefined, updatedAt: now });
+        symbolList.push({
+          symbol,
+          phase: 'WAITING_S1',
+          direction: '',
+          signal: undefined,
+          swing: undefined,
+          trigger: undefined,
+          updatedAt: now,
+        });
       }
     }
 
@@ -568,13 +580,54 @@ export class IcMatrixService implements OnModuleInit {
       recentlyInvalidated[symbol] = v;
     }
 
-    // Capital desde capital-state.json
-    let capital = { totalUsd: 0, availableUsd: 0, inUseUsd: 0, openPositions: 0, maxConcurrent: 5, dailyBudgetUsd: 50, dailyUsedUsd: 0, updatedAt: Date.now() };
+    // Posiciones abiertas desde positions/active.json (fuente de verdad del motor)
+    let openPositions = 0;
+    let inUseUsd = 0;
     try {
-      const capitalPath = resolve(__dirname, '../../../../scripts/motor/data/capital-state.json');
+      const posPath = resolve(
+        __dirname,
+        '../../../../scripts/motor/data/live-operations/matrix/positions/active.json',
+      );
+      const posRaw = readFileSync(posPath, 'utf-8');
+      const posData = JSON.parse(posRaw) as Record<
+        string,
+        { capital_usd?: number }
+      >;
+      openPositions = Object.keys(posData).length;
+      inUseUsd = Object.values(posData).reduce(
+        (s, p) => s + (p.capital_usd ?? 0),
+        0,
+      );
+    } catch {
+      /* sin posiciones abiertas */
+    }
+
+    // Capital desde capital-state.json
+    let capital = {
+      totalUsd: 0,
+      availableUsd: 0,
+      inUseUsd,
+      openPositions,
+      maxConcurrent: 5,
+      dailyBudgetUsd: 50,
+      dailyUsedUsd: 0,
+      updatedAt: Date.now(),
+    };
+    try {
+      const capitalPath = resolve(
+        __dirname,
+        '../../../../scripts/motor/data/capital-state.json',
+      );
       const raw = readFileSync(capitalPath, 'utf-8');
-      const cs  = JSON.parse(raw) as {
-        strategies?: { ic_matrix?: { capital_usd?: number; available_usd?: number; margin_in_use_usd?: number; daily_risk_budget_usd?: number; daily_risk_used_usd?: number; operations?: unknown[] } };
+      const cs = JSON.parse(raw) as {
+        strategies?: {
+          ic_matrix?: {
+            capital_usd?: number;
+            available_usd?: number;
+            daily_risk_budget_usd?: number;
+            daily_risk_used_usd?: number;
+          };
+        };
       };
       const ic = cs.strategies?.ic_matrix;
       if (ic) {
@@ -582,22 +635,28 @@ export class IcMatrixService implements OnModuleInit {
         let maxConcurrent = 5;
         try {
           const paramsRaw = readFileSync(this.paramsPath, 'utf-8');
-          const params = JSON.parse(paramsRaw) as { global?: { max_concurrent?: number } };
+          const params = JSON.parse(paramsRaw) as {
+            global?: { max_concurrent?: number };
+          };
           maxConcurrent = params.global?.max_concurrent ?? 5;
-        } catch { /* usa default */ }
+        } catch {
+          /* usa default */
+        }
 
         capital = {
-          totalUsd:       ic.capital_usd ?? 0,
-          availableUsd:   ic.available_usd ?? 0,
-          inUseUsd:       ic.margin_in_use_usd ?? 0,
-          openPositions:  Array.isArray(ic.operations) ? ic.operations.length : 0,
+          totalUsd: ic.capital_usd ?? 0,
+          availableUsd: ic.available_usd ?? 0,
+          inUseUsd,
+          openPositions,
           maxConcurrent,
           dailyBudgetUsd: ic.daily_risk_budget_usd ?? 50,
-          dailyUsedUsd:   ic.daily_risk_used_usd ?? 0,
-          updatedAt:      Date.now(),
+          dailyUsedUsd: ic.daily_risk_used_usd ?? 0,
+          updatedAt: Date.now(),
         };
       }
-    } catch { /* usa defaults */ }
+    } catch {
+      /* usa defaults */
+    }
 
     return { symbols: symbolList, capital, recentlyInvalidated };
   }

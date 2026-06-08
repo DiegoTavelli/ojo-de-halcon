@@ -121,6 +121,8 @@ export type InvalidationReason =
 // ─── Señal que emite el Entry Executor cuando encontró entrada ────────────────
 
 export interface EntryReadySignal {
+  /** ID único de la operación — formato MTX-{YYYYMMDD}-{SYMBOL}-{DIR}-{HHmmss}-{4rand} */
+  tradeId: string;
   symbol: string;
   direction: 'SHORT' | 'LONG';
   entryPrice: number;

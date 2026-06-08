@@ -746,6 +746,7 @@ export class FailureSwingEntryService {
     }
 
     const entry: EntryReadySignal = {
+      tradeId: this.entryExecutor.getTradeId(symbol),
       symbol,
       direction,
       entryPrice,

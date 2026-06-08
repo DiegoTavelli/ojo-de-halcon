@@ -115,6 +115,7 @@ export class LpsyEntryService {
       this.stopTracking(signal.symbol);
 
       const entry: EntryReadySignal = {
+        tradeId: this.entryExecutor.getTradeId(signal.symbol),
         symbol: signal.symbol,
         direction: signal.direction,
         entryPrice: currentPrice,

@@ -158,17 +158,17 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
         if (binanceKeys.has(key)) continue;
 
         const fillPrice = await this.executor.getLastFillPrice(symbol);
-        const exitPrice = fillPrice ?? pos.tpPrice;
+        const exitPrice = fillPrice ?? pos.tp_price;
 
-        const toTp = Math.abs(exitPrice - pos.tpPrice) / pos.entryPrice;
-        const toSl = Math.abs(exitPrice - pos.slPrice) / pos.entryPrice;
-        const outcome: 'TP' | 'SL' | 'MANUAL' = fillPrice
+        const toTp = Math.abs(exitPrice - pos.tp_price) / pos.entry_price;
+        const toSl = Math.abs(exitPrice - pos.sl_price) / pos.entry_price;
+        const outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL' = fillPrice
           ? toTp < toSl
-            ? 'TP'
-            : 'SL'
+            ? 'TP_HIT'
+            : 'SL_HIT'
           : 'MANUAL';
 
-        this.icMatrixExecutor.closePosition(symbol, exitPrice, outcome);
+        this.icMatrixExecutor.closePosition(symbol, exitPrice, outcome, 'reconciler');
       }
 
       // 3. Actualizar balance DESPUÉS de reconciliar posiciones para que hadReconcilerClose
