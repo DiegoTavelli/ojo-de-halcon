@@ -34,6 +34,7 @@ import {
 // ─── Tipos de persistencia ────────────────────────────────────────────────────
 
 interface PersistedWindow {
+  tradeId: string;
   signal: IcSignal;
   startedAt: number;
   s1AtSignal: IcImpulse;
@@ -57,27 +58,33 @@ interface PersistedWindow {
 }
 
 interface ActiveWindow {
+  tradeId: string;
   signal: IcSignal;
   startedAt: number;
   s1AtSignal: IcImpulse;
 }
 
+// ─── Generador de ID ──────────────────────────────────────────────────────────
+
+function generateTradeId(symbol: string, direction: string): string {
+  const now = new Date();
+  const pad = (n: number, len = 2) => String(n).padStart(len, '0');
+  const date = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+  const time = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const rand = String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+  return `MTX-${date}-${symbol.replace('USDT', '')}-${direction}-${time}-${rand}`;
+}
+
 // ─── Path ─────────────────────────────────────────────────────────────────────
 
-const PENDING_PATH = path.resolve(
+const MATRIX_STATE_DIR = path.resolve(
   __dirname,
-  '../../../../../scripts/motor/data/matrix-pending.json',
+  '../../../../../scripts/motor/data/live-operations/matrix/state',
 );
 
-const COOLDOWN_PATH = path.resolve(
-  __dirname,
-  '../../../../../scripts/motor/data/matrix-cooldowns.json',
-);
-
-const INVALIDATED_PATH = path.resolve(
-  __dirname,
-  '../../../../../scripts/motor/data/matrix-invalidated.json',
-);
+const PENDING_PATH = path.join(MATRIX_STATE_DIR, 'pending.json');
+const COOLDOWN_PATH = path.join(MATRIX_STATE_DIR, 'cooldowns.json');
+const INVALIDATED_PATH = path.join(MATRIX_STATE_DIR, 'invalidated.json');
 
 // Cooldown tras una entrada: bloquea nueva ventana por 4h en el mismo símbolo
 const ENTRY_COOLDOWN_MS = 4 * 3600 * 1000;
@@ -92,7 +99,16 @@ export class EntryExecutorService implements OnModuleInit {
   /** Registra cuándo se ejecutó la última entrada por símbolo — persiste en memoria */
   private readonly recentEntries = new Map<string, number>();
   /** Tombstones de invalidación reciente — visibles en UI por INVALIDATED_TTL_MS */
-  private readonly recentlyInvalidated = new Map<string, { reason: InvalidationReason; direction: string; key: string; invalidatedAt: number }>();
+  private readonly recentlyInvalidated = new Map<
+    string,
+    {
+      tradeId: string;
+      reason: InvalidationReason;
+      direction: string;
+      key: string;
+      invalidatedAt: number;
+    }
+  >();
 
   constructor(
     private readonly icExecutor: IcMatrixExecutorService,
@@ -167,6 +183,8 @@ export class EntryExecutorService implements OnModuleInit {
         }
 
         this.activeWindows.set(symbol, {
+          tradeId:
+            w.tradeId ?? generateTradeId(w.signal.symbol, w.signal.direction),
           signal: w.signal,
           startedAt: w.startedAt,
           s1AtSignal: w.s1AtSignal,
@@ -187,9 +205,11 @@ export class EntryExecutorService implements OnModuleInit {
 
   private savePending(): void {
     try {
-      const out: Record<string, PersistedWindow> = {};
+      const out: Record<string, PersistedWindow & { _schema: string }> = {};
       for (const [symbol, w] of this.activeWindows) {
         out[symbol] = {
+          _schema: 'matrix_window_v1',
+          tradeId: w.tradeId,
           signal: w.signal,
           startedAt: w.startedAt,
           s1AtSignal: w.s1AtSignal,
@@ -239,6 +259,7 @@ export class EntryExecutorService implements OnModuleInit {
     }
 
     this.activeWindows.set(signal.symbol, {
+      tradeId: generateTradeId(signal.symbol, signal.direction),
       signal,
       startedAt: Date.now(),
       s1AtSignal: signal.context.s1,
@@ -358,6 +379,7 @@ export class EntryExecutorService implements OnModuleInit {
         direction: window.signal.direction,
         key: window.signal.lookup.key,
         invalidatedAt: Date.now(),
+        tradeId: window.tradeId,
       });
       this.saveInvalidated();
     }
@@ -370,11 +392,19 @@ export class EntryExecutorService implements OnModuleInit {
       const now = Date.now();
       const out: Record<string, unknown> = {};
       for (const [symbol, v] of this.recentlyInvalidated) {
-        if (now - v.invalidatedAt < INVALIDATED_TTL_MS) out[symbol] = v;
+        if (now - v.invalidatedAt < INVALIDATED_TTL_MS) {
+          out[symbol] = {
+            _schema: 'matrix_invalidation_v1',
+            ...v,
+            invalidated_at: new Date(v.invalidatedAt).toISOString(),
+          };
+        }
       }
       fs.writeFileSync(INVALIDATED_PATH, JSON.stringify(out, null, 2));
     } catch (e) {
-      this.logger.error(`Error guardando matrix-invalidated: ${(e as Error).message}`);
+      this.logger.error(
+        `Error guardando matrix-invalidated: ${(e as Error).message}`,
+      );
     }
   }
 
@@ -398,30 +428,63 @@ export class EntryExecutorService implements OnModuleInit {
   }
 
   /** Señal completa por símbolo — para enriquecer el endpoint de estado */
-  getActiveWindowSignals(): Map<string, {
-    key: string; direction: string; generatedAt: number; startedAt: number;
-    ic4h: number; icir: number; n: number; s1: string;
-  }> {
-    const out = new Map<string, {
-      key: string; direction: string; generatedAt: number; startedAt: number;
-      ic4h: number; icir: number; n: number; s1: string;
-    }>();
+  getActiveWindowSignals(): Map<
+    string,
+    {
+      key: string;
+      direction: string;
+      generatedAt: number;
+      startedAt: number;
+      ic4h: number;
+      icir: number;
+      n: number;
+      s1: string;
+      rsi1h: number;
+    }
+  > {
+    const out = new Map<
+      string,
+      {
+        key: string;
+        direction: string;
+        generatedAt: number;
+        startedAt: number;
+        ic4h: number;
+        icir: number;
+        n: number;
+        s1: string;
+        rsi1h: number;
+      }
+    >();
     for (const [symbol, w] of this.activeWindows) {
       out.set(symbol, {
-        key:         w.signal.lookup.key,
-        direction:   w.signal.direction,
+        key: w.signal.lookup.key,
+        direction: w.signal.direction,
         generatedAt: w.signal.generatedAt,
-        startedAt:   w.startedAt,
-        ic4h:        w.signal.lookup.ic4h,
-        icir:        w.signal.lookup.icir,
-        n:           w.signal.lookup.n,
-        s1:          w.s1AtSignal,
+        startedAt: w.startedAt,
+        ic4h: w.signal.lookup.ic4h,
+        icir: w.signal.lookup.icir,
+        n: w.signal.lookup.n,
+        s1: w.s1AtSignal,
+        rsi1h: w.signal.context.rsi1h,
       });
     }
     return out;
   }
 
-  getFailureSwingStates(): Map<string, { phase: string; m1Rsi: number; lupaScore: number; direction: string }> {
+  getFailureSwingStates(): Map<
+    string,
+    {
+      phase: string;
+      m1Rsi: number;
+      lupaScore: number;
+      lupaCapitalRatio: number;
+      mechanism: string;
+      direction: string;
+      currentRsi?: number;
+      prevRsi?: number;
+    }
+  > {
     return this.failureSwing.getAllSwingStates();
   }
 
@@ -429,11 +492,19 @@ export class EntryExecutorService implements OnModuleInit {
     return this.trigger.getTriggerStates();
   }
 
+  getTradeId(symbol: string): string {
+    return this.activeWindows.get(symbol)?.tradeId ?? '';
+  }
+
   /** Tombstones de invalidaciones recientes — limpia los expirados en cada llamada */
-  getRecentlyInvalidated(): Map<string, { reason: string; direction: string; key: string; invalidatedAt: number }> {
+  getRecentlyInvalidated(): Map<
+    string,
+    { reason: string; direction: string; key: string; invalidatedAt: number }
+  > {
     const now = Date.now();
     for (const [symbol, v] of this.recentlyInvalidated) {
-      if (now - v.invalidatedAt >= INVALIDATED_TTL_MS) this.recentlyInvalidated.delete(symbol);
+      if (now - v.invalidatedAt >= INVALIDATED_TTL_MS)
+        this.recentlyInvalidated.delete(symbol);
     }
     return this.recentlyInvalidated;
   }

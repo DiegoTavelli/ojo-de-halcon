@@ -55,6 +55,10 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
       const binanceKeys = new Set(
         positions.map((p) => `${p.symbol}:${p.positionSide}`),
       );
+      // Map para lookup O(1) al actualizar PnL de IC Matrix
+      const binancePosByKey = new Map(
+        positions.map((p) => [`${p.symbol}:${p.positionSide}`, p]),
+      );
 
       // 1. Posiciones en Binance pero NO en el JSON → orphaned
       for (const pos of positions) {
@@ -150,25 +154,40 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
         }
       }
 
-      // 3b. IC Matrix — posiciones en ic-matrix-state.json pero NO en Binance → cerradas
+      // 3b. IC Matrix — posiciones en positions/active.json vs Binance
       const icOpen = this.icMatrixExecutor.getOpenPositions();
       for (const [symbol, pos] of Object.entries(icOpen)) {
         // positionSide en Binance Hedge Mode es 'SHORT' o 'LONG' (uppercase)
         const key = `${symbol}:${pos.direction}`;
-        if (binanceKeys.has(key)) continue;
+        if (binanceKeys.has(key)) {
+          // Sigue abierta en Binance → actualizar PnL no realizado
+          const bPos = binancePosByKey.get(key);
+          if (bPos) {
+            this.icMatrixExecutor.updatePositionPnl(
+              symbol,
+              bPos.unrealizedProfit,
+            );
+          }
+          continue;
+        }
 
         const fillPrice = await this.executor.getLastFillPrice(symbol);
-        const exitPrice = fillPrice ?? pos.tpPrice;
+        const exitPrice = fillPrice ?? pos.tp_price;
 
-        const toTp = Math.abs(exitPrice - pos.tpPrice) / pos.entryPrice;
-        const toSl = Math.abs(exitPrice - pos.slPrice) / pos.entryPrice;
-        const outcome: 'TP' | 'SL' | 'MANUAL' = fillPrice
+        const toTp = Math.abs(exitPrice - pos.tp_price) / pos.entry_price;
+        const toSl = Math.abs(exitPrice - pos.sl_price) / pos.entry_price;
+        const outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL' = fillPrice
           ? toTp < toSl
-            ? 'TP'
-            : 'SL'
+            ? 'TP_HIT'
+            : 'SL_HIT'
           : 'MANUAL';
 
-        this.icMatrixExecutor.closePosition(symbol, exitPrice, outcome);
+        this.icMatrixExecutor.closePosition(
+          symbol,
+          exitPrice,
+          outcome,
+          'reconciler',
+        );
       }
 
       // 3. Actualizar balance DESPUÉS de reconciliar posiciones para que hadReconcilerClose

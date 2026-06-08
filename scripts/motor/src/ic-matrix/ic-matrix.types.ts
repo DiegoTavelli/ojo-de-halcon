@@ -121,6 +121,8 @@ export type InvalidationReason =
 // ─── Señal que emite el Entry Executor cuando encontró entrada ────────────────
 
 export interface EntryReadySignal {
+  /** ID único de la operación — formato MTX-{YYYYMMDD}-{SYMBOL}-{DIR}-{HHmmss}-{4rand} */
+  tradeId: string;
   symbol: string;
   direction: 'SHORT' | 'LONG';
   entryPrice: number;
@@ -146,8 +148,10 @@ export interface EntryReadySignal {
   leverage: number;
   /** Mecanismo que encontró la entrada (puede ser distinto al signalType original) */
   mechanism: IcEntryMechanism;
-  /** Score del Trigger 1m (solo presente si mechanism=TRIGGER_1M) */
+  /** Scores del Trigger 1m (solo presentes si mechanism=TRIGGER_1M) */
   triggerScore?: number;
+  triggerScoreA?: number;
+  triggerScoreB?: number;
   /** Contexto original de la señal IC */
   icContext: IcContext;
   /** Timestamp de la señal original */

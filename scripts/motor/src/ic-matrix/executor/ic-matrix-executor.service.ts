@@ -6,15 +6,14 @@
  *
  * Flujo:
  *   1. Leer matrix-params.json → validar símbolo habilitado
- *   2. Verificar concurrencia vs ic-matrix-state.json
+ *   2. Verificar concurrencia vs positions/active.json
  *   3. Calcular capital = capitalRatio × max_capital_usd  (sin fallback — error si falta)
  *   4. Llamar ExecutorService.execute() → MARKET + SL + TP algo orders
- *   5. Persistir posición abierta en ic-matrix-state.json
+ *   5. Persistir posición en positions/active.json + trade abierto en trades/YYYY-MM-DD.json
  *
- * Lo que NO hace (a diferencia de colibri.receiveIcEntry):
- *   - No activa ColibriGuard
- *   - No escribe en colibri-state.json
- *   - No usa kelly_fraction ni resolvedCapital
+ * Persistencia en live-operations/matrix/:
+ *   positions/active.json     — posiciones abiertas (schema: matrix_position_v1)
+ *   trades/YYYY-MM-DD.json    — trades del día (schema: matrix_trade_v1)
  */
 
 import { Injectable, Logger } from '@nestjs/common';
@@ -45,42 +44,79 @@ interface MatrixParams {
   symbols: Record<string, MatrixSymbolParams>;
 }
 
+// ─── Schemas MongoDB-ready ────────────────────────────────────────────────────
+
 export interface IcMatrixPosition {
+  _schema: 'matrix_position_v1';
+  trade_id: string;
   symbol: string;
   direction: 'SHORT' | 'LONG';
-  entryPrice: number;
-  capitalUsd: number;
-  leverage: number;
-  slPrice: number;
-  tpPrice: number;
-  slPct: number;
-  tpPct: number;
-  slAlgoId: number;
-  tpAlgoId: number;
-  lupaScore: number;
   mechanism: string;
-  openedAt: number;
+  // Capa 1 — señal IC
+  signal_key: string;
+  ic4h: number;
+  icir: number;
+  n: number;
+  s1: string;
+  // Capa 2 — Lupa
+  lupa_score: number;
+  lupa_capital_ratio: number;
+  // Ejecución
+  entry_price: number;
+  capital_usd: number;
+  leverage: number;
+  sl_price: number;
+  tp_price: number;
+  sl_pct: number;
+  tp_pct: number;
+  sl_algo_id: number;
+  tp_algo_id: number;
+  ts_open: string;
+  /** PnL no realizado en USD — actualizado por el reconciler cada 2 min */
+  pnl_usd?: number;
+  pnl_updated_at?: string;
 }
 
-// ─── Tipos ────────────────────────────────────────────────────────────────────
-
 export interface IcMatrixTradeRecord {
+  _schema: 'matrix_trade_v1';
+  trade_id: string;
   symbol: string;
   direction: 'SHORT' | 'LONG';
-  entryPrice: number;
-  exitPrice: number;
-  capitalUsd: number;
-  leverage: number;
-  slPct: number;
-  tpPct: number;
-  pnlUsd: number;
-  pnlPct: number;
-  outcome: 'TP' | 'SL' | 'MANUAL';
-  lupaScore: number;
   mechanism: string;
-  openedAt: number;
-  closedAt: number;
-  durationMs: number;
+  // Capa 1 — señal IC
+  signal_key: string;
+  ic4h: number;
+  icir: number;
+  n: number;
+  s1: string;
+  // Capa 2 — Lupa
+  lupa_score: number;
+  lupa_capital_ratio: number;
+  // Capa 3 — Trigger (null si mechanism != TRIGGER_1M)
+  trigger_score_a: number | null;
+  trigger_score_b: number | null;
+  trigger_score_total: number | null;
+  // Ejecución
+  entry_price: number;
+  capital_usd: number;
+  leverage: number;
+  sl_price: number;
+  tp_price: number;
+  sl_pct: number;
+  tp_pct: number;
+  sl_algo_id: number;
+  tp_algo_id: number;
+  // Cierre (null hasta cerrar)
+  exit_price: number | null;
+  exit_source: 'binance_sl' | 'binance_tp' | 'reconciler' | 'manual' | null;
+  outcome: 'TP_HIT' | 'SL_HIT' | 'RECONCILER' | 'MANUAL' | null;
+  pnl_usd: number | null;
+  fees_usd: number | null;
+  duration_ms: number | null;
+  // Timestamps ISO
+  ts_signal: string;
+  ts_open: string;
+  ts_close: string | null;
 }
 
 // ─── Paths ────────────────────────────────────────────────────────────────────
@@ -90,15 +126,22 @@ const PARAMS_PATH = path.resolve(
   '../../../../../scripts/motor/data/matrix-params.json',
 );
 
-const STATE_PATH = path.resolve(
+const MATRIX_DIR = path.resolve(
   __dirname,
-  '../../../../../scripts/motor/data/ic-matrix-state.json',
+  '../../../../../scripts/motor/data/live-operations/matrix',
 );
 
-const TRADES_PATH = path.resolve(
-  __dirname,
-  '../../../../../scripts/motor/data/ic-matrix-trades.json',
-);
+const POSITIONS_PATH = path.join(MATRIX_DIR, 'positions', 'active.json');
+const TRADES_DIR = path.join(MATRIX_DIR, 'trades');
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function todayTradesPath(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return path.join(TRADES_DIR, `${date}.json`);
+}
 
 // ─── Service ─────────────────────────────────────────────────────────────────
 
@@ -154,29 +197,29 @@ export class IcMatrixExecutorService {
       }
 
       // 2. Verificar concurrencia
-      const state = this.readState();
-      const openCount = Object.keys(state).length;
+      const positions = this.readPositions();
+      const openCount = Object.keys(positions).length;
       if (openCount >= params.global.max_concurrent) {
         logEntryVetoed({
           symbol,
           direction,
           reason: `Límite concurrencia alcanzado (${openCount}/${params.global.max_concurrent})`,
-          detail: `Posiciones abiertas: ${Object.keys(state).join(', ')}`,
+          detail: `Posiciones abiertas: ${Object.keys(positions).join(', ')}`,
         });
         return;
       }
 
-      if (state[symbol]) {
+      if (positions[symbol]) {
         logEntryVetoed({
           symbol,
           direction,
           reason: 'Posición ya abierta en este símbolo',
-          detail: `ic-matrix-state.json ya registra ${symbol} como abierto`,
+          detail: 'positions/active.json ya registra este símbolo',
         });
         return;
       }
 
-      // 3. Calcular capital — sin fallback, error si falta
+      // 3. Calcular capital
       const maxCapital = symParams.max_capital_usd;
       const capitalUsd = signal.capitalRatio * maxCapital;
       const leverage = params.global.leverage;
@@ -201,30 +244,80 @@ export class IcMatrixExecutorService {
         },
       });
 
-      // 5. Persistir posición en ic-matrix-state.json
+      const tsOpen = new Date().toISOString();
+      const entryPrice = result.fill.price || signal.entryPrice;
+
+      // 5a. Persistir posición abierta
       const position: IcMatrixPosition = {
+        _schema: 'matrix_position_v1',
+        trade_id: signal.tradeId,
         symbol,
         direction,
-        entryPrice: result.fill.price || signal.entryPrice,
-        capitalUsd,
-        leverage,
-        slPrice: result.slPrice,
-        tpPrice: result.tpPrice,
-        slPct: signal.sl_pct,
-        tpPct: signal.tp_pct,
-        slAlgoId: result.slAlgoId,
-        tpAlgoId: result.tpAlgoId,
-        lupaScore: signal.lupaScore,
         mechanism: signal.mechanism,
-        openedAt: Date.now(),
+        signal_key: signal.icContext.s1
+          ? `IC_${signal.icContext.s1}`
+          : 'IC_UNKNOWN',
+        ic4h: signal.ic4h,
+        icir: signal.icir,
+        n: signal.n,
+        s1: signal.icContext.s1,
+        lupa_score: signal.lupaScore,
+        lupa_capital_ratio: signal.capitalRatio,
+        entry_price: entryPrice,
+        capital_usd: capitalUsd,
+        leverage,
+        sl_price: result.slPrice,
+        tp_price: result.tpPrice,
+        sl_pct: signal.sl_pct,
+        tp_pct: signal.tp_pct,
+        sl_algo_id: result.slAlgoId,
+        tp_algo_id: result.tpAlgoId,
+        ts_open: tsOpen,
       };
-
       this.writePosition(symbol, position);
+
+      // 5b. Crear trade abierto en trades/YYYY-MM-DD.json (cierre pendiente)
+      const trade: IcMatrixTradeRecord = {
+        _schema: 'matrix_trade_v1',
+        trade_id: signal.tradeId,
+        symbol,
+        direction,
+        mechanism: signal.mechanism,
+        signal_key: position.signal_key,
+        ic4h: signal.ic4h,
+        icir: signal.icir,
+        n: signal.n,
+        s1: signal.icContext.s1,
+        lupa_score: signal.lupaScore,
+        lupa_capital_ratio: signal.capitalRatio,
+        trigger_score_a: signal.triggerScoreA ?? null,
+        trigger_score_b: signal.triggerScoreB ?? null,
+        trigger_score_total: signal.triggerScore ?? null,
+        entry_price: entryPrice,
+        capital_usd: capitalUsd,
+        leverage,
+        sl_price: result.slPrice,
+        tp_price: result.tpPrice,
+        sl_pct: signal.sl_pct,
+        tp_pct: signal.tp_pct,
+        sl_algo_id: result.slAlgoId,
+        tp_algo_id: result.tpAlgoId,
+        exit_price: null,
+        exit_source: null,
+        outcome: null,
+        pnl_usd: null,
+        fees_usd: null,
+        duration_ms: null,
+        ts_signal: new Date(signal.signalTs).toISOString(),
+        ts_open: tsOpen,
+        ts_close: null,
+      };
+      this.appendTrade(trade);
 
       logEntryExecuted({
         symbol,
         direction,
-        entryPrice: position.entryPrice,
+        entryPrice: position.entry_price,
         capitalUsd,
         leverage,
         slPrice: result.slPrice,
@@ -244,63 +337,67 @@ export class IcMatrixExecutorService {
     }
   }
 
-  /** Cierra la posición del estado local y persiste el trade en ic-matrix-trades.json. */
+  /** Cierra posición: actualiza el trade del día con datos de cierre y elimina de active. */
   closePosition(
     symbol: string,
     exitPrice: number,
-    outcome: 'TP' | 'SL' | 'MANUAL',
+    outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL',
+    exitSource:
+      | 'binance_sl'
+      | 'binance_tp'
+      | 'reconciler'
+      | 'manual' = 'manual',
   ): void {
-    const state = this.readState();
-    const pos = state[symbol];
+    const positions = this.readPositions();
+    const pos = positions[symbol];
     if (!pos) return;
 
-    const closedAt = Date.now();
-    const durationMs = closedAt - pos.openedAt;
+    const tsClose = new Date().toISOString();
+    const tsOpenMs = new Date(pos.ts_open).getTime();
+    const durationMs = Date.now() - tsOpenMs;
 
-    // PnL: para SHORT, precio baja = ganancia
     const priceDelta =
       pos.direction === 'SHORT'
-        ? (pos.entryPrice - exitPrice) / pos.entryPrice
-        : (exitPrice - pos.entryPrice) / pos.entryPrice;
-    const pnlPct = priceDelta * pos.leverage * 100;
-    const pnlUsd = priceDelta * pos.leverage * pos.capitalUsd;
+        ? (pos.entry_price - exitPrice) / pos.entry_price
+        : (exitPrice - pos.entry_price) / pos.entry_price;
+    const pnlUsd =
+      Math.round(priceDelta * pos.leverage * pos.capital_usd * 100) / 100;
 
-    const record: IcMatrixTradeRecord = {
-      symbol,
-      direction: pos.direction,
-      entryPrice: pos.entryPrice,
-      exitPrice,
-      capitalUsd: pos.capitalUsd,
-      leverage: pos.leverage,
-      slPct: pos.slPct,
-      tpPct: pos.tpPct,
-      pnlUsd: Math.round(pnlUsd * 100) / 100,
-      pnlPct: Math.round(pnlPct * 100) / 100,
+    // Actualizar trade en el archivo del día
+    this.updateTradeClose(pos.trade_id, {
+      exit_price: exitPrice,
+      exit_source: exitSource,
       outcome,
-      lupaScore: pos.lupaScore,
-      mechanism: pos.mechanism,
-      openedAt: pos.openedAt,
-      closedAt,
-      durationMs,
-    };
+      pnl_usd: pnlUsd,
+      fees_usd: null,
+      duration_ms: durationMs,
+      ts_close: tsClose,
+    });
 
-    this.appendTrade(record);
+    delete positions[symbol];
+    fs.writeFileSync(POSITIONS_PATH, JSON.stringify(positions, null, 2));
 
-    delete state[symbol];
-    fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
     this.logger.log(
-      `[${symbol}] ${outcome} @ $${exitPrice} | PnL: ${pnlPct > 0 ? '+' : ''}${pnlPct.toFixed(2)}% ($${record.pnlUsd > 0 ? '+' : ''}${record.pnlUsd})`,
+      `[${symbol}] ${outcome} @ $${exitPrice} | PnL: ${pnlUsd >= 0 ? '+' : ''}$${pnlUsd} | dur: ${Math.round(durationMs / 60000)}min`,
     );
   }
 
-  /** Devuelve las posiciones abiertas actualmente. */
   getOpenPositions(): Record<string, IcMatrixPosition> {
-    return this.readState();
+    return this.readPositions();
   }
 
-  /** Devuelve el historial completo de trades cerrados. */
-  getTradeHistory(): IcMatrixTradeRecord[] {
-    return this.readTrades();
+  /** Actualiza pnl_usd en active.json sin modificar ningún otro campo. */
+  updatePositionPnl(symbol: string, pnlUsd: number): void {
+    const positions = this.readPositions();
+    const pos = positions[symbol];
+    if (!pos) return;
+    pos.pnl_usd = Math.round(pnlUsd * 100) / 100;
+    pos.pnl_updated_at = new Date().toISOString();
+    fs.writeFileSync(POSITIONS_PATH, JSON.stringify(positions, null, 2));
+  }
+
+  getTodayTrades(): IcMatrixTradeRecord[] {
+    return this.readTodayTrades();
   }
 
   // ─── Privados ──────────────────────────────────────────────────────────────
@@ -310,9 +407,10 @@ export class IcMatrixExecutorService {
     return JSON.parse(raw) as MatrixParams;
   }
 
-  private readState(): Record<string, IcMatrixPosition> {
+  private readPositions(): Record<string, IcMatrixPosition> {
     try {
-      const raw = fs.readFileSync(STATE_PATH, 'utf-8');
+      if (!fs.existsSync(POSITIONS_PATH)) return {};
+      const raw = fs.readFileSync(POSITIONS_PATH, 'utf-8');
       return JSON.parse(raw) as Record<string, IcMatrixPosition>;
     } catch {
       return {};
@@ -320,28 +418,59 @@ export class IcMatrixExecutorService {
   }
 
   private writePosition(symbol: string, position: IcMatrixPosition): void {
-    const state = this.readState();
-    state[symbol] = position;
-    fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
+    const positions = this.readPositions();
+    positions[symbol] = position;
+    fs.writeFileSync(POSITIONS_PATH, JSON.stringify(positions, null, 2));
   }
 
-  private readTrades(): IcMatrixTradeRecord[] {
+  private readTodayTrades(): IcMatrixTradeRecord[] {
     try {
-      const raw = fs.readFileSync(TRADES_PATH, 'utf-8');
-      return JSON.parse(raw) as IcMatrixTradeRecord[];
+      const p = todayTradesPath();
+      if (!fs.existsSync(p)) return [];
+      return JSON.parse(fs.readFileSync(p, 'utf-8')) as IcMatrixTradeRecord[];
     } catch {
       return [];
     }
   }
 
-  private appendTrade(record: IcMatrixTradeRecord): void {
+  private appendTrade(trade: IcMatrixTradeRecord): void {
     try {
-      const trades = this.readTrades();
-      trades.push(record);
-      fs.writeFileSync(TRADES_PATH, JSON.stringify(trades, null, 2));
+      const p = todayTradesPath();
+      const trades = this.readTodayTrades();
+      trades.push(trade);
+      fs.writeFileSync(p, JSON.stringify(trades, null, 2));
+    } catch (e) {
+      this.logger.error(`Error guardando trade: ${(e as Error).message}`);
+    }
+  }
+
+  private updateTradeClose(
+    tradeId: string,
+    close: Partial<
+      Pick<
+        IcMatrixTradeRecord,
+        | 'exit_price'
+        | 'exit_source'
+        | 'outcome'
+        | 'pnl_usd'
+        | 'fees_usd'
+        | 'duration_ms'
+        | 'ts_close'
+      >
+    >,
+  ): void {
+    try {
+      const p = todayTradesPath();
+      if (!fs.existsSync(p)) return;
+      const trades = this.readTodayTrades();
+      const idx = trades.findIndex((t) => t.trade_id === tradeId);
+      if (idx >= 0) {
+        trades[idx] = { ...trades[idx], ...close };
+        fs.writeFileSync(p, JSON.stringify(trades, null, 2));
+      }
     } catch (e) {
       this.logger.error(
-        `Error guardando trade en ic-matrix-trades.json: ${(e as Error).message}`,
+        `Error actualizando cierre de trade: ${(e as Error).message}`,
       );
     }
   }
