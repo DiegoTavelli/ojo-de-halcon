@@ -439,6 +439,7 @@ export class EntryExecutorService implements OnModuleInit {
       icir: number;
       n: number;
       s1: string;
+      rsi1h: number;
     }
   > {
     const out = new Map<
@@ -452,6 +453,7 @@ export class EntryExecutorService implements OnModuleInit {
         icir: number;
         n: number;
         s1: string;
+        rsi1h: number;
       }
     >();
     for (const [symbol, w] of this.activeWindows) {
@@ -464,6 +466,7 @@ export class EntryExecutorService implements OnModuleInit {
         icir: w.signal.lookup.icir,
         n: w.signal.lookup.n,
         s1: w.s1AtSignal,
+        rsi1h: w.signal.context.rsi1h,
       });
     }
     return out;
@@ -471,7 +474,7 @@ export class EntryExecutorService implements OnModuleInit {
 
   getFailureSwingStates(): Map<
     string,
-    { phase: string; m1Rsi: number; lupaScore: number; direction: string }
+    { phase: string; m1Rsi: number; lupaScore: number; lupaCapitalRatio: number; mechanism: string; direction: string }
   > {
     return this.failureSwing.getAllSwingStates();
   }

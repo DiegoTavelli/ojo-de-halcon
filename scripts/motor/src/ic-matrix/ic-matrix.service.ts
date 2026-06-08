@@ -543,6 +543,7 @@ export class IcMatrixService implements OnModuleInit {
               icir: sig.icir,
               n: sig.n,
               s1: sig.s1,
+              rsi1h: sig.rsi1h,
             }
           : undefined,
         // Capa 2 — Lupa + Failure Swing
@@ -551,6 +552,8 @@ export class IcMatrixService implements OnModuleInit {
               phase: swing.phase,
               m1Rsi: swing.m1Rsi,
               lupaScore: swing.lupaScore,
+              lupaCapitalRatio: swing.lupaCapitalRatio,
+              mechanism: swing.mechanism,
             }
           : undefined,
         // Capa 3 — Trigger 1m (solo cuando activo)

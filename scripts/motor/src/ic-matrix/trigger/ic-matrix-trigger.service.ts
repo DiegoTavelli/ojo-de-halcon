@@ -167,7 +167,12 @@ export class IcMatrixTriggerService {
     // ── Timeout: vela 15m cerró — devolver control a FailureSwing ─────────────
     if (now >= timeoutAt) {
       const ttlLeft = 0;
-      logTriggerReturn({ symbol, direction: ctx.signal.direction, reason: 'TIMEOUT', ttlLeft });
+      logTriggerReturn({
+        symbol,
+        direction: ctx.signal.direction,
+        reason: 'TIMEOUT',
+        ttlLeft,
+      });
       clearInterval(trigger.handle);
       this.active.delete(symbol);
       this.entryExecutor.onTriggerTimeout(symbol);
@@ -227,9 +232,9 @@ export class IcMatrixTriggerService {
         logTriggerReturn({
           symbol,
           direction: ctx.signal.direction,
-          reason:    'M1_INVALIDATED',
+          reason: 'M1_INVALIDATED',
           rsi15m,
-          m1Rsi:     ctx.m1Rsi,
+          m1Rsi: ctx.m1Rsi,
         });
         clearInterval(trigger.handle);
         this.active.delete(symbol);
@@ -256,19 +261,23 @@ export class IcMatrixTriggerService {
 
       // Calcular ejes B para el log detallado
       const obThreshold = 0.65;
-      const obAvg = obHistory.length >= 3
-        ? obHistory.reduce((s, v) => s + v, 0) / obHistory.length
-        : 0;
-      const obPts  = obHistory.length >= 3 && obAvg >= obThreshold ? 1 : 0;
+      const obAvg =
+        obHistory.length >= 3
+          ? obHistory.reduce((s, v) => s + v, 0) / obHistory.length
+          : 0;
+      const obPts = obHistory.length >= 3 && obAvg >= obThreshold ? 1 : 0;
       const volPts = vol1mAvg > 0 && last.vol >= vol1mAvg * 1.2 ? 1 : 0;
-      const clvConfirms = ctx.signal.direction === 'SHORT' ? clv < -0.3 : clv > 0.3;
+      const clvConfirms =
+        ctx.signal.direction === 'SHORT' ? clv < -0.3 : clv > 0.3;
       const clvPts = clvConfirms ? 1 : 0;
-      const rsiInZone = ctx.signal.direction === 'SHORT'
-        ? rsi1m >= 55 && rsi1m <= 75
-        : rsi1m >= 25 && rsi1m <= 45;
-      const rsiMoving = ctx.signal.direction === 'SHORT'
-        ? rsi1m < trigger.prevRsi1m
-        : rsi1m > trigger.prevRsi1m;
+      const rsiInZone =
+        ctx.signal.direction === 'SHORT'
+          ? rsi1m >= 55 && rsi1m <= 75
+          : rsi1m >= 25 && rsi1m <= 45;
+      const rsiMoving =
+        ctx.signal.direction === 'SHORT'
+          ? rsi1m < trigger.prevRsi1m
+          : rsi1m > trigger.prevRsi1m;
       const rsiPts = rsiInZone && rsiMoving ? 1 : 0;
 
       // ── Log visual cada 30 ticks (30s) para no saturar — siempre en decisión ──
@@ -277,25 +286,28 @@ export class IcMatrixTriggerService {
 
       if (shouldLog || total >= 5) {
         const verdict =
-          total >= 7 ? 'ENTER_FULL' :
-          total >= 5 ? 'ENTER_REDUCED' :
-          total >= 3 ? 'WAIT' :
-          'DISCARD';
+          total >= 7
+            ? 'ENTER_FULL'
+            : total >= 5
+              ? 'ENTER_REDUCED'
+              : total >= 3
+                ? 'WAIT'
+                : 'DISCARD';
         logTriggerScoring({
           symbol,
-          direction:   ctx.signal.direction,
-          lupaScore:   ctx.lupaScore,
+          direction: ctx.signal.direction,
+          lupaScore: ctx.lupaScore,
           scoreA,
           obAvg,
           obThreshold,
           obPts,
-          vol1m:       last.vol,
+          vol1m: last.vol,
           vol1mAvg,
           volPts,
           clv,
           clvPts,
           rsi1m,
-          prevRsi1m:   trigger.prevRsi1m,
+          prevRsi1m: trigger.prevRsi1m,
           rsiPts,
           scoreB,
           total,
@@ -312,7 +324,18 @@ export class IcMatrixTriggerService {
       }
 
       // ── Snapshot en memoria + JSON throttled cada 5s ──────────────────────────
-      trigger.lastSnapshot = { direction: ctx.signal.direction, lupaScore: ctx.lupaScore, scoreA, scoreB, total, rsi1m, obAvg, clv, ttlLeft, updatedAt: now };
+      trigger.lastSnapshot = {
+        direction: ctx.signal.direction,
+        lupaScore: ctx.lupaScore,
+        scoreA,
+        scoreB,
+        total,
+        rsi1m,
+        obAvg,
+        clv,
+        ttlLeft,
+        updatedAt: now,
+      };
       if (now - trigger.lastWriteAt >= 5_000) {
         trigger.lastWriteAt = now;
         this.writeTriggerState();
@@ -320,9 +343,25 @@ export class IcMatrixTriggerService {
 
       // ── Decisión ──────────────────────────────────────────────────────────────
       if (total >= 7) {
-        this.enter(symbol, trigger, last.c, ctx.lupaCapitalRatio, total);
+        this.enter(
+          symbol,
+          trigger,
+          last.c,
+          ctx.lupaCapitalRatio,
+          total,
+          scoreA,
+          scoreB,
+        );
       } else if (total >= 5) {
-        this.enter(symbol, trigger, last.c, ctx.lupaCapitalRatio * 0.75, total);
+        this.enter(
+          symbol,
+          trigger,
+          last.c,
+          ctx.lupaCapitalRatio * 0.75,
+          total,
+          scoreA,
+          scoreB,
+        );
       }
       // score 3-4: esperar; <3: dejar que expire el timeout
     } catch (err) {
@@ -338,6 +377,8 @@ export class IcMatrixTriggerService {
     entryPrice: number,
     capitalRatio: number,
     triggerScore: number,
+    triggerScoreA: number,
+    triggerScoreB: number,
   ): void {
     const { ctx } = trigger;
     clearInterval(trigger.handle);
@@ -359,6 +400,8 @@ export class IcMatrixTriggerService {
       capitalRatio,
       lupaScore: ctx.lupaScore,
       triggerScore,
+      triggerScoreA,
+      triggerScoreB,
       ic4h: ctx.signal.lookup.ic4h,
       icir: ctx.signal.lookup.icir,
       n: ctx.signal.lookup.n,
@@ -391,7 +434,9 @@ export class IcMatrixTriggerService {
       }
       fs.writeFileSync(TRIGGER_STATE_PATH, JSON.stringify(out, null, 2));
     } catch (e) {
-      this.logger.error(`Error guardando matrix-trigger-state: ${(e as Error).message}`);
+      this.logger.error(
+        `Error guardando matrix-trigger-state: ${(e as Error).message}`,
+      );
     }
   }
 
@@ -402,7 +447,9 @@ export class IcMatrixTriggerService {
       const data = JSON.parse(raw) as Record<string, unknown>;
       delete data[symbol];
       fs.writeFileSync(TRIGGER_STATE_PATH, JSON.stringify(data, null, 2));
-    } catch { /* ignorar */ }
+    } catch {
+      /* ignorar */
+    }
   }
 }
 

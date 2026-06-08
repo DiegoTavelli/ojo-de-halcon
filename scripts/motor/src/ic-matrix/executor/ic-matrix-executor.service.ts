@@ -287,8 +287,8 @@ export class IcMatrixExecutorService {
         s1: signal.icContext.s1,
         lupa_score: signal.lupaScore,
         lupa_capital_ratio: signal.capitalRatio,
-        trigger_score_a: signal.triggerScore != null ? null : null, // populated on close
-        trigger_score_b: null,
+        trigger_score_a: signal.triggerScoreA ?? null,
+        trigger_score_b: signal.triggerScoreB ?? null,
         trigger_score_total: signal.triggerScore ?? null,
         entry_price: entryPrice,
         capital_usd: capitalUsd,

@@ -94,10 +94,10 @@ function ema(values: number[], period: number): number[] {
  * hist = macdLine - signalLine
  */
 function calcMacdHist(closes: number[]): number[] {
-  const m12  = ema(closes, 12);
-  const m26  = ema(closes, 26);
+  const m12 = ema(closes, 12);
+  const m26 = ema(closes, 26);
   const line = m12.map((v, i) => v - m26[i]);
-  const sig  = ema(line, 9);
+  const sig = ema(line, 9);
   return line.map((v, i) => v - sig[i]);
 }
 
@@ -115,12 +115,12 @@ function calcRsiFull(closes: number[], period = 14): number[] {
  */
 function calcS1Last(closes: number[]): 'BULL' | 'BEAR' | 'NEUTRAL' {
   if (closes.length < 35) return 'NEUTRAL';
-  const e13   = ema(closes, 13);
-  const hist  = calcMacdHist(closes);
-  const last  = closes.length - 1;
-  const bullE = e13[last]  > e13[last - 1];
+  const e13 = ema(closes, 13);
+  const hist = calcMacdHist(closes);
+  const last = closes.length - 1;
+  const bullE = e13[last] > e13[last - 1];
   const bullH = hist[last] > hist[last - 1];
-  if (bullE && bullH)   return 'BULL';
+  if (bullE && bullH) return 'BULL';
   if (!bullE && !bullH) return 'BEAR';
   return 'NEUTRAL';
 }
@@ -271,13 +271,35 @@ export class FailureSwingEntryService {
   }
 
   /** Expone el estado de todos los swings activos para el endpoint /ic-matrix/status */
-  getAllSwingStates(): Map<string, { phase: string; m1Rsi: number; lupaScore: number; direction: string }> {
-    const out = new Map<string, { phase: string; m1Rsi: number; lupaScore: number; direction: string }>();
+  getAllSwingStates(): Map<
+    string,
+    {
+      phase: string;
+      m1Rsi: number;
+      lupaScore: number;
+      lupaCapitalRatio: number;
+      mechanism: string;
+      direction: string;
+    }
+  > {
+    const out = new Map<
+      string,
+      {
+        phase: string;
+        m1Rsi: number;
+        lupaScore: number;
+        lupaCapitalRatio: number;
+        mechanism: string;
+        direction: string;
+      }
+    >();
     for (const [symbol, s] of this.swingStates) {
       out.set(symbol, {
         phase: s.phase,
         m1Rsi: s.m1Rsi,
         lupaScore: s.lupaScore,
+        lupaCapitalRatio: s.lupaCapitalRatio,
+        mechanism: s.signal.lookup.entryMechanism,
         direction: s.signal.direction,
       });
     }
@@ -383,14 +405,14 @@ export class FailureSwingEntryService {
         // Features v3 — los primeros dos son costo cero (data ya en memoria)
         const m1Bar = candles[candles.length - 2];
         const range = m1Bar.h - m1Bar.l;
-        const wickRatio = range > 0
-          ? (direction === 'SHORT'
+        const wickRatio =
+          range > 0
+            ? direction === 'SHORT'
               ? (m1Bar.h - Math.max(m1Bar.o, m1Bar.c)) / range
-              : (Math.min(m1Bar.o, m1Bar.c) - m1Bar.l) / range)
-          : 0;
-        const rsiSlope3 = rsiArr.length >= 4
-          ? (currentRsi - rsiArr[last - 3]) / 3
-          : undefined;
+              : (Math.min(m1Bar.o, m1Bar.c) - m1Bar.l) / range
+            : 0;
+        const rsiSlope3 =
+          rsiArr.length >= 4 ? (currentRsi - rsiArr[last - 3]) / 3 : undefined;
 
         // Features que requieren fetch 4h + 1h (paralelo)
         const lupaFeatures = await this.fetchLupaFeatures(symbol);
@@ -415,17 +437,17 @@ export class FailureSwingEntryService {
         logLupaEvaluation({
           symbol,
           direction,
-          rsiPeak:          currentRsi,
+          rsiPeak: currentRsi,
           peakCount,
           hInWindow,
           rsiSlope3,
           wickRatio,
           ...lupaFeatures,
-          breakdown:    lupaResult.breakdown,
-          score:        lupaResult.score,
+          breakdown: lupaResult.breakdown,
+          score: lupaResult.score,
           capitalRatio: lupaResult.capitalRatio,
-          conviction:   lupaResult.conviction,
-          enterOnM1:    lupaResult.enterOnM1,
+          conviction: lupaResult.conviction,
+          enterOnM1: lupaResult.enterOnM1,
         });
 
         if (lupaResult.enterOnM1) {
@@ -675,20 +697,22 @@ export class FailureSwingEntryService {
       if (candles4h.length >= 15) {
         const closes4h = candles4h.map((c) => c.c);
         const rsi4hArr = calcRsiFull(closes4h);
-        const hist4h   = calcMacdHist(closes4h);
-        const last4h   = closes4h.length - 1;
+        const hist4h = calcMacdHist(closes4h);
+        const last4h = closes4h.length - 1;
 
         const rsi4hRaw = rsi4hArr[last4h];
-        const signalDir = this.swingStates.get(symbol)?.signal.direction ?? 'SHORT';
-        result.rsi4hDirectional = signalDir === 'SHORT' ? rsi4hRaw : 100 - rsi4hRaw;
-        result.macdHistSlope4h  = hist4h[last4h] - hist4h[last4h - 1];
-        result.barsSinceFlip4h  = calcBarsSinceFlip(closes4h);
+        const signalDir =
+          this.swingStates.get(symbol)?.signal.direction ?? 'SHORT';
+        result.rsi4hDirectional =
+          signalDir === 'SHORT' ? rsi4hRaw : 100 - rsi4hRaw;
+        result.macdHistSlope4h = hist4h[last4h] - hist4h[last4h - 1];
+        result.barsSinceFlip4h = calcBarsSinceFlip(closes4h);
       }
 
       if (candles1h.length >= 30) {
         const closes1h = candles1h.map((c) => c.c);
-        const hist1h   = calcMacdHist(closes1h);
-        const last1h   = closes1h.length - 1;
+        const hist1h = calcMacdHist(closes1h);
+        const last1h = closes1h.length - 1;
         result.macdHistSlope1h = hist1h[last1h] - hist1h[last1h - 1];
       }
 
