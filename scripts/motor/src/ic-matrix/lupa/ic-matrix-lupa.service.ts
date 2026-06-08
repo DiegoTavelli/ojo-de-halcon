@@ -52,6 +52,8 @@ export interface LupaInput {
   macdHistSlope1h?: number;
   /** Barras 4h consecutivas en el mismo régimen S1 */
   barsSinceFlip4h?: number;
+  /** RSI de la última vela 1h cerrada — si < 55 (SHORT) / > 45 (LONG): boost +2 al threshold */
+  rsi1h?: number;
 }
 
 export interface LupaResult {
@@ -80,9 +82,16 @@ export interface LupaResult {
 export class IcMatrixLupaService {
   evaluate(input: LupaInput): LupaResult {
     const {
-      rsiPeak, direction, peakCount, hInWindow,
-      rsiSlope3, wickRatio, rsi4hDirectional,
-      macdHistSlope4h, macdHistSlope1h, barsSinceFlip4h,
+      rsiPeak,
+      direction,
+      peakCount,
+      hInWindow,
+      rsiSlope3,
+      wickRatio,
+      rsi4hDirectional,
+      macdHistSlope4h,
+      macdHistSlope1h,
+      barsSinceFlip4h,
     } = input;
 
     // ── RSI height (0–3 pts) ─────────────────────────────────────────────────
@@ -105,18 +114,17 @@ export class IcMatrixLupaService {
 
     // ── RSI slope 15m (0–2 pts) ──────────────────────────────────────────────
     // rsiSlope3: cuán rápido subió el RSI hasta el pico (run-up pronunciado = agotamiento)
-    const slopeScore = rsiSlope3 != null
-      ? (rsiSlope3 > 4 ? 2 : rsiSlope3 > 2 ? 1 : 0)
-      : 0;
+    const slopeScore =
+      rsiSlope3 != null ? (rsiSlope3 > 4 ? 2 : rsiSlope3 > 2 ? 1 : 0) : 0;
 
     // ── Wick ratio (0/1/3) ───────────────────────────────────────────────────
     // Mecha chica = precio rechazó con fuerza. Peso extra validado en backtest (0.186 OOS).
-    const wickScore = wickRatio != null
-      ? (wickRatio < 0.20 ? 3 : wickRatio < 0.35 ? 1 : 0)
-      : 0;
+    const wickScore =
+      wickRatio != null ? (wickRatio < 0.2 ? 3 : wickRatio < 0.35 ? 1 : 0) : 0;
 
     // ── RSI 4h directional (0–1 pt) ──────────────────────────────────────────
-    const rsi4hScore = (rsi4hDirectional != null && rsi4hDirectional >= 65) ? 1 : 0;
+    const rsi4hScore =
+      rsi4hDirectional != null && rsi4hDirectional >= 65 ? 1 : 0;
 
     // ── MACD Combo A (0–1 pt) ────────────────────────────────────────────────
     // slope4h < 0 AND slope1h < 0 → momentum macro cediendo en ambos timeframes
@@ -129,14 +137,32 @@ export class IcMatrixLupaService {
 
     // ── Peak flip penalty (0/−1) ─────────────────────────────────────────────
     // Muchos picos + régimen 4h viejo = zona de distribución extendida, no exhaustion limpio
-    const peakFlipPenalty = (barsSinceFlip4h != null && peakCount >= 4 && barsSinceFlip4h > 8) ? -1 : 0;
+    const peakFlipPenalty =
+      barsSinceFlip4h != null && peakCount >= 4 && barsSinceFlip4h > 8 ? -1 : 0;
 
-    const score = rsiScore + peakScore + timingScore + slopeScore + wickScore + rsi4hScore + macdComboA + peakFlipPenalty;
+    const score =
+      rsiScore +
+      peakScore +
+      timingScore +
+      slopeScore +
+      wickScore +
+      rsi4hScore +
+      macdComboA +
+      peakFlipPenalty;
 
     // Si los features opcionales no llegaron, la puntuación base (v1) llega a 6 como máximo.
     // En ese caso aplicar el threshold legacy (≥4) para no bloquear todas las entradas.
-    const hasV3Features = wickRatio != null || rsiSlope3 != null || rsi4hDirectional != null;
-    const enterThreshold = hasV3Features ? 7 : 4;
+    const hasV3Features =
+      wickRatio != null || rsiSlope3 != null || rsi4hDirectional != null;
+    // Ajuste 1A boost+2: rsi1h bajo (<55 SHORT / >45 LONG) compensa 2 pts de score.
+    // Validado OOS 2024-06→hoy, 25 símbolos: sc5+bajo WR=75.0% vs baseline WR=72.0%.
+    const rsi1hLow =
+      input.rsi1h != null
+        ? input.direction === 'SHORT'
+          ? input.rsi1h < 55
+          : input.rsi1h > 45
+        : false;
+    const enterThreshold = hasV3Features ? (rsi1hLow ? 5 : 7) : 4;
 
     return {
       score,
@@ -145,9 +171,14 @@ export class IcMatrixLupaService {
         score >= 10 ? 'HIGH' : score >= enterThreshold ? 'MEDIUM' : 'LOW',
       enterOnM1: score >= enterThreshold,
       breakdown: {
-        rsiScore, peakScore, timingScore,
-        slopeScore, wickScore, rsi4hScore,
-        macdComboA, peakFlipPenalty,
+        rsiScore,
+        peakScore,
+        timingScore,
+        slopeScore,
+        wickScore,
+        rsi4hScore,
+        macdComboA,
+        peakFlipPenalty,
       },
     };
   }
