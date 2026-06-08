@@ -1,0 +1,52 @@
+{
+  "ETHUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260608-ETH-SHORT-140038-5436",
+    "signal": {
+      "symbol": "ETHUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "NEUTRAL",
+        "s1Btc": "NEUTRAL",
+        "s2": "GRIS_NOISY",
+        "rsiZone": "PLATEAU_OB",
+        "rsi1h": 60.860960645566315,
+        "ci14": 61.13143623257992,
+        "adx14": 34.157333511206964,
+        "price": 1688.66,
+        "ts": 1780948800000
+      },
+      "lookup": {
+        "key": "NEUTRAL+PLATEAU_OB",
+        "direction": "SHORT",
+        "ic4h": -0.498,
+        "icir": 2.15,
+        "n": 2130,
+        "magWin": 1.28,
+        "magLoss": 1.3,
+        "sl_pct": 1.6,
+        "tp_pct": 1,
+        "kelly_fraction": 0.5,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 25,
+      "refPrice": 1688.66,
+      "generatedAt": 1780952514850,
+      "expiresAt": 1780963200000
+    },
+    "startedAt": 1780952514851,
+    "s1AtSignal": "NEUTRAL",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 0,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  }
+}
