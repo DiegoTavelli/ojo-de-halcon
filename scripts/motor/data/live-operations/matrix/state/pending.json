@@ -33,7 +33,7 @@
       "resolvedCapital": 25,
       "refPrice": 1688.66,
       "generatedAt": 1780952514850,
-      "expiresAt": 1780963200000
+      "expiresAt": 1780992000000
     },
     "startedAt": 1780952514851,
     "s1AtSignal": "NEUTRAL",
@@ -44,7 +44,907 @@
       "m1High": 0,
       "pullbackRsi": 0,
       "pullbackPrice": 0,
+      "lupaScore": 1,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "AVAXUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260608-AVAX-SHORT-210032-8863",
+    "signal": {
+      "symbol": "AVAXUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "GRIS_CLEAN",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 51.28479521583757,
+        "ci14": 52.1439038239277,
+        "adx14": 16.32852780816707,
+        "price": 6.738,
+        "ts": 1780977600000
+      },
+      "lookup": {
+        "key": "BEAR+GRIS_CLEAN+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.486,
+        "icir": 2.21,
+        "n": 1902,
+        "magWin": 1.58,
+        "magLoss": 2.08,
+        "sl_pct": 2.5,
+        "tp_pct": 1.3,
+        "kelly_fraction": 0.48,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 24,
+      "refPrice": 6.738,
+      "generatedAt": 1780983457393,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780983457393,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
       "lupaScore": 0,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.75
+    }
+  },
+  "APTUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260608-APT-SHORT-210033-8807",
+    "signal": {
+      "symbol": "APTUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 50.0529305276329,
+        "ci14": 41.27778390839807,
+        "adx14": 24.462663500926986,
+        "price": 0.6661,
+        "ts": 1780981200000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.369,
+        "icir": 2.8,
+        "n": 5000,
+        "magWin": 1.4,
+        "magLoss": 1.9,
+        "sl_pct": 2.3,
+        "tp_pct": 1.1,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 20,
+      "refPrice": 0.6661,
+      "generatedAt": 1780985984980,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780985984981,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 1,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "OPUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260608-OP-SHORT-210033-0941",
+    "signal": {
+      "symbol": "OPUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 48.994272825624535,
+        "ci14": 48.26045968472599,
+        "adx14": 21.396729620981255,
+        "price": 0.0957,
+        "ts": 1780981200000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.485,
+        "icir": 4.13,
+        "n": 5515,
+        "magWin": 1.49,
+        "magLoss": 2.13,
+        "sl_pct": 2.6,
+        "tp_pct": 1.2,
+        "kelly_fraction": 0.45,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 22.5,
+      "refPrice": 0.0957,
+      "generatedAt": 1780985985299,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780985985299,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 1,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "ARBUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260608-ARB-SHORT-210033-9293",
+    "signal": {
+      "symbol": "ARBUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 47.84835303573399,
+        "ci14": 48.58647771068361,
+        "adx14": 21.554650343438077,
+        "price": 0.0816,
+        "ts": 1780984800000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.522,
+        "icir": 3.81,
+        "n": 4500,
+        "magWin": 1.4,
+        "magLoss": 1.78,
+        "sl_pct": 2.1,
+        "tp_pct": 1.1,
+        "kelly_fraction": 0.45,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 22.5,
+      "refPrice": 0.0816,
+      "generatedAt": 1780988433822,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780988433823,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 1,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "SEIUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260608-SEI-SHORT-210034-2030",
+    "signal": {
+      "symbol": "SEIUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 47.263051003527785,
+        "ci14": 47.93355174425291,
+        "adx14": 23.522863720902176,
+        "price": 0.04881,
+        "ts": 1780984800000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.488,
+        "icir": 4.13,
+        "n": 3956,
+        "magWin": 1.62,
+        "magLoss": 2.01,
+        "sl_pct": 2.4,
+        "tp_pct": 1.3,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 20,
+      "refPrice": 0.04881,
+      "generatedAt": 1780988434439,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780988434439,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 0,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "LDOUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260608-LDO-SHORT-210034-8191",
+    "signal": {
+      "symbol": "LDOUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 47.27187320995507,
+        "ci14": 44.640048050570506,
+        "adx14": 24.135668067633883,
+        "price": 0.2654,
+        "ts": 1780984800000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.464,
+        "icir": 3.23,
+        "n": 5398,
+        "magWin": 1.57,
+        "magLoss": 2.08,
+        "sl_pct": 2.5,
+        "tp_pct": 1.3,
+        "kelly_fraction": 0.45,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 22.5,
+      "refPrice": 0.2654,
+      "generatedAt": 1780988434744,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780988434744,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 2,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "WIFUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260608-WIF-SHORT-210036-9929",
+    "signal": {
+      "symbol": "WIFUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 48.81076843809083,
+        "ci14": 43.40723136382565,
+        "adx14": 29.357905166593355,
+        "price": 0.158,
+        "ts": 1780977600000
+      },
+      "lookup": {
+        "key": "BEAR+TRENDING+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.408,
+        "icir": 1.92,
+        "n": 1311,
+        "magWin": 1.95,
+        "magLoss": 2.59,
+        "sl_pct": 3.1,
+        "tp_pct": 1.6,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 20,
+      "refPrice": 0.158,
+      "generatedAt": 1780983461407,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780983461407,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 2,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "RENDERUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260608-RENDER-SHORT-210037-5275",
+    "signal": {
+      "symbol": "RENDERUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 50.37964553332474,
+        "ci14": 49.8453237838843,
+        "adx14": 17.613024555982086,
+        "price": 1.644,
+        "ts": 1780981200000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.491,
+        "icir": 3.66,
+        "n": 2800,
+        "magWin": 1.6,
+        "magLoss": 1.95,
+        "sl_pct": 2.3,
+        "tp_pct": 1.3,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 20,
+      "refPrice": 1.644,
+      "generatedAt": 1780985989046,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780985989046,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1_CONFIRMATION",
+      "m1Rsi": 67.3742958620405,
+      "m1Price": 1.652,
+      "m1High": 1.654,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 5,
+      "enterOnM1": true,
+      "lupaCapitalRatio": 0.75
+    }
+  },
+  "ENAUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260608-ENA-SHORT-220035-1909",
+    "signal": {
+      "symbol": "ENAUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 27.194884987200027,
+        "ci14": 37.86438981400392,
+        "adx14": 19.284740732330217,
+        "price": 0.08055,
+        "ts": 1780970400000
+      },
+      "lookup": {
+        "key": "BEAR+TRENDING+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.416,
+        "icir": 2.71,
+        "n": 1134,
+        "magWin": 2.21,
+        "magLoss": 2.44,
+        "sl_pct": 2.9,
+        "tp_pct": 1.8,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 20,
+      "refPrice": 0.08055,
+      "generatedAt": 1780974035717,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780974035718,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 0,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "NEARUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260609-NEAR-SHORT-010030-1389",
+    "signal": {
+      "symbol": "NEARUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 58.66484597685423,
+        "ci14": 47.17635262105339,
+        "adx14": 26.96611372929748,
+        "price": 2.178,
+        "ts": 1780981200000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.458,
+        "icir": 2.09,
+        "n": 7299,
+        "magWin": 1.72,
+        "magLoss": 2.22,
+        "sl_pct": 2.7,
+        "tp_pct": 1.4,
+        "kelly_fraction": 0.47,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 23.5,
+      "refPrice": 2.178,
+      "generatedAt": 1780985982471,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780985982471,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 4,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "INJUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260609-INJ-SHORT-010031-1525",
+    "signal": {
+      "symbol": "INJUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "GRIS_NOISY",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 53.37063434070632,
+        "ci14": 52.18525494617361,
+        "adx14": 31.506818609847034,
+        "price": 5.625,
+        "ts": 1780981200000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.46,
+        "icir": 3.28,
+        "n": 5090,
+        "magWin": 1.72,
+        "magLoss": 2.11,
+        "sl_pct": 2.5,
+        "tp_pct": 1.4,
+        "kelly_fraction": 0.48,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 24,
+      "refPrice": 5.625,
+      "generatedAt": 1780985983093,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780985983093,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 1,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "PENDLEUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260609-PENDLE-SHORT-010031-0370",
+    "signal": {
+      "symbol": "PENDLEUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 51.465859012071306,
+        "ci14": 49.38786054370237,
+        "adx14": 24.643555458600677,
+        "price": 1.2679,
+        "ts": 1780977600000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.455,
+        "icir": 3.31,
+        "n": 4071,
+        "magWin": 1.69,
+        "magLoss": 2.11,
+        "sl_pct": 2.5,
+        "tp_pct": 1.4,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 20,
+      "refPrice": 1.2679,
+      "generatedAt": 1780983457088,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780983457088,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 3,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "SUIUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260609-SUI-SHORT-010032-7435",
+    "signal": {
+      "symbol": "SUIUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 54.30452421223134,
+        "ci14": 47.97198533879357,
+        "adx14": 23.265811478260684,
+        "price": 0.7584,
+        "ts": 1780977600000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.476,
+        "icir": 4.93,
+        "n": 4352,
+        "magWin": 1.47,
+        "magLoss": 2,
+        "sl_pct": 2.4,
+        "tp_pct": 1.2,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 20,
+      "refPrice": 0.7584,
+      "generatedAt": 1780983458014,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780983458014,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 2,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "JUPUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260609-JUP-SHORT-010035-0907",
+    "signal": {
+      "symbol": "JUPUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 49.43048833179346,
+        "ci14": 45.0311396878112,
+        "adx14": 23.298694244846427,
+        "price": 0.1577,
+        "ts": 1780984800000
+      },
+      "lookup": {
+        "key": "BEAR+TRENDING+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.4,
+        "icir": 2.03,
+        "n": 1093,
+        "magWin": 1.74,
+        "magLoss": 2.2,
+        "sl_pct": 2.6,
+        "tp_pct": 1.4,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 20,
+      "refPrice": 0.1577,
+      "generatedAt": 1780988435986,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780988435987,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 2,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "1000PEPEUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260609-1000PEPE-SHORT-010036-0257",
+    "signal": {
+      "symbol": "1000PEPEUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "GRIS_NOISY",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 54.2939557448459,
+        "ci14": 54.00329508394972,
+        "adx14": 23.31553085897276,
+        "price": 0.0028181,
+        "ts": 1780977600000
+      },
+      "lookup": {
+        "key": "BEAR+GRIS_NOISY+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.506,
+        "icir": 1.7,
+        "n": 806,
+        "magWin": 1.65,
+        "magLoss": 2.6,
+        "sl_pct": 3.1,
+        "tp_pct": 1.3,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 20,
+      "refPrice": 0.0028181,
+      "generatedAt": 1780983462028,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780983462029,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 2,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "STRKUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260609-STRK-SHORT-010037-0889",
+    "signal": {
+      "symbol": "STRKUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 51.69731773284512,
+        "ci14": 48.178381243914885,
+        "adx14": 30.274869812035934,
+        "price": 0.03414,
+        "ts": 1780977600000
+      },
+      "lookup": {
+        "key": "BEAR+TRENDING+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.416,
+        "icir": 1.7,
+        "n": 1264,
+        "magWin": 1.73,
+        "magLoss": 2.16,
+        "sl_pct": 2.6,
+        "tp_pct": 1.4,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 20,
+      "refPrice": 0.03414,
+      "generatedAt": 1780983462654,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780983462655,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 1,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "DOTUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260609-DOT-SHORT-020032-9432",
+    "signal": {
+      "symbol": "DOTUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 50.70684316320121,
+        "ci14": 49.016932997215775,
+        "adx14": 27.43231457964206,
+        "price": 0.97,
+        "ts": 1780977600000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.511,
+        "icir": 3.74,
+        "n": 7087,
+        "magWin": 1.41,
+        "magLoss": 1.93,
+        "sl_pct": 2.3,
+        "tp_pct": 1.1,
+        "kelly_fraction": 0.55,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 27.5,
+      "refPrice": 0.97,
+      "generatedAt": 1780983457702,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780983457702,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 1,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "TIAUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260609-TIA-SHORT-020035-6159",
+    "signal": {
+      "symbol": "TIAUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "NEUTRAL",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 50.27052348784173,
+        "ci14": 48.45765333763108,
+        "adx14": 32.54145389288585,
+        "price": 0.3167,
+        "ts": 1780977600000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.459,
+        "icir": 4.78,
+        "n": 3659,
+        "magWin": 1.79,
+        "magLoss": 2.22,
+        "sl_pct": 2.7,
+        "tp_pct": 1.4,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 20,
+      "refPrice": 0.3167,
+      "generatedAt": 1780983460481,
+      "expiresAt": 1780992000000
+    },
+    "startedAt": 1780983460481,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 2,
       "enterOnM1": false,
       "lupaCapitalRatio": 0.5
     }

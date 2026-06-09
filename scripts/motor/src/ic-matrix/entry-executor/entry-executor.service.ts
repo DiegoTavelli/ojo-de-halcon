@@ -482,6 +482,7 @@ export class EntryExecutorService implements OnModuleInit {
       n: number;
       s1: string;
       rsi1h: number;
+      mechanism?: 'A' | 'B';
     }
   > {
     const out = new Map<
@@ -496,6 +497,7 @@ export class EntryExecutorService implements OnModuleInit {
         n: number;
         s1: string;
         rsi1h: number;
+        mechanism?: 'A' | 'B';
       }
     >();
     for (const [symbol, w] of this.activeWindows) {
@@ -509,6 +511,7 @@ export class EntryExecutorService implements OnModuleInit {
         n: w.signal.lookup.n,
         s1: w.s1AtSignal,
         rsi1h: w.signal.context.rsi1h,
+        mechanism: w.signal.mechanism,
       });
     }
     return out;
@@ -536,6 +539,10 @@ export class EntryExecutorService implements OnModuleInit {
 
   getTradeId(symbol: string): string {
     return this.activeWindows.get(symbol)?.tradeId ?? '';
+  }
+
+  hasActiveWindow(symbol: string): boolean {
+    return this.activeWindows.has(symbol);
   }
 
   /** Tombstones de invalidaciones recientes — limpia los expirados en cada llamada */
