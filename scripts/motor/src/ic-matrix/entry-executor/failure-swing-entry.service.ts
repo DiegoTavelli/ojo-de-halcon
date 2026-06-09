@@ -60,6 +60,12 @@ interface SwingState {
   lastTickPrevRsi?: number;
   /** Mecanismo que detectó M1: A (pico ≥60) o B (pico 55-60 + rsi1h gate) */
   m1Mechanism?: 'A' | 'B';
+  /**
+   * Ring buffer RSI 15m al momento del M1 — últimos 20 valores cerrados.
+   * Persiste en pending.json para trazabilidad y generación de fixtures de test.
+   * Índice [-1] = currentRsi, [-2] = prevRsi (pico M1), [-3] = prevPrevRsi.
+   */
+  m1RsiWindow?: number[];
 }
 
 // ─── Helpers de indicadores ───────────────────────────────────────────────────
@@ -375,12 +381,12 @@ export class FailureSwingEntryService {
               currentRsi - prevRsi >= 5;
 
         // Path B: pico [55,60) (SHORT) / (40,45] (LONG) con dos gates de calidad.
-        // Solo aplica a ventanas abiertas por Scanner A (4h close + tabla IC).
-        // Scanner B ya detectó pico simultáneo con rsi1h ≥60/≤40 — su rsi1h al
-        // momento de señal es extremo y contradice el gate ≤55/≥45 de este path.
-        // Para señales B del scanner, el flujo correcto es esperar M1-A (≥60).
-        // Gate RSI 1h: confirma momentum intra-hora cediendo (moderado, no extremo).
+        // Aplica a todas las ventanas abiertas por Scanner A (único scanner activo).
+        // Gate RSI 1h: rsi1h moderado al momento de la señal — momentum cediendo
+        //   sin estar en extremo. Si rsi1h ya era ≥60 al abrir, M1-A cubre ese caso.
         // Gate S1: acepta BEAR|NEUTRAL (SHORT) / BULL|NEUTRAL (LONG).
+        // Backtest OOS 2024-06→hoy: NEUTRAL WR 72.2%/72.8% vs baseline A 71.8%,
+        //   con 7x más volumen que filtro estricto.
         const rsi1hAtSignal = state.signal.context.rsi1h;
         const rsi1hGateB =
           direction === 'SHORT' ? rsi1hAtSignal <= 55 : rsi1hAtSignal >= 45;
@@ -389,10 +395,8 @@ export class FailureSwingEntryService {
           direction === 'SHORT'
             ? s1AtSignal === 'BEAR' || s1AtSignal === 'NEUTRAL'
             : s1AtSignal === 'BULL' || s1AtSignal === 'NEUTRAL';
-        const scannerBSignal = state.signal.scannerSource === 'B';
         const isM1B =
           !isM1A &&
-          !scannerBSignal &&
           rsi1hGateB &&
           s1GateB &&
           (direction === 'SHORT'
@@ -538,6 +542,9 @@ export class FailureSwingEntryService {
         state.enterOnM1 = lupaResult.enterOnM1;
         state.lupaCapitalRatio = lupaResult.capitalRatio as number;
         state.m1Mechanism = m1Mechanism;
+        // Ring buffer: últimos 20 RSI cerrados al momento del M1.
+        // last = currentRsi (confirmador), last-1 = prevRsi (pico), last-2 = prevPrevRsi.
+        state.m1RsiWindow = rsiArr.slice(-20).map(v => Math.round(v * 100) / 100);
 
         logLupaEvaluation({
           symbol,
