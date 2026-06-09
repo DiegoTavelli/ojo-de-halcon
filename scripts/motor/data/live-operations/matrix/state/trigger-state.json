@@ -1,0 +1,14 @@
+{
+  "AVAXUSDT": {
+    "direction": "SHORT",
+    "lupaScore": 6,
+    "scoreA": 2,
+    "scoreB": 1,
+    "total": 3,
+    "rsi1m": 51.879523094390855,
+    "obAvg": 0.5168368455355203,
+    "clv": 1,
+    "ttlLeft": 2,
+    "updatedAt": 1780982097932
+  }
+}
