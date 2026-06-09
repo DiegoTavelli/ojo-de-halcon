@@ -212,13 +212,21 @@ function nextFourHourClose(fromTs: number): number {
 
 // ─── Mecanismo B — Live RSI 1h ────────────────────────────────────────────────
 
-interface WilderState { avgGain: number; avgLoss: number; prevClose: number; }
+interface WilderState {
+  avgGain: number;
+  avgLoss: number;
+  prevClose: number;
+}
 
 function wilderStep(s: WilderState, close: number, p = 14): WilderState {
   const d = close - s.prevClose;
   const g = d > 0 ? d : 0;
   const l = d < 0 ? -d : 0;
-  return { avgGain: (s.avgGain * (p - 1) + g) / p, avgLoss: (s.avgLoss * (p - 1) + l) / p, prevClose: close };
+  return {
+    avgGain: (s.avgGain * (p - 1) + g) / p,
+    avgLoss: (s.avgLoss * (p - 1) + l) / p,
+    prevClose: close,
+  };
 }
 
 function wilderToRsi(s: WilderState): number {
@@ -233,22 +241,31 @@ function wilderToRsi(s: WilderState): number {
  * Validado en backtest: diff vs Binance 1h = 0.0000.
  */
 function calcLiveRsi1h(closes15m: number[], period = 14): number[] {
-  const n   = closes15m.length;
+  const n = closes15m.length;
   const out = new Array<number>(n).fill(NaN);
 
-  const c1h:   number[] = [];
+  const c1h: number[] = [];
   const idx1h: number[] = [];
-  for (let i = 3; i < n; i += 4) { c1h.push(closes15m[i]); idx1h.push(i); }
+  for (let i = 3; i < n; i += 4) {
+    c1h.push(closes15m[i]);
+    idx1h.push(i);
+  }
   if (c1h.length <= period) return out;
 
-  let sg = 0, sl = 0;
+  let sg = 0,
+    sl = 0;
   for (let k = 1; k <= period; k++) {
     const d = c1h[k] - c1h[k - 1];
-    if (d > 0) sg += d; else sl += -d;
+    if (d > 0) sg += d;
+    else sl += -d;
   }
 
   const states: (WilderState | null)[] = new Array(c1h.length).fill(null);
-  states[period] = { avgGain: sg / period, avgLoss: sl / period, prevClose: c1h[period] };
+  states[period] = {
+    avgGain: sg / period,
+    avgLoss: sl / period,
+    prevClose: c1h[period],
+  };
   out[idx1h[period]] = wilderToRsi(states[period]!);
 
   for (let k = period + 1; k < c1h.length; k++) {
@@ -341,9 +358,9 @@ export class IcMatrixService implements OnModuleInit {
    * Espera al cierre exacto de la vela — no corre cada 15 minutos desde boot.
    */
   private scheduleNextScan15m(): void {
-    const now    = Date.now();
+    const now = Date.now();
     const next15 = Math.ceil(now / 900_000) * 900_000;
-    const delay  = next15 - now + 15_000; // +15s de margen
+    const delay = next15 - now + 15_000; // +15s de margen
     this.logger.log(
       `[B] Próximo scan en ${Math.round(delay / 1000)}s (${new Date(next15 + 15000).toISOString()})`,
     );
@@ -357,7 +374,11 @@ export class IcMatrixService implements OnModuleInit {
     // BTC 4h se comparte entre todos los símbolos — un solo fetch por ciclo
     let barsBtc4h: Candle[] = [];
     try {
-      barsBtc4h = await this.fetcher.symKlines('BTCUSDT', '4h', 40) as unknown as Candle[];
+      barsBtc4h = (await this.fetcher.symKlines(
+        'BTCUSDT',
+        '4h',
+        40,
+      )) as unknown as Candle[];
     } catch (err) {
       this.logger.error(`[B] Error fetching BTC 4h: ${(err as Error).message}`);
       return;
@@ -378,7 +399,10 @@ export class IcMatrixService implements OnModuleInit {
    * y en RSI 15m (≥45 SHORT / ≤55 LONG) en la última vela cerrada.
    * Abre ventana en EntryExecutor → FailureSwing → Trigger 1m (flujo normal).
    */
-  private async scanSymbolB(symbol: string, barsBtc4h: Candle[]): Promise<void> {
+  private async scanSymbolB(
+    symbol: string,
+    barsBtc4h: Candle[],
+  ): Promise<void> {
     const table = IC_TABLES[symbol];
     if (!table || table.length === 0) return;
 
@@ -387,12 +411,12 @@ export class IcMatrixService implements OnModuleInit {
 
     const [bars15m, bars4h, bars1h] = await Promise.all([
       this.fetcher.symKlines(symbol, '15m', 120),
-      this.fetcher.symKlines(symbol, '4h',  40),
-      this.fetcher.symKlines(symbol, '1h',  60),
+      this.fetcher.symKlines(symbol, '4h', 40),
+      this.fetcher.symKlines(symbol, '1h', 60),
     ]);
     if (bars15m.length < 60 || bars4h.length < 35 || bars1h.length < 20) return;
 
-    const closes15m = bars15m.map(b => b.c);
+    const closes15m = bars15m.map((b) => b.c);
     const liveRsi1h = calcLiveRsi1h(closes15m);
     const rsi15mArr = calcRsi(closes15m);
 
@@ -400,29 +424,44 @@ export class IcMatrixService implements OnModuleInit {
     const i = n - 2; // última barra cerrada
     if (i < 2) return;
 
-    const rL  = liveRsi1h[i],    rLp = liveRsi1h[i - 1], rLn = liveRsi1h[i + 1];
-    const r   = rsi15mArr[i],    rp  = rsi15mArr[i - 1],  rn  = rsi15mArr[i + 1];
+    const rL = liveRsi1h[i],
+      rLp = liveRsi1h[i - 1],
+      rLn = liveRsi1h[i + 1];
+    const r = rsi15mArr[i],
+      rp = rsi15mArr[i - 1],
+      rn = rsi15mArr[i + 1];
 
     if (isNaN(rL) || isNaN(rLp) || isNaN(rLn)) return;
-    if (isNaN(r)  || isNaN(rp)  || isNaN(rn))  return;
+    if (isNaN(r) || isNaN(rp) || isNaN(rn)) return;
 
     // Pico simultáneo: live RSI 1h y RSI 15m ambos en máximo local en la misma barra
-    const peakS = rL >= 60 && rL > rLp && rL > rLn && r >= 45 && r > rp && r > rn;
-    const peakL = rL <= 40 && rL < rLp && rL < rLn && r <= 55 && r < rp && r < rn;
+    const peakS =
+      rL >= 60 && rL > rLp && rL > rLn && r >= 45 && r > rp && r > rn;
+    const peakL =
+      rL <= 40 && rL < rLp && rL < rLn && r <= 55 && r < rp && r < rn;
     if (!peakS && !peakL) return;
 
     const dir: 'SHORT' | 'LONG' = peakS ? 'SHORT' : 'LONG';
 
-    // C0: S1 4h compatible con dirección
-    const s1: IcImpulse = calcImpulse(bars4h.slice(0, -1) as unknown as Candle[]);
-    const c0Ok = dir === 'SHORT'
-      ? (s1 === 'BEAR' || s1 === 'NEUTRAL')
-      : (s1 === 'BULL' || s1 === 'NEUTRAL');
+    // C0: S1 4h compatible con dirección — acepta NEUTRAL.
+    // Backtest (2024-06→present): NEUTRAL supera baseline A en ambas direcciones
+    // (SHORT NEUTRAL 72.2%, LONG NEUTRAL 72.8% vs A 71.8%) con 7x más volumen.
+    const s1: IcImpulse = calcImpulse(
+      bars4h.slice(0, -1) as unknown as Candle[],
+    );
+    const c0Ok =
+      dir === 'SHORT'
+        ? s1 === 'BEAR' || s1 === 'NEUTRAL'
+        : s1 === 'BULL' || s1 === 'NEUTRAL';
     if (!c0Ok) return;
 
     // Fresh Gate: 2+ velas 1h consecutivas con S1 opuesto = transición estructural
-    const s1_1h_last: IcImpulse = calcImpulse(bars1h.slice(0, -1) as unknown as Candle[]);
-    const s1_1h_prev: IcImpulse = calcImpulse(bars1h.slice(0, -2) as unknown as Candle[]);
+    const s1_1h_last: IcImpulse = calcImpulse(
+      bars1h.slice(0, -1) as unknown as Candle[],
+    );
+    const s1_1h_prev: IcImpulse = calcImpulse(
+      bars1h.slice(0, -2) as unknown as Candle[],
+    );
     const flipTarget: IcImpulse = dir === 'SHORT' ? 'BULL' : 'BEAR';
     if (s1_1h_last === flipTarget && s1_1h_prev === flipTarget) return;
 
@@ -430,47 +469,50 @@ export class IcMatrixService implements OnModuleInit {
     const s1Btc: IcImpulse = calcImpulse(barsBtc4h.slice(0, -1));
 
     // Contexto 1h para IcContext
-    const closes1h = bars1h.map(b => b.c);
-    const highs1h  = bars1h.map(b => b.h);
-    const lows1h   = bars1h.map(b => b.l);
+    const closes1h = bars1h.map((b) => b.c);
+    const highs1h = bars1h.map((b) => b.h);
+    const lows1h = bars1h.map((b) => b.l);
     const rsi1hArr = calcRsi(closes1h);
-    const ci1hArr  = calcCI(highs1h, lows1h, closes1h);
+    const ci1hArr = calcCI(highs1h, lows1h, closes1h);
     const adx1hArr = calcADX(highs1h, lows1h, closes1h);
-    const last1h   = bars1h.length - 2;
-    const rsi1h    = rsi1hArr[last1h];
-    const ci14     = ci1hArr[last1h];
-    const adx14    = adx1hArr[last1h];
-    const s2       = getCiRegime(ci14, adx14) ?? 'TRENDING';
-    const rsiZone  = getRsiZone(rsi1hArr, last1h);
-    const price    = bars15m[i].c;
-    const ts       = (bars15m[i].ts as number) * 1000;
+    const last1h = bars1h.length - 2;
+    const rsi1h = rsi1hArr[last1h];
+    const ci14 = ci1hArr[last1h];
+    const adx14 = adx1hArr[last1h];
+    const s2 = getCiRegime(ci14, adx14) ?? 'TRENDING';
+    const rsiZone = getRsiZone(rsi1hArr, last1h);
+    const price = bars15m[i].c;
+    const ts = (bars15m[i].ts as number) * 1000;
 
     // Lookup: buscar entrada con dirección + FAILURE_SWING para heredar sl/tp/kelly/leverage
     const templateEntry =
-      table.find(e => e.direction === dir && e.entryMechanism === 'FAILURE_SWING') ??
-      table.find(e => e.direction === dir) ??
+      table.find(
+        (e) => e.direction === dir && e.entryMechanism === 'FAILURE_SWING',
+      ) ??
+      table.find((e) => e.direction === dir) ??
       table[0];
 
     const lookup: IcLookupEntry = {
       ...templateEntry,
-      key:             `MECHANISM_B+${dir}`,
-      direction:       dir,
-      entryMechanism:  'FAILURE_SWING',
+      key: `MECHANISM_B+${dir}`,
+      direction: dir,
+      entryMechanism: 'FAILURE_SWING',
     };
 
-    const maxCapital      = this.getMaxCapital(symbol);
-    const resolvedCapital = Math.round(maxCapital * lookup.kelly_fraction * 100) / 100;
+    const maxCapital = this.getMaxCapital(symbol);
+    const resolvedCapital =
+      Math.round(maxCapital * lookup.kelly_fraction * 100) / 100;
 
     const signal: IcSignal = {
       symbol,
-      direction:   dir,
-      context:     { s1, s1Btc, s2, rsiZone, rsi1h, ci14, adx14, price, ts },
+      direction: dir,
+      context: { s1, s1Btc, s2, rsiZone, rsi1h, ci14, adx14, price, ts },
       lookup,
       resolvedCapital,
-      refPrice:    price,
+      refPrice: price,
       generatedAt: Date.now(),
-      expiresAt:   nextFourHourClose(Date.now()),
-      mechanism:   'B',
+      expiresAt: nextFourHourClose(Date.now()),
+      scannerSource: 'B',
     };
 
     this.logger.log(
@@ -751,7 +793,7 @@ export class IcMatrixService implements OnModuleInit {
               n: sig.n,
               s1: sig.s1,
               rsi1h: sig.rsi1h,
-              mechanism: sig.mechanism,
+              scannerSource: sig.scannerSource,
             }
           : undefined,
         // Capa 2 — Lupa + Failure Swing

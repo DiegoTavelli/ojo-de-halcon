@@ -482,7 +482,7 @@ export class EntryExecutorService implements OnModuleInit {
       n: number;
       s1: string;
       rsi1h: number;
-      mechanism?: 'A' | 'B';
+      scannerSource?: 'A' | 'B';
     }
   > {
     const out = new Map<
@@ -497,7 +497,7 @@ export class EntryExecutorService implements OnModuleInit {
         n: number;
         s1: string;
         rsi1h: number;
-        mechanism?: 'A' | 'B';
+        scannerSource?: 'A' | 'B';
       }
     >();
     for (const [symbol, w] of this.activeWindows) {
@@ -511,7 +511,7 @@ export class EntryExecutorService implements OnModuleInit {
         n: w.signal.lookup.n,
         s1: w.s1AtSignal,
         rsi1h: w.signal.context.rsi1h,
-        mechanism: w.signal.mechanism,
+        scannerSource: w.signal.scannerSource,
       });
     }
     return out;

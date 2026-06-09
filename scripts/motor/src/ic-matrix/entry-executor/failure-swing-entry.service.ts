@@ -375,19 +375,24 @@ export class FailureSwingEntryService {
               currentRsi - prevRsi >= 5;
 
         // Path B: pico [55,60) (SHORT) / (40,45] (LONG) con dos gates de calidad.
-        // Gate 1 — RSI 1h: confirma momentum intra-hora cediendo.
-        // Gate 2 — S1 C0 estricto: SHORT requiere S1=BEAR (no NEUTRAL),
-        //          LONG requiere S1=BULL (no NEUTRAL).
-        // Señal débil en pico → contexto 4h debe ser inequívoco.
-        // Validado OOS 2024-06→hoy: SHORT BEAR WR=76.9% / LONG BULL WR=72.0%.
+        // Solo aplica a ventanas abiertas por Scanner A (4h close + tabla IC).
+        // Scanner B ya detectó pico simultáneo con rsi1h ≥60/≤40 — su rsi1h al
+        // momento de señal es extremo y contradice el gate ≤55/≥45 de este path.
+        // Para señales B del scanner, el flujo correcto es esperar M1-A (≥60).
+        // Gate RSI 1h: confirma momentum intra-hora cediendo (moderado, no extremo).
+        // Gate S1: acepta BEAR|NEUTRAL (SHORT) / BULL|NEUTRAL (LONG).
         const rsi1hAtSignal = state.signal.context.rsi1h;
         const rsi1hGateB =
           direction === 'SHORT' ? rsi1hAtSignal <= 55 : rsi1hAtSignal >= 45;
         const s1AtSignal = state.signal.context.s1;
         const s1GateB =
-          direction === 'SHORT' ? s1AtSignal === 'BEAR' : s1AtSignal === 'BULL';
+          direction === 'SHORT'
+            ? s1AtSignal === 'BEAR' || s1AtSignal === 'NEUTRAL'
+            : s1AtSignal === 'BULL' || s1AtSignal === 'NEUTRAL';
+        const scannerBSignal = state.signal.scannerSource === 'B';
         const isM1B =
           !isM1A &&
+          !scannerBSignal &&
           rsi1hGateB &&
           s1GateB &&
           (direction === 'SHORT'

@@ -107,12 +107,12 @@ export interface IcSignal {
    */
   expiresAt: number;
   /**
-   * Mecanismo que generó la señal.
-   * A = scanner 1h + tabla IC (flujo original).
-   * B = pico simultáneo live RSI 1h + RSI 15m (detección intra-hora).
-   * Undefined = señal legacy sin campo.
+   * Fuente del scanner que abrió esta ventana.
+   * 'A' = scanner 1h + tabla IC (cierre de vela 4h).
+   * 'B' = scanner 15m, pico simultáneo live RSI 1h + RSI 15m.
+   * undefined = señal legacy sin campo.
    */
-  mechanism?: 'A' | 'B';
+  scannerSource?: 'A' | 'B';
 }
 
 // ─── Señal de invalidación ────────────────────────────────────────────────────

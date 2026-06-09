@@ -1,16 +1,16 @@
 /**
  * tests/mechanism-b-c0-strict.ts
  *
- * Valida el impacto de exigir C0 estricto en Mecanismo B:
- *   SHORT B: S1_4h = BEAR  (no acepta NEUTRAL)
- *   LONG  B: S1_4h = BULL  (no acepta NEUTRAL)
+ * Modelo FINAL de producción — Mecanismo B (junio 2026).
  *
- * Compara tres universos (score≥4 + rsi1h gate en todos):
- *   1. B original  — S1 BEAR o NEUTRAL (SHORT) / BULL o NEUTRAL (LONG)
- *   2. B estricto  — S1 BEAR estricto (SHORT) / BULL estricto (LONG)
- *   3. B bloqueado — señales que solo pasarían con NEUTRAL (las que pierde el estricto)
+ * Reglas exactas del motor:
+ *   Scanner B  : liveRsi1h pico simultáneo con RSI 15m
+ *   Gate C0    : S1=BEAR estricto (SHORT) / S1=BULL estricto (LONG) — no acepta NEUTRAL
+ *   Gate RSI1h : rsi1h ≤55 (SHORT) / ≥45 (LONG) al momento de la señal
+ *   Score mín  : ≥4 (Lupa boost efectivo en producción lleva a ~5, usamos 4 como conservador)
+ *   Threshold  : pico [55,60) SHORT / (40,45] LONG
  *
- * Pregunta clave: ¿las señales B en contexto NEUTRAL son peores que en BEAR?
+ * Baseline A (referencia): pico ≥60, score≥7, C0 BEAR|NEUTRAL, rsi1h libre
  */
 
 import { fetchCandles } from '../framework/data/fetcher';
@@ -40,11 +40,9 @@ async function main() {
   // Baseline A (referencia)
   const baseA = mk();
 
-  // B separado por C0
-  const bBear   = mk();  // SHORT con S1 BEAR estricto
-  const bNeutralShort = mk();  // SHORT con S1 NEUTRAL (los que pierde el estricto)
-  const bBull   = mk();  // LONG  con S1 BULL estricto
-  const bNeutralLong  = mk();  // LONG  con S1 NEUTRAL (los que pierde el estricto)
+  // B producción: solo señales que pasan el gate estricto
+  const bShort  = mk();  // SHORT: S1=BEAR + rsi1h≤55 + score≥4
+  const bLong   = mk();  // LONG:  S1=BULL + rsi1h≥45 + score≥4
 
   for (const sym of SYMBOLS) {
     process.stdout.write(`  ${sym}... `);
@@ -106,47 +104,34 @@ async function main() {
 
       const s1 = sig.ctx4h.s1;
 
-      if (sig.dir === 'SHORT') {
-        if (s1 === 'BEAR') {
-          bBear.n++; if (isTP) bBear.tp++;
-        } else if (s1 === 'NEUTRAL') {
-          bNeutralShort.n++; if (isTP) bNeutralShort.tp++;
-        }
-        // BULL no se cuenta (c0 inválido para SHORT)
-      } else {
-        if (s1 === 'BULL') {
-          bBull.n++; if (isTP) bBull.tp++;
-        } else if (s1 === 'NEUTRAL') {
-          bNeutralLong.n++; if (isTP) bNeutralLong.tp++;
-        }
+      if (sig.dir === 'SHORT' && s1 === 'BEAR') {
+        bShort.n++; if (isTP) bShort.tp++;
+      } else if (sig.dir === 'LONG' && s1 === 'BULL') {
+        bLong.n++; if (isTP) bLong.tp++;
       }
     }
 
     console.log(`done`);
   }
 
-  const wr  = (b: Bucket) => b.n > 0 ? (b.tp / b.n * 100).toFixed(1) + '%' : '  -  ';
-  const pct = (a: number, tot: number) => tot > 0 ? (a / tot * 100).toFixed(0) + '%' : '-';
+  const wr = (b: Bucket) => b.n > 0 ? (b.tp / b.n * 100).toFixed(1) + '%' : '  -  ';
 
-  const bShortTotal = bBear.n + bNeutralShort.n;
-  const bLongTotal  = bBull.n + bNeutralLong.n;
+  const bTotal = bShort.n + bLong.n;
+  const aWr = baseA.n > 0 ? baseA.tp / baseA.n * 100 : 0;
+  const bWr = bTotal   > 0 ? (bShort.tp + bLong.tp) / bTotal * 100 : 0;
 
   console.log('\n┌──────────────────────────────────────────────────────────────────┐');
-  console.log('│  BASELINE A (pico ≥60, score≥7)                                 │');
+  console.log('│  MODELO PRODUCCIÓN — IC Matrix Mecanismo B (junio 2026)          │');
+  console.log('├──────────────────────────────────────────────────────────────────┤');
+  console.log('│  BASELINE A — pico ≥60, score≥7, C0 BEAR|NEUTRAL                │');
   console.log(`│    N=${String(baseA.n).padStart(6)}  WR=${wr(baseA)}                                    │`);
   console.log('├──────────────────────────────────────────────────────────────────┤');
-  console.log('│  B SHORT (pico 55-60, score≥4, rsi1h≤55)                        │');
-  console.log(`│    S1=BEAR    N=${String(bBear.n).padStart(6)}  WR=${wr(bBear)}  (${pct(bBear.n, bShortTotal)} del total B)    │`);
-  console.log(`│    S1=NEUTRAL N=${String(bNeutralShort.n).padStart(6)}  WR=${wr(bNeutralShort)}  (${pct(bNeutralShort.n, bShortTotal)} del total B)    │`);
+  console.log('│  MECANISMO B — pico [55-60)/(40-45], C0 ESTRICTO, score≥4       │');
+  console.log(`│    SHORT (S1=BEAR, rsi1h≤55)  N=${String(bShort.n).padStart(5)}  WR=${wr(bShort)}             │`);
+  console.log(`│    LONG  (S1=BULL, rsi1h≥45)  N=${String(bLong.n).padStart(5)}  WR=${wr(bLong)}             │`);
+  console.log(`│    TOTAL B                    N=${String(bTotal).padStart(5)}  WR=${bWr.toFixed(1)}%             │`);
   console.log('├──────────────────────────────────────────────────────────────────┤');
-  console.log('│  B LONG (pico 40-45, score≥4, rsi1h≥45)                         │');
-  console.log(`│    S1=BULL    N=${String(bBull.n).padStart(6)}  WR=${wr(bBull)}  (${pct(bBull.n, bLongTotal)} del total B)    │`);
-  console.log(`│    S1=NEUTRAL N=${String(bNeutralLong.n).padStart(6)}  WR=${wr(bNeutralLong)}  (${pct(bNeutralLong.n, bLongTotal)} del total B)    │`);
-  console.log('├──────────────────────────────────────────────────────────────────┤');
-  console.log('│  Lectura:                                                        │');
-  console.log('│  - WR BEAR > WR NEUTRAL → restricción S1 estricto es válida     │');
-  console.log('│  - WR BULL > WR NEUTRAL → ídem para LONG                        │');
-  console.log('│  - Si WR similares → NEUTRAL no añade ruido (restricción innec.) │');
+  console.log(`│  ΔWR (B vs A): ${(bWr - aWr >= 0 ? '+' : '') + (bWr - aWr).toFixed(1)}pp                                      │`);
   console.log('└──────────────────────────────────────────────────────────────────┘');
 }
 
