@@ -343,16 +343,20 @@ export class FailureSwingEntryService {
         const closedCloses = closes.slice(0, -1);
         const rsiArr = calcRsiArray(closedCloses);
         const last = rsiArr.length - 1;
-        const currentRsi = rsiArr[last];
-        const prevRsi = rsiArr[last - 1];
+        const currentRsi  = rsiArr[last];
+        const prevRsi     = rsiArr[last - 1];
+        const prevPrevRsi = rsiArr[last - 2];
         const currentPrice = candles[candles.length - 2].c;
         const currentHigh = candles[candles.length - 2].h;
         const currentLow = candles[candles.length - 2].l;
 
+        // Pico real: prevRsi fue un máximo local (venía subiendo Y ahora bajó)
+        // y el pico estuvo en zona (≥60 SHORT / ≤40 LONG).
+        // Equivalente exacto al backtest: rNow > rPrev && rNow > rNext con lookahead.
         const isM1 =
           direction === 'SHORT'
-            ? currentRsi >= 60 && currentRsi < prevRsi
-            : currentRsi <= 40 && currentRsi > prevRsi;
+            ? prevRsi >= 60 && prevRsi > prevPrevRsi && currentRsi < prevRsi
+            : prevRsi <= 40 && prevRsi < prevPrevRsi && currentRsi > prevRsi;
 
         if (!isM1) {
           // RSI zone exit: si en 2h el RSI nunca llegó a la zona media (50), la
@@ -407,15 +411,16 @@ export class FailureSwingEntryService {
           return;
         }
 
-        // M1 detectado — computar features v3 y evaluar La Lupa
+        // M1 detectado — el pico real es prevRsi (la vela i-1), no currentRsi (la vela confirmatoria)
         const peakCount = countRsiPeaks(rsiArr, direction);
-        const ts = candles[candles.length - 2].ts * 1000;
+        const peakBar = candles[candles.length - 3];  // vela del pico (i-1)
+        const ts = peakBar.ts * 1000;
         const hInWindow = Math.floor(
           (ts - Math.floor(ts / 14_400_000) * 14_400_000) / 3_600_000,
         );
 
-        // Features v3 — los primeros dos son costo cero (data ya en memoria)
-        const m1Bar = candles[candles.length - 2];
+        // Features v3 — calculados sobre la vela del pico
+        const m1Bar = peakBar;
         const range = m1Bar.h - m1Bar.l;
         const wickRatio =
           range > 0
@@ -424,13 +429,13 @@ export class FailureSwingEntryService {
               : (Math.min(m1Bar.o, m1Bar.c) - m1Bar.l) / range
             : 0;
         const rsiSlope3 =
-          rsiArr.length >= 4 ? (currentRsi - rsiArr[last - 3]) / 3 : undefined;
+          rsiArr.length >= 4 ? (prevRsi - rsiArr[last - 3]) / 3 : undefined;
 
         // Features que requieren fetch 4h + 1h (paralelo)
         const lupaFeatures = await this.fetchLupaFeatures(symbol);
 
         const lupaResult = this.lupa.evaluate({
-          rsiPeak: currentRsi,
+          rsiPeak: prevRsi,
           direction,
           peakCount,
           hInWindow,
@@ -440,9 +445,9 @@ export class FailureSwingEntryService {
           ...lupaFeatures,
         });
 
-        state.m1Rsi = currentRsi;
-        state.m1Price = currentPrice;
-        state.m1High = direction === 'SHORT' ? currentHigh : currentLow;
+        state.m1Rsi = prevRsi;
+        state.m1Price = peakBar.c;
+        state.m1High = direction === 'SHORT' ? peakBar.h : peakBar.l;
         state.lupaScore = lupaResult.score;
         state.enterOnM1 = lupaResult.enterOnM1;
         state.lupaCapitalRatio = lupaResult.capitalRatio as number;
@@ -450,7 +455,7 @@ export class FailureSwingEntryService {
         logLupaEvaluation({
           symbol,
           direction,
-          rsiPeak: currentRsi,
+          rsiPeak: prevRsi,
           peakCount,
           hInWindow,
           rsiSlope3,
