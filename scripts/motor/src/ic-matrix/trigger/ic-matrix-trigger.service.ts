@@ -214,19 +214,20 @@ export class IcMatrixTriggerService {
       obHistory.push(obRatio);
       if (obHistory.length > 8) obHistory.shift();
 
-      // ── RSI 15m para invalidación M1 (20 velas basta para RSI 14p) ──────────
-      const candles15m = await this.fetcher.symKlines(symbol, '15m', 20);
-      if (candles15m.length < 16) return;
+      // ── RSI 15m para invalidación M1 (100 velas para Wilder estabilizado) ──
+      const candles15m = await this.fetcher.symKlines(symbol, '15m', 100);
+      if (candles15m.length < 20) return;
       const closes15m = candles15m.slice(0, -1).map((c) => c.c);
       const rsi15m = calcRsi(closes15m);
 
       // ── Invalidación M1 ───────────────────────────────────────────────────────
       // Si el RSI 15m volvió por encima del M1, el momentum bajista se anuló.
       // No es un veto — ese M1 simplemente ya no tiene validez.
+      // m1Rsi almacena el PICO (prevRsi) — el techo de invalidación es el pico mismo (+1 ruido)
       const m1Invalidated =
         ctx.signal.direction === 'SHORT'
-          ? rsi15m > ctx.m1Rsi + 2
-          : rsi15m < ctx.m1Rsi - 2;
+          ? rsi15m > ctx.m1Rsi + 1
+          : rsi15m < ctx.m1Rsi - 1;
 
       if (m1Invalidated) {
         logTriggerReturn({

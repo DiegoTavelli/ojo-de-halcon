@@ -1,14 +1,14 @@
 {
-  "AVAXUSDT": {
+  "APTUSDT": {
     "direction": "SHORT",
-    "lupaScore": 6,
+    "lupaScore": 8,
     "scoreA": 2,
-    "scoreB": 1,
-    "total": 3,
-    "rsi1m": 51.879523094390855,
-    "obAvg": 0.5168368455355203,
-    "clv": 1,
-    "ttlLeft": 2,
-    "updatedAt": 1780982097932
+    "scoreB": 2,
+    "total": 4,
+    "rsi1m": 41.487878422716086,
+    "obAvg": 0.6555035147117466,
+    "clv": -0.7777777777778052,
+    "ttlLeft": 3,
+    "updatedAt": 1781009097434
   }
 }
