@@ -661,7 +661,7 @@ export class IcMatrixService implements OnModuleInit {
       inUseUsd,
       openPositions,
       maxConcurrent: 5,
-      dailyBudgetUsd: 50,
+      dailyBudgetUsd: 60,
       dailyUsedUsd: 0,
       updatedAt: Date.now(),
     };
@@ -672,6 +672,7 @@ export class IcMatrixService implements OnModuleInit {
       );
       const raw = readFileSync(capitalPath, 'utf-8');
       const cs = JSON.parse(raw) as {
+        wallet_balance_usd?: number;
         strategies?: {
           ic_matrix?: {
             capital_usd?: number;
@@ -683,6 +684,12 @@ export class IcMatrixService implements OnModuleInit {
       };
       const ic = cs.strategies?.ic_matrix;
       if (ic) {
+        // totalUsd = min(capital configurado, balance real Binance)
+        // Si el usuario configura $1000 pero en Binance hay $999, mostramos $999.
+        const configuredCapital = ic.capital_usd ?? 0;
+        const walletBalance = cs.wallet_balance_usd ?? configuredCapital;
+        const totalUsd = Math.min(configuredCapital, walletBalance);
+
         // maxConcurrent desde matrix-params.json
         let maxConcurrent = 5;
         try {
@@ -696,12 +703,12 @@ export class IcMatrixService implements OnModuleInit {
         }
 
         capital = {
-          totalUsd: ic.capital_usd ?? 0,
+          totalUsd,
           availableUsd: ic.available_usd ?? 0,
           inUseUsd,
           openPositions,
           maxConcurrent,
-          dailyBudgetUsd: ic.daily_risk_budget_usd ?? 50,
+          dailyBudgetUsd: ic.daily_risk_budget_usd ?? 60,
           dailyUsedUsd: ic.daily_risk_used_usd ?? 0,
           updatedAt: Date.now(),
         };
