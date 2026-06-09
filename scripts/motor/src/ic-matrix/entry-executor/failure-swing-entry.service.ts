@@ -52,6 +52,8 @@ interface SwingState {
   m1WaitTicks: number;
   /** RSI extremo visto en WAITING_M1: máximo para SHORT, mínimo para LONG */
   m1RsiExtreme: number;
+  /** RSI del pico ya evaluado por Lupa con BELOW_THRESHOLD — evita re-evaluar el mismo pico */
+  lastEvaluatedPeakRsi?: number;
   /** Último RSI cerrado visto en WAITING_M1 — para exponer al endpoint de estado */
   lastTickRsi?: number;
   /** RSI de la vela anterior al último tick */
@@ -221,9 +223,16 @@ export class FailureSwingEntryService {
 
     this.swingStates.set(signal.symbol, {
       signal,
-      m1Rsi: restoredState?.m1Rsi ?? 0,
-      m1Price: restoredState?.m1Price ?? 0,
-      m1High: restoredState?.m1High ?? 0,
+      m1Rsi:
+        restoredState?.phase === 'WAITING_M1' ? 0 : (restoredState?.m1Rsi ?? 0),
+      m1Price:
+        restoredState?.phase === 'WAITING_M1'
+          ? 0
+          : (restoredState?.m1Price ?? 0),
+      m1High:
+        restoredState?.phase === 'WAITING_M1'
+          ? 0
+          : (restoredState?.m1High ?? 0),
       pullbackRsi: restoredState?.pullbackRsi ?? 0,
       pullbackPrice: restoredState?.pullbackPrice ?? 0,
       phase: restoredState?.phase ?? 'WAITING_M1',
@@ -411,9 +420,27 @@ export class FailureSwingEntryService {
           return;
         }
 
+        // Guard: si este pico ya fue evaluado (mismo o más débil que el último evaluado), no llamar Lupa de nuevo.
+        // Evita re-evaluar el mismo pico cada 60s mientras no cierra una nueva vela 15m.
+        const lastPeak = state.lastEvaluatedPeakRsi;
+        const isSameOrWeakerPeak =
+          lastPeak != null &&
+          (direction === 'SHORT' ? prevRsi <= lastPeak : prevRsi >= lastPeak);
+        if (isSameOrWeakerPeak) {
+          state.lastTickRsi = currentRsi;
+          state.lastTickPrevRsi = prevRsi;
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `BELOW_THRESHOLD (pico=${prevRsi.toFixed(1)} ya evaluado, esperando pico > ${lastPeak.toFixed(1)})`,
+            `RSI=${currentRsi.toFixed(1)}`,
+          );
+          return;
+        }
+
         // M1 detectado — el pico real es prevRsi (la vela i-1), no currentRsi (la vela confirmatoria)
         const peakCount = countRsiPeaks(rsiArr, direction);
-        const peakBar = candles[candles.length - 3];  // vela del pico (i-1)
+        const peakBar = candles[candles.length - 3]; // vela del pico (i-1)
         const ts = peakBar.ts * 1000;
         const hInWindow = Math.floor(
           (ts - Math.floor(ts / 14_400_000) * 14_400_000) / 3_600_000,
@@ -480,10 +507,14 @@ export class FailureSwingEntryService {
         }
 
         // score < 7 → BELOW_THRESHOLD: no abrir M2, volver a esperar pico más fuerte
+        state.lastEvaluatedPeakRsi = prevRsi; // recordar pico evaluado — no re-evaluar el mismo
+        state.m1Rsi = 0;
+        state.m1Price = 0;
+        state.m1High = 0;
         logMechanismTick(
           symbol,
           'FAILURE_SWING',
-          `BELOW_THRESHOLD (score=${lupaResult.score} <7) — esperando pico más fuerte`,
+          `BELOW_THRESHOLD (score=${lupaResult.score} <7) — esperando pico > ${prevRsi.toFixed(1)}`,
           `RSI=${currentRsi.toFixed(1)} peakCount=${peakCount}`,
         );
         state.phase = 'WAITING_M1';
