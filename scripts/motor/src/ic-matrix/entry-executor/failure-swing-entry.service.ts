@@ -71,7 +71,7 @@ interface SwingState {
 // ─── Helpers de indicadores ───────────────────────────────────────────────────
 
 /** Devuelve array RSI completo (Wilder, period=14) */
-function calcRsiArray(closes: number[], period = 14): number[] {
+export function calcRsiArray(closes: number[], period = 14): number[] {
   const out = new Array<number>(closes.length).fill(50);
   if (closes.length <= period) return out;
   let ag = 0,
@@ -115,12 +115,66 @@ function calcMacdHist(closes: number[]): number[] {
   return line.map((v, i) => v - sig[i]);
 }
 
-/**
- * RSI Wilder — devuelve array completo (period=14).
- * Idéntico a calcRsiArray pero nombrado distinto para evitar colisión.
- */
-function calcRsiFull(closes: number[], period = 14): number[] {
-  return calcRsiArray(closes, period);
+// ─── Detección M1 — funciones puras exportadas para testing ──────────────────
+
+export interface M1Input {
+  prevPrevRsi: number;
+  prevRsi: number;
+  currentRsi: number;
+  direction: 'SHORT' | 'LONG';
+}
+
+export interface M1BInput extends M1Input {
+  rsi1hAtSignal: number;
+  s1AtSignal: 'BULL' | 'BEAR' | 'NEUTRAL';
+}
+
+/** Condición M1-A: pico RSI15m ≥60 (SHORT) / ≤40 (LONG) con drop ≥5pp */
+export function checkM1A({
+  prevPrevRsi,
+  prevRsi,
+  currentRsi,
+  direction,
+}: M1Input): boolean {
+  return direction === 'SHORT'
+    ? prevRsi >= 60 &&
+        prevRsi > prevPrevRsi &&
+        currentRsi < prevRsi &&
+        prevRsi - currentRsi >= 5
+    : prevRsi <= 40 &&
+        prevRsi < prevPrevRsi &&
+        currentRsi > prevRsi &&
+        currentRsi - prevRsi >= 5;
+}
+
+/** Condición M1-B: pico RSI15m [55,60) (SHORT)/(40,45] (LONG) con gates rsi1h y S1 */
+export function checkM1B({
+  prevPrevRsi,
+  prevRsi,
+  currentRsi,
+  direction,
+  rsi1hAtSignal,
+  s1AtSignal,
+}: M1BInput): boolean {
+  if (checkM1A({ prevPrevRsi, prevRsi, currentRsi, direction })) return false;
+  const rsi1hGate =
+    direction === 'SHORT' ? rsi1hAtSignal <= 55 : rsi1hAtSignal >= 45;
+  const s1Gate =
+    direction === 'SHORT'
+      ? s1AtSignal === 'BEAR' || s1AtSignal === 'NEUTRAL'
+      : s1AtSignal === 'BULL' || s1AtSignal === 'NEUTRAL';
+  if (!rsi1hGate || !s1Gate) return false;
+  return direction === 'SHORT'
+    ? prevRsi >= 55 &&
+        prevRsi < 60 &&
+        prevRsi > prevPrevRsi &&
+        currentRsi < prevRsi &&
+        prevRsi - currentRsi >= 5
+    : prevRsi > 40 &&
+        prevRsi <= 45 &&
+        prevRsi < prevPrevRsi &&
+        currentRsi > prevRsi &&
+        currentRsi - prevRsi >= 5;
 }
 
 /**
@@ -368,48 +422,15 @@ export class FailureSwingEntryService {
         const currentLow = candles[candles.length - 2].l;
 
         // ── Detección M1: dos paths paralelos ───────────────────────────────
-        // Path A: pico ≥60 (SHORT) / ≤40 (LONG) — threshold clásico Wilder
-        const isM1A =
-          direction === 'SHORT'
-            ? prevRsi >= 60 &&
-              prevRsi > prevPrevRsi &&
-              currentRsi < prevRsi &&
-              prevRsi - currentRsi >= 5
-            : prevRsi <= 40 &&
-              prevRsi < prevPrevRsi &&
-              currentRsi > prevRsi &&
-              currentRsi - prevRsi >= 5;
-
-        // Path B: pico [55,60) (SHORT) / (40,45] (LONG) con dos gates de calidad.
-        // Aplica a todas las ventanas abiertas por Scanner A (único scanner activo).
-        // Gate RSI 1h: rsi1h moderado al momento de la señal — momentum cediendo
-        //   sin estar en extremo. Si rsi1h ya era ≥60 al abrir, M1-A cubre ese caso.
-        // Gate S1: acepta BEAR|NEUTRAL (SHORT) / BULL|NEUTRAL (LONG).
-        // Backtest OOS 2024-06→hoy: NEUTRAL WR 72.2%/72.8% vs baseline A 71.8%,
-        //   con 7x más volumen que filtro estricto.
-        const rsi1hAtSignal = state.signal.context.rsi1h;
-        const rsi1hGateB =
-          direction === 'SHORT' ? rsi1hAtSignal <= 55 : rsi1hAtSignal >= 45;
-        const s1AtSignal = state.signal.context.s1;
-        const s1GateB =
-          direction === 'SHORT'
-            ? s1AtSignal === 'BEAR' || s1AtSignal === 'NEUTRAL'
-            : s1AtSignal === 'BULL' || s1AtSignal === 'NEUTRAL';
-        const isM1B =
-          !isM1A &&
-          rsi1hGateB &&
-          s1GateB &&
-          (direction === 'SHORT'
-            ? prevRsi >= 55 &&
-              prevRsi < 60 &&
-              prevRsi > prevPrevRsi &&
-              currentRsi < prevRsi &&
-              prevRsi - currentRsi >= 5
-            : prevRsi > 40 &&
-              prevRsi <= 45 &&
-              prevRsi < prevPrevRsi &&
-              currentRsi > prevRsi &&
-              currentRsi - prevRsi >= 5);
+        const m1Base = { prevPrevRsi, prevRsi, currentRsi, direction };
+        const isM1A = checkM1A(m1Base);
+        // Path B: pico [55,60)/(40,45] con gates rsi1h y S1.
+        // Backtest OOS 2024-06→hoy: NEUTRAL WR 72.2%/72.8% vs baseline A 71.8%
+        const isM1B = checkM1B({
+          ...m1Base,
+          rsi1hAtSignal: state.signal.context.rsi1h,
+          s1AtSignal: state.signal.context.s1,
+        });
 
         const isM1 = isM1A || isM1B;
         const m1Mechanism: 'A' | 'B' = isM1B ? 'B' : 'A';
@@ -813,7 +834,7 @@ export class FailureSwingEntryService {
 
       if (candles4h.length >= 15) {
         const closes4h = candles4h.map((c) => c.c);
-        const rsi4hArr = calcRsiFull(closes4h);
+        const rsi4hArr = calcRsiArray(closes4h);
         const hist4h = calcMacdHist(closes4h);
         const last4h = closes4h.length - 1;
 
