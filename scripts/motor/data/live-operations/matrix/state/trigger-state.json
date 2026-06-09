@@ -1,14 +1,1 @@
-{
-  "APTUSDT": {
-    "direction": "SHORT",
-    "lupaScore": 8,
-    "scoreA": 2,
-    "scoreB": 2,
-    "total": 4,
-    "rsi1m": 41.487878422716086,
-    "obAvg": 0.6555035147117466,
-    "clv": -0.7777777777778052,
-    "ttlLeft": 3,
-    "updatedAt": 1781009097434
-  }
-}
+{}
