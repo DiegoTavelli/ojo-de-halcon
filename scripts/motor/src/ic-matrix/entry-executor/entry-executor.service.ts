@@ -30,6 +30,8 @@ import {
   logWindowInvalidated,
   logEntryFound as logEntryFoundBox,
 } from '../ic-matrix.logger';
+import { writeHistory } from '../matrix-history';
+import type { MatrixHistoryRecord } from '../matrix-history';
 
 // ─── Tipos de persistencia ────────────────────────────────────────────────────
 
@@ -326,10 +328,31 @@ export class EntryExecutorService implements OnModuleInit {
       return;
     }
 
+    const window = this.activeWindows.get(entry.symbol);
     this.activeWindows.delete(entry.symbol);
     this.recentEntries.set(entry.symbol, Date.now());
     this.saveCooldowns();
     this.savePending();
+    if (window) {
+      const now = new Date();
+      const dateArt = new Date(now.getTime() - 3 * 3600 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      const rec: MatrixHistoryRecord = {
+        _schema:    'matrix_history_v1',
+        trade_id:   window.tradeId,
+        date:       dateArt,
+        symbol:     entry.symbol,
+        direction:  entry.direction,
+        status:     'ENTERED',
+        signal:     window.signal,
+        lupa_score: entry.lupaScore,
+        lupa_rsi1h: entry.icContext.rsi1h,
+        opened_at:  new Date(window.startedAt).toISOString(),
+        sealed_at:  now.toISOString(),
+      };
+      writeHistory(rec);
+    }
     void this.icExecutor.execute(entry);
   }
 
@@ -382,6 +405,25 @@ export class EntryExecutorService implements OnModuleInit {
         tradeId: window.tradeId,
       });
       this.saveInvalidated();
+      const now = new Date();
+      const dateArt = new Date(now.getTime() - 3 * 3600 * 1000)
+        .toISOString()
+        .slice(0, 10);
+      const status =
+        reason === 'H3_EXPIRED' || reason === 'TIMEOUT' ? 'EXPIRED' : 'INVALIDATED';
+      const rec: MatrixHistoryRecord = {
+        _schema:              'matrix_history_v1',
+        trade_id:             window.tradeId,
+        date:                 dateArt,
+        symbol,
+        direction:            window.signal.direction,
+        status,
+        invalidation_reason:  reason,
+        signal:               window.signal,
+        opened_at:            new Date(window.startedAt).toISOString(),
+        sealed_at:            now.toISOString(),
+      };
+      writeHistory(rec);
     }
     this.activeWindows.delete(symbol);
     this.savePending();
@@ -440,6 +482,7 @@ export class EntryExecutorService implements OnModuleInit {
       n: number;
       s1: string;
       rsi1h: number;
+      scannerSource?: 'A' | 'B';
     }
   > {
     const out = new Map<
@@ -454,6 +497,7 @@ export class EntryExecutorService implements OnModuleInit {
         n: number;
         s1: string;
         rsi1h: number;
+        scannerSource?: 'A' | 'B';
       }
     >();
     for (const [symbol, w] of this.activeWindows) {
@@ -467,6 +511,7 @@ export class EntryExecutorService implements OnModuleInit {
         n: w.signal.lookup.n,
         s1: w.s1AtSignal,
         rsi1h: w.signal.context.rsi1h,
+        scannerSource: w.signal.scannerSource,
       });
     }
     return out;
@@ -494,6 +539,10 @@ export class EntryExecutorService implements OnModuleInit {
 
   getTradeId(symbol: string): string {
     return this.activeWindows.get(symbol)?.tradeId ?? '';
+  }
+
+  hasActiveWindow(symbol: string): boolean {
+    return this.activeWindows.has(symbol);
   }
 
   /** Tombstones de invalidaciones recientes — limpia los expirados en cada llamada */

@@ -52,10 +52,20 @@ interface SwingState {
   m1WaitTicks: number;
   /** RSI extremo visto en WAITING_M1: máximo para SHORT, mínimo para LONG */
   m1RsiExtreme: number;
+  /** RSI del pico ya evaluado por Lupa con BELOW_THRESHOLD — evita re-evaluar el mismo pico */
+  lastEvaluatedPeakRsi?: number;
   /** Último RSI cerrado visto en WAITING_M1 — para exponer al endpoint de estado */
   lastTickRsi?: number;
   /** RSI de la vela anterior al último tick */
   lastTickPrevRsi?: number;
+  /** Mecanismo que detectó M1: A (pico ≥60) o B (pico 55-60 + rsi1h gate) */
+  m1Mechanism?: 'A' | 'B';
+  /**
+   * Ring buffer RSI 15m al momento del M1 — últimos 20 valores cerrados.
+   * Persiste en pending.json para trazabilidad y generación de fixtures de test.
+   * Índice [-1] = currentRsi, [-2] = prevRsi (pico M1), [-3] = prevPrevRsi.
+   */
+  m1RsiWindow?: number[];
 }
 
 // ─── Helpers de indicadores ───────────────────────────────────────────────────
@@ -221,9 +231,16 @@ export class FailureSwingEntryService {
 
     this.swingStates.set(signal.symbol, {
       signal,
-      m1Rsi: restoredState?.m1Rsi ?? 0,
-      m1Price: restoredState?.m1Price ?? 0,
-      m1High: restoredState?.m1High ?? 0,
+      m1Rsi:
+        restoredState?.phase === 'WAITING_M1' ? 0 : (restoredState?.m1Rsi ?? 0),
+      m1Price:
+        restoredState?.phase === 'WAITING_M1'
+          ? 0
+          : (restoredState?.m1Price ?? 0),
+      m1High:
+        restoredState?.phase === 'WAITING_M1'
+          ? 0
+          : (restoredState?.m1High ?? 0),
       pullbackRsi: restoredState?.pullbackRsi ?? 0,
       pullbackPrice: restoredState?.pullbackPrice ?? 0,
       phase: restoredState?.phase ?? 'WAITING_M1',
@@ -345,14 +362,57 @@ export class FailureSwingEntryService {
         const last = rsiArr.length - 1;
         const currentRsi = rsiArr[last];
         const prevRsi = rsiArr[last - 1];
+        const prevPrevRsi = rsiArr[last - 2];
         const currentPrice = candles[candles.length - 2].c;
         const currentHigh = candles[candles.length - 2].h;
         const currentLow = candles[candles.length - 2].l;
 
-        const isM1 =
+        // ── Detección M1: dos paths paralelos ───────────────────────────────
+        // Path A: pico ≥60 (SHORT) / ≤40 (LONG) — threshold clásico Wilder
+        const isM1A =
           direction === 'SHORT'
-            ? currentRsi >= 60 && currentRsi < prevRsi
-            : currentRsi <= 40 && currentRsi > prevRsi;
+            ? prevRsi >= 60 &&
+              prevRsi > prevPrevRsi &&
+              currentRsi < prevRsi &&
+              prevRsi - currentRsi >= 5
+            : prevRsi <= 40 &&
+              prevRsi < prevPrevRsi &&
+              currentRsi > prevRsi &&
+              currentRsi - prevRsi >= 5;
+
+        // Path B: pico [55,60) (SHORT) / (40,45] (LONG) con dos gates de calidad.
+        // Aplica a todas las ventanas abiertas por Scanner A (único scanner activo).
+        // Gate RSI 1h: rsi1h moderado al momento de la señal — momentum cediendo
+        //   sin estar en extremo. Si rsi1h ya era ≥60 al abrir, M1-A cubre ese caso.
+        // Gate S1: acepta BEAR|NEUTRAL (SHORT) / BULL|NEUTRAL (LONG).
+        // Backtest OOS 2024-06→hoy: NEUTRAL WR 72.2%/72.8% vs baseline A 71.8%,
+        //   con 7x más volumen que filtro estricto.
+        const rsi1hAtSignal = state.signal.context.rsi1h;
+        const rsi1hGateB =
+          direction === 'SHORT' ? rsi1hAtSignal <= 55 : rsi1hAtSignal >= 45;
+        const s1AtSignal = state.signal.context.s1;
+        const s1GateB =
+          direction === 'SHORT'
+            ? s1AtSignal === 'BEAR' || s1AtSignal === 'NEUTRAL'
+            : s1AtSignal === 'BULL' || s1AtSignal === 'NEUTRAL';
+        const isM1B =
+          !isM1A &&
+          rsi1hGateB &&
+          s1GateB &&
+          (direction === 'SHORT'
+            ? prevRsi >= 55 &&
+              prevRsi < 60 &&
+              prevRsi > prevPrevRsi &&
+              currentRsi < prevRsi &&
+              prevRsi - currentRsi >= 5
+            : prevRsi > 40 &&
+              prevRsi <= 45 &&
+              prevRsi < prevPrevRsi &&
+              currentRsi > prevRsi &&
+              currentRsi - prevRsi >= 5);
+
+        const isM1 = isM1A || isM1B;
+        const m1Mechanism: 'A' | 'B' = isM1B ? 'B' : 'A';
 
         if (!isM1) {
           // RSI zone exit: si en 2h el RSI nunca llegó a la zona media (50), la
@@ -383,7 +443,16 @@ export class FailureSwingEntryService {
             state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
           }
 
-          const threshold = direction === 'SHORT' ? '≥60' : '≤40';
+          // Mostrar distancia a la zona A (60) y si B es posible (55 con gate 1h)
+          const rsi1hForLog = state.signal.context.rsi1h;
+          const bGateActive =
+            direction === 'SHORT' ? rsi1hForLog <= 55 : rsi1hForLog >= 45;
+          const s1ForLog = state.signal.context.s1;
+          const s1OkForB = direction === 'SHORT' ? s1ForLog === 'BEAR' : s1ForLog === 'BULL';
+          const thresholdLabel =
+            direction === 'SHORT'
+              ? (bGateActive && s1OkForB) ? '≥55 [B: rsi1h+BEAR ✓]' : bGateActive ? '≥60 [B bloq: S1≠BEAR]' : '≥60'
+              : (bGateActive && s1OkForB) ? '≤45 [B: rsi1h+BULL ✓]' : bGateActive ? '≤40 [B bloq: S1≠BULL]' : '≤40';
           const trend =
             direction === 'SHORT'
               ? currentRsi > prevRsi
@@ -392,30 +461,56 @@ export class FailureSwingEntryService {
               : currentRsi < prevRsi
                 ? `▼ bajando (${(prevRsi - currentRsi).toFixed(1)}pp)`
                 : `▲ subiendo (${(currentRsi - prevRsi).toFixed(1)}pp)`;
+          const targetZone = direction === 'SHORT'
+            ? (bGateActive ? 55 : 60)
+            : (bGateActive ? 45 : 40);
           const distToThreshold =
             direction === 'SHORT'
-              ? `faltan ${(60 - currentRsi).toFixed(1)}pp`
-              : `faltan ${(currentRsi - 40).toFixed(1)}pp`;
+              ? currentRsi >= targetZone
+                ? `en zona (${currentRsi.toFixed(1)}≥${targetZone})`
+                : `faltan ${(targetZone - currentRsi).toFixed(1)}pp → ${targetZone}`
+              : currentRsi <= targetZone
+                ? `en zona (${currentRsi.toFixed(1)}≤${targetZone})`
+                : `faltan ${(currentRsi - targetZone).toFixed(1)}pp → ${targetZone}`;
           state.lastTickRsi = currentRsi;
           state.lastTickPrevRsi = prevRsi;
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `[${direction}] Esperando M1 (RSI ${threshold} declinando) | RSI=${currentRsi.toFixed(1)} ${trend} | ${distToThreshold}`,
+            `[${direction}] Esperando M1 (RSI ${thresholdLabel} declinando) | RSI=${currentRsi.toFixed(1)} ${trend} | ${distToThreshold}`,
             `prev=${prevRsi.toFixed(1)} | precio=$${currentPrice}`,
           );
           return;
         }
 
-        // M1 detectado — computar features v3 y evaluar La Lupa
+        // Guard: si este pico ya fue evaluado (mismo o más débil que el último evaluado), no llamar Lupa de nuevo.
+        // Evita re-evaluar el mismo pico cada 60s mientras no cierra una nueva vela 15m.
+        const lastPeak = state.lastEvaluatedPeakRsi;
+        const isSameOrWeakerPeak =
+          lastPeak != null &&
+          (direction === 'SHORT' ? prevRsi <= lastPeak : prevRsi >= lastPeak);
+        if (isSameOrWeakerPeak) {
+          state.lastTickRsi = currentRsi;
+          state.lastTickPrevRsi = prevRsi;
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `BELOW_THRESHOLD (pico=${prevRsi.toFixed(1)} ya evaluado, esperando pico > ${lastPeak.toFixed(1)})`,
+            `RSI=${currentRsi.toFixed(1)}`,
+          );
+          return;
+        }
+
+        // M1 detectado — el pico real es prevRsi (la vela i-1), no currentRsi (la vela confirmatoria)
         const peakCount = countRsiPeaks(rsiArr, direction);
-        const ts = candles[candles.length - 2].ts * 1000;
+        const peakBar = candles[candles.length - 3]; // vela del pico (i-1)
+        const ts = peakBar.ts * 1000;
         const hInWindow = Math.floor(
           (ts - Math.floor(ts / 14_400_000) * 14_400_000) / 3_600_000,
         );
 
-        // Features v3 — los primeros dos son costo cero (data ya en memoria)
-        const m1Bar = candles[candles.length - 2];
+        // Features v3 — calculados sobre la vela del pico
+        const m1Bar = peakBar;
         const range = m1Bar.h - m1Bar.l;
         const wickRatio =
           range > 0
@@ -424,13 +519,13 @@ export class FailureSwingEntryService {
               : (Math.min(m1Bar.o, m1Bar.c) - m1Bar.l) / range
             : 0;
         const rsiSlope3 =
-          rsiArr.length >= 4 ? (currentRsi - rsiArr[last - 3]) / 3 : undefined;
+          rsiArr.length >= 4 ? (prevRsi - rsiArr[last - 3]) / 3 : undefined;
 
         // Features que requieren fetch 4h + 1h (paralelo)
         const lupaFeatures = await this.fetchLupaFeatures(symbol);
 
         const lupaResult = this.lupa.evaluate({
-          rsiPeak: currentRsi,
+          rsiPeak: prevRsi,
           direction,
           peakCount,
           hInWindow,
@@ -440,17 +535,21 @@ export class FailureSwingEntryService {
           ...lupaFeatures,
         });
 
-        state.m1Rsi = currentRsi;
-        state.m1Price = currentPrice;
-        state.m1High = direction === 'SHORT' ? currentHigh : currentLow;
+        state.m1Rsi = prevRsi;
+        state.m1Price = peakBar.c;
+        state.m1High = direction === 'SHORT' ? peakBar.h : peakBar.l;
         state.lupaScore = lupaResult.score;
         state.enterOnM1 = lupaResult.enterOnM1;
         state.lupaCapitalRatio = lupaResult.capitalRatio as number;
+        state.m1Mechanism = m1Mechanism;
+        // Ring buffer: últimos 20 RSI cerrados al momento del M1.
+        // last = currentRsi (confirmador), last-1 = prevRsi (pico), last-2 = prevPrevRsi.
+        state.m1RsiWindow = rsiArr.slice(-20).map(v => Math.round(v * 100) / 100);
 
         logLupaEvaluation({
           symbol,
           direction,
-          rsiPeak: currentRsi,
+          rsiPeak: prevRsi,
           peakCount,
           hInWindow,
           rsiSlope3,
@@ -461,6 +560,7 @@ export class FailureSwingEntryService {
           capitalRatio: lupaResult.capitalRatio,
           conviction: lupaResult.conviction,
           enterOnM1: lupaResult.enterOnM1,
+          mechanism: m1Mechanism,
         });
 
         if (lupaResult.enterOnM1) {
@@ -468,17 +568,21 @@ export class FailureSwingEntryService {
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `M1 confirmado (score=${lupaResult.score}≥7) — esperando 1 tick para descartar sub-pico`,
+            `M1-${m1Mechanism} confirmado (score=${lupaResult.score}) — esperando 1 tick para descartar sub-pico`,
             `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)}`,
           );
           return;
         }
 
         // score < 7 → BELOW_THRESHOLD: no abrir M2, volver a esperar pico más fuerte
+        state.lastEvaluatedPeakRsi = prevRsi; // recordar pico evaluado — no re-evaluar el mismo
+        state.m1Rsi = 0;
+        state.m1Price = 0;
+        state.m1High = 0;
         logMechanismTick(
           symbol,
           'FAILURE_SWING',
-          `BELOW_THRESHOLD (score=${lupaResult.score} <7) — esperando pico más fuerte`,
+          `BELOW_THRESHOLD (score=${lupaResult.score} <7) — esperando pico > ${prevRsi.toFixed(1)}`,
           `RSI=${currentRsi.toFixed(1)} peakCount=${peakCount}`,
         );
         state.phase = 'WAITING_M1';

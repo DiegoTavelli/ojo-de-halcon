@@ -157,6 +157,7 @@ export function logLupaEvaluation(params: {
   capitalRatio: number;
   conviction: 'LOW' | 'MEDIUM' | 'HIGH';
   enterOnM1: boolean;
+  mechanism?: 'A' | 'B';
 }): void {
   const {
     symbol,
@@ -255,12 +256,13 @@ export function logLupaEvaluation(params: {
     hInWindow <= 1 ? `H=${hInWindow} ≤1→+1` : `H=${hInWindow} >1→+0`;
 
   // Decisión
+  const mechLabel = params.mechanism === 'B' ? ' [M1-B pico 55-60]' : '';
   const decisionColor = enterOnM1 ? GREEN : YELLOW;
   const decisionText = enterOnM1
-    ? `→ WAITING_M1_CONFIRMATION  (score ≥7, Trigger 1m listo)`
-    : `→ BELOW_THRESHOLD  (score <7, esperando pico más fuerte)`;
+    ? `→ WAITING_M1_CONFIRMATION  (score aprobado, Trigger 1m listo)`
+    : `→ BELOW_THRESHOLD  (score insuficiente, esperando pico más fuerte)`;
 
-  box(color, '🔍', `LUPA v3 — ${symbol} ${direction}`, [
+  box(color, '🔍', `LUPA v3 — ${symbol} ${direction}${mechLabel}`, [
     scoreLine('RSI peak', rsiPeak.toFixed(1), rsiRule, bd.rsiScore, 3),
     scoreLine('Picos prev', String(peakCount), `≥1→+1 ≥2→+2`, bd.peakScore, 2),
     scoreLine('Timing H', `H${hInWindow}`, timingRule, bd.timingScore, 1),

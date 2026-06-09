@@ -106,6 +106,13 @@ export interface IcSignal {
    * Si S1 no cambió en ese cierre → el Entry Executor extiende automáticamente.
    */
   expiresAt: number;
+  /**
+   * Fuente del scanner que abrió esta ventana.
+   * 'A' = scanner 1h + tabla IC (cierre de vela 4h).
+   * 'B' = scanner 15m, pico simultáneo live RSI 1h + RSI 15m.
+   * undefined = señal legacy sin campo.
+   */
+  scannerSource?: 'A' | 'B';
 }
 
 // ─── Señal de invalidación ────────────────────────────────────────────────────

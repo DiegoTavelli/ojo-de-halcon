@@ -26,6 +26,7 @@ import {
   logEntryVetoed,
   logExecutionError,
 } from '../ic-matrix-user-logger';
+import { updateHistory } from '../matrix-history';
 
 // ─── Interfaces internas ─────────────────────────────────────────────────────
 
@@ -380,6 +381,16 @@ export class IcMatrixExecutorService {
     this.logger.log(
       `[${symbol}] ${outcome} @ $${exitPrice} | PnL: ${pnlUsd >= 0 ? '+' : ''}$${pnlUsd} | dur: ${Math.round(durationMs / 60000)}min`,
     );
+
+    // Sellar el record de history con el resultado
+    updateHistory(pos.trade_id, {
+      status:      outcome === 'TP_HIT' ? 'TP' : 'SL',
+      exit_price:  exitPrice,
+      outcome,
+      pnl_usd:     pnlUsd,
+      duration_ms: durationMs,
+      closed_at:   tsClose,
+    });
   }
 
   getOpenPositions(): Record<string, IcMatrixPosition> {

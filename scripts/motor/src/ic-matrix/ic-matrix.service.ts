@@ -25,6 +25,7 @@ import {
 import type {
   IcContext,
   IcImpulse,
+  IcLookupEntry,
   IcRegime,
   IcRsiZone,
   IcSignal,
@@ -218,7 +219,7 @@ export class IcMatrixService implements OnModuleInit {
   /** Símbolos activos — solo los que tienen tabla IC validada */
   private readonly symbols = Object.keys(IC_TABLES);
 
-  /** Cron interno: cada cierre de vela 1h */
+  /** Cron interno: cada cierre de vela 1h (Scanner A) */
   private cronHandle: ReturnType<typeof setInterval> | null = null;
 
   private readonly paramsPath = resolve(
@@ -250,7 +251,7 @@ export class IcMatrixService implements OnModuleInit {
     );
     // Scan inmediato al arrancar con la última vela cerrada disponible
     void this.runScan();
-    // Luego programa el ciclo regular en cada cierre de vela 1h
+    // Ciclo regular en cada cierre de vela 1h (Scanner A)
     this.scheduleNextScan();
   }
 
@@ -271,6 +272,7 @@ export class IcMatrixService implements OnModuleInit {
         .catch((e: Error) => this.logger.error(`Scan error: ${e.message}`));
     }, delay);
   }
+
 
   /** Estado actual de un símbolo: S1, S2, RSI zone y si está en tabla */
   async getSymbolState(symbol: string): Promise<{
@@ -544,6 +546,7 @@ export class IcMatrixService implements OnModuleInit {
               n: sig.n,
               s1: sig.s1,
               rsi1h: sig.rsi1h,
+              scannerSource: sig.scannerSource,
             }
           : undefined,
         // Capa 2 — Lupa + Failure Swing
