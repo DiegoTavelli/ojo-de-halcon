@@ -246,7 +246,20 @@ export class IcMatrixExecutorService {
       });
 
       const tsOpen = new Date().toISOString();
-      const entryPrice = result.fill.price || signal.entryPrice;
+      let entryPrice = result.fill.price > 0
+        ? result.fill.price
+        : (signal.entryPrice > 0 ? signal.entryPrice : 0);
+      // Si ambas fuentes fallaron, consultar el último fill real en Binance
+      if (entryPrice === 0) {
+        this.logger.warn(`[${symbol}] fill.price=0 y signal.entryPrice=0 — intentando obtener fill real de Binance`);
+        const realFill = await this.executor.getLastFillPrice(symbol);
+        if (realFill && realFill > 0) {
+          entryPrice = realFill;
+          this.logger.log(`[${symbol}] fill real obtenido: $${entryPrice}`);
+        } else {
+          this.logger.error(`[${symbol}] entry_price irrecuperable — PnL quedará null`);
+        }
+      }
 
       // 5a. Persistir posición abierta
       const position: IcMatrixPosition = {
@@ -357,19 +370,21 @@ export class IcMatrixExecutorService {
     const tsOpenMs = new Date(pos.ts_open).getTime();
     const durationMs = Date.now() - tsOpenMs;
 
-    const priceDelta =
-      pos.direction === 'SHORT'
-        ? (pos.entry_price - exitPrice) / pos.entry_price
-        : (exitPrice - pos.entry_price) / pos.entry_price;
-    const pnlUsd =
-      Math.round(priceDelta * pos.leverage * pos.capital_usd * 100) / 100;
+    const pnlUsd = pos.entry_price > 0
+      ? Math.round(
+          ((pos.direction === 'SHORT'
+            ? (pos.entry_price - exitPrice) / pos.entry_price
+            : (exitPrice - pos.entry_price) / pos.entry_price) *
+            pos.leverage * pos.capital_usd) * 100
+        ) / 100
+      : null;
 
     // Actualizar trade en el archivo del día
     this.updateTradeClose(pos.trade_id, {
       exit_price: exitPrice,
       exit_source: exitSource,
       outcome,
-      pnl_usd: pnlUsd,
+      pnl_usd: pnlUsd ?? null,
       fees_usd: null,
       duration_ms: durationMs,
       ts_close: tsClose,
@@ -379,7 +394,7 @@ export class IcMatrixExecutorService {
     fs.writeFileSync(POSITIONS_PATH, JSON.stringify(positions, null, 2));
 
     this.logger.log(
-      `[${symbol}] ${outcome} @ $${exitPrice} | PnL: ${pnlUsd >= 0 ? '+' : ''}$${pnlUsd} | dur: ${Math.round(durationMs / 60000)}min`,
+      `[${symbol}] ${outcome} @ $${exitPrice} | PnL: ${pnlUsd != null ? (pnlUsd >= 0 ? '+' : '') + '$' + pnlUsd : 'N/A (entry_price=0)'} | dur: ${Math.round(durationMs / 60000)}min`,
     );
 
     // Sellar el record de history con el resultado

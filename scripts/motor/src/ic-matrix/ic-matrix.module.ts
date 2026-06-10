@@ -10,6 +10,7 @@ import { FailureSwingEntryService } from './entry-executor/failure-swing-entry.s
 import { IcMatrixLupaService } from './lupa/ic-matrix-lupa.service';
 import { IcMatrixTriggerService } from './trigger/ic-matrix-trigger.service';
 import { IcMatrixExecutorService } from './executor/ic-matrix-executor.service';
+import { PeakMemoryService } from './peak-memory/peak-memory.service';
 import { FetcherModule } from '../fetcher/fetcher.module';
 import { ExecutorModule } from '../executor/executor.module';
 
@@ -23,7 +24,8 @@ import { ExecutorModule } from '../executor/executor.module';
     IcMatrixLupaService,
     IcMatrixTriggerService,
     IcMatrixExecutorService,
+    PeakMemoryService,
   ],
-  exports: [IcMatrixService, EntryExecutorService, IcMatrixExecutorService],
+  exports: [IcMatrixService, EntryExecutorService, IcMatrixExecutorService, PeakMemoryService],
 })
 export class IcMatrixModule {}

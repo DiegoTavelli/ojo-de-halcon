@@ -22,7 +22,7 @@ import { FetcherService } from '../../fetcher/fetcher.service';
 import { EntryExecutorService } from '../entry-executor/entry-executor.service';
 import { logMechanismTick } from '../ic-matrix.logger';
 import { logTriggerScoring, logTriggerReturn } from '../ic-matrix-user-logger';
-import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
+import type { EntryReadySignal, IcEntryMechanism, IcSignal } from '../ic-matrix.types';
 
 const TRIGGER_STATE_PATH = path.resolve(
   __dirname,
@@ -48,6 +48,11 @@ export interface TriggerContext {
    * El Trigger la convierte a % usando el entryPrice real al momento de entrar.
    */
   slDistAbs: number;
+  /**
+   * Mecanismo que activó este Trigger. Por defecto 'TRIGGER_1M'.
+   * Mec C lo setea en 'WEAK_RECOVERY' para trazabilidad en el signal.
+   */
+  mechanism?: IcEntryMechanism;
 }
 
 // ─── Estado interno ───────────────────────────────────────────────────────────
@@ -385,10 +390,12 @@ export class IcMatrixTriggerService {
     clearInterval(trigger.handle);
     this.active.delete(symbol);
 
-    const slPct = (ctx.slDistAbs / entryPrice) * 100;
+    const atrBased = (ctx.slDistAbs / entryPrice) * 100;
+    const slPct = Math.max(atrBased, 0.5);
+    const tpPct = slPct;
 
     this.logger.log(
-      `[TRIGGER_1M] ${symbol}: ENTRADA ${ctx.signal.direction} @ $${entryPrice} | triggerScore=${triggerScore} lupaScore=${ctx.lupaScore} SL=${slPct.toFixed(2)}%`,
+      `[TRIGGER_1M] ${symbol}: ENTRADA ${ctx.signal.direction} @ $${entryPrice} | triggerScore=${triggerScore} lupaScore=${ctx.lupaScore} SL=${slPct.toFixed(2)}% TP=${tpPct.toFixed(2)}%`,
     );
 
     const entry: EntryReadySignal = {
@@ -397,7 +404,7 @@ export class IcMatrixTriggerService {
       direction: ctx.signal.direction,
       entryPrice,
       sl_pct: slPct,
-      tp_pct: slPct,
+      tp_pct: tpPct,
       capitalRatio,
       lupaScore: ctx.lupaScore,
       triggerScore,
@@ -408,7 +415,7 @@ export class IcMatrixTriggerService {
       n: ctx.signal.lookup.n,
       leverage: ctx.signal.lookup.leverage,
       signalType: ctx.signal.lookup.entryMechanism,
-      mechanism: 'TRIGGER_1M',
+      mechanism: ctx.mechanism ?? 'TRIGGER_1M',
       icContext: ctx.signal.context,
       signalTs: ctx.signal.generatedAt,
       entryTs: Date.now(),

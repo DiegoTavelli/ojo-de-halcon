@@ -1,1 +1,26 @@
-{}
+{
+  "AVAXUSDT": {
+    "direction": "SHORT",
+    "lupaScore": 8,
+    "scoreA": 2,
+    "scoreB": 1,
+    "total": 3,
+    "rsi1m": 61.21527796741658,
+    "obAvg": 0.4937445127304652,
+    "clv": -0.49999999999996303,
+    "ttlLeft": 1,
+    "updatedAt": 1781053198599
+  },
+  "ARBUSDT": {
+    "direction": "SHORT",
+    "lupaScore": 6,
+    "scoreA": 2,
+    "scoreB": 0,
+    "total": 2,
+    "rsi1m": 64.45371068026377,
+    "obAvg": 0.31336311112773624,
+    "clv": 6.94999613415348e-14,
+    "ttlLeft": 2,
+    "updatedAt": 1781053198490
+  }
+}
