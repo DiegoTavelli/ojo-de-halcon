@@ -291,23 +291,23 @@ async function run() {
   console.log('\n' + '═'.repeat(78));
   console.log('SÍNTESIS\n');
 
-  const base   = global.baseline;
+  const baseSyn   = global.baseline;
   const mfresh = global.macdFresh;
   const mstale = global.macdStale;
 
   for (const [label, variant] of [['FRESH_RSI', global.freshRsi], ['MACD_STALE', mstale], ['MACD_FRESH', mfresh]] as [string, Bucket][]) {
-    const wrDelta = wrPct(variant) - wrPct(base);
-    const evDelta = evPct(variant) - evPct(base);
-    const nDelta  = variant.n - base.n;
+    const wrDelta = wrPct(variant) - wrPct(baseSyn);
+    const evDelta = evPct(variant) - evPct(baseSyn);
+    const nDelta  = variant.n - baseSyn.n;
     console.log(`  ${label.padEnd(12)} ΔN=${String(nDelta).padStart(6)}  ΔWR=${(wrDelta >= 0 ? '+' : '')}${wrDelta.toFixed(2)}pp  ΔEV=${(evDelta >= 0 ? '+' : '')}${evDelta.toFixed(4)}%`);
   }
 
   console.log('');
-  const wrDeltaMs = wrPct(mstale) - wrPct(base);
-  const evDeltaMs = evPct(mstale) - evPct(base);
+  const wrDeltaMs = wrPct(mstale) - wrPct(baseSyn);
+  const evDeltaMs = evPct(mstale) - evPct(baseSyn);
   if (wrDeltaMs > 2 && evDeltaMs > 0) {
     console.log(`  → MACD_STALE: mejora real (+${wrDeltaMs.toFixed(1)}pp WR, +${evDeltaMs.toFixed(4)}% EV)`);
-    console.log(`    Pero N=${mstale.n} es solo ${(mstale.n/base.n*100).toFixed(1)}% del volumen base.`);
+    console.log(`    Pero N=${mstale.n} es solo ${(mstale.n/baseSyn.n*100).toFixed(1)}% del volumen base.`);
     console.log(`    El MACD stale actúa como filtro muy selectivo — evaluar si el volumen es viable.`);
   } else if (wrDeltaMs > 0) {
     console.log(`  → MACD_STALE: mejora marginal, no suficiente para producción.`);
