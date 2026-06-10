@@ -1,20 +1,20 @@
 {
-  "PENDLEUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "S1_FLIP",
-    "direction": "LONG",
-    "key": "MECHANISM_B+LONG",
-    "invalidatedAt": 1781020832019,
-    "tradeId": "MTX-20260609-PENDLE-LONG-123017-4487",
-    "invalidated_at": "2026-06-09T16:00:32.019Z"
-  },
   "SUIUSDT": {
     "_schema": "matrix_invalidation_v1",
     "reason": "S1_FLIP",
-    "direction": "LONG",
-    "key": "MECHANISM_B+LONG",
-    "invalidatedAt": 1781020833114,
-    "tradeId": "MTX-20260609-SUI-LONG-123018-9104",
-    "invalidated_at": "2026-06-09T16:00:33.114Z"
+    "direction": "SHORT",
+    "key": "BEAR+LATERAL+NEUTRAL",
+    "invalidatedAt": 1781078432884,
+    "tradeId": "MTX-20260610-SUI-SHORT-010032-6086",
+    "invalidated_at": "2026-06-10T08:00:32.884Z"
+  },
+  "LDOUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "S1_FLIP",
+    "direction": "SHORT",
+    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
+    "invalidatedAt": 1781078434733,
+    "tradeId": "MTX-20260609-LDO-SHORT-160034-0548",
+    "invalidated_at": "2026-06-10T08:00:34.733Z"
   }
 }
