@@ -899,7 +899,8 @@ export class FailureSwingEntryService {
         state.m1High,
         entryPrice,
       );
-      slPct = (slDistAbs / entryPrice) * 100;
+      const atrBased = (slDistAbs / entryPrice) * 100;
+      slPct = Math.max(atrBased, 0.5);
       tpPct = slPct;
     } catch (e: unknown) {
       throw new Error(

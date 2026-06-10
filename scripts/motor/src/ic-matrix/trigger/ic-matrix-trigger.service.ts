@@ -385,10 +385,12 @@ export class IcMatrixTriggerService {
     clearInterval(trigger.handle);
     this.active.delete(symbol);
 
-    const slPct = (ctx.slDistAbs / entryPrice) * 100;
+    const atrBased = (ctx.slDistAbs / entryPrice) * 100;
+    const slPct = Math.max(atrBased, 0.5);
+    const tpPct = slPct;
 
     this.logger.log(
-      `[TRIGGER_1M] ${symbol}: ENTRADA ${ctx.signal.direction} @ $${entryPrice} | triggerScore=${triggerScore} lupaScore=${ctx.lupaScore} SL=${slPct.toFixed(2)}%`,
+      `[TRIGGER_1M] ${symbol}: ENTRADA ${ctx.signal.direction} @ $${entryPrice} | triggerScore=${triggerScore} lupaScore=${ctx.lupaScore} SL=${slPct.toFixed(2)}% TP=${tpPct.toFixed(2)}%`,
     );
 
     const entry: EntryReadySignal = {
@@ -397,7 +399,7 @@ export class IcMatrixTriggerService {
       direction: ctx.signal.direction,
       entryPrice,
       sl_pct: slPct,
-      tp_pct: slPct,
+      tp_pct: tpPct,
       capitalRatio,
       lupaScore: ctx.lupaScore,
       triggerScore,

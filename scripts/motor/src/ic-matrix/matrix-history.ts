@@ -102,7 +102,7 @@ export function updateHistory(
     status:      'TP' | 'SL';
     exit_price:  number;
     outcome:     'TP_HIT' | 'SL_HIT' | 'RECONCILER' | 'MANUAL';
-    pnl_usd:     number;
+    pnl_usd:     number | null;
     duration_ms: number;
     closed_at:   string;
   },

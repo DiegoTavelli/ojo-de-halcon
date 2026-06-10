@@ -23,6 +23,11 @@
  *               FreshGate obligatorio
  *               enterThreshold = rsi1hLow ? 5 : 7  (Ajuste 1A, siempre aplica)
  *
+ * SL/TP (actualizado 2026-06-09):
+ *               atrMult = 0.20
+ *               slPct   = max(atrBased, 0.5%)   ← floor solo casos extremos
+ *               tpPct   = slPct                 ← siempre simétrico (R:R 1:1)
+ *
  * Criterio de incorporación: WR combinado ≥ 72%, N ≥ 30 trades cerrados.
  *
  * Si el modelo cambia en producción, actualizar ESTE archivo.
@@ -54,6 +59,23 @@ const CTX  = 60 * 86_400_000;
 
 const WR_MIN = 72;
 const N_MIN  = 30;
+
+// SL/TP producción: atrMult=0.50, floors SL≥0.8% TP≥1.0%
+const SIM_ATR_MULT = 0.20;
+const SL_FLOOR_PCT = 0.5;
+const TP_FLOOR_PCT = 0.5;
+
+/**
+ * Replica el cálculo productivo de SL/TP:
+ * slPct = max(atrBased, SL_FLOOR_PCT)
+ * tpPct = max(atrBased, TP_FLOOR_PCT)
+ * Devuelve rrRatio efectivo para pasar al simulador.
+ */
+function calcProductionSlTp(slDistPctRaw: number): { slPct: number; tpPct: number; rrRatio: number } {
+  const slPct = Math.max(slDistPctRaw, SL_FLOOR_PCT);
+  const tpPct = Math.max(slDistPctRaw, TP_FLOOR_PCT);
+  return { slPct, tpPct, rrRatio: tpPct / slPct };
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 interface Bucket { n: number; tp: number }
@@ -105,7 +127,9 @@ async function validateSymbol(sym: string): Promise<SymResult> {
     const ft = extractFeatures(sig, bars15m, rsi15m, bb15m, atrRatio4h, s1Arr4h as string[], bars4hTs);
     if (!ft) continue;
     if (!passesThreshold(ft.lupaScoreV3, sig.ctx1h.rsi, sig.dir)) continue;
-    const sim = simulateTrade(sig, bars15m, {});
+    const probe = simulateTrade(sig, bars15m, { atrMult: SIM_ATR_MULT });
+    const { rrRatio } = calcProductionSlTp(probe.slDistPct);
+    const sim = simulateTrade(sig, bars15m, { atrMult: SIM_ATR_MULT, rrRatio });
     if (sim.result === 'OPEN') continue;
     res.a.n++;
     if (sim.result === 'TP') res.a.tp++;
@@ -129,7 +153,9 @@ async function validateSymbol(sym: string): Promise<SymResult> {
     const ft = extractFeatures(sig, bars15m, rsi15m, bb15m, atrRatio4h, s1Arr4h as string[], bars4hTs);
     if (!ft) continue;
     if (!passesThreshold(ft.lupaScoreV3, rsi1h, sig.dir)) continue;
-    const sim = simulateTrade(sig, bars15m, {});
+    const probe = simulateTrade(sig, bars15m, { atrMult: SIM_ATR_MULT });
+    const { rrRatio } = calcProductionSlTp(probe.slDistPct);
+    const sim = simulateTrade(sig, bars15m, { atrMult: SIM_ATR_MULT, rrRatio });
     if (sim.result === 'OPEN') continue;
     const s1 = sig.ctx4h.s1;
     if (sig.dir === 'SHORT' && s1 === 'BEAR') {
