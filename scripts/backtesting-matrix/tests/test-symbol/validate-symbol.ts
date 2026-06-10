@@ -35,12 +35,12 @@
  */
 
 import { fetchCandles } from '../../framework/data/fetcher';
-import { build4hContextMap, build1hContextMap } from '../../framework/data/context-builder';
+import { build4hContextMap, build1hContextMap, lookup4h, lookup1h } from '../../framework/data/context-builder';
 import { scanSignals } from '../../framework/engine/signal-scanner';
 import { simulateTrade } from '../../framework/engine/trade-simulator';
 import { extractFeatures } from '../../framework/engine/feature-extractor';
-import { calcWilderRsi, calcBB, calcAtrRatio } from '../../framework/indicators/index';
-import type { ImpulseState } from '../../framework/indicators/index';
+import { calcWilderRsi, calcBB, calcAtrRatio, freshGateOk } from '../../framework/indicators/index';
+import type { ImpulseState, Candle } from '../../framework/indicators/index';
 import type { BarContext4h } from '../../framework/data/context-builder';
 
 // ─── Símbolos activos en producción (motor junio 2026) ───────────────────────
@@ -53,8 +53,13 @@ const PRODUCTION_SYMBOLS = [
 ];
 
 // ─── Config ──────────────────────────────────────────────────────────────────
-const FROM = new Date('2024-06-01T00:00:00Z').getTime();
-const TO   = Date.now();
+// Override con variables de entorno: FROM_OVERRIDE="2026-03-01" TO_OVERRIDE="2026-06-01"
+const FROM = process.env['FROM_OVERRIDE']
+  ? new Date(process.env['FROM_OVERRIDE'] + 'T00:00:00Z').getTime()
+  : new Date('2024-06-01T00:00:00Z').getTime();
+const TO = process.env['TO_OVERRIDE']
+  ? new Date(process.env['TO_OVERRIDE'] + 'T00:00:00Z').getTime()
+  : Date.now();
 const CTX  = 60 * 86_400_000;
 
 const WR_MIN = 72;
@@ -89,11 +94,60 @@ function passesThreshold(lupaScoreV3: number, rsi1h: number, dir: 'SHORT' | 'LON
   return lupaScoreV3 >= (rsi1hLow ? 5 : 7);
 }
 
+// ─── Mec C helpers (Cardwell Negative Reversal) ───────────────────────────────
+const MEC_C_DROP   = 48;   // dropMin ≤48 SHORT / ≥52 LONG
+const MEC_C_WEAK   = 52;   // Peak2 ≥52 SHORT / ≤48 LONG
+const MEC_C_WIN_H  = 4;    // ventana máxima Peak1→Peak2 en horas
+const MEC_C_BARS_H = 4;    // barras 15m por hora
+
+interface PeakMem { rsi: number; ts: number; idx: number; dropMin: number }
+
+function isLocalMax(rsi: number[], i: number): boolean {
+  return i > 0 && i < rsi.length - 1 && rsi[i] > rsi[i - 1] && rsi[i] > rsi[i + 1];
+}
+function isLocalMin(rsi: number[], i: number): boolean {
+  return i > 0 && i < rsi.length - 1 && rsi[i] < rsi[i - 1] && rsi[i] < rsi[i + 1];
+}
+
+/** Simula una trade Mec C: SL desde bar high (SHORT) / low (LONG), ATR floor */
+function simMecC(
+  entryBar: Candle,
+  dir: 'SHORT' | 'LONG',
+  atr: number,
+  bars15m: Candle[],
+  entryIdx: number,
+): { result: 'TP' | 'SL' | 'OPEN'; slDistPct: number } {
+  const entryPrice = entryBar.c;
+  const structDist = dir === 'SHORT'
+    ? Math.abs(entryBar.h - entryPrice)
+    : Math.abs(entryPrice - entryBar.l);
+  const slDistAbs = structDist + atr * 0.2;
+  const slDistPct = Math.max((slDistAbs / entryPrice) * 100, SL_FLOOR_PCT);
+  const slPrice = dir === 'SHORT'
+    ? entryPrice * (1 + slDistPct / 100)
+    : entryPrice * (1 - slDistPct / 100);
+  const tpPrice = dir === 'SHORT'
+    ? entryPrice * (1 - slDistPct / 100)
+    : entryPrice * (1 + slDistPct / 100);
+  for (let j = entryIdx + 1; j < bars15m.length; j++) {
+    const b = bars15m[j];
+    if (dir === 'SHORT') {
+      if (b.h >= slPrice) return { result: 'SL', slDistPct };
+      if (b.l <= tpPrice) return { result: 'TP', slDistPct };
+    } else {
+      if (b.l <= slPrice) return { result: 'SL', slDistPct };
+      if (b.h >= tpPrice) return { result: 'TP', slDistPct };
+    }
+  }
+  return { result: 'OPEN', slDistPct };
+}
+
 interface SymResult {
   sym: string;
   a:      Bucket;
   bShort: Bucket;
   bLong:  Bucket;
+  c:      Bucket;
 }
 
 // ─── Core ─────────────────────────────────────────────────────────────────────
@@ -115,7 +169,7 @@ async function validateSymbol(sym: string): Promise<SymResult> {
   const bars4hTs   = bars4h.map(b => b.ts);
   const s1Arr4h    = bars4h.map(b => (map4h.get(b.ts)?.s1 ?? 'NEUTRAL') as ImpulseState);
 
-  const res: SymResult = { sym, a: mk(), bShort: mk(), bLong: mk() };
+  const res: SymResult = { sym, a: mk(), bShort: mk(), bLong: mk(), c: mk() };
 
   // ── Mecanismo A ─────────────────────────────────────────────────────────────
   const sigA = scanSignals(bars15m, map4h, map1h, {
@@ -165,14 +219,100 @@ async function validateSymbol(sym: string): Promise<SymResult> {
     }
   }
 
+  // ── Mecanismo C — Cardwell Negative Reversal (sin Lupa, capitalRatio=0.5) ───
+  // Replica la lógica del motor: Peak1 ≥60 se registra en cada M1-A detectado
+  // (independiente del score Lupa). Peak2 en [52,60) con drop previo ≤48 dispara.
+  {
+    const lastM1: Record<'SHORT' | 'LONG', PeakMem | null> = { SHORT: null, LONG: null };
+    for (let i = 1; i < bars15m.length - 1; i++) {
+      const bar    = bars15m[i];
+      const rsiVal = rsi15m[i];
+      if (isNaN(rsiVal) || bar.ts < FROM) {
+        // Actualizar drop aunque sea antes del rango — el Peak1 puede estar en pre-FROM
+        for (const dir of ['SHORT', 'LONG'] as const) {
+          const mem = lastM1[dir];
+          if (!mem) continue;
+          if (dir === 'SHORT' && rsiVal < mem.dropMin) mem.dropMin = rsiVal;
+          if (dir === 'LONG'  && rsiVal > mem.dropMin) mem.dropMin = rsiVal;
+        }
+        // Registrar Peak1 candidato aunque sea antes del rango
+        const prevRsiPre = rsi15m[i - 1];
+        if (!isNaN(prevRsiPre)) {
+          if (isLocalMax(rsi15m, i - 1) && prevRsiPre >= 60)
+            lastM1['SHORT'] = { rsi: prevRsiPre, ts: bars15m[i-1].ts, idx: i-1, dropMin: prevRsiPre };
+          if (isLocalMin(rsi15m, i - 1) && prevRsiPre <= 40)
+            lastM1['LONG']  = { rsi: prevRsiPre, ts: bars15m[i-1].ts, idx: i-1, dropMin: prevRsiPre };
+        }
+        continue;
+      }
+
+      const ctx4h = lookup4h(bar.ts, map4h);
+      const ctx1h = lookup1h(bar.ts, map1h);
+      if (!ctx4h || !ctx1h) continue;
+
+      // Actualizar dropMin del peak activo
+      for (const dir of ['SHORT', 'LONG'] as const) {
+        const mem = lastM1[dir];
+        if (!mem) continue;
+        if (dir === 'SHORT' && rsiVal < mem.dropMin) mem.dropMin = rsiVal;
+        if (dir === 'LONG'  && rsiVal > mem.dropMin) mem.dropMin = rsiVal;
+      }
+
+      // Registrar Peak1 (M1-A: RSI ≥60/≤40)
+      const prevRsi = rsi15m[i - 1];
+      if (!isNaN(prevRsi)) {
+        if (isLocalMax(rsi15m, i - 1) && prevRsi >= 60)
+          lastM1['SHORT'] = { rsi: prevRsi, ts: bars15m[i-1].ts, idx: i-1, dropMin: prevRsi };
+        if (isLocalMin(rsi15m, i - 1) && prevRsi <= 40)
+          lastM1['LONG']  = { rsi: prevRsi, ts: bars15m[i-1].ts, idx: i-1, dropMin: prevRsi };
+      }
+
+      if (!isLocalMax(rsi15m, i - 1) && !isLocalMin(rsi15m, i - 1)) continue;
+
+      for (const dir of ['SHORT', 'LONG'] as const) {
+        const mem = lastM1[dir];
+        if (!mem) continue;
+
+        const peak2Rsi = rsi15m[i - 1];
+        if (isNaN(peak2Rsi)) continue;
+
+        // ¿Es Peak2 débil?
+        const isWeak = dir === 'SHORT'
+          ? isLocalMax(rsi15m, i - 1) && peak2Rsi < 60 && peak2Rsi >= MEC_C_WEAK && peak2Rsi < mem.rsi
+          : isLocalMin(rsi15m, i - 1) && peak2Rsi > 40 && peak2Rsi <= (100 - MEC_C_WEAK) && peak2Rsi > mem.rsi;
+        if (!isWeak) continue;
+
+        const dropOk = dir === 'SHORT' ? mem.dropMin <= MEC_C_DROP : mem.dropMin >= (100 - MEC_C_DROP);
+        if (!dropOk) continue;
+
+        const ageBars = (i - 1) - mem.idx;
+        if (ageBars > MEC_C_WIN_H * MEC_C_BARS_H) continue;
+
+        if (!freshGateOk(bars15m[i-1].ts, map1h, dir)) continue;
+        const s1 = ctx4h.s1;
+        if (dir === 'SHORT' && s1 !== 'BEAR' && s1 !== 'NEUTRAL') continue;
+        if (dir === 'LONG'  && s1 !== 'BULL' && s1 !== 'NEUTRAL') continue;
+
+        const sim = simMecC(bars15m[i-1], dir, ctx4h.atr, bars15m, i - 1);
+        if (sim.result === 'OPEN') continue;
+
+        res.c.n++;
+        if (sim.result === 'TP') res.c.tp++;
+
+        // Consumir Peak1 — un Peak1 genera como máximo un Mec C
+        lastM1[dir] = null;
+      }
+    }
+  }
+
   const bN = res.bShort.n + res.bLong.n;
-  const total = res.a.n + bN;
-  const combined = add(res.a, { n: bN, tp: res.bShort.tp + res.bLong.tp });
+  const total = res.a.n + bN + res.c.n;
+  const combined = add(add(res.a, { n: bN, tp: res.bShort.tp + res.bLong.tp }), res.c);
   const wrVal = combined.n > 0 ? combined.tp / combined.n * 100 : 0;
   const verdict = combined.n >= N_MIN
     ? wrVal >= WR_MIN ? '✅' : '⚠️ '
     : '❓';
-  console.log(`${verdict}  A=${res.a.n}(${wr(res.a)})  B=${bN}(${wr({ n: bN, tp: res.bShort.tp + res.bLong.tp })})  total=${total}  WR=${wr(combined)}`);
+  console.log(`${verdict}  A=${res.a.n}(${wr(res.a)})  B=${bN}(${wr({ n: bN, tp: res.bShort.tp + res.bLong.tp })})  C=${res.c.n}(${wr(res.c)})  total=${total}  WR=${wr(combined)}`);
 
   return res;
 }
@@ -185,8 +325,10 @@ async function main() {
     : PRODUCTION_SYMBOLS;
 
   const isSingle = symbols.length <= 4;
-  console.log(`\nIC Matrix — validación OOS (2024-06-01 → hoy)`);
-  console.log(`Modelo: A(≥60+1A) + B([55-60)+gates+1A)  |  Criterio: WR≥${WR_MIN}% N≥${N_MIN}`);
+  const fromStr = new Date(FROM).toISOString().slice(0, 10);
+  const toStr   = new Date(TO).toISOString().slice(0, 10);
+  console.log(`\nIC Matrix — validación OOS (${fromStr} → ${toStr})`);
+  console.log(`Modelo: A(≥60+1A) + B([55-60)+gates+1A) + C(Cardwell weak recovery)  |  Criterio: WR≥${WR_MIN}% N≥${N_MIN}`);
   console.log(`Símbolos: ${symbols.join(', ')}\n`);
 
   const results: SymResult[] = [];
@@ -195,25 +337,26 @@ async function main() {
   }
 
   if (!isSingle) {
-    // Tabla resumen solo cuando hay varios símbolos
     const totA  = results.reduce((acc, r) => add(acc, r.a), mk());
     const totBn = results.reduce((acc, r) => acc + r.bShort.n + r.bLong.n, 0);
     const totBt = results.reduce((acc, r) => acc + r.bShort.tp + r.bLong.tp, 0);
     const totB: Bucket  = { n: totBn, tp: totBt };
-    const totC  = add(totA, totB);
+    const totMecC = results.reduce((acc, r) => add(acc, r.c), mk());
+    const totComb = add(add(totA, totB), totMecC);
 
     console.log('\n' + '─'.repeat(60));
     console.log(`TOTAL ${results.length} símbolos`);
     console.log(`  A:    N=${totA.n}  WR=${wr(totA)}`);
     console.log(`  B:    N=${totB.n}  WR=${wr(totB)}`);
-    console.log(`  COMB: N=${totC.n}  WR=${wr(totC)}`);
+    console.log(`  C:    N=${totMecC.n}  WR=${wr(totMecC)}`);
+    console.log(`  COMB: N=${totComb.n}  WR=${wr(totComb)}`);
     console.log('─'.repeat(60));
   }
 
   console.log('\nVeredicto:');
   for (const r of results) {
     const bTot: Bucket = { n: r.bShort.n + r.bLong.n, tp: r.bShort.tp + r.bLong.tp };
-    const comb  = add(r.a, bTot);
+    const comb  = add(add(r.a, bTot), r.c);
     const wrVal = comb.n > 0 ? comb.tp / comb.n * 100 : 0;
     const ok    = comb.n >= N_MIN && wrVal >= WR_MIN;
     const label = comb.n < N_MIN ? '❓ INSUF. DATOS' : ok ? '✅ INCORPORAR' : '⚠️  NO CUMPLE';

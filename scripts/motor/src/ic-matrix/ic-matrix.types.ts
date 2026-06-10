@@ -54,7 +54,11 @@ export interface IcContext {
 export type IcSignalType = 'LPSY' | 'FAILURE_SWING';
 
 /** Mecanismo que encontró el punto exacto de entrada */
-export type IcEntryMechanism = 'LPSY' | 'FAILURE_SWING' | 'TRIGGER_1M';
+export type IcEntryMechanism =
+  | 'LPSY'
+  | 'FAILURE_SWING'
+  | 'TRIGGER_1M'
+  | 'WEAK_RECOVERY';
 
 export interface IcLookupEntry {
   /** Clave: "S1+S2+RSI" — e.g. "BEAR+GRIS_CLEAN+NEUTRAL" */

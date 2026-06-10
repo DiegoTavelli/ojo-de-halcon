@@ -5,6 +5,61 @@
 
 ---
 
+## 2026-06-11 — Sesión IC Matrix — Mec C (Recuperación débil) validado e iniciado
+
+### Contexto de la sesión
+
+Sesión completa de investigación + inicio de implementación de Mec C.
+
+---
+
+### Validación Mec C — resultados definitivos
+
+**Patrón:** Peak1 real (RSI ≥60) → caída ≤48 → Peak2 débil en [52,60) dentro de 4h → SHORT entry.
+
+| Modelo | N | WR | EV |
+|---|---|---|---|
+| Mec A+lupa (producción) | 24,611 | 71.6% | +0.366% |
+| Mec C real (sin overlap) | 3,403 | 79.9% | +0.501% |
+| Mec C últimos 3 meses | 514 | 77.8% | +0.395% |
+
+- Overlap con Mec A: solo 6.6% de señales coinciden. El 93.4% es genuinamente nuevo.
+- El patrón funciona también en el mercado comprimido de 2026.
+- Lupa score NO mejora el filtrado (el patrón geométrico solo ya discrimina bien).
+- Backtest en `scripts/backtesting-matrix/tests/test-profit/h6-weak-recovery.ts`
+
+---
+
+### Implementación iniciada
+
+**Completado:**
+- `PeakMemoryService` — `scripts/motor/src/ic-matrix/peak-memory/peak-memory.service.ts`
+  - Persistencia dual: `state/peaks.json` (estado vivo) + `peaks/YYYYMMDD/{symbol}.jsonl` (log diario)
+  - API: `recordPeak`, `updateDrop`, `getMemory`, `isWeakRecovery`, `consumePeak`, `clearPeak`
+  - Expira automáticamente peaks de más de 4h
+- Registrado en `ic-matrix.module.ts`
+- `WEAK_RECOVERY` agregado a `IcEntryMechanism` en `ic-matrix.types.ts`
+- Directorio `data/live-operations/matrix/peaks/` creado
+
+### ⏳ PENDIENTE PARA PRÓXIMA SESIÓN
+
+**Conectar Mec C al motor (en orden):**
+
+1. **`failure-swing-entry.service.ts`**
+   - Inyectar `PeakMemoryService`
+   - Al confirmar M1-A (estado `WAITING_M1_CONFIRMATION`): llamar `peakMemory.recordPeak()`
+   - Agregar `checkWeakRecovery()` en el polling 1m: detectar Peak2 débil y disparar entrada
+   - Al entrar posición Mec A/B: llamar `peakMemory.clearPeak()` para evitar doble entrada
+
+2. **`entry-executor.service.ts`**
+   - Al cerrar posición: no hace falta limpiar (ya se consume al entrar)
+
+3. **Frontend** — badge `WEAK_RECOVERY` (color distinto al de A/B) en card Live Operations
+
+4. **Tests unitarios** `PeakMemoryService` — expiración, consume, updateDrop edge cases
+
+---
+
 ## 2026-06-10 — Sesión IC Matrix — investigación SL/TP, literatura crypto y sesiones
 
 ### Contexto de la sesión
