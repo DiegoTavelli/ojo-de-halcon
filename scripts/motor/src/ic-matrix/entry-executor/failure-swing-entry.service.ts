@@ -454,13 +454,30 @@ export class FailureSwingEntryService {
             this.peakMemory.isWeakRecovery(symbol, direction, prevRsi)
           ) {
             const peakBar2 = candles[candles.length - 3];
-            await this.executeMecCEntry(
-              symbol,
-              state,
-              peakBar2,
-              prevRsi,
-              currentPrice,
-            );
+            const peak2High = direction === 'SHORT' ? peakBar2.h : peakBar2.l;
+
+            // Consumir peak antes de activar Trigger — evita doble disparo
+            this.peakMemory.consumePeak(symbol, direction, prevRsi);
+
+            const slDistAbs = await this.calcSlDistAbs(symbol, peak2High, currentPrice);
+
+            // Detener poll 15m — el Trigger 1m toma el control
+            const pollHandle = this.activePolls.get(symbol);
+            if (pollHandle) {
+              clearInterval(pollHandle);
+              this.activePolls.delete(symbol);
+            }
+
+            this.trigger.startTracking({
+              signal: state.signal,
+              m1Rsi: prevRsi,
+              m1High: peak2High,
+              m1Price: currentPrice,
+              lupaScore: 0,
+              lupaCapitalRatio: 0.5,
+              slDistAbs,
+              mechanism: 'WEAK_RECOVERY',
+            });
             return;
           }
 
