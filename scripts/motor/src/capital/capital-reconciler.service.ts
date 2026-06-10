@@ -171,8 +171,14 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
           continue;
         }
 
-        const fillPrice = await this.executor.getLastFillPrice(symbol);
-        const exitPrice = fillPrice ?? pos.tp_price;
+        const openedTs = new Date(pos.ts_open).getTime() - 60_000;
+        const [fillPrice, tradeResult] = await Promise.all([
+          this.executor.getLastFillPrice(symbol),
+          this.executor.getTradeResult(symbol, openedTs).catch(() => null),
+        ]);
+
+        const exitPrice = tradeResult?.exitPrice ?? fillPrice ?? pos.tp_price;
+        const feesUsd = tradeResult?.fees ?? null;
 
         const toTp = Math.abs(exitPrice - pos.tp_price) / pos.entry_price;
         const toSl = Math.abs(exitPrice - pos.sl_price) / pos.entry_price;
@@ -187,6 +193,7 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
           exitPrice,
           outcome,
           'reconciler',
+          feesUsd,
         );
       }
 

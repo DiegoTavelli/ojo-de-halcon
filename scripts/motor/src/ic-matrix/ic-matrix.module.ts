@@ -11,6 +11,7 @@ import { IcMatrixLupaService } from './lupa/ic-matrix-lupa.service';
 import { IcMatrixTriggerService } from './trigger/ic-matrix-trigger.service';
 import { IcMatrixExecutorService } from './executor/ic-matrix-executor.service';
 import { PeakMemoryService } from './peak-memory/peak-memory.service';
+import { BtcMomentumService } from '../btc-momentum/btc-momentum.service';
 import { FetcherModule } from '../fetcher/fetcher.module';
 import { ExecutorModule } from '../executor/executor.module';
 
@@ -25,7 +26,13 @@ import { ExecutorModule } from '../executor/executor.module';
     IcMatrixTriggerService,
     IcMatrixExecutorService,
     PeakMemoryService,
+    BtcMomentumService,
   ],
-  exports: [IcMatrixService, EntryExecutorService, IcMatrixExecutorService, PeakMemoryService],
+  exports: [
+    IcMatrixService,
+    EntryExecutorService,
+    IcMatrixExecutorService,
+    PeakMemoryService,
+  ],
 })
 export class IcMatrixModule {}

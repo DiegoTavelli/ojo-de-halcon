@@ -1,13 +1,6 @@
 {
   "ENAUSDT": {
-    "SHORT": {
-      "symbol": "ENAUSDT",
-      "dir": "SHORT",
-      "peakRsi": 65.34507922312088,
-      "peakTs": 1781098200000,
-      "dropMin": 49.060218483382954,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "JUPUSDT": {
@@ -38,7 +31,7 @@
       "dir": "SHORT",
       "peakRsi": 70.84145040074468,
       "peakTs": 1781098200000,
-      "dropMin": 54.90914149505295,
+      "dropMin": 51.890125379380066,
       "expiresAt": 1781112600000
     },
     "LONG": null
@@ -71,7 +64,7 @@
       "dir": "SHORT",
       "peakRsi": 72.63876603734981,
       "peakTs": 1781098200000,
-      "dropMin": 56.12937286567648,
+      "dropMin": 51.587795407748274,
       "expiresAt": 1781112600000
     },
     "LONG": null
@@ -170,7 +163,7 @@
       "dir": "SHORT",
       "peakRsi": 74.80726896312262,
       "peakTs": 1781098200000,
-      "dropMin": 54.90671806001729,
+      "dropMin": 53.654012877790585,
       "expiresAt": 1781112600000
     },
     "LONG": null
@@ -179,10 +172,10 @@
     "SHORT": {
       "symbol": "LDOUSDT",
       "dir": "SHORT",
-      "peakRsi": 77.47405033063633,
-      "peakTs": 1781098200000,
-      "dropMin": 60.12980841639615,
-      "expiresAt": 1781112600000
+      "peakRsi": 62.242826037834725,
+      "peakTs": 1781102700000,
+      "dropMin": 56.350876551015894,
+      "expiresAt": 1781117100000
     },
     "LONG": null
   },
@@ -234,10 +227,10 @@
     "SHORT": {
       "symbol": "CRVUSDT",
       "dir": "SHORT",
-      "peakRsi": 70.77337327929014,
-      "peakTs": 1781098200000,
-      "dropMin": 64.39735726023385,
-      "expiresAt": 1781112600000
+      "peakRsi": 72.59443658534782,
+      "peakTs": 1781102700000,
+      "dropMin": 72.59443658534782,
+      "expiresAt": 1781117100000
     },
     "LONG": null
   },
@@ -260,6 +253,17 @@
       "peakTs": 1781100900000,
       "dropMin": 55.53466071211124,
       "expiresAt": 1781115300000
+    },
+    "LONG": null
+  },
+  "INJUSDT": {
+    "SHORT": {
+      "symbol": "INJUSDT",
+      "dir": "SHORT",
+      "peakRsi": 63.75157647538575,
+      "peakTs": 1781102700000,
+      "dropMin": 57.89864499987518,
+      "expiresAt": 1781117100000
     },
     "LONG": null
   }

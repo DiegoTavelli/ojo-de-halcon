@@ -1,1 +1,2 @@
 {"ts":1781100036299,"event":"PEAK_RECORDED","symbol":"ENAUSDT","dir":"SHORT","data":{"peakRsi":65.34507922312088,"peakTs":1781098200000,"expiresAt":1781112600000}}
+{"ts":1781104561187,"event":"MEC_C_FIRED","symbol":"ENAUSDT","dir":"SHORT","data":{"peak1Rsi":65.34507922312088,"peak2Rsi":52.97022287177901,"dropMin":44.70028222092135,"ageMs":6361187}}

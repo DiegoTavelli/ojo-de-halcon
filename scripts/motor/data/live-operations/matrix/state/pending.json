@@ -144,7 +144,7 @@
       "m1High": 0,
       "pullbackRsi": 0,
       "pullbackPrice": 0,
-      "lupaScore": 0,
+      "lupaScore": 4,
       "enterOnM1": false,
       "lupaCapitalRatio": 0.5
     }
@@ -188,14 +188,14 @@
     "startedAt": 1781098681252,
     "s1AtSignal": "BEAR",
     "swingState": {
-      "phase": "WAITING_M1",
-      "m1Rsi": 0,
-      "m1Price": 0,
-      "m1High": 0,
+      "phase": "WAITING_M1_CONFIRMATION",
+      "m1Rsi": 59.08520276488248,
+      "m1Price": 0.08024,
+      "m1High": 0.08026,
       "pullbackRsi": 0,
       "pullbackPrice": 0,
-      "lupaScore": 0,
-      "enterOnM1": false,
+      "lupaScore": 5,
+      "enterOnM1": true,
       "lupaCapitalRatio": 0.75
     }
   },
@@ -244,7 +244,7 @@
       "m1High": 0,
       "pullbackRsi": 0,
       "pullbackPrice": 0,
-      "lupaScore": 0,
+      "lupaScore": 1,
       "enterOnM1": false,
       "lupaCapitalRatio": 0.5
     }
@@ -294,9 +294,9 @@
       "m1High": 0,
       "pullbackRsi": 0,
       "pullbackPrice": 0,
-      "lupaScore": 0,
+      "lupaScore": 4,
       "enterOnM1": false,
-      "lupaCapitalRatio": 0.75
+      "lupaCapitalRatio": 0.5
     }
   },
   "XRPUSDT": {
@@ -336,106 +336,6 @@
       "expiresAt": 1781107200000
     },
     "startedAt": 1781098685243,
-    "s1AtSignal": "BEAR",
-    "swingState": {
-      "phase": "WAITING_M1",
-      "m1Rsi": 0,
-      "m1Price": 0,
-      "m1High": 0,
-      "pullbackRsi": 0,
-      "pullbackPrice": 0,
-      "lupaScore": 0,
-      "enterOnM1": false,
-      "lupaCapitalRatio": 0.75
-    }
-  },
-  "CRVUSDT": {
-    "_schema": "matrix_window_v1",
-    "tradeId": "MTX-20260610-CRV-SHORT-100039-3512",
-    "signal": {
-      "symbol": "CRVUSDT",
-      "direction": "SHORT",
-      "context": {
-        "s1": "NEUTRAL",
-        "s1Btc": "BEAR",
-        "s2": "GRIS_CLEAN",
-        "rsiZone": "OB_APPROACH",
-        "rsi1h": 62.47279688746682,
-        "ci14": 57.86011821245555,
-        "adx14": 14.56392565111336,
-        "price": 0.2078,
-        "ts": 1781092800000
-      },
-      "lookup": {
-        "key": "NEUTRAL+GRIS_CLEAN+OB_APPROACH",
-        "direction": "SHORT",
-        "ic4h": 0.6,
-        "icir": 1.04,
-        "n": 50,
-        "magWin": 1.98,
-        "magLoss": 1.46,
-        "sl_pct": 1.8,
-        "tp_pct": 1.6,
-        "kelly_fraction": 0.65,
-        "leverage": 10,
-        "entryMechanism": "FAILURE_SWING"
-      },
-      "resolvedCapital": 65,
-      "refPrice": 0.2078,
-      "generatedAt": 1781098686483,
-      "expiresAt": 1781107200000
-    },
-    "startedAt": 1781098686483,
-    "s1AtSignal": "NEUTRAL",
-    "swingState": {
-      "phase": "WAITING_M1",
-      "m1Rsi": 0,
-      "m1Price": 0,
-      "m1High": 0,
-      "pullbackRsi": 0,
-      "pullbackPrice": 0,
-      "lupaScore": 6,
-      "enterOnM1": false,
-      "lupaCapitalRatio": 0.5
-    }
-  },
-  "ENAUSDT": {
-    "_schema": "matrix_window_v1",
-    "tradeId": "MTX-20260610-ENA-SHORT-110035-7096",
-    "signal": {
-      "symbol": "ENAUSDT",
-      "direction": "SHORT",
-      "context": {
-        "s1": "BEAR",
-        "s1Btc": "BEAR",
-        "s2": "GRIS_CLEAN",
-        "rsiZone": "NEUTRAL",
-        "rsi1h": 45.011795012920516,
-        "ci14": 61.806642502066616,
-        "adx14": 19.006835590623467,
-        "price": 0.07914,
-        "ts": 1781096400000
-      },
-      "lookup": {
-        "key": "BEAR+GRIS_CLEAN+NEUTRAL",
-        "direction": "SHORT",
-        "ic4h": -0.498,
-        "icir": 2.14,
-        "n": 940,
-        "magWin": 1.71,
-        "magLoss": 2.44,
-        "sl_pct": 2.9,
-        "tp_pct": 1.4,
-        "kelly_fraction": 0.4,
-        "leverage": 10,
-        "entryMechanism": "FAILURE_SWING"
-      },
-      "resolvedCapital": 40,
-      "refPrice": 0.07914,
-      "generatedAt": 1781100035637,
-      "expiresAt": 1781107200000
-    },
-    "startedAt": 1781100035637,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
