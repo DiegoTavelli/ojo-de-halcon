@@ -9,7 +9,7 @@
  * Si retorna true → HOLD este tick, volver a evaluar en el siguiente.
  *
  * Un "impulso" se define como RSI Wilder 14p de BTC en zona de momentum:
- * ≥60 = BULL activo, ≤40 = BEAR activo.
+ * ≥57 = BULL activo, ≤40 = BEAR activo.
  * Wilder 14 períodos no puede llegar a ≥60 sin presión compradora acumulada ~14 min.
  *
  * Caché de 3s: múltiples servicios o ticks consecutivos comparten el mismo
@@ -22,7 +22,7 @@ import { FetcherService } from '../fetcher/fetcher.service';
 // ─── Parámetros del detector ──────────────────────────────────────────────────
 
 /** RSI 1m de BTC por encima de este valor = impulso BULL activo */
-const BTC_RSI_BULL_THRESHOLD = 60;
+const BTC_RSI_BULL_THRESHOLD = 57;
 
 /** RSI 1m de BTC por debajo de este valor = impulso BEAR activo */
 const BTC_RSI_BEAR_THRESHOLD = 40;

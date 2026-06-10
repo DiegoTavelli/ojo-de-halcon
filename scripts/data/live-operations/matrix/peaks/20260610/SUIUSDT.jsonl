@@ -1,1 +1,2 @@
 {"ts":1781100059274,"event":"PEAK_RECORDED","symbol":"SUIUSDT","dir":"SHORT","data":{"peakRsi":73.43276734195543,"peakTs":1781098200000,"expiresAt":1781112600000}}
+{"ts":1781112679891,"event":"PEAK_EXPIRED","symbol":"SUIUSDT","dir":"SHORT","data":{"peakRsi":73.43276734195543,"dropMin":57.86116756078552}}

@@ -1,1 +1,2 @@
 {"ts":1781100058328,"event":"PEAK_RECORDED","symbol":"ARBUSDT","dir":"SHORT","data":{"peakRsi":72.63876603734981,"peakTs":1781098200000,"expiresAt":1781112600000}}
+{"ts":1781112679862,"event":"PEAK_EXPIRED","symbol":"ARBUSDT","dir":"SHORT","data":{"peakRsi":72.63876603734981,"dropMin":51.587795407748274}}

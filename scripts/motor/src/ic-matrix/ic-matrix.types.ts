@@ -58,7 +58,8 @@ export type IcEntryMechanism =
   | 'LPSY'
   | 'FAILURE_SWING'
   | 'TRIGGER_1M'
-  | 'WEAK_RECOVERY';
+  | 'WEAK_RECOVERY'
+  | 'PPCO_RESCUE';
 
 export interface IcLookupEntry {
   /** Clave: "S1+S2+RSI" — e.g. "BEAR+GRIS_CLEAN+NEUTRAL" */

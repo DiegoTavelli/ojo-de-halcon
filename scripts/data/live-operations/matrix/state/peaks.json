@@ -4,168 +4,63 @@
     "LONG": null
   },
   "JUPUSDT": {
-    "SHORT": {
-      "symbol": "JUPUSDT",
-      "dir": "SHORT",
-      "peakRsi": 72.64137424720182,
-      "peakTs": 1781098200000,
-      "dropMin": 55.34089821855567,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "AVAXUSDT": {
-    "SHORT": {
-      "symbol": "AVAXUSDT",
-      "dir": "SHORT",
-      "peakRsi": 71.4340975295444,
-      "peakTs": 1781098200000,
-      "dropMin": 51.57371132202305,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "WIFUSDT": {
-    "SHORT": {
-      "symbol": "WIFUSDT",
-      "dir": "SHORT",
-      "peakRsi": 70.84145040074468,
-      "peakTs": 1781098200000,
-      "dropMin": 51.890125379380066,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "RENDERUSDT": {
-    "SHORT": {
-      "symbol": "RENDERUSDT",
-      "dir": "SHORT",
-      "peakRsi": 69.50825601176174,
-      "peakTs": 1781098200000,
-      "dropMin": 69.50825601176174,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "ETHUSDT": {
-    "SHORT": {
-      "symbol": "ETHUSDT",
-      "dir": "SHORT",
-      "peakRsi": 74.46397676650153,
-      "peakTs": 1781098200000,
-      "dropMin": 55.20297439670217,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "ARBUSDT": {
-    "SHORT": {
-      "symbol": "ARBUSDT",
-      "dir": "SHORT",
-      "peakRsi": 72.63876603734981,
-      "peakTs": 1781098200000,
-      "dropMin": 51.587795407748274,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "BNBUSDT": {
-    "SHORT": {
-      "symbol": "BNBUSDT",
-      "dir": "SHORT",
-      "peakRsi": 74.13247495474613,
-      "peakTs": 1781098200000,
-      "dropMin": 58.58765672996056,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "LINKUSDT": {
-    "SHORT": {
-      "symbol": "LINKUSDT",
-      "dir": "SHORT",
-      "peakRsi": 73.20133455932167,
-      "peakTs": 1781098200000,
-      "dropMin": 73.20133455932167,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "APTUSDT": {
-    "SHORT": {
-      "symbol": "APTUSDT",
-      "dir": "SHORT",
-      "peakRsi": 67.7253942299988,
-      "peakTs": 1781098200000,
-      "dropMin": 67.7253942299988,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "TIAUSDT": {
-    "SHORT": {
-      "symbol": "TIAUSDT",
-      "dir": "SHORT",
-      "peakRsi": 71.6969463768935,
-      "peakTs": 1781098200000,
-      "dropMin": 51.370410434459636,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "PENDLEUSDT": {
-    "SHORT": {
-      "symbol": "PENDLEUSDT",
-      "dir": "SHORT",
-      "peakRsi": 77.58379664071481,
-      "peakTs": 1781098200000,
-      "dropMin": 61.28598154837357,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "SEIUSDT": {
-    "SHORT": {
-      "symbol": "SEIUSDT",
-      "dir": "SHORT",
-      "peakRsi": 72.19992066216935,
-      "peakTs": 1781098200000,
-      "dropMin": 72.19992066216935,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "1000PEPEUSDT": {
-    "SHORT": {
-      "symbol": "1000PEPEUSDT",
-      "dir": "SHORT",
-      "peakRsi": 73.56201970519078,
-      "peakTs": 1781098200000,
-      "dropMin": 73.56201970519078,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "SOLUSDT": {
-    "SHORT": {
-      "symbol": "SOLUSDT",
-      "dir": "SHORT",
-      "peakRsi": 73.40126224922469,
-      "peakTs": 1781098200000,
-      "dropMin": 73.40126224922469,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "XRPUSDT": {
-    "SHORT": {
-      "symbol": "XRPUSDT",
-      "dir": "SHORT",
-      "peakRsi": 74.80726896312262,
-      "peakTs": 1781098200000,
-      "dropMin": 53.654012877790585,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "LDOUSDT": {
@@ -180,47 +75,19 @@
     "LONG": null
   },
   "DOTUSDT": {
-    "SHORT": {
-      "symbol": "DOTUSDT",
-      "dir": "SHORT",
-      "peakRsi": 69.9943457389999,
-      "peakTs": 1781098200000,
-      "dropMin": 69.9943457389999,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "SUIUSDT": {
-    "SHORT": {
-      "symbol": "SUIUSDT",
-      "dir": "SHORT",
-      "peakRsi": 73.43276734195543,
-      "peakTs": 1781098200000,
-      "dropMin": 57.86116756078552,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "NEARUSDT": {
-    "SHORT": {
-      "symbol": "NEARUSDT",
-      "dir": "SHORT",
-      "peakRsi": 67.32242060259135,
-      "peakTs": 1781098200000,
-      "dropMin": 67.32242060259135,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "OPUSDT": {
-    "SHORT": {
-      "symbol": "OPUSDT",
-      "dir": "SHORT",
-      "peakRsi": 68.74576388496669,
-      "peakTs": 1781098200000,
-      "dropMin": 50.070528897992354,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "CRVUSDT": {
@@ -235,25 +102,11 @@
     "LONG": null
   },
   "WLDUSDT": {
-    "SHORT": {
-      "symbol": "WLDUSDT",
-      "dir": "SHORT",
-      "peakRsi": 69.42945180417698,
-      "peakTs": 1781098200000,
-      "dropMin": 69.42945180417698,
-      "expiresAt": 1781112600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "STRKUSDT": {
-    "SHORT": {
-      "symbol": "STRKUSDT",
-      "dir": "SHORT",
-      "peakRsi": 60.66023987728068,
-      "peakTs": 1781100900000,
-      "dropMin": 55.53466071211124,
-      "expiresAt": 1781115300000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "INJUSDT": {

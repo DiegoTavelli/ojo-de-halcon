@@ -1,1 +1,2 @@
 {"ts":1781100058293,"event":"PEAK_RECORDED","symbol":"JUPUSDT","dir":"SHORT","data":{"peakRsi":72.64137424720182,"peakTs":1781098200000,"expiresAt":1781112600000}}
+{"ts":1781112679839,"event":"PEAK_EXPIRED","symbol":"JUPUSDT","dir":"SHORT","data":{"peakRsi":72.64137424720182,"dropMin":55.34089821855567}}

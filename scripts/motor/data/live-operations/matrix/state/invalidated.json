@@ -1,20 +1,65 @@
 {
-  "SUIUSDT": {
+  "INJUSDT": {
     "_schema": "matrix_invalidation_v1",
     "reason": "S1_FLIP",
     "direction": "SHORT",
-    "key": "BEAR+LATERAL+NEUTRAL",
-    "invalidatedAt": 1781078432884,
-    "tradeId": "MTX-20260610-SUI-SHORT-010032-6086",
-    "invalidated_at": "2026-06-10T08:00:32.884Z"
+    "key": "BEAR+NEUTRAL",
+    "invalidatedAt": 1781107231362,
+    "tradeId": "MTX-20260609-INJ-SHORT-210031-8851",
+    "invalidated_at": "2026-06-10T16:00:31.362Z"
+  },
+  "ARBUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "S1_FLIP",
+    "direction": "SHORT",
+    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
+    "invalidatedAt": 1781107233871,
+    "tradeId": "MTX-20260609-ARB-SHORT-210033-3400",
+    "invalidated_at": "2026-06-10T16:00:33.871Z"
   },
   "LDOUSDT": {
     "_schema": "matrix_invalidation_v1",
     "reason": "S1_FLIP",
     "direction": "SHORT",
+    "key": "BEAR+NEUTRAL",
+    "invalidatedAt": 1781107234812,
+    "tradeId": "MTX-20260610-LDO-SHORT-100034-5726",
+    "invalidated_at": "2026-06-10T16:00:34.812Z"
+  },
+  "JUPUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "S1_FLIP",
+    "direction": "SHORT",
+    "key": "BEAR+TRENDING+NEUTRAL",
+    "invalidatedAt": 1781107236049,
+    "tradeId": "MTX-20260609-JUP-SHORT-120835-2022",
+    "invalidated_at": "2026-06-10T16:00:36.049Z"
+  },
+  "WIFUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "S1_FLIP",
+    "direction": "SHORT",
+    "key": "BEAR+GRIS_NOISY+NEUTRAL",
+    "invalidatedAt": 1781107236366,
+    "tradeId": "MTX-20260609-WIF-SHORT-120836-6088",
+    "invalidated_at": "2026-06-10T16:00:36.366Z"
+  },
+  "STRKUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "S1_FLIP",
+    "direction": "SHORT",
     "key": "BEAR+GRIS_CLEAN+NEUTRAL",
-    "invalidatedAt": 1781078434733,
-    "tradeId": "MTX-20260609-LDO-SHORT-160034-0548",
-    "invalidated_at": "2026-06-10T08:00:34.733Z"
+    "invalidatedAt": 1781107237595,
+    "tradeId": "MTX-20260610-STRK-SHORT-090037-4027",
+    "invalidated_at": "2026-06-10T16:00:37.595Z"
+  },
+  "XRPUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "S1_FLIP",
+    "direction": "SHORT",
+    "key": "BEAR+TRENDING+NEUTRAL",
+    "invalidatedAt": 1781107237904,
+    "tradeId": "MTX-20260610-XRP-SHORT-100037-2395",
+    "invalidated_at": "2026-06-10T16:00:37.904Z"
   }
 }

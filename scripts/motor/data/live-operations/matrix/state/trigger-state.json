@@ -3,12 +3,12 @@
     "direction": "SHORT",
     "lupaScore": 5,
     "scoreA": 2,
-    "scoreB": 2,
-    "total": 4,
-    "rsi1m": 77.81430718863375,
-    "obAvg": 0.4526755414994859,
-    "clv": -0.7142857142856954,
-    "ttlLeft": 314,
-    "updatedAt": 1781105986136
+    "scoreB": 0,
+    "total": 2,
+    "rsi1m": 71.04281867937394,
+    "obAvg": 0.360966984449401,
+    "clv": 0.8947368421053017,
+    "ttlLeft": 2,
+    "updatedAt": 1781106298493
   }
 }

@@ -1,1 +1,2 @@
 {"ts":1781100058365,"event":"PEAK_RECORDED","symbol":"TIAUSDT","dir":"SHORT","data":{"peakRsi":71.6969463768935,"peakTs":1781098200000,"expiresAt":1781112600000}}
+{"ts":1781112679882,"event":"PEAK_EXPIRED","symbol":"TIAUSDT","dir":"SHORT","data":{"peakRsi":71.6969463768935,"dropMin":51.370410434459636}}

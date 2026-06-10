@@ -8,7 +8,8 @@
  *   WAITING_M1            → RSI ≥60 y declina (SHORT) / ≤40 y sube (LONG)
  *   WAITING_M1_CONFIRMATION → 1 tick para confirmar que el pico no fue superado
  *   score ≥7 (v3) → Trigger 1m toma el control
- *   score <7 → BELOW_THRESHOLD → vuelve a WAITING_M1 (M2 deshabilitado)
+ *   score <7 (SHORT) → WAITING_PPCO → evalúa 2 velas post-pico (PPCO rescue)
+ *   score <7 (LONG)  → BELOW_THRESHOLD → vuelve a WAITING_M1
  *
  * SL/TP: ATR dinámico 4h × 0.20 (simétrico 1:1 R:R).
  * Capital: sizing Lupa v3 ($25 / $38 / $50 según score).
@@ -25,6 +26,12 @@ import {
 } from '../lupa/ic-matrix-lupa.service';
 import { IcMatrixTriggerService } from '../trigger/ic-matrix-trigger.service';
 import { PeakMemoryService } from '../peak-memory/peak-memory.service';
+import {
+  calcClvBar,
+  checkPpcoGate,
+  extractPpcoMetrics,
+  countClosedAfterM1,
+} from '../post-peak-gate/post-peak-gate';
 import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
 
 // ─── Estado del failure swing por símbolo ────────────────────────────────────
@@ -42,7 +49,8 @@ interface SwingState {
     | 'WAITING_M1_CONFIRMATION'
     | 'WAITING_PULLBACK'
     | 'WAITING_M2'
-    | 'WAITING_BREAK';
+    | 'WAITING_BREAK'
+    | 'WAITING_PPCO';
   /** Score Lupa calculado al detectar M1 */
   lupaScore: number;
   /** true = score ≥ 4, entrar en M1 sin esperar M2 */
@@ -67,6 +75,12 @@ interface SwingState {
    * Índice [-1] = currentRsi, [-2] = prevRsi (pico M1), [-3] = prevPrevRsi.
    */
   m1RsiWindow?: number[];
+  /**
+   * PPCO rescue — contexto del pico BELOW_THRESHOLD esperando evaluación post-peak.
+   * Solo activo en fase WAITING_PPCO (SHORT únicamente).
+   */
+  ppcoM1CandleTs?: number;  // timestamp en segundos de la vela M1 (para localizar en fetches futuros)
+  ppcoSlDistAbs?: number;   // SL distance calculado al momento del M1
 }
 
 // ─── Helpers de indicadores ───────────────────────────────────────────────────
@@ -276,6 +290,8 @@ export class FailureSwingEntryService {
       lupaScore: number;
       enterOnM1: boolean;
       lupaCapitalRatio: number;
+      ppcoM1CandleTs?: number;
+      ppcoSlDistAbs?: number;
     },
   ): void {
     if (this.activePolls.has(signal.symbol)) return;
@@ -303,6 +319,8 @@ export class FailureSwingEntryService {
       lupaScore: restoredState?.lupaScore ?? 0,
       enterOnM1: restoredState?.enterOnM1 ?? false,
       lupaCapitalRatio: restoredState?.lupaCapitalRatio ?? 0.5,
+      ppcoM1CandleTs: restoredState?.ppcoM1CandleTs,
+      ppcoSlDistAbs: restoredState?.ppcoSlDistAbs,
       m1WaitTicks: 0,
       m1RsiExtreme: signal.direction === 'SHORT' ? 0 : 100,
     });
@@ -330,6 +348,8 @@ export class FailureSwingEntryService {
         | 'lupaScore'
         | 'enterOnM1'
         | 'lupaCapitalRatio'
+        | 'ppcoM1CandleTs'
+        | 'ppcoSlDistAbs'
       >
     | undefined {
     const s = this.swingStates.get(symbol);
@@ -344,6 +364,8 @@ export class FailureSwingEntryService {
       lupaScore: s.lupaScore,
       enterOnM1: s.enterOnM1,
       lupaCapitalRatio: s.lupaCapitalRatio,
+      ppcoM1CandleTs: s.ppcoM1CandleTs,
+      ppcoSlDistAbs: s.ppcoSlDistAbs,
     };
   }
 
@@ -663,20 +685,40 @@ export class FailureSwingEntryService {
           return;
         }
 
-        // score < 7 → BELOW_THRESHOLD: no abrir M2, volver a esperar pico más fuerte
-        state.lastEvaluatedPeakRsi = prevRsi; // recordar pico evaluado — no re-evaluar el mismo
-        state.m1Rsi = 0;
-        state.m1Price = 0;
-        state.m1High = 0;
-        logMechanismTick(
-          symbol,
-          'FAILURE_SWING',
-          `BELOW_THRESHOLD (score=${lupaResult.score} <7) — esperando pico > ${prevRsi.toFixed(1)}`,
-          `RSI=${currentRsi.toFixed(1)} peakCount=${peakCount}`,
-        );
-        state.phase = 'WAITING_M1';
-        state.m1WaitTicks = 0;
-        state.m1RsiExtreme = state.signal.direction === 'SHORT' ? 0 : 100;
+        // score < threshold → BELOW_THRESHOLD.
+        // SHORT: activar WAITING_PPCO — esperar 2 velas post-pico para evaluar gate.
+        // LONG:  reset directo — PPCO no aplica en LONG (CLV inverso validado en H10).
+        state.lastEvaluatedPeakRsi = prevRsi;
+
+        if (direction === 'SHORT') {
+          const ppcoSlDistAbs = await this.calcSlDistAbs(
+            symbol,
+            state.m1High,
+            state.m1Price,
+          );
+          state.ppcoM1CandleTs = peakBar.ts; // segundos — igual que el fetcher
+          state.ppcoSlDistAbs = ppcoSlDistAbs;
+          state.phase = 'WAITING_PPCO';
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `BELOW_THRESHOLD (score=${lupaResult.score}) → WAITING_PPCO — evaluando velas post-pico`,
+            `RSI=${currentRsi.toFixed(1)} peak=${prevRsi.toFixed(1)}`,
+          );
+        } else {
+          state.m1Rsi = 0;
+          state.m1Price = 0;
+          state.m1High = 0;
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `BELOW_THRESHOLD (score=${lupaResult.score} <7) — esperando pico > ${prevRsi.toFixed(1)}`,
+            `RSI=${currentRsi.toFixed(1)} peakCount=${peakCount}`,
+          );
+          state.phase = 'WAITING_M1';
+          state.m1WaitTicks = 0;
+          state.m1RsiExtreme = 100; // LONG
+        }
         return;
       }
 
@@ -842,6 +884,118 @@ export class FailureSwingEntryService {
 
         await this.executeEntry(symbol, state, currentPrice);
       }
+
+      // ── WAITING_PPCO — evaluar 2 velas post-pico (SHORT rescue) ──────────────
+      if (state.phase === 'WAITING_PPCO') {
+        const m1Ts = state.ppcoM1CandleTs;
+        if (!m1Ts) {
+          state.phase = 'WAITING_M1';
+          return;
+        }
+
+        // Array de velas cerradas (sin la vela en formación)
+        const allClosed = candles.slice(0, -1);
+        const closedForPpco = allClosed.map((c) => ({
+          h: c.h, l: c.l, c: c.c, ts: c.ts,
+        }));
+        const closedCloses = allClosed.map((c) => c.c);
+        const rsiArrClosed = calcRsiArray(closedCloses);
+
+        // Si aparece un nuevo pico más fuerte → abandonar PPCO y re-evaluar con Lupa
+        const lastRsi = rsiArrClosed[rsiArrClosed.length - 1];
+        const newStrongerPeak =
+          direction === 'SHORT'
+            ? lastRsi > (state.m1Rsi || 0)
+            : lastRsi < (state.m1Rsi || 100);
+
+        if (newStrongerPeak) {
+          state.phase = 'WAITING_M1';
+          state.ppcoM1CandleTs = undefined;
+          state.ppcoSlDistAbs = undefined;
+          state.m1Rsi = 0;
+          state.m1Price = 0;
+          state.m1High = 0;
+          state.m1WaitTicks = 0;
+          state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `WAITING_PPCO: nuevo pico más fuerte RSI=${lastRsi.toFixed(1)} → volviendo a WAITING_M1`,
+          );
+          return;
+        }
+
+        // Contar velas cerradas después del M1
+        const nPost = countClosedAfterM1(m1Ts, closedForPpco);
+        if (nPost < 0) {
+          // M1 ya no está en el window (muy antiguo) → reset
+          state.phase = 'WAITING_M1';
+          state.ppcoM1CandleTs = undefined;
+          return;
+        }
+        if (nPost < 2) {
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `WAITING_PPCO: ${nPost}/2 velas post-M1 cerradas — esperando`,
+            `peak=${state.m1Rsi.toFixed(1)} score=${state.lupaScore}`,
+          );
+          return;
+        }
+
+        // Tenemos 2 velas post-pico — evaluar PPCO
+        const metrics = extractPpcoMetrics(
+          m1Ts,
+          closedForPpco,
+          rsiArrClosed,
+          state.m1Rsi,
+        );
+
+        if (!metrics || !checkPpcoGate(metrics.avgClv2, metrics.rsiDrop2)) {
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `PPCO no cumple — descartando pico (score=${state.lupaScore})`,
+            metrics
+              ? `RSIdrop=${metrics.rsiDrop2.toFixed(1)} CLV=${metrics.avgClv2.toFixed(2)}`
+              : 'métricas no disponibles',
+          );
+          state.phase = 'WAITING_M1';
+          state.ppcoM1CandleTs = undefined;
+          state.ppcoSlDistAbs = undefined;
+          state.m1Rsi = 0;
+          state.m1Price = 0;
+          state.m1High = 0;
+          state.m1WaitTicks = 0;
+          state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
+          return;
+        }
+
+        // PPCO cumple → activar Trigger con sizing Lupa tal cual (0.5)
+        this.logger.log(
+          `[FAILURE_SWING] ${symbol}: PPCO rescue — score=${state.lupaScore} ` +
+          `RSIdrop=${metrics.rsiDrop2.toFixed(1)} CLV=${metrics.avgClv2.toFixed(2)} ` +
+          `→ activando Trigger`,
+        );
+
+        const pollHandle = this.activePolls.get(symbol);
+        if (pollHandle) {
+          clearInterval(pollHandle);
+          this.activePolls.delete(symbol);
+        }
+
+        this.trigger.startTracking({
+          signal: state.signal,
+          m1Rsi: state.m1Rsi,
+          m1High: state.m1High,
+          m1Price: state.m1Price,
+          lupaScore: state.lupaScore,
+          lupaCapitalRatio: state.lupaCapitalRatio,
+          slDistAbs: state.ppcoSlDistAbs!,
+          mechanism: 'PPCO_RESCUE',
+        });
+        return;
+      }
     } catch (err) {
       this.logger.error(
         `[FAILURE_SWING] ${symbol}: error — ${(err as Error).message}`,
@@ -864,6 +1018,8 @@ export class FailureSwingEntryService {
       state.m1High = 0;
       state.lupaScore = 0;
       state.enterOnM1 = false;
+      state.ppcoM1CandleTs = undefined;
+      state.ppcoSlDistAbs = undefined;
       state.m1WaitTicks = 0;
       state.m1RsiExtreme = state.signal.direction === 'SHORT' ? 0 : 100;
     }
