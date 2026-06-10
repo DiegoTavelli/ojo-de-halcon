@@ -1,2 +1,3 @@
 {"ts":1781104561520,"event":"PEAK_RECORDED","symbol":"INJUSDT","dir":"SHORT","data":{"peakRsi":63.75157647538575,"peakTs":1781102700000,"expiresAt":1781117100000}}
 {"ts":1781105054504,"event":"PEAK_RECORDED","symbol":"INJUSDT","dir":"SHORT","data":{"peakRsi":63.75157647538575,"peakTs":1781102700000,"expiresAt":1781117100000}}
+{"ts":1781128831646,"event":"PEAK_EXPIRED","symbol":"INJUSDT","dir":"SHORT","data":{"peakRsi":63.75157647538575,"dropMin":57.89864499987518}}

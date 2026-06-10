@@ -110,14 +110,7 @@
     "LONG": null
   },
   "INJUSDT": {
-    "SHORT": {
-      "symbol": "INJUSDT",
-      "dir": "SHORT",
-      "peakRsi": 63.75157647538575,
-      "peakTs": 1781102700000,
-      "dropMin": 57.89864499987518,
-      "expiresAt": 1781117100000
-    },
+    "SHORT": null,
     "LONG": null
   }
 }
