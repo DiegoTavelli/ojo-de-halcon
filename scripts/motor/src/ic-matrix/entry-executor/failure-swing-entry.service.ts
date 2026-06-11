@@ -388,6 +388,16 @@ export class FailureSwingEntryService {
       direction: string;
       currentRsi?: number;
       prevRsi?: number;
+      lastEvaluatedPeakRsi?: number;
+      rsi1hAtSignal?: number;
+      s1AtSignal?: string;
+      mecC?: {
+        peakRsi: number;
+        dropMin: number;
+        dropValidated: boolean;
+        expiresAt: number;
+        ageMs: number;
+      } | null;
     }
   > {
     const out = new Map<
@@ -401,6 +411,16 @@ export class FailureSwingEntryService {
         direction: string;
         currentRsi?: number;
         prevRsi?: number;
+        lastEvaluatedPeakRsi?: number;
+        rsi1hAtSignal?: number;
+        s1AtSignal?: string;
+        mecC?: {
+          peakRsi: number;
+          dropMin: number;
+          dropValidated: boolean;
+          expiresAt: number;
+          ageMs: number;
+        } | null;
       }
     >();
     for (const [symbol, s] of this.swingStates) {
@@ -413,6 +433,10 @@ export class FailureSwingEntryService {
         direction: s.signal.direction,
         currentRsi: s.lastTickRsi,
         prevRsi: s.lastTickPrevRsi,
+        lastEvaluatedPeakRsi: s.lastEvaluatedPeakRsi,
+        rsi1hAtSignal: s.signal.context.rsi1h,
+        s1AtSignal: s.signal.context.s1,
+        mecC: this.peakMemory.getMecCDisplay(symbol, s.signal.direction),
       });
     }
     return out;

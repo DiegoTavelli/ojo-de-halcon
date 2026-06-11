@@ -559,6 +559,10 @@ export class IcMatrixService implements OnModuleInit {
               mechanism: swing.mechanism,
               currentRsi: swing.currentRsi,
               prevRsi: swing.prevRsi,
+              lastEvaluatedPeakRsi: swing.lastEvaluatedPeakRsi,
+              rsi1hAtSignal: swing.rsi1hAtSignal,
+              s1AtSignal: swing.s1AtSignal,
+              mecC: swing.mecC,
             }
           : undefined,
         // Capa 3 — Trigger 1m (solo cuando activo)

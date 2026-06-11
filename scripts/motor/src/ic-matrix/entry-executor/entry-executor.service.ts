@@ -544,6 +544,16 @@ export class EntryExecutorService implements OnModuleInit {
       direction: string;
       currentRsi?: number;
       prevRsi?: number;
+      lastEvaluatedPeakRsi?: number;
+      rsi1hAtSignal?: number;
+      s1AtSignal?: string;
+      mecC?: {
+        peakRsi: number;
+        dropMin: number;
+        dropValidated: boolean;
+        expiresAt: number;
+        ageMs: number;
+      } | null;
     }
   > {
     return this.failureSwing.getAllSwingStates();

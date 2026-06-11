@@ -232,10 +232,10 @@
       },
       "resolvedCapital": 50,
       "refPrice": 586.75,
-      "generatedAt": 1781136319225,
+      "generatedAt": 1781137099755,
       "expiresAt": 1781150400000
     },
-    "startedAt": 1781136319226,
+    "startedAt": 1781137099755,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -282,10 +282,10 @@
       },
       "resolvedCapital": 40,
       "refPrice": 0.0026894,
-      "generatedAt": 1781136319548,
+      "generatedAt": 1781137100068,
       "expiresAt": 1781150400000
     },
-    "startedAt": 1781136319548,
+    "startedAt": 1781137100068,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -382,10 +382,10 @@
       },
       "resolvedCapital": 50,
       "refPrice": 1620.72,
-      "generatedAt": 1781136320827,
+      "generatedAt": 1781137101311,
       "expiresAt": 1781150400000
     },
-    "startedAt": 1781136320828,
+    "startedAt": 1781137101311,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -732,10 +732,10 @@
       },
       "resolvedCapital": 48,
       "refPrice": 1.761,
-      "generatedAt": 1781136313523,
+      "generatedAt": 1781137094089,
       "expiresAt": 1781150400000
     },
-    "startedAt": 1781136313523,
+    "startedAt": 1781137094090,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -782,10 +782,10 @@
       },
       "resolvedCapital": 45,
       "refPrice": 0.2552,
-      "generatedAt": 1781136317333,
+      "generatedAt": 1781137097875,
       "expiresAt": 1781150400000
     },
-    "startedAt": 1781136317333,
+    "startedAt": 1781137097875,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
