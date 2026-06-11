@@ -64,14 +64,7 @@
     "LONG": null
   },
   "LDOUSDT": {
-    "SHORT": {
-      "symbol": "LDOUSDT",
-      "dir": "SHORT",
-      "peakRsi": 62.242826037834725,
-      "peakTs": 1781102700000,
-      "dropMin": 56.350876551015894,
-      "expiresAt": 1781117100000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "DOTUSDT": {
@@ -91,14 +84,7 @@
     "LONG": null
   },
   "CRVUSDT": {
-    "SHORT": {
-      "symbol": "CRVUSDT",
-      "dir": "SHORT",
-      "peakRsi": 72.59443658534782,
-      "peakTs": 1781102700000,
-      "dropMin": 72.59443658534782,
-      "expiresAt": 1781117100000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "WLDUSDT": {

@@ -295,6 +295,7 @@ export class FailureSwingEntryService {
       lupaCapitalRatio: number;
       ppcoM1CandleTs?: number;
       ppcoSlDistAbs?: number;
+      lastEvaluatedPeakRsi?: number;
     },
   ): void {
     if (this.activePolls.has(signal.symbol)) return;
@@ -324,6 +325,7 @@ export class FailureSwingEntryService {
       lupaCapitalRatio: restoredState?.lupaCapitalRatio ?? 0.5,
       ppcoM1CandleTs: restoredState?.ppcoM1CandleTs,
       ppcoSlDistAbs: restoredState?.ppcoSlDistAbs,
+      lastEvaluatedPeakRsi: restoredState?.lastEvaluatedPeakRsi,
       m1WaitTicks: 0,
       m1RsiExtreme: signal.direction === 'SHORT' ? 0 : 100,
     });
@@ -353,6 +355,7 @@ export class FailureSwingEntryService {
         | 'lupaCapitalRatio'
         | 'ppcoM1CandleTs'
         | 'ppcoSlDistAbs'
+        | 'lastEvaluatedPeakRsi'
       >
     | undefined {
     const s = this.swingStates.get(symbol);
@@ -369,6 +372,7 @@ export class FailureSwingEntryService {
       lupaCapitalRatio: s.lupaCapitalRatio,
       ppcoM1CandleTs: s.ppcoM1CandleTs,
       ppcoSlDistAbs: s.ppcoSlDistAbs,
+      lastEvaluatedPeakRsi: s.lastEvaluatedPeakRsi,
     };
   }
 
@@ -887,6 +891,48 @@ export class FailureSwingEntryService {
         `[FAILURE_SWING] ${symbol}: error — ${(err as Error).message}`,
       );
     }
+  }
+
+  /**
+   * Re-arma el swing a WAITING_M1 después de una entrada ejecutada.
+   * Mantiene el loop 15m corriendo para detectar T2 (nuevo M1-A/B o Mec C).
+   *
+   * Diferencias vs resumeFrom:
+   *  - Setea lastEvaluatedPeakRsi = m1Rsi del Peak1 → previene re-evaluar el mismo pico con Lupa
+   *  - Reinicia el poll si estaba apagado (viene del path Trigger que lo apaga)
+   *  - PeakMemory sigue recibiendo updateDrop() → Mec C puede validar el drop
+   */
+  rearmAfterEntry(symbol: string): void {
+    const state = this.swingStates.get(symbol);
+    if (!state) return;
+
+    // Fijar el RSI del Peak1 como barrera: Lupa no re-evalúa el mismo nivel.
+    // Un pico genuinamente más bajo (Mec C) o más alto (nuevo M1-A válido) sí pasa.
+    state.lastEvaluatedPeakRsi = state.m1Rsi || state.lastEvaluatedPeakRsi;
+
+    // Reset de campos de tracking al estado inicial
+    state.m1Rsi = 0;
+    state.m1Price = 0;
+    state.m1High = 0;
+    state.lupaScore = 0;
+    state.enterOnM1 = false;
+    state.ppcoM1CandleTs = undefined;
+    state.ppcoSlDistAbs = undefined;
+    state.m1WaitTicks = 0;
+    state.m1RsiExtreme = state.signal.direction === 'SHORT' ? 0 : 100;
+    state.phase = 'WAITING_M1';
+
+    // Reiniciar poll si el Trigger lo apagó (path normal de Mec A/B)
+    if (!this.activePolls.has(symbol)) {
+      const handle = setInterval(() => void this.checkSwing(symbol), 60_000);
+      this.activePolls.set(symbol, handle);
+    }
+
+    this.logger.log(
+      `[FAILURE_SWING] ${symbol}: re-armado post-entrada — ` +
+      `lastEvaluatedPeakRsi=${state.lastEvaluatedPeakRsi?.toFixed(1)} | ` +
+      `PeakMemory activo para Mec C`,
+    );
   }
 
   /**
