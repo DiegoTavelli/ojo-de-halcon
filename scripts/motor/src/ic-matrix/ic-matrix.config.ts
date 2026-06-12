@@ -2595,6 +2595,13 @@ export const IC_TABLES: Record<string, IcLookupEntry[]> = {
   // 29/29 símbolos validados
 };
 
+/**
+ * Símbolos excluidos del mecanismo M1B.
+ * Motivo: OOS=60% en todos los thresholds (validado h28-h29).
+ * Siguen operando con M1A (pico ≥60) sin restricción.
+ */
+export const M1B_EXCLUDED_SYMBOLS = new Set<string>(['1000PEPEUSDT']);
+
 /** Umbrales mínimos para emitir señal */
 export const IC_THRESHOLDS = {
   minIc4h: 0.3,

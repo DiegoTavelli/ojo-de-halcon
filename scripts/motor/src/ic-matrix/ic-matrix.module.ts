@@ -8,6 +8,7 @@ import { IcMatrixController } from './ic-matrix.controller';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
 import { FailureSwingEntryService } from './entry-executor/failure-swing-entry.service';
 import { IcMatrixLupaService } from './lupa/ic-matrix-lupa.service';
+import { IcMatrixLupaMBService } from './lupa/ic-matrix-lupa-m1b.service';
 import { IcMatrixTriggerService } from './trigger/ic-matrix-trigger.service';
 import { IcMatrixExecutorService } from './executor/ic-matrix-executor.service';
 import { PeakMemoryService } from './peak-memory/peak-memory.service';
@@ -23,6 +24,7 @@ import { ExecutorModule } from '../executor/executor.module';
     EntryExecutorService,
     FailureSwingEntryService,
     IcMatrixLupaService,
+    IcMatrixLupaMBService,
     IcMatrixTriggerService,
     IcMatrixExecutorService,
     PeakMemoryService,
