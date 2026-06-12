@@ -1,11 +1,65 @@
 {
-  "ETHUSDT": {
+  "LINKUSDT": {
     "_schema": "matrix_invalidation_v1",
     "reason": "S1_FLIP",
     "direction": "SHORT",
-    "key": "BEAR+GRIS_NOISY+NEUTRAL",
-    "invalidatedAt": 1781208038194,
-    "tradeId": "MTX-20260611-ETH-SHORT-130038-4365",
-    "invalidated_at": "2026-06-11T20:00:38.194Z"
+    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
+    "invalidatedAt": 1781265631680,
+    "tradeId": "MTX-20260612-LINK-SHORT-050023-9933",
+    "invalidated_at": "2026-06-12T12:00:31.680Z"
+  },
+  "AVAXUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "S1_FLIP",
+    "direction": "SHORT",
+    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
+    "invalidatedAt": 1781265632315,
+    "tradeId": "MTX-20260612-AVAX-SHORT-050023-0579",
+    "invalidated_at": "2026-06-12T12:00:32.315Z"
+  },
+  "DOTUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "S1_FLIP",
+    "direction": "SHORT",
+    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
+    "invalidatedAt": 1781265632623,
+    "tradeId": "MTX-20260612-DOT-SHORT-050024-0260",
+    "invalidated_at": "2026-06-12T12:00:32.623Z"
+  },
+  "APTUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "S1_FLIP",
+    "direction": "SHORT",
+    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
+    "invalidatedAt": 1781265633253,
+    "tradeId": "MTX-20260612-APT-SHORT-050024-6401",
+    "invalidated_at": "2026-06-12T12:00:33.253Z"
+  },
+  "RUNEUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "S1_FLIP",
+    "direction": "SHORT",
+    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
+    "invalidatedAt": 1781265635136,
+    "tradeId": "MTX-20260612-RUNE-SHORT-050026-0349",
+    "invalidated_at": "2026-06-12T12:00:35.136Z"
+  },
+  "TIAUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "S1_FLIP",
+    "direction": "SHORT",
+    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
+    "invalidatedAt": 1781265635461,
+    "tradeId": "MTX-20260612-TIA-SHORT-050026-7368",
+    "invalidated_at": "2026-06-12T12:00:35.461Z"
+  },
+  "STRKUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "S1_FLIP",
+    "direction": "SHORT",
+    "key": "BEAR+TRENDING+NEUTRAL",
+    "invalidatedAt": 1781265637662,
+    "tradeId": "MTX-20260611-STRK-SHORT-210037-9964",
+    "invalidated_at": "2026-06-12T12:00:37.662Z"
   }
 }

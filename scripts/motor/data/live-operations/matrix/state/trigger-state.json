@@ -1,14 +1,14 @@
 {
-  "LINKUSDT": {
+  "STRKUSDT": {
     "direction": "SHORT",
-    "lupaScore": 6,
+    "lupaScore": 8,
     "scoreA": 2,
-    "scoreB": 1,
-    "total": 3,
-    "rsi1m": 50.90319654281681,
-    "obAvg": 0.36493469987891375,
-    "clv": -1,
-    "ttlLeft": 1,
-    "updatedAt": 1781254799145
+    "scoreB": 0,
+    "total": 2,
+    "rsi1m": 38.256684411774486,
+    "obAvg": 0.6439437375587663,
+    "clv": -0.20000000000005547,
+    "ttlLeft": 5,
+    "updatedAt": 1781264695129
   }
 }
