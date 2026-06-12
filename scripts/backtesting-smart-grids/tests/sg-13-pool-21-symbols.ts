@@ -49,29 +49,46 @@ const TRENDING_REGIMES = ['TRENDING'];
 const FROM = new Date('2020-01-01').getTime();
 const TO   = Date.now();
 
-// 21 símbolos — en orden de prioridad de capital (Tier 1 primero)
+// Universo combinado: mejores del sg-13 original + todos los de IC Matrix
+// Orden: Tier 1 (mejores históricos) → Tier 2 (IC Matrix) → Tier 3 (más cortos/volátiles)
+// Quitados: GRT, RENDER, AXS, ALGO, SAND (peor ratio PnL/capital o no son mid-cap)
 const SYMBOL_CONFIG: Array<{ symbol: string; capitalUSD: number }> = [
-  { symbol: 'DOTUSDT',    capitalUSD: 150 },
-  { symbol: 'AVAXUSDT',   capitalUSD: 150 },
-  { symbol: 'NEARUSDT',   capitalUSD: 150 },
-  { symbol: 'ATOMUSDT',   capitalUSD: 150 },
-  { symbol: 'SANDUSDT',   capitalUSD: 100 },
-  { symbol: 'FILUSDT',    capitalUSD: 100 },
-  { symbol: 'CRVUSDT',    capitalUSD: 100 },
-  { symbol: 'XRPUSDT',    capitalUSD: 100 },
-  { symbol: 'ALGOUSDT',   capitalUSD: 100 },
-  { symbol: 'GRTUSDT',    capitalUSD: 100 },
-  { symbol: 'AAVEUSDT',   capitalUSD: 100 },
-  { symbol: 'AXSUSDT',    capitalUSD: 100 },
-  { symbol: 'UNIUSDT',    capitalUSD: 100 },
-  { symbol: 'SUIUSDT',    capitalUSD: 100 },
-  { symbol: 'DOGEUSDT',   capitalUSD: 100 },
-  { symbol: 'INJUSDT',    capitalUSD: 100 },
-  { symbol: 'LTCUSDT',    capitalUSD: 100 },
-  { symbol: 'WLDUSDT',    capitalUSD:  75 },
-  { symbol: 'RENDERUSDT', capitalUSD:  75 },
-  { symbol: 'BCHUSDT',    capitalUSD:  75 },
-  { symbol: 'APTUSDT',    capitalUSD:  75 },
+  // ── Tier 1: mejores en sg-13 ────────────────────────────────────────────
+  { symbol: 'DOTUSDT',        capitalUSD: 150 },
+  { symbol: 'NEARUSDT',       capitalUSD: 150 },
+  { symbol: 'AVAXUSDT',       capitalUSD: 150 },
+  { symbol: 'ATOMUSDT',       capitalUSD: 150 },
+  { symbol: 'SOLUSDT',        capitalUSD: 150 },
+  { symbol: 'ETHUSDT',        capitalUSD: 150 },
+  { symbol: 'BNBUSDT',        capitalUSD: 150 },
+  // ── Tier 2: IC Matrix mid-caps ──────────────────────────────────────────
+  { symbol: 'INJUSDT',        capitalUSD: 100 },
+  { symbol: 'LINKUSDT',       capitalUSD: 100 },
+  { symbol: 'AAVEUSDT',       capitalUSD: 100 },
+  { symbol: 'CRVUSDT',        capitalUSD: 100 },
+  { symbol: 'XRPUSDT',        capitalUSD: 100 },
+  { symbol: 'UNIUSDT',        capitalUSD: 100 },
+  { symbol: 'DOGEUSDT',       capitalUSD: 100 },
+  { symbol: 'FILUSDT',        capitalUSD: 100 },
+  { symbol: 'LTCUSDT',        capitalUSD: 100 },
+  { symbol: 'BCHUSDT',        capitalUSD: 100 },
+  { symbol: 'OPUSDT',         capitalUSD: 100 },
+  { symbol: 'ARBUSDT',        capitalUSD: 100 },
+  { symbol: 'RUNEUSDT',       capitalUSD: 100 },
+  { symbol: 'FETUSDT',        capitalUSD: 100 },
+  // ── Tier 3: historia más corta o mayor volatilidad ──────────────────────
+  { symbol: 'SUIUSDT',        capitalUSD:  75 },
+  { symbol: 'APTUSDT',        capitalUSD:  75 },
+  { symbol: 'WLDUSDT',        capitalUSD:  75 },
+  { symbol: 'ENAUSDT',        capitalUSD:  75 },
+  { symbol: 'SEIUSDT',        capitalUSD:  75 },
+  { symbol: 'TIAUSDT',        capitalUSD:  75 },
+  { symbol: 'LDOUSDT',        capitalUSD:  75 },
+  { symbol: 'JUPUSDT',        capitalUSD:  75 },
+  { symbol: 'WIFUSDT',        capitalUSD:  75 },
+  { symbol: 'STRKUSDT',       capitalUSD:  75 },
+  { symbol: 'PENDLEUSDT',     capitalUSD:  75 },
+  { symbol: '1000PEPEUSDT',   capitalUSD:  75 },
 ];
 
 // ─── Pool de capital ──────────────────────────────────────────────────────────
@@ -293,7 +310,7 @@ function runSymbol(
 async function main() {
   console.log('');
   console.log('╔════════════════════════════════════════════════════════════════════════════╗');
-  console.log('║  SG-13: Pool real — 21 símbolos compitiendo por $1,000                   ║');
+  console.log('║  SG-13: Pool real — universo combinado compitiendo por $1,000            ║');
   console.log('║  5x leverage · WEL 0.80 · spacing 2% · fees maker 0.02%                 ║');
   console.log('║  Capital bloqueado en WAITING · PnL = solo round-trips realizados        ║');
   console.log('╚════════════════════════════════════════════════════════════════════════════╝');
@@ -333,23 +350,65 @@ async function main() {
   let totalPnl = 0;
   let totalRts = 0;
 
+  // Precalcular métricas por símbolo desde episodes[]
+  interface SymDetail {
+    pnlNeutral:  number; rtsNeutral:  number; epsNeutral:  number;
+    pnlTrending: number; rtsTrending: number; epsTrending: number;
+    stopHits:    number; avgDays:     number; bestEp:      number; worstEp: number;
+  }
+  const symDetail: Record<string, SymDetail> = {};
+  for (const [sym] of sortedSyms) {
+    const eps = episodes.filter((e) => e.symbol === sym);
+    const neutral  = eps.filter((e) => e.type === 'NEUTRAL');
+    const trending = eps.filter((e) => e.type === 'TRENDING');
+    const sampleTs = eps[0]?.openTs ?? 0;
+    const ts = sampleTs > 1e12 ? 1 : 1000;
+    const avgDays = eps.length === 0 ? 0
+      : eps.reduce((s, e) => s + ((e.closeTs - e.openTs) * ts) / 86400000, 0) / eps.length;
+    const pnls = eps.map((e) => e.pnl);
+    symDetail[sym] = {
+      pnlNeutral:  neutral.reduce((s, e) => s + e.pnl, 0),
+      rtsNeutral:  neutral.reduce((s, e) => s + e.rts, 0),
+      epsNeutral:  neutral.length,
+      pnlTrending: trending.reduce((s, e) => s + e.pnl, 0),
+      rtsTrending: trending.reduce((s, e) => s + e.rts, 0),
+      epsTrending: trending.length,
+      stopHits:    eps.filter((e) => e.closeReason === 'DYNAMIC_STOP').length,
+      avgDays:     avgDays,
+      bestEp:      pnls.length ? Math.max(...pnls) : 0,
+      worstEp:     pnls.length ? Math.min(...pnls) : 0,
+    };
+  }
+
   console.log('');
-  console.log('  ┌──────────────────────────────────────────────────────────────────────────┐');
-  console.log('  │  RESULTADOS POR SÍMBOLO (ordenados por PnL)                             │');
-  console.log('  └──────────────────────────────────────────────────────────────────────────┘');
+  console.log('  ┌──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐');
+  console.log('  │  RESULTADOS POR SÍMBOLO — DETALLE NEUTRAL vs TRENDING                                                          │');
+  console.log('  └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘');
   console.log('');
-  console.log(`  ${'Símbolo'.padEnd(14)} ${'PnL$'.padStart(9)} ${'RTs'.padStart(5)} ${'Eps'.padStart(4)} ${'Reanch'.padStart(7)} ${'Cap$'.padStart(5)}`);
-  console.log(`  ${'─'.repeat(52)}`);
+  console.log(`  ${'Símbolo'.padEnd(14)} ${'Cap'.padStart(4)}  ${'──── NEUTRAL ────'.padEnd(26)}  ${'── TRENDING ──'.padEnd(22)}  ${'Stops'.padStart(5)}  ${'AvgDías'.padStart(7)}  ${'BestEp'.padStart(7)}  ${'WorstEp'.padStart(8)}`);
+  console.log(`  ${''.padEnd(14)} ${''.padStart(4)}  ${'PnL$'.padStart(8)} ${'RTs'.padStart(5)} ${'Eps'.padStart(4)} ${'PnL$/Ep'.padStart(7)}  ${'PnL$'.padStart(8)} ${'RTs'.padStart(5)} ${'Eps'.padStart(3)}  ${''.padStart(5)}  ${''.padStart(7)}  ${''.padStart(7)}  ${''.padStart(8)}`);
+  console.log(`  ${'─'.repeat(112)}`);
 
   for (const [sym, st] of sortedSyms) {
     const capCfg = SYMBOL_CONFIG.find((c) => c.symbol === sym);
-    const pnlStr = st.pnl >= 0 ? `+$${st.pnl.toFixed(0)}` : `-$${Math.abs(st.pnl).toFixed(0)}`;
-    console.log(`  ${sym.padEnd(14)} ${pnlStr.padStart(9)} ${String(st.rts).padStart(5)} ${String(st.episodes).padStart(4)} ${String(st.reanchors).padStart(7)} ${String(capCfg?.capitalUSD ?? 0).padStart(5)}`);
+    const d      = symDetail[sym];
+    const pnlStr = (st.pnl >= 0 ? '+$' : '-$') + Math.abs(st.pnl).toFixed(0);
+    const nPer   = d.epsNeutral  > 0 ? (d.pnlNeutral  / d.epsNeutral).toFixed(0)  : '—';
+    const tPer   = d.epsTrending > 0 ? (d.pnlTrending / d.epsTrending).toFixed(0) : '—';
+    const nPnl   = (d.pnlNeutral  >= 0 ? '+$' : '-$') + Math.abs(d.pnlNeutral).toFixed(0);
+    const tPnl   = (d.pnlTrending >= 0 ? '+$' : '-$') + Math.abs(d.pnlTrending).toFixed(0);
+    console.log(
+      `  ${sym.padEnd(14)} ${String(capCfg?.capitalUSD ?? 0).padStart(4)}  ` +
+      `${nPnl.padStart(8)} ${String(d.rtsNeutral).padStart(5)} ${String(d.epsNeutral).padStart(4)} ${nPer.padStart(7)}  ` +
+      `${tPnl.padStart(8)} ${String(d.rtsTrending).padStart(5)} ${String(d.epsTrending).padStart(3)}  ` +
+      `${String(d.stopHits).padStart(5)}  ${d.avgDays.toFixed(1).padStart(7)}  ` +
+      `${('+$' + d.bestEp.toFixed(0)).padStart(7)}  ${((d.worstEp >= 0 ? '+$' : '-$') + Math.abs(d.worstEp).toFixed(0)).padStart(8)}`,
+    );
     totalPnl += st.pnl;
     totalRts += st.rts;
   }
-  console.log(`  ${'─'.repeat(52)}`);
-  console.log(`  ${'TOTAL'.padEnd(14)} ${('+$' + totalPnl.toFixed(0)).padStart(9)} ${String(totalRts).padStart(5)}`);
+  console.log(`  ${'─'.repeat(112)}`);
+  console.log(`  ${'TOTAL'.padEnd(14)} ${''.padStart(4)}  ${('+$' + totalPnl.toFixed(0)).padStart(8)} ${String(totalRts).padStart(5)}`);
 
   // ─── 2. Señales descartadas ───────────────────────────────────────────────
   const skipped = pool.skipped;

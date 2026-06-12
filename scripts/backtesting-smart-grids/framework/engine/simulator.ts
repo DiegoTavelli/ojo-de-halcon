@@ -34,6 +34,12 @@ export interface GridConfig {
   leverage:      number;
   wel:           number;
   fundingPerDay: number;
+  /** Activa el stop dinámico (igual que producción). Default true. */
+  dynamicStop?:  boolean;
+  /** Buffer sobre liqPrice: 1.10 = 10% sobre liquidación (validado sg-15). */
+  dynamicStopBuffer?: number;
+  /** MMR de Binance para notional < $5,000. Default 0.004. */
+  mmr?: number;
 }
 
 export interface RoundTrip {
@@ -49,7 +55,7 @@ export interface GridSimResult {
   config:             GridConfig;
   openDay:            number;
   closeDay:           number;
-  closeReason:        'DGT_UPSIDE' | 'DGT_DOWNSIDE_HOLD' | 'REGIME_EXIT' | 'END_OF_DATA';
+  closeReason:        'DGT_UPSIDE' | 'DGT_DOWNSIDE_HOLD' | 'DYNAMIC_STOP' | 'REGIME_EXIT' | 'END_OF_DATA';
   roundTrips:         RoundTrip[];
   redeployments:      number;
   inventoryPnlFinal:  number;
@@ -63,8 +69,25 @@ export interface GridSimResult {
   daysActive:         number;
 }
 
-const FEE_MAKER   = 0.0002;
+const FEE_MAKER    = 0.0002;
 const MAX_REDEPLOY = 3;
+
+/**
+ * Precio de liquidación del margen aislado LONG.
+ * Fórmula Binance: Liq = (totalQty × avgEntry − actualMargin) / (totalQty × (1 − MMR))
+ * actualMargin = weightedSum / leverage  (no el capitalUSD total — solo el margen usado)
+ */
+function calcLiqPrice(levels: Level[], leverage: number, mmr: number): number {
+  const filledBuys = levels.filter((l) => l.filled && l.side === 'BUY');
+  if (filledBuys.length === 0) return 0;
+  const totalQty    = filledBuys.reduce((s, l) => s + l.qty, 0);
+  const weightedSum = filledBuys.reduce((s, l) => s + l.qty * l.price, 0);
+  const avgEntry    = weightedSum / totalQty;
+  const actualMargin = weightedSum / leverage;
+  const denom = totalQty * (1 - mmr);
+  if (denom <= 0) return 0;
+  return (totalQty * avgEntry - actualMargin) / denom;
+}
 
 interface Level {
   price:     number;
@@ -140,6 +163,11 @@ export function simulateGrid(
   let currentUpper  = cfg.upperLimit;
   let currentLower  = cfg.lowerLimit;
 
+  const useDynamicStop = cfg.dynamicStop !== false; // default true
+  const stopBuffer     = cfg.dynamicStopBuffer ?? 1.10;
+  const mmr            = cfg.mmr ?? 0.004;
+  let   currentStop    = 0; // precio del stop dinámico activo (0 = no activo)
+
   const openDay = startIdx;
   let closeDay  = candles.length - 1;
 
@@ -178,6 +206,7 @@ export function simulateGrid(
         currentUpper  = currentCenter * ratioU;
         currentLower  = currentCenter * ratioL;
         levels = buildLevels({ ...cfg, centerPrice: currentCenter, upperLimit: currentUpper, lowerLimit: currentLower });
+        currentStop = 0; // reset stop al re-anclar
         continue;
       }
       closeReason = 'DGT_UPSIDE';
@@ -190,6 +219,21 @@ export function simulateGrid(
       closeReason = 'DGT_DOWNSIDE_HOLD';
       closeDay    = i;
       break;
+    }
+
+    // ── Dynamic stop (igual que producción: stop = liqPrice × buffer) ─────────
+    if (useDynamicStop) {
+      const liq = calcLiqPrice(levels, cfg.leverage, mmr);
+      if (liq > 0) {
+        const newStop = liq * stopBuffer;
+        // Trailing up: solo sube, nunca baja (mismo comportamiento que onlyMoveUp en monitor)
+        if (newStop > currentStop) currentStop = newStop;
+      }
+      if (currentStop > 0 && bar.l <= currentStop) {
+        closeReason = 'DYNAMIC_STOP';
+        closeDay    = i;
+        break;
+      }
     }
 
     // ── Fill detection ────────────────────────────────────────────────────────
