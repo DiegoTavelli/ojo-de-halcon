@@ -139,6 +139,7 @@ export class GridStateService {
       liqPrice: null,
       stopPrice: null,
       fillsLastTs: null,
+      unpairedFills: [],
     };
   }
 }

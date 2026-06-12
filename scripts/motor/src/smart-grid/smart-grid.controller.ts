@@ -2,6 +2,7 @@ import { Controller, Get, Post } from '@nestjs/common';
 import { GridStateService } from './state/grid-state.service';
 import { CapitalPoolService } from './pool/capital-pool.service';
 import { SmartGridService } from './smart-grid.service';
+import { GridExecutorService } from './grid-executor/grid-executor.service';
 import { SG_SYMBOL_PARAMS } from './smart-grid.config';
 
 @Controller('smart-grid')
@@ -10,6 +11,7 @@ export class SmartGridController {
     private readonly gridState: GridStateService,
     private readonly pool: CapitalPoolService,
     private readonly smartGrid: SmartGridService,
+    private readonly executor: GridExecutorService,
   ) {}
 
   /**
@@ -44,6 +46,13 @@ export class SmartGridController {
     }
 
     return { symbols, pool: poolState };
+  }
+
+  /** Balance USDC disponible en la cuenta USDC-M de Binance. */
+  @Get('balance')
+  async getBalance() {
+    const usdc = await this.executor.getUsdcBalance();
+    return { usdcBalance: usdc };
   }
 
   /** Historia de episodios cerrados (últimos 30 días). */

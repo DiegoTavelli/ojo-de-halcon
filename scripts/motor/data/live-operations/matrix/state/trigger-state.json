@@ -1,14 +1,14 @@
 {
-  "NEARUSDT": {
+  "LINKUSDT": {
     "direction": "SHORT",
     "lupaScore": 6,
     "scoreA": 2,
     "scoreB": 1,
     "total": 3,
-    "rsi1m": 52.13119574658123,
-    "obAvg": 0.5896603607715846,
+    "rsi1m": 50.90319654281681,
+    "obAvg": 0.36493469987891375,
     "clv": -1,
-    "ttlLeft": 414,
-    "updatedAt": 1781202185506
+    "ttlLeft": 1,
+    "updatedAt": 1781254799145
   }
 }

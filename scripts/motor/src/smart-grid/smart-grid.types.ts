@@ -88,6 +88,15 @@ export interface SgSymbolState {
   stopPrice: number | null; // último stop colocado (liqPrice × SG_STOP_BUFFER)
   // ── Cursor de checkFills (evita recount de round-trips) ─────────────────────
   fillsLastTs: number | null; // timestamp ms del último trade procesado + 1
+  // ── Fills sin pareja (cross-window pairing) ──────────────────────────────────
+  unpairedFills: SgUnpairedFill[];
+}
+
+export interface SgUnpairedFill {
+  side: 'BUY' | 'SELL';
+  price: number;
+  qty: number;
+  ts: number;
 }
 
 // ─── Estado del pool de capital ───────────────────────────────────────────────

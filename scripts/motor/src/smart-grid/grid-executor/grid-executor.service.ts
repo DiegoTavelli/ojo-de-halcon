@@ -27,7 +27,11 @@ import { acquireBinanceToken } from '../../common/binance-token-bucket';
 import { GridStateService } from '../state/grid-state.service';
 import { CapitalPoolService } from '../pool/capital-pool.service';
 import { logRoundTrip } from '../smart-grid-user-logger';
-import type { SgOrderLevel, SgGridConfig } from '../smart-grid.types';
+import type {
+  SgOrderLevel,
+  SgGridConfig,
+  SgUnpairedFill,
+} from '../smart-grid.types';
 
 // ─── Config de entorno ────────────────────────────────────────────────────────
 
@@ -90,7 +94,8 @@ export class GridExecutorService {
   private readonly logger = new Logger(GridExecutorService.name);
   // Cache de precisión por símbolo USDC — se carga una vez y no caduca
   private readonly precisionCache = new Map<string, number>();
-  private readonly tickSizeCache  = new Map<string, number>();
+  private readonly tickSizeCache = new Map<string, number>();
+  private hedgeMode: boolean | null = null; // null = no detectado aún
 
   constructor(
     private readonly gridState: GridStateService,
@@ -144,30 +149,56 @@ export class GridExecutorService {
     });
 
     const precision = await this.getQuantityPrecision(usdcSym);
-    const tickSize  = await this.getTickSize(usdcSym);
+    const tickSize = await this.getTickSize(usdcSym);
     const tickDecimals = tickSize < 1 ? Math.round(-Math.log10(tickSize)) : 0;
+    const hedge = await this.isHedgeMode();
 
+    // En hedge mode: neutral y LONG usan positionSide LONG, SHORT usa SHORT
+    const positionSide = hedge
+      ? config.type === 'SHORT'
+        ? 'SHORT'
+        : 'LONG'
+      : undefined;
+
+    const MIN_NOTIONAL_USD = 5;
     let placed = 0;
+    let skippedNotional = 0;
 
     for (let i = 0; i < levels.length; i++) {
       const lv = levels[i];
       try {
-        const qty   = parseFloat(lv.qty.toFixed(precision));
-        const price = this.roundToTick(lv.price, tickSize).toFixed(tickDecimals);
-        const res = await this.post<OrderResponse>('/fapi/v1/order', {
+        const qty = parseFloat(lv.qty.toFixed(precision));
+        const price = this.roundToTick(lv.price, tickSize).toFixed(
+          tickDecimals,
+        );
+
+        // Binance USDC-M exige notional ≥ $5 por orden
+        if (qty * lv.price < MIN_NOTIONAL_USD) {
+          skippedNotional++;
+          continue;
+        }
+        const orderParams: Record<string, string | number> = {
           symbol: usdcSym,
           side: lv.side,
           type: 'LIMIT',
           price,
           quantity: qty,
           timeInForce: 'GTC',
-        });
+        };
+        if (positionSide) orderParams.positionSide = positionSide;
+        const res = await this.post<OrderResponse>(
+          '/fapi/v1/order',
+          orderParams,
+        );
 
         // Persistir orderId en el nivel
         const state = this.gridState.get(symbol);
         if (state) {
           const updatedLevels = [...state.levels];
-          updatedLevels[i] = { ...updatedLevels[i], orderId: String(res.orderId) };
+          updatedLevels[i] = {
+            ...updatedLevels[i],
+            orderId: String(res.orderId),
+          };
           this.gridState.set(symbol, { levels: updatedLevels });
         }
 
@@ -181,7 +212,14 @@ export class GridExecutorService {
       await this.sleep(120);
     }
 
-    this.logger.log(`${symbol}: grid abierto — ${placed}/${levels.length} niveles colocados`);
+    if (skippedNotional > 0) {
+      this.logger.warn(
+        `${symbol}: ${skippedNotional} niveles saltados por notional < $${MIN_NOTIONAL_USD}`,
+      );
+    }
+    this.logger.log(
+      `${symbol}: grid abierto — ${placed}/${levels.length} niveles colocados`,
+    );
     return placed;
   }
 
@@ -239,60 +277,77 @@ export class GridExecutorService {
 
     if (!trades.length) return;
 
-    // Avanzar cursor al último trade + 1ms para el próximo check
     const latestTs = Math.max(...trades.map((t) => t.time));
 
-    const buys = trades.filter((t) => t.isBuyer);
-    const sells = trades.filter((t) => !t.isBuyer);
+    // Nuevos fills de este ciclo
+    const newFills = trades.map((t) => ({
+      side: (t.isBuyer ? 'BUY' : 'SELL') as 'BUY' | 'SELL',
+      price: parseFloat(t.price),
+      qty: parseFloat(t.qty),
+      ts: t.time,
+    }));
+
+    // Pool: fills de ciclos anteriores + fills nuevos
+    const pool = [...(state.unpairedFills ?? []), ...newFills];
+
+    const buys = pool.filter((f) => f.side === 'BUY');
+    const sells = pool.filter((f) => f.side === 'SELL');
+    const remainingBuys = [...buys];
 
     let newRts = 0;
     let newPnlUSD = 0;
-    // Niveles a reponer: (buyPrice, sellPrice, qty) de cada RT completado
     const toReplenish: { buyPrice: number; sellPrice: number; qty: number }[] =
       [];
 
     for (const sell of sells) {
-      const sellPrice = parseFloat(sell.price);
-      const sellQty = parseFloat(sell.qty);
-
-      // BUY más cercano en rango de spacing (1%–5%)
-      const paired = buys.find((b) => {
-        const ratio = sellPrice / parseFloat(b.price);
+      // BUY pareado: sellPrice/buyPrice entre 1.01 y 1.05 (spacing 2%, rango tolerante)
+      const idx = remainingBuys.findIndex((b) => {
+        const ratio = sell.price / b.price;
         return ratio >= 1.01 && ratio <= 1.05;
       });
+      if (idx === -1) continue;
 
-      if (!paired) continue;
-
-      const buyPrice = parseFloat(paired.price);
-      const fee =
-        parseFloat(sell.commission) + parseFloat(paired.commission ?? '0');
-      const profit = (sellPrice - buyPrice) * sellQty - fee;
+      const paired = remainingBuys.splice(idx, 1)[0];
+      const fee = 0; // comisión ya descontada por Binance en el qty recibido
+      const profit = (sell.price - paired.price) * sell.qty - fee;
 
       newPnlUSD += profit;
       newRts++;
-      toReplenish.push({ buyPrice, sellPrice, qty: sellQty });
-
-      const idx = buys.indexOf(paired);
-      if (idx !== -1) buys.splice(idx, 1);
+      toReplenish.push({
+        buyPrice: paired.price,
+        sellPrice: sell.price,
+        qty: sell.qty,
+      });
 
       logRoundTrip({
         symbol,
-        buyPrice,
-        sellPrice,
+        buyPrice: paired.price,
+        sellPrice: sell.price,
         profit,
         totalRTs: state.roundTrips + newRts,
         accumPnl: state.pnlAccumUSD + newPnlUSD,
       });
     }
 
-    // Actualizar estado con PnL y cursor
-    if (newRts > 0 || latestTs > startTime) {
-      this.gridState.set(symbol, {
-        roundTrips: state.roundTrips + newRts,
-        pnlAccumUSD: state.pnlAccumUSD + newPnlUSD,
-        fillsLastTs: latestTs + 1,
-      });
-    }
+    // Fills que no encontraron pareja → persistir para el próximo ciclo
+    // Descartamos fills muy viejos (>7 días) para evitar acumulación infinita
+    const maxAge = 7 * 24 * 3600 * 1000;
+    const now = Date.now();
+    const pairedSellPrices = new Set(toReplenish.map((r) => r.sellPrice));
+    const unpairedSells = sells
+      .filter((s) => !pairedSellPrices.has(s.price))
+      .filter((s) => now - s.ts < maxAge);
+    const unpairedFills: SgUnpairedFill[] = [
+      ...remainingBuys.filter((b) => now - b.ts < maxAge),
+      ...unpairedSells,
+    ];
+
+    this.gridState.set(symbol, {
+      roundTrips: state.roundTrips + newRts,
+      pnlAccumUSD: state.pnlAccumUSD + newPnlUSD,
+      fillsLastTs: latestTs + 1,
+      unpairedFills,
+    });
 
     // Re-colocar los niveles consumidos (fire-and-forget, no bloquea el check)
     for (const rt of toReplenish) {
@@ -319,25 +374,39 @@ export class GridExecutorService {
     const state = this.gridState.get(symbol);
     if (!state?.config) return;
 
-    const usdcSym   = toUsdcSymbol(symbol);
-    const precision  = await this.getQuantityPrecision(usdcSym);
-    const tickSize   = await this.getTickSize(usdcSym);
+    const usdcSym = toUsdcSymbol(symbol);
+    const precision = await this.getQuantityPrecision(usdcSym);
+    const tickSize = await this.getTickSize(usdcSym);
     const tickDecimals = tickSize < 1 ? Math.round(-Math.log10(tickSize)) : 0;
-    const qtyFixed   = parseFloat(qty.toFixed(precision));
-    const buyPriceStr  = this.roundToTick(buyPrice, tickSize).toFixed(tickDecimals);
-    const sellPriceStr = this.roundToTick(sellPrice, tickSize).toFixed(tickDecimals);
+    const qtyFixed = parseFloat(qty.toFixed(precision));
+    const buyPriceStr = this.roundToTick(buyPrice, tickSize).toFixed(
+      tickDecimals,
+    );
+    const sellPriceStr = this.roundToTick(sellPrice, tickSize).toFixed(
+      tickDecimals,
+    );
+
+    const hedge = await this.isHedgeMode();
+    const currentState = this.gridState.get(symbol);
+    const positionSide = hedge
+      ? currentState?.config?.type === 'SHORT'
+        ? 'SHORT'
+        : 'LONG'
+      : undefined;
 
     // Re-colocar BUY
     let newBuyId: string | null = null;
     try {
-      const res = await this.post<OrderResponse>('/fapi/v1/order', {
+      const buyParams: Record<string, string | number> = {
         symbol: usdcSym,
         side: 'BUY',
         type: 'LIMIT',
         price: buyPriceStr,
         quantity: qtyFixed,
         timeInForce: 'GTC',
-      });
+      };
+      if (positionSide) buyParams.positionSide = positionSide;
+      const res = await this.post<OrderResponse>('/fapi/v1/order', buyParams);
       newBuyId = String(res.orderId);
     } catch (e) {
       this.logger.error(
@@ -350,14 +419,16 @@ export class GridExecutorService {
     // Re-colocar SELL
     let newSellId: string | null = null;
     try {
-      const res = await this.post<OrderResponse>('/fapi/v1/order', {
+      const sellParams: Record<string, string | number> = {
         symbol: usdcSym,
         side: 'SELL',
         type: 'LIMIT',
         price: sellPriceStr,
         quantity: qtyFixed,
         timeInForce: 'GTC',
-      });
+      };
+      if (positionSide) sellParams.positionSide = positionSide;
+      const res = await this.post<OrderResponse>('/fapi/v1/order', sellParams);
       newSellId = String(res.orderId);
     } catch (e) {
       this.logger.error(
@@ -465,6 +536,40 @@ export class GridExecutorService {
   }
 
   /**
+   * Retorna la posición abierta del símbolo en USDC-M.
+   * Devuelve null si no hay posición o si la consulta falla.
+   */
+  async getPosition(symbol: string): Promise<{
+    positionAmt: number;
+    entryPrice: number;
+    isolatedMargin: number;
+  } | null> {
+    const usdcSym = toUsdcSymbol(symbol);
+    try {
+      const positions = await this.getAuth<
+        {
+          symbol: string;
+          positionAmt: string;
+          entryPrice: string;
+          isolatedWallet: string;
+        }[]
+      >('/fapi/v2/positionRisk', { symbol: usdcSym });
+      const pos = positions.find((p) => p.symbol === usdcSym);
+      if (!pos) return null;
+      const positionAmt = parseFloat(pos.positionAmt);
+      const entryPrice = parseFloat(pos.entryPrice);
+      const isolatedMargin = parseFloat(pos.isolatedWallet);
+      if (positionAmt === 0) return null;
+      return { positionAmt, entryPrice, isolatedMargin };
+    } catch (e) {
+      this.logger.warn(
+        `${symbol}: getPosition failed — ${(e as Error).message}`,
+      );
+      return null;
+    }
+  }
+
+  /**
    * Cancela el stop loss activo del símbolo.
    * Llamado al cerrar el grid (re-anchor, regime exit, etc.)
    */
@@ -530,6 +635,23 @@ export class GridExecutorService {
 
   // ─── Precisión del símbolo ───────────────────────────────────────────────────
 
+  private async isHedgeMode(): Promise<boolean> {
+    if (this.hedgeMode !== null) return this.hedgeMode;
+    try {
+      const res = await this.getAuth<{ dualSidePosition: boolean }>(
+        '/fapi/v1/positionSide/dual',
+        {},
+      );
+      this.hedgeMode = res.dualSidePosition;
+      this.logger.log(
+        `Modo de posición USDC-M: ${this.hedgeMode ? 'HEDGE' : 'ONE-WAY'}`,
+      );
+    } catch {
+      this.hedgeMode = false;
+    }
+    return this.hedgeMode;
+  }
+
   private async getSymbolInfo(usdcSym: string): Promise<void> {
     if (this.precisionCache.has(usdcSym)) return;
     try {
@@ -548,8 +670,12 @@ export class GridExecutorService {
         return;
       }
       this.precisionCache.set(usdcSym, sym.quantityPrecision);
-      const tickFilter = sym.filters.find((f) => f.filterType === 'PRICE_FILTER');
-      const tickSize = tickFilter?.tickSize ? parseFloat(tickFilter.tickSize) : 0.0001;
+      const tickFilter = sym.filters.find(
+        (f) => f.filterType === 'PRICE_FILTER',
+      );
+      const tickSize = tickFilter?.tickSize
+        ? parseFloat(tickFilter.tickSize)
+        : 0.0001;
       this.tickSizeCache.set(usdcSym, tickSize);
     } catch {
       // Error de red — no cachear, permitir reintento en próximo scan
