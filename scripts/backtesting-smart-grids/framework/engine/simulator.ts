@@ -202,7 +202,7 @@ export function simulateGrid(
       // WEL check solo en BUYs
       if (lv.side === 'BUY') {
         const exp = calcExposure(levels);
-        if ((exp + lv.qty) > cfg.capitalUSD * cfg.wel) continue;
+        if ((exp + lv.qty) > cfg.capitalUSD * cfg.leverage * cfg.wel) continue;
       }
 
       lv.filled    = true;
