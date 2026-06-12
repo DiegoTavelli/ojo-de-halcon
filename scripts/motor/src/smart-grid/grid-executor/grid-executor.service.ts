@@ -35,11 +35,9 @@ import type {
 
 // Smart Grid usa sub-cuenta dedicada (One-way mode, siempre producción)
 // Keys en build/.env.smartgrid (SG_API_KEY / SG_API_SECRET)
-for (const file of [
-  '../../../../build/.env',
-  '../../../../build/.env.smartgrid',
-]) {
-  const p = path.resolve(__dirname, file);
+// Usa process.cwd() porque __dirname apunta al dist/ compilado
+for (const file of ['build/.env', 'build/.env.smartgrid']) {
+  const p = path.resolve(process.cwd(), file);
   if (fs.existsSync(p)) {
     const lines = fs.readFileSync(p, 'utf-8').split('\n');
     for (const line of lines) {
@@ -84,7 +82,15 @@ export class GridExecutorService {
   constructor(
     private readonly gridState: GridStateService,
     private readonly capitalPool: CapitalPoolService,
-  ) {}
+  ) {
+    const sgKey = process.env.SG_API_KEY ?? '';
+    const mainKey = process.env.BINANCE_API_KEY ?? '';
+    this.logger.log(
+      `SG_API_KEY: ${sgKey ? sgKey.slice(0, 8) + '...' : 'NO CARGADA'} | ` +
+      `BINANCE_API_KEY: ${mainKey ? mainKey.slice(0, 8) + '...' : 'vacía'} | ` +
+      `usando: ${sgKey ? 'SG (sub-cuenta)' : 'BINANCE (cuenta principal — ERROR)'}`,
+    );
+  }
 
   // ─── Apertura del grid ───────────────────────────────────────────────────────
 

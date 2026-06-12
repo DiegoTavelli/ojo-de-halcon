@@ -14,8 +14,8 @@ import { readFileSync, writeFileSync, appendFileSync, existsSync, readdirSync } 
 import { resolve } from 'path';
 import type { SgSymbolState, SgEpisodeRecord } from '../smart-grid.types';
 
-const GRIDS_PATH = resolve(__dirname, '../../../../data/smart-grid/grids.json');
-const HISTORY_DIR = resolve(__dirname, '../../../../data/smart-grid/history');
+const GRIDS_PATH = resolve(__dirname, '../../../../motor/data/smart-grid/grids.json');
+const HISTORY_DIR = resolve(__dirname, '../../../../motor/data/smart-grid/history');
 
 @Injectable()
 export class GridStateService {

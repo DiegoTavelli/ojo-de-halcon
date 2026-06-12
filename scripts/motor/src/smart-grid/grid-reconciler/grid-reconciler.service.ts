@@ -33,11 +33,8 @@ import { SG_ACTIVE_SYMBOLS } from '../smart-grid.config';
 // ─── Config de entorno (igual que grid-executor) ─────────────────────────────
 
 // Smart Grid usa sub-cuenta dedicada (One-way mode, siempre producción)
-for (const file of [
-  '../../../../build/.env',
-  '../../../../build/.env.smartgrid',
-]) {
-  const p = path.resolve(__dirname, file);
+for (const file of ['build/.env', 'build/.env.smartgrid']) {
+  const p = path.resolve(process.cwd(), file);
   if (fs.existsSync(p)) {
     const lines = fs.readFileSync(p, 'utf-8').split('\n');
     for (const line of lines) {

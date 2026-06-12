@@ -225,7 +225,7 @@ export function logPoolStatus(p: {
 }): void {
   const usedPct = (((p.total - p.available) / p.total) * 100).toFixed(0);
   const lines = [
-    `${MAGENTA}${B}Pool USDC: $${p.total}${R}  disponible ${B}$${p.available.toFixed(0)}${R}  (${usedPct}% desplegado)`,
+    `${MAGENTA}${B}Pool USDT: $${p.total}${R}  disponible ${B}$${p.available.toFixed(0)}${R}  (${usedPct}% desplegado)`,
     ...Object.entries(p.allocated).map(
       ([sym, cap]) => `  ${sym.padEnd(12)} $${cap}`,
     ),

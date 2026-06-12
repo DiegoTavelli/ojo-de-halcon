@@ -18,7 +18,7 @@ import { resolve } from 'path';
 import { SG_POOL_CONFIG } from '../smart-grid.config';
 import type { SgPoolState } from '../smart-grid.types';
 
-const POOL_PATH = resolve(__dirname, '../../../../data/smart-grid/pool.json');
+const POOL_PATH = resolve(__dirname, '../../../../motor/data/smart-grid/pool.json');
 
 @Injectable()
 export class CapitalPoolService {
