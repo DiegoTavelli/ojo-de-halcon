@@ -34,67 +34,65 @@ export const SG_DEFAULTS: Omit<SgSymbolParams, 'enabled' | 'capitalUSD'> = {
 
 // ─── Parámetros por símbolo ───────────────────────────────────────────────────
 //
-// Ordenados por PnL en sg-09 (backtest 2020-2026):
-//   DOT +$19,759 | ATOM +$14,158 | NEAR +$13,796 | SUI +$11,443
-//   INJ +$10,448 | RENDER +$6,748 | APT +$6,374 | OP +$6,865
+// Universo validado en sg-13 (backtesting 2020-2026, 33 símbolos):
+//   Tier 1 — Claros  (>$3,000 PnL, enabled: true  — activos desde el inicio)
+//   Tier 2 — Buenos  ($2,000–3,000 PnL, enabled: true)
+//   Tier 3 — Soporte (<$2,000 PnL o historia corta, enabled: false — activar post-validación Tier 1+2)
+//
+// Capital inicial testnet: $100 disponible
+//   Tier 1 (7 símbolos): $7 c/u | Tier 2 (8 símbolos): $6 c/u
+//   Máximo desplegado si todos abren: $7×7 + $6×8 = $97 (pool $100, buffer $3)
+//   En práctica: 2-3 activos simultáneos — el pool controla la concurrencia
 
 export const SG_SYMBOL_PARAMS: Record<string, SgSymbolParams> = {
-  // ── Tier 1: mejores PnL/DD (arrancar con estos) ───────────────────────────
+  // ══════════════════════════════════════════════════════════════════════════
+  // TIER 1 — Claros (>$3,000 PnL en backtesting) — ACTIVOS
+  // ══════════════════════════════════════════════════════════════════════════
 
-  DOTUSDT: {
-    enabled: true,
-    capitalUSD: 150,
-    ...SG_DEFAULTS,
-  },
+  DOTUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
+  NEARUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
+  AVAXUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
+  ATOMUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
+  RUNEUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
+  SOLUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
+  ETHUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
 
-  ATOMUSDT: {
-    enabled: true,
-    capitalUSD: 150,
-    ...SG_DEFAULTS,
-  },
+  // ══════════════════════════════════════════════════════════════════════════
+  // TIER 2 — Buenos ($2,000–3,000 PnL) — ACTIVOS
+  // ══════════════════════════════════════════════════════════════════════════
 
-  NEARUSDT: {
-    enabled: true,
-    capitalUSD: 150,
-    ...SG_DEFAULTS,
-  },
+  FILUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
+  LINKUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
+  CRVUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
+  XRPUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
+  AAVEUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
+  UNIUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
+  BNBUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
+  LTCUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
 
-  SUIUSDT: {
-    enabled: true,
-    ...SG_DEFAULTS,
-    // SUI tiene historia más corta — empezar conservador
-    capitalUSD: 100,
-  },
+  // ══════════════════════════════════════════════════════════════════════════
+  // TIER 3 — Soporte (<$2,000 PnL o historia corta) — DESHABILITADOS
+  // Activar después de validar Tier 1+2 en producción
+  // ══════════════════════════════════════════════════════════════════════════
 
-  // ── Tier 2: buenos PnL pero más DD (activar en segunda fase) ─────────────
-
-  INJUSDT: {
-    enabled: false, // activar después de validar Tier 1 en producción
-    capitalUSD: 150,
-    ...SG_DEFAULTS,
-  },
-
-  RENDERUSDT: {
-    enabled: false,
-    capitalUSD: 100,
-    ...SG_DEFAULTS,
-    // historia más corta (~2023)
-    minAtrPct: 0.02,
-  },
-
-  APTUSDT: {
-    enabled: false,
-    capitalUSD: 100,
-    ...SG_DEFAULTS,
-  },
-
-  OPUSDT: {
-    enabled: false,
-    ...SG_DEFAULTS,
-    // OP tuvo el mayor MaxDD (-$3261) → capital más conservador
-    capitalUSD: 75,
-    wel: 0.45,
-  },
+  DOGEUSDT: { enabled: false, capitalUSD: 100, ...SG_DEFAULTS },
+  BCHUSDT: { enabled: false, capitalUSD: 100, ...SG_DEFAULTS },
+  OPUSDT: { enabled: false, capitalUSD: 100, ...SG_DEFAULTS },
+  INJUSDT: { enabled: false, capitalUSD: 100, ...SG_DEFAULTS },
+  LDOUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
+  WIFUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
+  FETUSDT: { enabled: false, capitalUSD: 100, ...SG_DEFAULTS },
+  TIAUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
+  ARBUSDT: { enabled: false, capitalUSD: 100, ...SG_DEFAULTS },
+  WLDUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
+  PENDLEUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
+  STRKUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
+  SUIUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
+  ENAUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
+  APTUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
+  '1000PEPEUSDT': { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
+  SEIUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
+  JUPUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
 };
 
 // ─── Lista de símbolos activos (los que corren en producción) ─────────────────
@@ -106,11 +104,11 @@ export const SG_ACTIVE_SYMBOLS: string[] = Object.entries(SG_SYMBOL_PARAMS)
 // ─── Config del pool ──────────────────────────────────────────────────────────
 
 export const SG_POOL_CONFIG = {
-  totalUSD: 1000,
+  totalUSD: 100,
   /** Mínimo que debe quedar disponible antes de abrir un nuevo grid */
-  minReserveUSD: 100,
+  minReserveUSD: 6,
   /** Capital máximo que puede estar desplegado simultáneamente */
-  maxDeployedPct: 0.9,
+  maxDeployedPct: 0.97,
 } as const;
 
 // ─── Stop dinámico ────────────────────────────────────────────────────────────
