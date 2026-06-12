@@ -21,6 +21,7 @@ import { SignalContextModule } from './signal-context/signal-context.module';
 import { MacdModule } from './macd/macd.module';
 import { SqueezeModule } from './squeeze/squeeze.module';
 import { IcMatrixModule } from './ic-matrix/ic-matrix.module';
+import { SmartGridModule } from './smart-grid/smart-grid.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { IcMatrixModule } from './ic-matrix/ic-matrix.module';
     MacdModule,
     SqueezeModule,
     IcMatrixModule,
+    SmartGridModule,
   ],
   controllers: [AppController],
 })

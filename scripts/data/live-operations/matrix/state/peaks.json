@@ -97,7 +97,14 @@
     "LONG": null
   },
   "NEARUSDT": {
-    "SHORT": null,
+    "SHORT": {
+      "symbol": "NEARUSDT",
+      "dir": "SHORT",
+      "peakRsi": 63.31421251758535,
+      "peakTs": 1781199900000,
+      "dropMin": 63.31421251758535,
+      "expiresAt": 1781214300000
+    },
     "LONG": null
   },
   "OPUSDT": {

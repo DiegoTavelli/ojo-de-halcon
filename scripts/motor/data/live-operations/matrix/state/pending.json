@@ -1,1 +1,52 @@
-{}
+{
+  "STRKUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260611-STRK-SHORT-210037-9964",
+    "signal": {
+      "symbol": "STRKUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BULL",
+        "s2": "GRIS_CLEAN",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 40.45492095699689,
+        "ci14": 57.15195236877486,
+        "adx14": 12.941189906159867,
+        "price": 0.03367,
+        "ts": 1781222400000
+      },
+      "lookup": {
+        "key": "BEAR+GRIS_CLEAN+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.442,
+        "icir": 1.8,
+        "n": 996,
+        "magWin": 1.45,
+        "magLoss": 1.95,
+        "sl_pct": 2.3,
+        "tp_pct": 1.2,
+        "kelly_fraction": 0.4,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 40,
+      "refPrice": 0.03367,
+      "generatedAt": 1781226037746,
+      "expiresAt": 1781236800000
+    },
+    "startedAt": 1781226037747,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 0,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  }
+}

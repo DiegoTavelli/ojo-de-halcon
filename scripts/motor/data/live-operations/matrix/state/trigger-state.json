@@ -1,14 +1,14 @@
 {
-  "ARBUSDT": {
+  "NEARUSDT": {
     "direction": "SHORT",
-    "lupaScore": 5,
+    "lupaScore": 6,
     "scoreA": 2,
-    "scoreB": 0,
-    "total": 2,
-    "rsi1m": 71.04281867937394,
-    "obAvg": 0.360966984449401,
-    "clv": 0.8947368421053017,
-    "ttlLeft": 2,
-    "updatedAt": 1781106298493
+    "scoreB": 1,
+    "total": 3,
+    "rsi1m": 52.13119574658123,
+    "obAvg": 0.5896603607715846,
+    "clv": -1,
+    "ttlLeft": 414,
+    "updatedAt": 1781202185506
   }
 }

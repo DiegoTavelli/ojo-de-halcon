@@ -1,7 +1,7 @@
 {
   "_comment": "Fuente de verdad del capital IC Matrix. wallet_balance_usd = USDT disponible en la cuenta. El reconciler actualiza wallet_balance_usd cada 2 min.",
-  "wallet_balance_usd": 999.01,
-  "last_sync": "2026-06-10T21:53:42.195Z",
+  "wallet_balance_usd": 1000,
+  "last_sync": "2026-06-11T19:26:45.850Z",
   "strategies": {
     "ic_matrix": {
       "currency": "USDT",
