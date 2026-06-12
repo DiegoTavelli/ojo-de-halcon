@@ -39,19 +39,20 @@ export interface RawSignal {
   hInWindow:  number;     // 0-3
 
   // Score Lupa (calculado aquí para no duplicar en cada consumidor)
-  peakCount: number;      // picos RSI ≥55 en las últimas 40 velas 15m
+  peakCount: number;      // picos RSI ≥55 en las últimas 20 velas 15m (igual a producción)
   score:     number;      // 0-8: rsiHeight + peakCount + hInWindow≤1
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const LOOKBACK_15M = 40;
+const SCANNER_WARMUP          = 40;   // warm-up mínimo para RSI estable al iniciar el scan
+const PEAK_COUNT_LOOKBACK     = 20;   // igual a producción (countRsiPeaks default=20)
 const LOOKBACK_PEAK_THRESHOLD_SHORT = 55;
 const LOOKBACK_PEAK_THRESHOLD_LONG  = 45;
 
 function computePeakCount(rsi15m: number[], m1Idx: number, dir: 'SHORT' | 'LONG'): number {
   let count = 0;
-  const start = Math.max(0, m1Idx - LOOKBACK_15M);
+  const start = Math.max(0, m1Idx - PEAK_COUNT_LOOKBACK);
   for (let j = start; j < m1Idx - 1; j++) {
     const r = rsi15m[j];
     if (isNaN(r) || isNaN(rsi15m[j - 1]) || isNaN(rsi15m[j + 1])) continue;
@@ -75,9 +76,8 @@ function computeScore(rsiPeak: number, peakCount: number, hInWin: number, dir: '
     else if (rsiPeak <= 30) s += 2;
     else if (rsiPeak <= 35) s += 1;
   }
-  // Peak count (distribución múltiple)
-  if (peakCount >= 3) s += 2;
-  else if (peakCount >= 2) s += 1;
+  // Peak count (distribución múltiple) — igual a producción: Math.min(peakCount, 2)
+  s += Math.min(peakCount, 2);
   // Timing en ventana 4h
   if (hInWin <= 1) s += 1;
   return s;
@@ -115,7 +115,7 @@ export function scanSignals(
   const MAX_BARS = 192;
   const limit = bars15m.length - MAX_BARS - 2;
 
-  for (let i = LOOKBACK_15M + 1; i < limit; i++) {
+  for (let i = SCANNER_WARMUP + 1; i < limit; i++) {
     const ts    = bars15m[i].ts;
     if (from !== undefined && ts < from) continue;
     if (to   !== undefined && ts > to)   continue;

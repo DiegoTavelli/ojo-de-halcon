@@ -1,0 +1,2 @@
+{"ts":1781262060396,"event":"PEAK_RECORDED","symbol":"APTUSDT","dir":"SHORT","data":{"peakRsi":67.19021387680313,"peakTs":1781260200000,"expiresAt":1781274600000}}
+{"ts":1781280033559,"event":"PEAK_EXPIRED","symbol":"APTUSDT","dir":"SHORT","data":{"peakRsi":67.19021387680313,"dropMin":60.638987145460334}}

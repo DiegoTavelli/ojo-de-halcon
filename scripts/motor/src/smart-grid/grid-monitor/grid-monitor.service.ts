@@ -190,27 +190,17 @@ export class GridMonitorService implements OnModuleInit {
 
     const { config } = state;
 
-    // Acumular qty y precio promedio de BUY fills activos
-    const filledBuys = state.levels.filter((l) => l.side === 'BUY' && l.filled);
-    if (filledBuys.length === 0) return;
+    // Consultar posición real en Binance — fuente de verdad
+    const position = await this.executor.getPosition(symbol);
+    if (!position || position.positionAmt <= 0) return;
 
-    let totalQty = 0;
-    let weightedSum = 0;
-    for (const lv of filledBuys) {
-      totalQty += lv.qty;
-      weightedSum += lv.qty * lv.price;
-    }
-    const avgEntry = weightedSum / totalQty;
-
-    // Margen real en la posición = notional de fills / leverage
-    // (no el capitalUSD total del pool — solo la parte realmente desplegada)
-    const actualMargin = weightedSum / config.leverage;
+    const { positionAmt, entryPrice, isolatedMargin } = position;
 
     // Precio de liquidación (Binance Isolated Margin, LONG)
     const liqPrice = this.executor.calcLiqPrice(
-      totalQty,
-      avgEntry,
-      actualMargin,
+      positionAmt,
+      entryPrice,
+      isolatedMargin,
       SG_STOP_CONFIG.mmr,
     );
 
@@ -227,7 +217,7 @@ export class GridMonitorService implements OnModuleInit {
       return;
     }
 
-    // Colocar/actualizar stop en Binance
+    // Colocar/actualizar stop en Binance (closePosition:true — cierra toda la posición)
     const newStopId = await this.executor.setDynamicStop(
       symbol,
       newStop,
@@ -241,7 +231,7 @@ export class GridMonitorService implements OnModuleInit {
     });
 
     this.logger.log(
-      `${symbol}: stop dinámico → liq $${liqPrice.toFixed(4)} → stop $${newStop.toFixed(4)} (${filledBuys.length} BUYs, avgEntry $${avgEntry.toFixed(4)})`,
+      `${symbol}: stop dinámico → liq $${liqPrice.toFixed(4)} → stop $${newStop.toFixed(4)} (posAmt=${positionAmt.toFixed(4)}, entry $${entryPrice.toFixed(4)})`,
     );
   }
 

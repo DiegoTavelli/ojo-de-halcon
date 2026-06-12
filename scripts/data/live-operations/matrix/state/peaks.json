@@ -16,14 +16,7 @@
     "LONG": null
   },
   "RENDERUSDT": {
-    "SHORT": {
-      "symbol": "RENDERUSDT",
-      "dir": "SHORT",
-      "peakRsi": 61.533391673988845,
-      "peakTs": 1781142300000,
-      "dropMin": 50.84647106050199,
-      "expiresAt": 1781156700000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "ETHUSDT": {
@@ -71,25 +64,11 @@
     "LONG": null
   },
   "LDOUSDT": {
-    "SHORT": {
-      "symbol": "LDOUSDT",
-      "dir": "SHORT",
-      "peakRsi": 64.3345992690679,
-      "peakTs": 1781143200000,
-      "dropMin": 56.09203213449462,
-      "expiresAt": 1781157600000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "DOTUSDT": {
-    "SHORT": {
-      "symbol": "DOTUSDT",
-      "dir": "SHORT",
-      "peakRsi": 65.30504632542096,
-      "peakTs": 1781142300000,
-      "dropMin": 52.33320697517166,
-      "expiresAt": 1781156700000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "SUIUSDT": {
@@ -97,14 +76,7 @@
     "LONG": null
   },
   "NEARUSDT": {
-    "SHORT": {
-      "symbol": "NEARUSDT",
-      "dir": "SHORT",
-      "peakRsi": 63.31421251758535,
-      "peakTs": 1781199900000,
-      "dropMin": 63.31421251758535,
-      "expiresAt": 1781214300000
-    },
+    "SHORT": null,
     "LONG": null
   },
   "OPUSDT": {

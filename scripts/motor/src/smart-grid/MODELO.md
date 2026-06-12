@@ -1,28 +1,73 @@
 # Smart Grid — Modelo de Funcionamiento
 
-**Versión:** producción actual (junio 2026)  
-**Capital base:** $1,000 USDC-M | Pool aislado por símbolo
+**Versión:** producción testnet (junio 2026)
+**Capital testnet:** $100 USDC-M | Pool aislado por símbolo
+**Última validación en vivo:** 2026-06-12 — BNB grid abierto, primer ciclo activo
 
 ---
 
 ## 1. Visión general
 
-Un sistema de grids que coloca órdenes LIMIT en ambas direcciones alrededor de un precio central, capturando los vaivenes del mercado. La clave es que **solo opera cuando el régimen lo permite**: si el mercado está en tendencia fuerte, no abre.
+Sistema de grids que coloca órdenes LIMIT en ambas direcciones alrededor de un precio central,
+capturando los vaivenes del mercado. **Solo opera cuando el régimen lo permite**: si el mercado
+está en tendencia fuerte, no abre.
+
+Opera exclusivamente sobre **USDC-M perpetuos** (cuenta separada de USDT-M donde corre IC Matrix).
+Los cambios de configuración en USDC-M no afectan IC Matrix.
 
 ```
-POOL $1,000
+POOL $100 USDC-M
     │
-    ├── DOTUSDT  $150 → grid NEUTRAL (4 BUY + 4 SELL)
-    ├── ATOMUSDT $150 → grid NEUTRAL
-    ├── NEARUSDT $150 → IDLE (régimen NO_GRID)
-    └── $550 reserva
+    ├── BNBUSDT   $6 → NEUTRAL_ACTIVE (8 órdenes en Binance ✓)
+    ├── FILUSDT   $6 → IDLE (notional insuficiente — ver sección 10)
+    └── resto     IDLE (régimen NO_GRID o TRENDING)
 ```
 
 ---
 
-## 2. Capa 0 — Detección de régimen (diaria)
+## 2. Infraestructura USDC-M — Descubrimientos en live
 
-Se corre a las 00:05 ART tras el cierre de vela diaria. Para cada símbolo calcula ADX(14), DI+, DI-, Choppiness Index(14) y un S1 (BULL/BEAR/NEUTRAL basado en SMA50).
+### 2a. Separación USDT-M / USDC-M
+
+Los contratos USDC-M (BNBUSDC, DOTUSDC, etc.) corren en el **mismo endpoint fapi.binance.com**
+que los USDT-M, pero son cuentas marginales separadas. Un cambio en position mode de USDC-M
+**no afecta** los USDT-M donde opera IC Matrix.
+
+### 2b. One-way mode obligatorio
+
+El grid neutral pre-coloca SELL arriba y BUY abajo simultáneamente. En **Hedge Mode** esto
+falla porque los SELL pre-colocados se interpretan como reduce-only (error -2022) — no hay
+posición LONG abierta aún al momento de colocarlos.
+
+**Solución:** USDC-M debe estar en **Posición Unilateral (One-way)**. El cambio se hace en
+Binance → Trade → Coin-M Futures → engranaje → Modo de Posición.
+
+### 2c. Comportamiento en one-way mode
+
+Con one-way, el grid es **bidireccional**:
+- Precio baja primero → BUY fill → SHORT round trip (SELL → BUY) o LONG round trip (BUY → SELL)
+- Precio sube primero → SELL fill → abre SHORT position → cuando BUY se llena cierra el SHORT
+
+Ambas direcciones capturan el mismo spread (spacing × qty). El profit es simétrico.
+Esto es consistente con el backtesting que también capturaba oscilaciones en ambas direcciones.
+
+### 2d. Notional mínimo por orden
+
+Binance USDC-M exige **mínimo $5 de notional por orden** (precio × qty). La fórmula:
+
+```
+notionalPerLevel = capitalUSD × leverage × wel / numLevels
+```
+
+Con $6 capital y más de 4 niveles por lado, el notional baja de $5. Símbolos con ATR alto
+(más niveles) y capital pequeño pueden fallar sistemáticamente. Ver sección 10.
+
+---
+
+## 3. Capa 0 — Detección de régimen (diaria)
+
+Se corre a las **00:05 ART** tras el cierre de vela diaria (03:05 UTC). Para cada símbolo
+calcula ADX(14), DI+, DI-, Choppiness Index(14) y SMA50.
 
 ```
 ADX > 40              → NO_GRID   (tendencia extrema, no operar)
@@ -35,177 +80,272 @@ ADX < 20              → GRIS_CLEAN
 
 **Grid válido en:** LATERAL, GRIS_CLEAN, GRIS_NOISY, TRENDING
 
+**Importante:** el scan manual vía `POST /smart-grid/scan` usa la vela del día en curso
+(incompleta). Solo usarlo para recuperación inicial o diagnóstico. En producción continua
+dejar correr el cron automático.
+
 ---
 
-## 3. Capa 1 — Construcción del grid
+## 4. Capa 1 — Construcción del grid
 
-### 3a. Grid NEUTRAL (régimen lateral)
+### 4a. Pre-flight antes de allocar capital
+
+El executor valida:
+1. `symbolExists()` — confirma que el contrato USDC-M existe en Binance (ATOMUSDT no existe)
+2. `capitalPool.allocate()` — verifica que hay capital disponible
+3. ATR mínimo (`minAtrPct = 1.5%`) — mercado no demasiado quieto
+
+Si cualquiera falla → `SKIP_*` sin tocar el pool.
+
+### 4b. Grid NEUTRAL (régimen lateral)
 
 Se colocan órdenes simétricas alrededor del precio actual.
 
 **Sizing del rango:**
 ```
-halfRange = ATR(14,1D) × 5 × 0.80 / 2
-```
-Con DOT en $5.00 y ATR ≈ $0.35:
-```
-halfRange = 0.35 × 5 × 0.80 / 2 = $0.70  →  rango: $4.30 – $5.70  (±14%)
-```
-
-**Número de niveles:**
-```
-numLevels = floor(halfRange / price / spacingPct)
-          = floor(0.70 / 5.00 / 0.02) = 7 niveles por lado
-```
-
-**Capital por nivel (WEL):**
-```
+halfRange   = ATR(14,1D) × 5 × 0.80 / 2
+numLevels   = floor(halfRange / price / spacingPct)   ← por lado
 notionalPerLevel = capitalUSD × leverage × wel / numLevels
-                 = $150 × 5 × 0.80 / 7 = $85.7 por nivel
+qty por nivel    = notionalPerLevel / precio_del_nivel
 ```
 
-**Órdenes colocadas:**
+**Ejemplo BNB en vivo (2026-06-12):**
 ```
-BUY  -2% → $4.90  (qty = $85.7 / $4.90 = 17.5 tokens)
-BUY  -4% → $4.80
-BUY  -6% → $4.70
-BUY  -8% → $4.60
-...
-SELL +2% → $5.10
-SELL +4% → $5.20
-SELL +6% → $5.30
-...
+ATR ≈ $24.1  →  halfRange = $48.2  →  numLevels = floor(48.2/603/0.02) = 4 por lado
+notionalPerLevel = $6 × 5 × 0.8 / 4 = $6.00  (pasa el mínimo de $5)
+8 órdenes totales: BUY@592/580/568/555 + SELL@616/628/640/652
 ```
 
-Cada BUY fill genera un round-trip cuando se llena el SELL correspondiente (+2% más arriba). Profit por RT ≈ `qty × 0.02 - fees`.
-
-### 3b. Grid TRENDING (régimen TRENDING)
+### 4c. Grid TRENDING (régimen TRENDING)
 
 Solo órdenes en una dirección:
-- **TRENDING LONG:** solo BUY levels por debajo del precio (posición LONG, grid ride-up)
-- **TRENDING SHORT:** solo SELL levels por encima del precio (posición SHORT, grid ride-down)
+- **LONG:** solo BUY levels por debajo del precio
+- **SHORT:** solo SELL levels por encima del precio
 
-El sizing es idéntico pero con menos niveles activos. **No hay nivel opuesto** — el profit viene del movimiento direccional más los fills parciales de vuelta.
+El profit viene del movimiento direccional más los fills de vuelta.
+
+### 4d. Rollback si openGrid falla
+
+`openGrid()` retorna el número de órdenes colocadas exitosamente. Si retorna 0:
+```
+capitalPool.release(symbol)
+gridState.set → { state: 'IDLE', config: null, levels: [] }
+```
+No queda estado sucio ni capital allocado sin órdenes reales en Binance.
 
 ---
 
-## 4. Capa 2 — Monitor horario
+## 5. Capa 2 — Monitor cada 15 minutos
 
-Corre cada hora (minuto 2). Para grids activos:
+Corre en los minutos :02, :17, :32, :47 de cada hora. Para grids activos:
 
-### 4a. Re-anchor (límites)
-```
-precio >= upperLimit  → REANCHOR_UP   → cierra grid → NEUTRAL_WAITING
-precio <= lowerLimit  → REANCHOR_DOWN → cierra grid → NEUTRAL_WAITING
-```
-
-Después del re-anchor el sistema espera **2 velas diarias estables** (floor confirmation) antes de reabrir en el nuevo centro. Si pasan más de 5 días esperando, reabre igual.
-
-### 4b. Stop dinámico (hourly)
-
-Para grids NEUTRAL con BUY fills activos, calcula el precio de liquidación de Binance:
+### 5a. Re-anchor (límites del rango)
 
 ```
-liqPrice = (totalQty × avgEntry − capitalUSD) / (totalQty × (1 − 0.004))
-stop     = liqPrice × 1.10   ← 10% sobre liquidación
+precio >= upperLimit  → REANCHOR_UP   → closeGrid → NEUTRAL_WAITING
+precio <= lowerLimit  → REANCHOR_DOWN → closeGrid → NEUTRAL_WAITING
 ```
 
-El stop **solo sube** (trailing up). Nunca se mueve hacia abajo. Se actualiza cada hora si el nuevo valor es mayor al actual.
+Después del re-anchor espera **2 velas diarias estables** antes de reabrir. Si pasan
+más de 5 días esperando, reabre igual en el precio actual.
 
-### 4c. checkFills
+### 5b. Stop dinámico
 
-Consulta trades desde Binance y empareja BUY/SELL:
-- Para cada SELL, busca un BUY con `sellPrice/buyPrice` entre 1.01 y 1.05
-- El mismo BUY no se puede usar dos veces
-- Acumula PnL y roundTrips en el estado
+Consulta la **posición real en Binance** (`/fapi/v2/positionRisk`). Si hay posición abierta:
+
+```
+liqPrice = (positionAmt × entryPrice − isolatedMargin) / (positionAmt × (1 − 0.004))
+stopPrice = liqPrice × 1.10   ← 10% sobre liquidación (validado en sg-15)
+```
+
+Coloca `STOP_MARKET` con `closePosition: true` → cierra **toda la posición** automáticamente.
+El stop **solo sube** (trailing up, nunca se mueve hacia abajo).
+
+**Nota de diseño:** el stop usa la posición real de Binance, no el flag `filled` local
+(ese flag nunca se actualiza en el flujo actual). Esto lo hace robusto ante reinicios del motor.
+
+### 5c. checkFills — pairing cross-window
+
+Consulta `GET /fapi/v1/userTrades` desde el cursor `fillsLastTs`. Algoritmo:
+
+```
+pool = unpairedFills (de ciclos anteriores) + newFills (ciclo actual)
+buys  = pool.filter(side=BUY)
+sells = pool.filter(side=SELL)
+
+para cada SELL:
+  buscar BUY donde sellPrice/buyPrice ∈ [1.01, 1.05]  (spacing 2%, tolerancia ±)
+  si encuentra → round trip detectado → replenish → log profit
+  si no → agregar a unpairedFills para el próximo ciclo
+```
+
+Los fills sin pareja se persisten en el estado y se intentan parear en el siguiente ciclo.
+Fills con más de 7 días se descartan automáticamente.
+
+### 5d. replenishLevel
+
+Cuando un round trip se detecta, se recolocan ambos niveles:
+```
+BUY  en buyPrice   (mismo precio que el original)
+SELL en sellPrice  (mismo precio que el original)
+```
+El grid queda disponible para la próxima oscilación en el mismo rango.
 
 ---
 
-## 5. Capa 3 — Máquina de estados por símbolo
+## 6. Capa 3 — Máquina de estados por símbolo
 
 ```
-         régimen OK             
-IDLE ──────────────────> NEUTRAL_ACTIVE ─── HOLD (mismo régimen)
- ↑                           │
- │  UNPAUSED                 │ NO_GRID detectado
- │                           ↓
-PAUSED <─────────────── PAUSED
+         régimen OK + capital disponible
+IDLE ─────────────────────────────────> NEUTRAL_ACTIVE ─── HOLD (mismo régimen)
+ ↑                                           │
+ │  UNPAUSED                                 │ NO_GRID detectado
+ │                                           ↓
+PAUSED <──────────────────────────────── PAUSED
  │
- │  (o TRENDING/otro)
+ │ otro régimen
  ↓
-IDLE ──────────────> TRENDING_ACTIVE ─── HOLD (misma dirección)
-                           │
-                           │ dirección cambió
-                           ↓
-                          IDLE
+IDLE ──────────────────> TRENDING_ACTIVE ─── HOLD (misma dirección)
+                               │
+                               │ dirección cambió
+                               ↓
+                              IDLE
 
 NEUTRAL_ACTIVE ──> NEUTRAL_WAITING ──> NEUTRAL_ACTIVE
-  (re-anchor)       (floor detection)    (floor confirmado)
+  (re-anchor)       (espera floor)      (floor confirmado o timeout)
 ```
 
-**PAUSED** = NO_GRID activo, capital reservado sin órdenes. Vuelve a IDLE en cuanto el mercado se normaliza.
+**PAUSED** = NO_GRID activo, capital reservado sin órdenes.
 
 ---
 
-## 6. Pool de capital
+## 7. Pool de capital
 
 ```
-Total:    $1,000
-Máximo desplegado:  90% ($900)
-Reserva mínima:     $100 siempre disponible
-Capital por símbolo: $150 (Tier 1), $100 (Tier 2)
+totalUSD:       $100  (testnet)
+minReserveUSD:  $6    (siempre disponible antes de abrir)
+maxDeployedPct: 97%
 ```
 
 `allocate(symbol, amount)` falla si:
 - El símbolo ya tiene capital asignado (no doble asignación)
-- Quedaría disponible < $100
-- Supera 90% del total
+- Quedaría disponible < $6
+- Supera 97% del total
 
 ---
 
-## 7. Símbolos activos (Tier 1)
+## 8. Símbolos activos
 
-| Símbolo | Capital | Leverage | Spacing | ATR mult | PnL backtest 6Y |
-|---|---|---|---|---|---|
-| DOTUSDT  | $150 | 5x | 2% | 5 | +$19,759 |
-| ATOMUSDT | $150 | 5x | 2% | 5 | +$14,158 |
-| NEARUSDT | $150 | 5x | 2% | 5 | +$13,796 |
-| SUIUSDT  | $100 | 5x | 2% | 5 | +$11,443 |
+### Tier 1 — Claros (>$3,000 PnL backtesting 2020-2026)
 
-WEL = 0.80 en todos → máximo notional real = capital × 5 × 0.80.
+| Símbolo  | Capital | Habilitado | Nota |
+|---|---|---|---|
+| DOTUSDT  | $7 | ✓ | |
+| NEARUSDT | $7 | ✓ | |
+| AVAXUSDT | $7 | ✓ | |
+| ATOMUSDT | $7 | ✗ | Sin contrato USDC-M en Binance |
+| RUNEUSDT | $7 | ✓ | |
+| SOLUSDT  | $7 | ✓ | |
+| ETHUSDT  | $7 | ✓ | |
+
+### Tier 2 — Buenos ($2,000–3,000 PnL)
+
+| Símbolo   | Capital | Habilitado | Nota |
+|---|---|---|---|
+| FILUSDT   | $6 | ✓ | Falla por notional (ver sección 10) |
+| LINKUSDT  | $6 | ✓ | |
+| CRVUSDT   | $6 | ✓ | |
+| XRPUSDT   | $6 | ✓ | |
+| AAVEUSDT  | $6 | ✓ | |
+| UNIUSDT   | $6 | ✓ | |
+| BNBUSDT   | $6 | ✓ | Primer grid live ✓ |
+| LTCUSDT   | $6 | ✓ | |
+
+### Tier 3 — Deshabilitados (pending validación Tier 1+2)
+DOGEUSDT, BCHUSDT, OPUSDT, INJUSDT, LDOUSDT, WIFUSDT, FETUSDT, TIAUSDT,
+ARBUSDT, WLDUSDT, PENDLEUSDT, STRKUSDT, SUIUSDT, ENAUSDT, APTUSDT, 1000PEPEUSDT, SEIUSDT, JUPUSDT
+
+WEL = 0.80 en todos los símbolos.
 
 ---
 
-## 8. Ciclo completo de un grid NEUTRAL
+## 9. Ciclo completo de un grid NEUTRAL
 
 ```
-Día 0:  Régimen LATERAL detectado
-        Pool asigna $150 a DOTUSDT
-        Grid construido: centro $5.00, ±14%, 7 niveles, spacing 2%
-        14 órdenes colocadas en Binance (7 BUY + 7 SELL)
+00:05 ART:  Régimen GRIS_NOISY detectado (BNB)
+            symbolExists() → BNBUSDC existe ✓
+            Pool asigna $6 a BNBUSDT
+            Grid construido: centro $603, 4 niveles por lado, spacing 2%
+            8 órdenes colocadas en Binance (orderId persistido en estado)
 
-Día 3:  DOT cae a $4.90 → BUY -2% fill
-        Stop dinámico calculado: liq ≈ $2.43 → stop ≈ $2.67
-Día 5:  DOT sube a $5.10 → SELL +2% fill → ROUND-TRIP #1 ✓
-        Profit: qty × $0.10 - fees ≈ +$1.70
+Hora 1-N:   Monitor cada 15min:
+              checkFills → sin fills aún
+              updateDynamicStop → sin posición abierta → return
+              checkActiveLimits → precio dentro del rango
 
-Día 14: Régimen cambia a TRENDING
-        closeGrid: cancela órdenes, cancela stop, libera $150 al pool
-        Estado → IDLE
+Día N (BNB toca $592):
+              BUY@592 fill → SHORT position cerrada o LONG abierta
+              Monitor detecta fill via userTrades
+              Si round trip (SELL@616 ya llenado previamente) → profit + replenish
+              Si fill sin pareja → unpairedFills[BUY@592] para el próximo ciclo
+              updateDynamicStop → posición LONG abierta → coloca STOP_MARKET
 
-Día 15: Régimen LATERAL recuperado
-        Nuevo grid en nuevo precio de mercado
+Régimen cambia a TRENDING:
+              closeGrid: cancela órdenes, cancela stop, libera $6 al pool
+              appendEpisode: registro histórico con PnL, roundTrips, daysActive
+              Estado → IDLE
 ```
 
 ---
 
-## 9. Parámetros críticos no negociables
+## 10. Limitación conocida — Notional mínimo
+
+Binance exige $5 por orden. Con capital pequeño y ATR alto (muchos niveles), el
+notional por nivel cae por debajo del mínimo.
+
+**Fórmula para estimar viabilidad:**
+```
+notionalPerLevel = capitalUSD × leverage × wel / numLevels ≥ 5
+→ numLevels ≤ capitalUSD × leverage × wel / 5
+→ con $6: máximo 4.8 niveles por lado → ok si ATR es moderado
+```
+
+**FILUSDT** falla sistemáticamente: ATR alto (~9% del precio) → 9 niveles por lado →
+notional $1.33 < $5. Necesitaría ~$23 de capital para abrir.
+
+El sistema skippea silenciosamente los niveles con notional < $5 y hace rollback
+si todos fallan (`OPEN_FAILED_NO_ORDERS`).
+
+---
+
+## 11. Parámetros críticos no negociables
 
 | Parámetro | Valor | Justificación |
 |---|---|---|
-| `spacingPct` | 2% | Óptimo sg-08: debajo del 1.5% los fees se comen el profit |
-| `atrMult` | 5 | Rango cubre ±14-28% según símbolo, captura movimiento sin re-anchor excesivo |
-| `wel` | 0.80 | WEL fijo: límita exposición total a 80% del margen notional |
-| `buffer` stop | 1.10 | 10% sobre liqPrice: evita liquidación, acepta pérdida tolerable |
-| `floorConfirmBars` | 2 | Evita reabrir en free-fall (valida con floor-detection.test.ts) |
-| `floorMaxWaitDays` | 5 | Timeout máximo para no quedar en NEUTRAL_WAITING indefinido |
+| `spacingPct` | 2% | Óptimo sg-08: debajo de 1.5% los fees se comen el profit |
+| `atrMult` | 5 | Rango cubre ±14-28% según símbolo |
+| `wel` | 0.80 | Validado en sg-16 (0.60 era subóptimo en sg-10/11) |
+| `leverage` | 5x | Consistente con Pilar 1 — exposición controlada |
+| `buffer` stop | 1.10 | 10% sobre liqPrice — validado en sg-15: 44 liq evitadas |
+| `floorConfirmBars` | 2 | Evita reabrir en free-fall |
+| `floorMaxWaitDays` | 5 | Timeout máximo NEUTRAL_WAITING |
+| `minAtrPct` | 1.5% | No abrir si mercado demasiado quieto |
+
+---
+
+## 12. Estado de validación en producción (junio 2026)
+
+| Componente | Estado | Detalle |
+|---|---|---|
+| Pool / allocation / rollback | ✅ Validado | Probado con FIL (rollback) y BNB (allocate) |
+| openGrid en Binance | ✅ Validado | BNB: 8 órdenes reales con orderId |
+| One-way mode | ✅ Validado | Cambiado manualmente, -2022 resuelto |
+| Tick size dinámico | ✅ Validado | Cache por símbolo desde exchangeInfo |
+| Notional mínimo $5 | ✅ Validado | FIL skippeado correctamente |
+| symbolExists() | ✅ Validado | ATOM detectado como inexistente |
+| Monitor 15min | ✅ Corriendo | Sin fills aún para dispararlo |
+| checkFills + replenish | ⚠️ Pendiente | Código correcto, sin fill real todavía |
+| Stop dinámico | ⚠️ Pendiente | Usa posición real de Binance, sin posición abierta aún |
+| Re-anchor | ⚠️ Pendiente | Sin tocar límites todavía |
+| Daily scan 00:05 ART | ⚠️ Pendiente | Primera ejecución real esta noche |
+| FILUSDT | ❌ No operable | Notional insuficiente con $6 capital |

@@ -10,12 +10,12 @@
  */
 
 import { Injectable, Logger } from '@nestjs/common';
-import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'fs';
+import { readFileSync, writeFileSync, appendFileSync, existsSync, readdirSync } from 'fs';
 import { resolve } from 'path';
 import type { SgSymbolState, SgEpisodeRecord } from '../smart-grid.types';
 
-const GRIDS_PATH = resolve(__dirname, '../../../../data/smart-grid/grids.json');
-const HISTORY_DIR = resolve(__dirname, '../../../../data/smart-grid/history');
+const GRIDS_PATH = resolve(__dirname, '../../../../motor/data/smart-grid/grids.json');
+const HISTORY_DIR = resolve(__dirname, '../../../../motor/data/smart-grid/history');
 
 @Injectable()
 export class GridStateService {
@@ -65,6 +65,28 @@ export class GridStateService {
   }
 
   // ─── Historial de episodios ───────────────────────────────────────────────────
+
+  getRecentEpisodes(days = 30): SgEpisodeRecord[] {
+    const records: SgEpisodeRecord[] = [];
+    try {
+      if (!existsSync(HISTORY_DIR)) return [];
+      const files = readdirSync(HISTORY_DIR)
+        .filter((f) => f.endsWith('.jsonl'))
+        .sort()
+        .slice(-days);
+      for (const file of files) {
+        const lines = readFileSync(resolve(HISTORY_DIR, file), 'utf-8')
+          .split('\n')
+          .filter(Boolean);
+        for (const line of lines) {
+          try { records.push(JSON.parse(line) as SgEpisodeRecord); } catch { /* skip malformed */ }
+        }
+      }
+    } catch (e) {
+      this.logger.error(`Error leyendo historial: ${(e as Error).message}`);
+    }
+    return records.sort((a, b) => b.closedAt - a.closedAt);
+  }
 
   appendEpisode(record: SgEpisodeRecord): void {
     const date = new Date(record.closedAt).toISOString().slice(0, 10);
@@ -117,6 +139,7 @@ export class GridStateService {
       liqPrice: null,
       stopPrice: null,
       fillsLastTs: null,
+      unpairedFills: [],
     };
   }
 }

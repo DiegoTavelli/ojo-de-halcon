@@ -105,6 +105,7 @@ function makeDeps(overrides: Partial<{
     checkFills: vi.fn().mockResolvedValue(undefined),
     setDynamicStop: vi.fn().mockResolvedValue('order-123'),
     calcLiqPrice: vi.fn().mockReturnValue(2.5),
+    symbolExists: vi.fn().mockResolvedValue(true),
   };
 
   const capitalPool = {

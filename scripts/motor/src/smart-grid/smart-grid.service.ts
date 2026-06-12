@@ -178,6 +178,10 @@ export class SmartGridService implements OnModuleInit {
 
     if (!isNeutralRegime && !isTrendingRegime) return 'SKIP';
 
+    // Validar que el símbolo tiene contrato USDC-M antes de allocate
+    const exists = await this.gridExecutor.symbolExists(symbol);
+    if (!exists) return `SKIP_NO_USDC_CONTRACT`;
+
     const allocated = this.capitalPool.allocate(symbol, params.capitalUSD);
     if (!allocated) return 'SKIP_NO_CAPITAL';
 
@@ -188,19 +192,20 @@ export class SmartGridService implements OnModuleInit {
         return 'BUILD_FAILED';
       }
 
+      // Set estado provisional — openGrid lo confirma o hace rollback
       this.gridState.set(symbol, {
         state: 'NEUTRAL_ACTIVE',
         config: built.config,
         levels: built.levels,
         openedAt: Date.now(),
       });
-      this.gridExecutor
-        .openGrid(symbol, built.config, built.levels)
-        .catch((e) =>
-          this.logger.error(
-            `${symbol}: openGrid NEUTRAL failed — ${(e as Error).message}`,
-          ),
-        );
+
+      const placed = await this.gridExecutor.openGrid(symbol, built.config, built.levels);
+      if (placed === 0) {
+        this.capitalPool.release(symbol);
+        this.gridState.set(symbol, { state: 'IDLE', config: null, levels: [], openedAt: null });
+        return 'OPEN_FAILED_NO_ORDERS';
+      }
 
       logGridOpened({
         symbol,
@@ -230,13 +235,13 @@ export class SmartGridService implements OnModuleInit {
       levels: builtT.levels,
       openedAt: Date.now(),
     });
-    this.gridExecutor
-      .openGrid(symbol, builtT.config, builtT.levels)
-      .catch((e) =>
-        this.logger.error(
-          `${symbol}: openGrid TRENDING failed — ${(e as Error).message}`,
-        ),
-      );
+
+    const placedT = await this.gridExecutor.openGrid(symbol, builtT.config, builtT.levels);
+    if (placedT === 0) {
+      this.capitalPool.release(symbol);
+      this.gridState.set(symbol, { state: 'IDLE', config: null, levels: [], openedAt: null });
+      return 'OPEN_FAILED_NO_ORDERS';
+    }
 
     logGridOpened({
       symbol,

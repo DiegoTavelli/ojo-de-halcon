@@ -12,9 +12,11 @@ import { GridExecutorService } from './grid-executor/grid-executor.service';
 import { GridMonitorService } from './grid-monitor/grid-monitor.service';
 import { GridReconcilerService } from './grid-reconciler/grid-reconciler.service';
 import { SmartGridService } from './smart-grid.service';
+import { SmartGridController } from './smart-grid.controller';
 
 @Module({
   imports: [FetcherModule],
+  controllers: [SmartGridController],
   providers: [
     CapitalPoolService,
     GridStateService,

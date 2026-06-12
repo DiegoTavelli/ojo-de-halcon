@@ -32,11 +32,9 @@ import { SG_ACTIVE_SYMBOLS } from '../smart-grid.config';
 
 // ─── Config de entorno (igual que grid-executor) ─────────────────────────────
 
-for (const file of [
-  '../../../../build/.env',
-  `../../../../build/.env.${process.env.BINANCE_ENV || 'production'}`,
-]) {
-  const p = path.resolve(__dirname, file);
+// Smart Grid usa sub-cuenta dedicada (One-way mode, siempre producción)
+for (const file of ['build/.env', 'build/.env.smartgrid']) {
+  const p = path.resolve(process.cwd(), file);
   if (fs.existsSync(p)) {
     const lines = fs.readFileSync(p, 'utf-8').split('\n');
     for (const line of lines) {
@@ -46,19 +44,7 @@ for (const file of [
   }
 }
 
-const BASE_FAPI =
-  process.env.BINANCE_ENV === 'testnet'
-    ? 'https://testnet.binancefuture.com'
-    : 'https://fapi.binance.com';
-
-const USDC_SYMBOL: Record<string, string> = {
-  DOTUSDT: 'DOTUSDC', ATOMUSDT: 'ATOMUSDC', NEARUSDT: 'NEARUSDC',
-  SUIUSDT: 'SUIUSDC', INJUSDT: 'INJUSDC', RENDERUSDT: 'RENDERUSDC',
-  APTUSDT: 'APTUSDC', OPUSDT: 'OPUSDC',
-};
-function toUsdcSymbol(s: string): string {
-  return USDC_SYMBOL[s] ?? s.replace('USDT', 'USDC');
-}
+const BASE_FAPI = 'https://fapi.binance.com';
 
 interface BinanceOrder {
   orderId: number;
@@ -115,7 +101,7 @@ export class GridReconcilerService implements OnModuleInit {
       return;
     }
 
-    const usdcSym = toUsdcSymbol(symbol);
+    const usdcSym = symbol;
 
     // Consultar órdenes abiertas en Binance
     let openOrders: BinanceOrder[];
@@ -227,7 +213,7 @@ export class GridReconcilerService implements OnModuleInit {
   // ─── HTTP helper ─────────────────────────────────────────────────────────────
 
   private sign(params: Record<string, string | number>): string {
-    const secret = process.env.BINANCE_API_SECRET ?? '';
+    const secret = process.env.SG_API_SECRET ?? process.env.BINANCE_API_SECRET ?? '';
     const query = new URLSearchParams(
       Object.entries(params).map(([k, v]) => [k, String(v)]),
     ).toString();
@@ -242,7 +228,7 @@ export class GridReconcilerService implements OnModuleInit {
     endpoint: string,
     params: Record<string, string | number>,
   ): Promise<T> {
-    const apiKey = process.env.BINANCE_API_KEY ?? '';
+    const apiKey = process.env.SG_API_KEY ?? process.env.BINANCE_API_KEY ?? '';
     const query = this.sign({ ...params, timestamp: Date.now() });
 
     return new Promise((resolve, reject) => {

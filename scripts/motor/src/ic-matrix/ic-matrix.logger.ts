@@ -51,6 +51,11 @@ function artNow(): string {
   );
 }
 
+/** Escribe UNA línea con prefijo [MTX] para filtrado */
+function writeLine(s: string): void {
+  process.stdout.write(`[MTX] ${s}\n`);
+}
+
 /** Caja con ancho dinámico y timestamp ART */
 function box(color: string, header: string, lines: string[]): void {
   const MIN_W = 54;
@@ -58,22 +63,18 @@ function box(color: string, header: string, lines: string[]): void {
   const W = Math.max(MIN_W, ...allW) + 2;
   const pad = (s: string) => s + ' '.repeat(Math.max(0, W - vis(s)));
 
-  process.stdout.write(`${DIM} ${artNow()}${R}\n`);
-  process.stdout.write(`${color}${B}┌${'─'.repeat(W)}┐${R}\n`);
-  process.stdout.write(
-    `${color}${B}│${R}${B}${pad(` ${header}`)}${R}${color}${B}│${R}\n`,
-  );
-  process.stdout.write(`${color}${B}├${'─'.repeat(W)}┤${R}\n`);
+  writeLine(`${DIM} ${artNow()}${R}`);
+  writeLine(`${color}${B}┌${'─'.repeat(W)}┐${R}`);
+  writeLine(`${color}${B}│${R}${B}${pad(` ${header}`)}${R}${color}${B}│${R}`);
+  writeLine(`${color}${B}├${'─'.repeat(W)}┤${R}`);
   for (const line of lines) {
     if (/^─+$/.test(line)) {
-      process.stdout.write(`${color}${B}├${'─'.repeat(W)}┤${R}\n`);
+      writeLine(`${color}${B}├${'─'.repeat(W)}┤${R}`);
     } else {
-      process.stdout.write(
-        `${color}${B}│${R}${pad(` ${line}`)}${color}${B}│${R}\n`,
-      );
+      writeLine(`${color}${B}│${R}${pad(` ${line}`)}${color}${B}│${R}`);
     }
   }
-  process.stdout.write(`${color}${B}└${'─'.repeat(W)}┘${R}\n`);
+  writeLine(`${color}${B}└${'─'.repeat(W)}┘${R}`);
 }
 
 // ─── Barras IC / ICIR ────────────────────────────────────────────────────────
@@ -133,7 +134,7 @@ export function logSignalDetected(signal: IcSignal): void {
     `Mecanismo: ${mechIcon(e.entryMechanism)}`,
   ]);
   process.stdout.write(
-    `ALERT:IC_MATRIX:SIGNAL sym=${symbol} dir=${direction} key=${e.key} ic=${e.ic4h} icir=${e.icir} capital=$${resolvedCapital}\n`,
+    `[MTX] ALERT:IC_MATRIX:SIGNAL sym=${symbol} dir=${direction} key=${e.key} ic=${e.ic4h} icir=${e.icir} capital=$${resolvedCapital}\n`,
   );
 }
 
@@ -176,7 +177,7 @@ export function logEntryFound(entry: EntryReadySignal): void {
     `Contexto: ${DIM}S1=${entry.icContext.s1}  S2=${entry.icContext.s2}  RSI=${entry.icContext.rsi1h.toFixed(1)}(${entry.icContext.rsiZone})${R}`,
   ]);
   process.stdout.write(
-    `ALERT:IC_MATRIX:ENTRY sym=${entry.symbol} dir=${entry.direction} price=${entry.entryPrice} ` +
+    `[MTX] ALERT:IC_MATRIX:ENTRY sym=${entry.symbol} dir=${entry.direction} price=${entry.entryPrice} ` +
       `sl=${entry.sl_pct.toFixed(2)}% tp=${entry.tp_pct.toFixed(2)}% ratio=${entry.capitalRatio} score=${entry.lupaScore} mechanism=${entry.mechanism}\n`,
   );
 }

@@ -72,20 +72,26 @@ describe('checkM1 — propiedades e invariantes', () => {
       expect(checkM1B(x)).toBe(true);
     });
 
-    it('prevRsi=55: borde inferior B — A no, B sí', () => {
-      const x = sB(53, 55, 50, 50, 'BEAR');
+    it('prevRsi=55: interior zona B — A no, B sí', () => {
+      const x = sB(53, 55, 50, 48, 'BEAR');
       expect(checkM1A(x)).toBe(false);
       expect(checkM1B(x)).toBe(true);
     });
 
-    it('prevRsi=54.9: ni A ni B detectan (bajo zona B)', () => {
-      const x = sB(52, 54.9, 49, 50, 'BEAR');
+    it('prevRsi=52: nuevo borde inferior B — A no, B sí', () => {
+      const x = sB(49, 52, 46, 48, 'BEAR');
+      expect(checkM1A(x)).toBe(false);
+      expect(checkM1B(x)).toBe(true);
+    });
+
+    it('prevRsi=51.9: bajo zona B (nueva frontera en 52) — ni A ni B', () => {
+      const x = sB(49, 51.9, 46, 48, 'BEAR');
       expect(checkM1A(x)).toBe(false);
       expect(checkM1B(x)).toBe(false);
     });
 
-    it('pico en zona B pero gate rsi1h cerrado: ni A ni B', () => {
-      const x = sB(54, 57, 51, 60, 'BEAR');
+    it('pico en zona B pero gate rsi1h cerrado (rsi1h=51): ni A ni B', () => {
+      const x = sB(54, 57, 51, 51, 'BEAR');
       expect(checkM1A(x)).toBe(false);
       expect(checkM1B(x)).toBe(false);
     });
@@ -110,14 +116,20 @@ describe('checkM1 — propiedades e invariantes', () => {
       expect(checkM1B(x)).toBe(true);
     });
 
-    it('prevRsi=45: borde superior B — A no, B sí', () => {
-      const x = lB(47, 45, 50, 50, 'BULL');
+    it('prevRsi=45: interior zona B — A no, B sí', () => {
+      const x = lB(47, 45, 50, 52, 'BULL');
       expect(checkM1A(x)).toBe(false);
       expect(checkM1B(x)).toBe(true);
     });
 
-    it('prevRsi=45.1: ni A ni B detectan (sobre zona B)', () => {
-      const x = lB(48, 45.1, 51, 50, 'BULL');
+    it('prevRsi=48: nuevo borde superior B — A no, B sí', () => {
+      const x = lB(51, 48, 54, 52, 'BULL');
+      expect(checkM1A(x)).toBe(false);
+      expect(checkM1B(x)).toBe(true);
+    });
+
+    it('prevRsi=48.1: sobre zona B (nueva frontera en 48) — ni A ni B', () => {
+      const x = lB(51, 48.1, 54, 52, 'BULL');
       expect(checkM1A(x)).toBe(false);
       expect(checkM1B(x)).toBe(false);
     });
