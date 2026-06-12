@@ -47,7 +47,8 @@ interface PersistedWindow {
       | 'WAITING_M1_CONFIRMATION'
       | 'WAITING_PULLBACK'
       | 'WAITING_M2'
-      | 'WAITING_BREAK';
+      | 'WAITING_BREAK'
+      | 'WAITING_PPCO';
     m1Rsi: number;
     m1Price: number;
     m1High: number;
@@ -56,6 +57,9 @@ interface PersistedWindow {
     lupaScore: number;
     enterOnM1: boolean;
     lupaCapitalRatio: number;
+    ppcoM1CandleTs?: number;
+    ppcoSlDistAbs?: number;
+    lastEvaluatedPeakRsi?: number;
   };
 }
 
@@ -88,8 +92,10 @@ const PENDING_PATH = path.join(MATRIX_STATE_DIR, 'pending.json');
 const COOLDOWN_PATH = path.join(MATRIX_STATE_DIR, 'cooldowns.json');
 const INVALIDATED_PATH = path.join(MATRIX_STATE_DIR, 'invalidated.json');
 
-// Cooldown tras una entrada: bloquea nueva ventana por 4h en el mismo símbolo
-const ENTRY_COOLDOWN_MS = 4 * 3600 * 1000;
+// Cooldown anti-colisión tras una entrada: 30min para evitar órdenes simultáneas.
+// El sistema re-arma el loop 15m inmediatamente para seguir escuchando Mec C y nuevos M1.
+// Los gates reales (S1, rsi1h, lastEvaluatedPeakRsi) manejan la calidad de la re-entrada.
+const ENTRY_COOLDOWN_MS = 30 * 60 * 1000;
 // Tombstone de invalidación visible en UI por 60s
 const INVALIDATED_TTL_MS = 60 * 1000;
 
@@ -314,25 +320,27 @@ export class EntryExecutorService implements OnModuleInit {
 
   onEntryFound(entry: EntryReadySignal): void {
     logEntryFoundBox(entry);
-    // Guardia de cooldown: doble check antes de ejecutar (cubre casos de restauración)
+
+    // Guardia anti-colisión: si estamos dentro del cooldown de 30min, el Trigger
+    // disparó antes de que se cumpliera el período mínimo. Bloquear la orden
+    // pero NO cerrar la ventana — el loop sigue escuchando.
     const lastEntry = this.recentEntries.get(entry.symbol);
     if (lastEntry && Date.now() - lastEntry < ENTRY_COOLDOWN_MS) {
       const minLeft = Math.round(
         (ENTRY_COOLDOWN_MS - (Date.now() - lastEntry)) / 60000,
       );
       this.logger.warn(
-        `[${entry.symbol}] Cooldown activo en onEntryFound — bloqueado (${minLeft}min restantes)`,
+        `[${entry.symbol}] Cooldown activo (${minLeft}min) — orden bloqueada, ventana sigue activa`,
       );
-      this.activeWindows.delete(entry.symbol);
-      this.savePending();
       return;
     }
 
     const window = this.activeWindows.get(entry.symbol);
-    this.activeWindows.delete(entry.symbol);
+
+    // Registrar cooldown y escribir historial
     this.recentEntries.set(entry.symbol, Date.now());
     this.saveCooldowns();
-    this.savePending();
+
     if (window) {
       const now = new Date();
       const dateArt = new Date(now.getTime() - 3 * 3600 * 1000)
@@ -352,7 +360,15 @@ export class EntryExecutorService implements OnModuleInit {
         sealed_at:  now.toISOString(),
       };
       writeHistory(rec);
+
+      // Re-armar ventana: reset timeout 12h desde esta entrada.
+      // El loop 15m sigue vivo para detectar T2 (nuevo M1-A/B o Mec C).
+      window.startedAt = Date.now();
     }
+
+    this.failureSwing.rearmAfterEntry(entry.symbol);
+    this.savePending();
+
     void this.icExecutor.execute(entry);
   }
 
@@ -528,6 +544,16 @@ export class EntryExecutorService implements OnModuleInit {
       direction: string;
       currentRsi?: number;
       prevRsi?: number;
+      lastEvaluatedPeakRsi?: number;
+      rsi1hAtSignal?: number;
+      s1AtSignal?: string;
+      mecC?: {
+        peakRsi: number;
+        dropMin: number;
+        dropValidated: boolean;
+        expiresAt: number;
+        ageMs: number;
+      } | null;
     }
   > {
     return this.failureSwing.getAllSwingStates();

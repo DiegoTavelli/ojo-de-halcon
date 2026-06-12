@@ -1,0 +1,2 @@
+{"ts":1781100059384,"event":"PEAK_RECORDED","symbol":"NEARUSDT","dir":"SHORT","data":{"peakRsi":67.32242060259135,"peakTs":1781098200000,"expiresAt":1781112600000}}
+{"ts":1781112679891,"event":"PEAK_EXPIRED","symbol":"NEARUSDT","dir":"SHORT","data":{"peakRsi":67.32242060259135,"dropMin":67.32242060259135}}

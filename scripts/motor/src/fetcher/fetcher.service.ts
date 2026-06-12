@@ -23,57 +23,9 @@ const BASE_FAPI =
     ? 'https://testnet.binancefuture.com'
     : 'https://fapi.binance.com';
 
-// ─── Token bucket — rate limiter global para todas las llamadas a Binance ─────
-// Límite Binance Futures: 1200 req/min = 20 req/s. Usamos 18 para dejar margen.
-// Con 20 símbolos en Trigger (2 calls/tick cada 1s) = 40 req/s → el bucket
-// introduce latencia proporcional en lugar de dejar que Binance devuelva 429.
-
-const BUCKET_RATE = 18; // tokens que se recargan por segundo
-const BUCKET_MAX = 36; // burst máximo: 2 segundos de tokens acumulados
-
-let bucketTokens = BUCKET_MAX;
-let bucketLastRefill = Date.now();
-const bucketQueue: Array<() => void> = [];
-let bucketDraining = false;
-
-function refillBucket(): void {
-  const now = Date.now();
-  const elapsed = (now - bucketLastRefill) / 1000;
-  bucketTokens = Math.min(BUCKET_MAX, bucketTokens + elapsed * BUCKET_RATE);
-  bucketLastRefill = now;
-}
-
-function drainQueue(): void {
-  if (bucketDraining) return;
-  bucketDraining = true;
-  const step = (): void => {
-    refillBucket();
-    while (bucketQueue.length > 0 && bucketTokens >= 1) {
-      bucketTokens -= 1;
-      const next = bucketQueue.shift()!;
-      next();
-    }
-    if (bucketQueue.length > 0) {
-      // Próxima recarga en ~55ms (≈1/18s)
-      setTimeout(step, 55);
-    } else {
-      bucketDraining = false;
-    }
-  };
-  step();
-}
-
-function acquireToken(): Promise<void> {
-  refillBucket();
-  if (bucketTokens >= 1) {
-    bucketTokens -= 1;
-    return Promise.resolve();
-  }
-  return new Promise<void>((resolve) => {
-    bucketQueue.push(resolve);
-    drainQueue();
-  });
-}
+// ─── Token bucket compartido con Smart Grid (binance-token-bucket.ts) ────────
+// Singleton de módulo — ambos sistemas usan el mismo contador de tokens.
+import { acquireBinanceToken as acquireToken } from '../common/binance-token-bucket';
 
 // ─────────────────────────────────────────────────────────────────────────────
 

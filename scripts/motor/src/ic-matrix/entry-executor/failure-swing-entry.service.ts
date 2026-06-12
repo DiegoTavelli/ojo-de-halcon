@@ -8,7 +8,11 @@
  *   WAITING_M1            → RSI ≥60 y declina (SHORT) / ≤40 y sube (LONG)
  *   WAITING_M1_CONFIRMATION → 1 tick para confirmar que el pico no fue superado
  *   score ≥7 (v3) → Trigger 1m toma el control
- *   score <7 → BELOW_THRESHOLD → vuelve a WAITING_M1 (M2 deshabilitado)
+ *   score <7 (SHORT o LONG) → BELOW_THRESHOLD → vuelve a WAITING_M1
+ *
+ * PPCO rescue (WAITING_PPCO): DESACTIVADO — H13 demostró WR 47.9% con EV negativo.
+ * El código está preservado en el handler pero nunca se enruta a esa fase.
+ * Ver: scripts/backtesting-matrix/tests/test-profit/h13-ppco-entry-at-m1plus2.ts
  *
  * SL/TP: ATR dinámico 4h × 0.20 (simétrico 1:1 R:R).
  * Capital: sizing Lupa v3 ($25 / $38 / $50 según score).
@@ -25,6 +29,12 @@ import {
 } from '../lupa/ic-matrix-lupa.service';
 import { IcMatrixTriggerService } from '../trigger/ic-matrix-trigger.service';
 import { PeakMemoryService } from '../peak-memory/peak-memory.service';
+import {
+  calcClvBar,
+  checkPpcoGate,
+  extractPpcoMetrics,
+  countClosedAfterM1,
+} from '../post-peak-gate/post-peak-gate';
 import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
 
 // ─── Estado del failure swing por símbolo ────────────────────────────────────
@@ -42,7 +52,8 @@ interface SwingState {
     | 'WAITING_M1_CONFIRMATION'
     | 'WAITING_PULLBACK'
     | 'WAITING_M2'
-    | 'WAITING_BREAK';
+    | 'WAITING_BREAK'
+    | 'WAITING_PPCO';
   /** Score Lupa calculado al detectar M1 */
   lupaScore: number;
   /** true = score ≥ 4, entrar en M1 sin esperar M2 */
@@ -67,6 +78,12 @@ interface SwingState {
    * Índice [-1] = currentRsi, [-2] = prevRsi (pico M1), [-3] = prevPrevRsi.
    */
   m1RsiWindow?: number[];
+  /**
+   * PPCO rescue — contexto del pico BELOW_THRESHOLD esperando evaluación post-peak.
+   * Solo activo en fase WAITING_PPCO (SHORT únicamente).
+   */
+  ppcoM1CandleTs?: number;  // timestamp en segundos de la vela M1 (para localizar en fetches futuros)
+  ppcoSlDistAbs?: number;   // SL distance calculado al momento del M1
 }
 
 // ─── Helpers de indicadores ───────────────────────────────────────────────────
@@ -276,6 +293,9 @@ export class FailureSwingEntryService {
       lupaScore: number;
       enterOnM1: boolean;
       lupaCapitalRatio: number;
+      ppcoM1CandleTs?: number;
+      ppcoSlDistAbs?: number;
+      lastEvaluatedPeakRsi?: number;
     },
   ): void {
     if (this.activePolls.has(signal.symbol)) return;
@@ -303,6 +323,9 @@ export class FailureSwingEntryService {
       lupaScore: restoredState?.lupaScore ?? 0,
       enterOnM1: restoredState?.enterOnM1 ?? false,
       lupaCapitalRatio: restoredState?.lupaCapitalRatio ?? 0.5,
+      ppcoM1CandleTs: restoredState?.ppcoM1CandleTs,
+      ppcoSlDistAbs: restoredState?.ppcoSlDistAbs,
+      lastEvaluatedPeakRsi: restoredState?.lastEvaluatedPeakRsi,
       m1WaitTicks: 0,
       m1RsiExtreme: signal.direction === 'SHORT' ? 0 : 100,
     });
@@ -330,6 +353,9 @@ export class FailureSwingEntryService {
         | 'lupaScore'
         | 'enterOnM1'
         | 'lupaCapitalRatio'
+        | 'ppcoM1CandleTs'
+        | 'ppcoSlDistAbs'
+        | 'lastEvaluatedPeakRsi'
       >
     | undefined {
     const s = this.swingStates.get(symbol);
@@ -344,6 +370,9 @@ export class FailureSwingEntryService {
       lupaScore: s.lupaScore,
       enterOnM1: s.enterOnM1,
       lupaCapitalRatio: s.lupaCapitalRatio,
+      ppcoM1CandleTs: s.ppcoM1CandleTs,
+      ppcoSlDistAbs: s.ppcoSlDistAbs,
+      lastEvaluatedPeakRsi: s.lastEvaluatedPeakRsi,
     };
   }
 
@@ -359,6 +388,16 @@ export class FailureSwingEntryService {
       direction: string;
       currentRsi?: number;
       prevRsi?: number;
+      lastEvaluatedPeakRsi?: number;
+      rsi1hAtSignal?: number;
+      s1AtSignal?: string;
+      mecC?: {
+        peakRsi: number;
+        dropMin: number;
+        dropValidated: boolean;
+        expiresAt: number;
+        ageMs: number;
+      } | null;
     }
   > {
     const out = new Map<
@@ -372,6 +411,16 @@ export class FailureSwingEntryService {
         direction: string;
         currentRsi?: number;
         prevRsi?: number;
+        lastEvaluatedPeakRsi?: number;
+        rsi1hAtSignal?: number;
+        s1AtSignal?: string;
+        mecC?: {
+          peakRsi: number;
+          dropMin: number;
+          dropValidated: boolean;
+          expiresAt: number;
+          ageMs: number;
+        } | null;
       }
     >();
     for (const [symbol, s] of this.swingStates) {
@@ -384,6 +433,10 @@ export class FailureSwingEntryService {
         direction: s.signal.direction,
         currentRsi: s.lastTickRsi,
         prevRsi: s.lastTickPrevRsi,
+        lastEvaluatedPeakRsi: s.lastEvaluatedPeakRsi,
+        rsi1hAtSignal: s.signal.context.rsi1h,
+        s1AtSignal: s.signal.context.s1,
+        mecC: this.peakMemory.getMecCDisplay(symbol, s.signal.direction),
       });
     }
     return out;
@@ -663,8 +716,9 @@ export class FailureSwingEntryService {
           return;
         }
 
-        // score < 7 → BELOW_THRESHOLD: no abrir M2, volver a esperar pico más fuerte
-        state.lastEvaluatedPeakRsi = prevRsi; // recordar pico evaluado — no re-evaluar el mismo
+        // score < threshold → BELOW_THRESHOLD — reset y esperar pico más fuerte.
+        // PPCO rescue desactivado (H13: WR 47.9%, EV negativo). Aplica igual a SHORT y LONG.
+        state.lastEvaluatedPeakRsi = prevRsi;
         state.m1Rsi = 0;
         state.m1Price = 0;
         state.m1High = 0;
@@ -676,7 +730,7 @@ export class FailureSwingEntryService {
         );
         state.phase = 'WAITING_M1';
         state.m1WaitTicks = 0;
-        state.m1RsiExtreme = state.signal.direction === 'SHORT' ? 0 : 100;
+        state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
         return;
       }
 
@@ -842,11 +896,67 @@ export class FailureSwingEntryService {
 
         await this.executeEntry(symbol, state, currentPrice);
       }
+
+      /* ── WAITING_PPCO — DESACTIVADO ──────────────────────────────────────────
+       * H13 demostró WR 47.9% con EV negativo al entrar en M1+2.
+       * El sistema nunca enruta a esta fase desde el bloque BELOW_THRESHOLD.
+       * Código preservado para referencia histórica.
+       * Para re-activar: restaurar el bloque BELOW_THRESHOLD SHORT de arriba
+       * y descomentar este handler.
+       *
+       * Backtests de referencia:
+       *   h13-ppco-entry-at-m1plus2.ts — WR real 47.9%
+       *   h17-score-entry-matrix.ts    — pérdida WR por delay: 20-29pp según score
+       *
+       * if (state.phase === 'WAITING_PPCO') { ... handler PPCO ... }
+       */
     } catch (err) {
       this.logger.error(
         `[FAILURE_SWING] ${symbol}: error — ${(err as Error).message}`,
       );
     }
+  }
+
+  /**
+   * Re-arma el swing a WAITING_M1 después de una entrada ejecutada.
+   * Mantiene el loop 15m corriendo para detectar T2 (nuevo M1-A/B o Mec C).
+   *
+   * Diferencias vs resumeFrom:
+   *  - Setea lastEvaluatedPeakRsi = m1Rsi del Peak1 → previene re-evaluar el mismo pico con Lupa
+   *  - Reinicia el poll si estaba apagado (viene del path Trigger que lo apaga)
+   *  - PeakMemory sigue recibiendo updateDrop() → Mec C puede validar el drop
+   */
+  rearmAfterEntry(symbol: string): void {
+    const state = this.swingStates.get(symbol);
+    if (!state) return;
+
+    // Fijar el RSI del Peak1 como barrera: Lupa no re-evalúa el mismo nivel.
+    // Un pico genuinamente más bajo (Mec C) o más alto (nuevo M1-A válido) sí pasa.
+    state.lastEvaluatedPeakRsi = state.m1Rsi || state.lastEvaluatedPeakRsi;
+
+    // Reset de campos de tracking al estado inicial
+    state.m1Rsi = 0;
+    state.m1Price = 0;
+    state.m1High = 0;
+    state.lupaScore = 0;
+    state.enterOnM1 = false;
+    state.ppcoM1CandleTs = undefined;
+    state.ppcoSlDistAbs = undefined;
+    state.m1WaitTicks = 0;
+    state.m1RsiExtreme = state.signal.direction === 'SHORT' ? 0 : 100;
+    state.phase = 'WAITING_M1';
+
+    // Reiniciar poll si el Trigger lo apagó (path normal de Mec A/B)
+    if (!this.activePolls.has(symbol)) {
+      const handle = setInterval(() => void this.checkSwing(symbol), 60_000);
+      this.activePolls.set(symbol, handle);
+    }
+
+    this.logger.log(
+      `[FAILURE_SWING] ${symbol}: re-armado post-entrada — ` +
+      `lastEvaluatedPeakRsi=${state.lastEvaluatedPeakRsi?.toFixed(1)} | ` +
+      `PeakMemory activo para Mec C`,
+    );
   }
 
   /**
@@ -864,6 +974,8 @@ export class FailureSwingEntryService {
       state.m1High = 0;
       state.lupaScore = 0;
       state.enterOnM1 = false;
+      state.ppcoM1CandleTs = undefined;
+      state.ppcoSlDistAbs = undefined;
       state.m1WaitTicks = 0;
       state.m1RsiExtreme = state.signal.direction === 'SHORT' ? 0 : 100;
     }

@@ -240,6 +240,36 @@ export class PeakMemoryService {
     return this.state;
   }
 
+  /**
+   * Estado del Mec C para display en UI — incluye datos crudos sin validar drop.
+   * Devuelve null si no hay peak activo o está expirado.
+   */
+  getMecCDisplay(
+    symbol: string,
+    dir: 'SHORT' | 'LONG',
+  ): {
+    peakRsi: number;
+    dropMin: number;
+    dropValidated: boolean;
+    expiresAt: number;
+    ageMs: number;
+  } | null {
+    const entry = this.getEntry(symbol, dir);
+    if (!entry) return null;
+    if (Date.now() > entry.expiresAt) return null;
+    const dropValidated =
+      dir === 'SHORT'
+        ? entry.dropMin <= DROP_THRESHOLD
+        : entry.dropMin >= 100 - DROP_THRESHOLD;
+    return {
+      peakRsi: entry.peakRsi,
+      dropMin: entry.dropMin,
+      dropValidated,
+      expiresAt: entry.expiresAt,
+      ageMs: Date.now() - entry.peakTs,
+    };
+  }
+
   // ─── Internos ────────────────────────────────────────────────────────────────
 
   private getEntry(symbol: string, dir: 'SHORT' | 'LONG'): PeakEntry | null {

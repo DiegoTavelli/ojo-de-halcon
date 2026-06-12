@@ -1,20 +1,11 @@
 {
-  "PENDLEUSDT": {
+  "ETHUSDT": {
     "_schema": "matrix_invalidation_v1",
     "reason": "S1_FLIP",
-    "direction": "LONG",
-    "key": "MECHANISM_B+LONG",
-    "invalidatedAt": 1781020832019,
-    "tradeId": "MTX-20260609-PENDLE-LONG-123017-4487",
-    "invalidated_at": "2026-06-09T16:00:32.019Z"
-  },
-  "SUIUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "S1_FLIP",
-    "direction": "LONG",
-    "key": "MECHANISM_B+LONG",
-    "invalidatedAt": 1781020833114,
-    "tradeId": "MTX-20260609-SUI-LONG-123018-9104",
-    "invalidated_at": "2026-06-09T16:00:33.114Z"
+    "direction": "SHORT",
+    "key": "BEAR+GRIS_NOISY+NEUTRAL",
+    "invalidatedAt": 1781208038194,
+    "tradeId": "MTX-20260611-ETH-SHORT-130038-4365",
+    "invalidated_at": "2026-06-11T20:00:38.194Z"
   }
 }

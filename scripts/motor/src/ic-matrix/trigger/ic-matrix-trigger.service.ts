@@ -19,10 +19,15 @@ import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { FetcherService } from '../../fetcher/fetcher.service';
+import { BtcMomentumService } from '../../btc-momentum/btc-momentum.service';
 import { EntryExecutorService } from '../entry-executor/entry-executor.service';
 import { logMechanismTick } from '../ic-matrix.logger';
 import { logTriggerScoring, logTriggerReturn } from '../ic-matrix-user-logger';
-import type { EntryReadySignal, IcEntryMechanism, IcSignal } from '../ic-matrix.types';
+import type {
+  EntryReadySignal,
+  IcEntryMechanism,
+  IcSignal,
+} from '../ic-matrix.types';
 
 const TRIGGER_STATE_PATH = path.resolve(
   __dirname,
@@ -119,6 +124,7 @@ export class IcMatrixTriggerService {
 
   constructor(
     private readonly fetcher: FetcherService,
+    private readonly btcMomentum: BtcMomentumService,
     @Inject(forwardRef(() => EntryExecutorService))
     private readonly entryExecutor: EntryExecutorService,
   ) {}
@@ -348,26 +354,37 @@ export class IcMatrixTriggerService {
       }
 
       // ── Decisión ──────────────────────────────────────────────────────────────
-      if (total >= 7) {
-        this.enter(
-          symbol,
-          trigger,
-          last.c,
-          ctx.lupaCapitalRatio,
-          total,
-          scoreA,
-          scoreB,
-        );
-      } else if (total >= 5) {
-        this.enter(
-          symbol,
-          trigger,
-          last.c,
-          ctx.lupaCapitalRatio * 0.75,
-          total,
-          scoreA,
-          scoreB,
-        );
+      if (total >= 5) {
+        // BTC Momentum Gate — solo para SHORTs: vetar si BTC está en impulso BULL
+        if (await this.btcMomentum.isBtcPushing(ctx.signal.direction)) {
+          const momentum = await this.btcMomentum.analyze();
+          this.logger.warn(
+            `[TRIGGER_1M] ${symbol}: HOLD — BTC momentum en contra (${momentum.reason}) score=${total}`,
+          );
+          return; // esperar próximo tick (1s)
+        }
+
+        if (total >= 7) {
+          this.enter(
+            symbol,
+            trigger,
+            last.c,
+            ctx.lupaCapitalRatio,
+            total,
+            scoreA,
+            scoreB,
+          );
+        } else {
+          this.enter(
+            symbol,
+            trigger,
+            last.c,
+            ctx.lupaCapitalRatio * 0.75,
+            total,
+            scoreA,
+            scoreB,
+          );
+        }
       }
       // score 3-4: esperar; <3: dejar que expire el timeout
     } catch (err) {

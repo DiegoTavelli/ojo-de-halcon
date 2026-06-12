@@ -1,0 +1,130 @@
+{
+  "ENAUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "JUPUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "AVAXUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "WIFUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "RENDERUSDT": {
+    "SHORT": {
+      "symbol": "RENDERUSDT",
+      "dir": "SHORT",
+      "peakRsi": 61.533391673988845,
+      "peakTs": 1781142300000,
+      "dropMin": 50.84647106050199,
+      "expiresAt": 1781156700000
+    },
+    "LONG": null
+  },
+  "ETHUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "ARBUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "BNBUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "LINKUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "APTUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "TIAUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "PENDLEUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "SEIUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "1000PEPEUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "SOLUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "XRPUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "LDOUSDT": {
+    "SHORT": {
+      "symbol": "LDOUSDT",
+      "dir": "SHORT",
+      "peakRsi": 64.3345992690679,
+      "peakTs": 1781143200000,
+      "dropMin": 56.09203213449462,
+      "expiresAt": 1781157600000
+    },
+    "LONG": null
+  },
+  "DOTUSDT": {
+    "SHORT": {
+      "symbol": "DOTUSDT",
+      "dir": "SHORT",
+      "peakRsi": 65.30504632542096,
+      "peakTs": 1781142300000,
+      "dropMin": 52.33320697517166,
+      "expiresAt": 1781156700000
+    },
+    "LONG": null
+  },
+  "SUIUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "NEARUSDT": {
+    "SHORT": {
+      "symbol": "NEARUSDT",
+      "dir": "SHORT",
+      "peakRsi": 63.31421251758535,
+      "peakTs": 1781199900000,
+      "dropMin": 63.31421251758535,
+      "expiresAt": 1781214300000
+    },
+    "LONG": null
+  },
+  "OPUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "CRVUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "WLDUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "STRKUSDT": {
+    "SHORT": null,
+    "LONG": null
+  },
+  "INJUSDT": {
+    "SHORT": null,
+    "LONG": null
+  }
+}

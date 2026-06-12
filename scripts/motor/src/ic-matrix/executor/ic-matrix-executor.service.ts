@@ -361,6 +361,7 @@ export class IcMatrixExecutorService {
       | 'binance_tp'
       | 'reconciler'
       | 'manual' = 'manual',
+    feesUsd: number | null = null,
   ): void {
     const positions = this.readPositions();
     const pos = positions[symbol];
@@ -370,7 +371,7 @@ export class IcMatrixExecutorService {
     const tsOpenMs = new Date(pos.ts_open).getTime();
     const durationMs = Date.now() - tsOpenMs;
 
-    const pnlUsd = pos.entry_price > 0
+    const grossPnl = pos.entry_price > 0
       ? Math.round(
           ((pos.direction === 'SHORT'
             ? (pos.entry_price - exitPrice) / pos.entry_price
@@ -379,13 +380,18 @@ export class IcMatrixExecutorService {
         ) / 100
       : null;
 
+    // pnl_usd = gross − fees cuando tenemos fees reales; si no, bruto
+    const pnlUsd = grossPnl !== null && feesUsd !== null
+      ? Math.round((grossPnl - feesUsd) * 100) / 100
+      : grossPnl;
+
     // Actualizar trade en el archivo del día
     this.updateTradeClose(pos.trade_id, {
       exit_price: exitPrice,
       exit_source: exitSource,
       outcome,
       pnl_usd: pnlUsd ?? null,
-      fees_usd: null,
+      fees_usd: feesUsd,
       duration_ms: durationMs,
       ts_close: tsClose,
     });
