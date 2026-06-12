@@ -17,7 +17,11 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { GridStateService } from '../state/grid-state.service';
 import { GridExecutorService } from '../grid-executor/grid-executor.service';
-import { SG_ACTIVE_SYMBOLS, SG_ENGINE_CONFIG } from '../smart-grid.config';
+import {
+  SG_ACTIVE_SYMBOLS,
+  SG_ENGINE_CONFIG,
+  SG_STOP_CONFIG,
+} from '../smart-grid.config';
 import { logReanchor, logWaitingFloor } from '../smart-grid-user-logger';
 import type { SgCloseReason } from '../smart-grid.types';
 
@@ -38,13 +42,18 @@ export class GridMonitorService implements OnModuleInit {
     this.scheduleNext();
   }
 
-  // ─── Scheduler horario: minuto 2 de cada hora ────────────────────────────────
+  // ─── Scheduler cada 15 minutos (minutos :02, :17, :32, :47) ─────────────────
+  // Frecuencia aumentada desde 1h para reducir la ventana de gap overnight:
+  // si el precio salta un límite de madrugada, lo detectamos en máximo 15min.
 
   private scheduleNext(): void {
     const now = new Date();
-    const next = new Date();
-    next.setMinutes(2, 0, 0);
-    if (next <= now) next.setHours(next.getHours() + 1);
+    const minutes = now.getMinutes();
+    const next = new Date(now);
+    // Próximo múltiplo de 15 + 2 minutos de offset (para dar tiempo al close de vela)
+    const nextBase = Math.ceil((minutes - 2) / 15) * 15 + 2;
+    next.setMinutes(nextBase, 0, 0);
+    if (next <= now) next.setMinutes(next.getMinutes() + 15);
     const delay = next.getTime() - now.getTime();
     setTimeout(() => {
       this.hourlyCheck().then(() => this.scheduleNext());
@@ -74,6 +83,7 @@ export class GridMonitorService implements OnModuleInit {
     if (gridState === 'NEUTRAL_ACTIVE' || gridState === 'TRENDING_ACTIVE') {
       await this.checkActiveLimits(symbol);
       await this.executor.checkFills(symbol);
+      await this.updateDynamicStop(symbol);
     }
 
     if (gridState === 'NEUTRAL_WAITING') {
@@ -113,6 +123,11 @@ export class GridMonitorService implements OnModuleInit {
       newCenter: currentPrice,
       waitBars: SG_ENGINE_CONFIG.floorConfirmBars,
     });
+
+    // Cancelar stop dinámico antes de cerrar el grid
+    if (state.stopOrderId) {
+      await this.executor.cancelStop(symbol, state.stopOrderId);
+    }
 
     // Cerrar todas las órdenes en Binance
     await this.executor.closeGrid(symbol);
@@ -157,6 +172,77 @@ export class GridMonitorService implements OnModuleInit {
     });
 
     this.stableBars[symbol] = 0;
+  }
+
+  // ─── Stop dinámico ───────────────────────────────────────────────────────────
+
+  /**
+   * Calcula el precio de liquidación de la posición LONG acumulada a partir
+   * de los BUY fills registrados en el estado, y coloca/actualiza el stop
+   * a liqPrice × SG_STOP_CONFIG.buffer (10% sobre liquidación, validado en sg-15).
+   *
+   * Solo para grids NEUTRAL (los LONG/SHORT tienen otro perfil de riesgo).
+   * Solo mueve el stop hacia arriba (onlyMoveUp = true) — no se baja nunca.
+   */
+  private async updateDynamicStop(symbol: string): Promise<void> {
+    const state = this.gridState.get(symbol);
+    if (!state?.config || state.state !== 'NEUTRAL_ACTIVE') return;
+
+    const { config } = state;
+
+    // Acumular qty y precio promedio de BUY fills activos
+    const filledBuys = state.levels.filter((l) => l.side === 'BUY' && l.filled);
+    if (filledBuys.length === 0) return;
+
+    let totalQty = 0;
+    let weightedSum = 0;
+    for (const lv of filledBuys) {
+      totalQty += lv.qty;
+      weightedSum += lv.qty * lv.price;
+    }
+    const avgEntry = weightedSum / totalQty;
+
+    // Margen real en la posición = notional de fills / leverage
+    // (no el capitalUSD total del pool — solo la parte realmente desplegada)
+    const actualMargin = weightedSum / config.leverage;
+
+    // Precio de liquidación (Binance Isolated Margin, LONG)
+    const liqPrice = this.executor.calcLiqPrice(
+      totalQty,
+      avgEntry,
+      actualMargin,
+      SG_STOP_CONFIG.mmr,
+    );
+
+    if (liqPrice <= 0) return;
+
+    const newStop = parseFloat((liqPrice * SG_STOP_CONFIG.buffer).toFixed(4));
+
+    // No bajar el stop (solo trailing up)
+    if (
+      SG_STOP_CONFIG.onlyMoveUp &&
+      state.stopPrice !== null &&
+      newStop <= state.stopPrice
+    ) {
+      return;
+    }
+
+    // Colocar/actualizar stop en Binance
+    const newStopId = await this.executor.setDynamicStop(
+      symbol,
+      newStop,
+      state.stopOrderId ?? null,
+    );
+
+    this.gridState.set(symbol, {
+      stopOrderId: newStopId,
+      liqPrice,
+      stopPrice: newStop,
+    });
+
+    this.logger.log(
+      `${symbol}: stop dinámico → liq $${liqPrice.toFixed(4)} → stop $${newStop.toFixed(4)} (${filledBuys.length} BUYs, avgEntry $${avgEntry.toFixed(4)})`,
+    );
   }
 
   // ─── Detección de floor (NEUTRAL_WAITING) ────────────────────────────────────

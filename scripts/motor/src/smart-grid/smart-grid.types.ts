@@ -82,6 +82,12 @@ export interface SgSymbolState {
   roundTrips: number; // número de round-trips completados
   lastRegime: SgRegime | null; // último régimen detectado
   updatedAt: number; // timestamp ms última actualización
+  // ── Stop dinámico (liqPrice × 1.10) ────────────────────────────────────────
+  stopOrderId: string | null; // orderId del stop activo en Binance (null si no hay)
+  liqPrice: number | null; // último precio de liquidación calculado
+  stopPrice: number | null; // último stop colocado (liqPrice × SG_STOP_BUFFER)
+  // ── Cursor de checkFills (evita recount de round-trips) ─────────────────────
+  fillsLastTs: number | null; // timestamp ms del último trade procesado + 1
 }
 
 // ─── Estado del pool de capital ───────────────────────────────────────────────
@@ -100,6 +106,7 @@ export type SgCloseReason =
   | 'REANCHOR_DOWN' // precio tocó límite inferior → re-anchor
   | 'REANCHOR_UP' // precio tocó límite superior → re-anchor
   | 'NO_GRID_PAUSE' // NO_GRID detectado
+  | 'STOP_LOSS' // stop dinámico (liqPrice × buffer) activado
   | 'MANUAL'; // cierre manual por el operador
 
 export interface SgEpisodeRecord {

@@ -10,6 +10,7 @@ import { RegimeDetectorService } from './regime-detector/regime-detector.service
 import { GridBuilderService } from './grid-builder/grid-builder.service';
 import { GridExecutorService } from './grid-executor/grid-executor.service';
 import { GridMonitorService } from './grid-monitor/grid-monitor.service';
+import { GridReconcilerService } from './grid-reconciler/grid-reconciler.service';
 import { SmartGridService } from './smart-grid.service';
 
 @Module({
@@ -21,6 +22,7 @@ import { SmartGridService } from './smart-grid.service';
     GridBuilderService,
     GridExecutorService,
     GridMonitorService,
+    GridReconcilerService,
     SmartGridService,
   ],
   exports: [CapitalPoolService, GridStateService, SmartGridService],

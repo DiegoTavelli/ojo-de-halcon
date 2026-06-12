@@ -10,11 +10,11 @@
         "s1Btc": "BULL",
         "s2": "TRENDING",
         "rsiZone": "NEUTRAL",
-        "rsi1h": 42.62591610197459,
-        "ci14": 47.80691581628295,
-        "adx14": 15.429406855419478,
-        "price": 0.0338,
-        "ts": 1781229600000
+        "rsi1h": 43.231614896945025,
+        "ci14": 46.83650892451384,
+        "adx14": 15.190378657809935,
+        "price": 0.03387,
+        "ts": 1781236800000
       },
       "lookup": {
         "key": "BEAR+TRENDING+NEUTRAL",
@@ -31,11 +31,11 @@
         "entryMechanism": "FAILURE_SWING"
       },
       "resolvedCapital": 40,
-      "refPrice": 0.0338,
-      "generatedAt": 1781233237996,
-      "expiresAt": 1781236800000
+      "refPrice": 0.03387,
+      "generatedAt": 1781240437452,
+      "expiresAt": 1781251200000
     },
-    "startedAt": 1781233237997,
+    "startedAt": 1781240437453,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",

@@ -28,7 +28,7 @@ export const SG_DEFAULTS: Omit<SgSymbolParams, 'enabled' | 'capitalUSD'> = {
   leverage: 5,
   spacingPct: 0.02, // 2.0%
   atrMult: 5, // rango trigger = ATR × 5 × 0.80
-  wel: 0.6,
+  wel: 0.8, // validado en sg-16: 0.80 óptimo (sg-10/11 usaban 0.60 — versión anterior)
   minAtrPct: 0.015, // no abrir si ATR < 1.5% (mercado demasiado quieto)
 };
 
@@ -111,6 +111,21 @@ export const SG_POOL_CONFIG = {
   minReserveUSD: 100,
   /** Capital máximo que puede estar desplegado simultáneamente */
   maxDeployedPct: 0.9,
+} as const;
+
+// ─── Stop dinámico ────────────────────────────────────────────────────────────
+//
+// Stop = liqPrice × SG_STOP_BUFFER
+// Validado en sg-15: buffer óptimo = 1.10 (10% sobre liquidación)
+// → 44 liquidaciones evitadas, solo 7 falsos positivos vs 64 sin stop
+
+export const SG_STOP_CONFIG = {
+  /** Multiplicador sobre liqPrice para el stop: 1.10 = 10% sobre liquidación */
+  buffer: 1.1,
+  /** MMR de Binance para notional < $5,000 (todos nuestros grids) */
+  mmr: 0.004,
+  /** Mover el stop solo si el nuevo precio es mayor al actual (trailing up) */
+  onlyMoveUp: true,
 } as const;
 
 // ─── Parámetros del motor ────────────────────────────────────────────────────

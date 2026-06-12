@@ -23,6 +23,7 @@ import * as https from 'https';
 import * as crypto from 'crypto';
 import * as path from 'path';
 import * as fs from 'fs';
+import { acquireBinanceToken } from '../../common/binance-token-bucket';
 import { GridStateService } from '../state/grid-state.service';
 import { CapitalPoolService } from '../pool/capital-pool.service';
 import { logRoundTrip } from '../smart-grid-user-logger';
@@ -87,6 +88,9 @@ interface TradeResponse {
 @Injectable()
 export class GridExecutorService {
   private readonly logger = new Logger(GridExecutorService.name);
+  // Cache de precisión por símbolo USDC — se carga una vez y no caduca
+  // (la precisión del símbolo no cambia salvo mantenimiento de Binance)
+  private readonly precisionCache = new Map<string, number>();
 
   constructor(
     private readonly gridState: GridStateService,
@@ -189,19 +193,27 @@ export class GridExecutorService {
 
   /**
    * Consulta los trades recientes y detecta round-trips completados.
-   * Un round-trip = BUY fill seguido de SELL fill en el nivel paired.
-   * Llama al monitor con el PnL de cada round-trip completado.
+   *
+   * Usa fillsLastTs como cursor para no recount: cada check solo procesa
+   * trades NUEVOS desde el último check. Alineado con el simulador de backtesting
+   * que también resetea niveles al completar un round-trip.
+   *
+   * Al completar un round-trip: re-coloca el BUY y el SELL consumidos en Binance
+   * para que el grid siga activo (igual que el simulador — ver simulator.ts líneas 270-275).
    */
   async checkFills(symbol: string): Promise<void> {
     const state = this.gridState.get(symbol);
     if (!state || !state.config || !state.openedAt) return;
 
     const usdcSym = toUsdcSymbol(symbol);
+    // Cursor: solo trades nuevos desde el último check
+    const startTime = state.fillsLastTs ?? state.openedAt;
+
     let trades: TradeResponse[];
     try {
       trades = await this.getAuth<TradeResponse[]>('/fapi/v1/userTrades', {
         symbol: usdcSym,
-        startTime: state.openedAt,
+        startTime,
         limit: 500,
       });
     } catch (e) {
@@ -213,22 +225,26 @@ export class GridExecutorService {
 
     if (!trades.length) return;
 
+    // Avanzar cursor al último trade + 1ms para el próximo check
+    const latestTs = Math.max(...trades.map((t) => t.time));
+
     const buys = trades.filter((t) => t.isBuyer);
     const sells = trades.filter((t) => !t.isBuyer);
 
-    // Parear: por cada SELL, buscar el BUY más cercano en precio ≤ SELL.price
     let newRts = 0;
     let newPnlUSD = 0;
+    // Niveles a reponer: (buyPrice, sellPrice, qty) de cada RT completado
+    const toReplenish: { buyPrice: number; sellPrice: number; qty: number }[] =
+      [];
 
     for (const sell of sells) {
       const sellPrice = parseFloat(sell.price);
       const sellQty = parseFloat(sell.qty);
 
-      // BUY más cercano por debajo del SELL (emparejamiento por precio, spacing ~2%)
+      // BUY más cercano en rango de spacing (1%–5%)
       const paired = buys.find((b) => {
-        const bp = parseFloat(b.price);
-        const ratio = sellPrice / bp;
-        return ratio >= 1.01 && ratio <= 1.05; // entre 1% y 5% por encima
+        const ratio = sellPrice / parseFloat(b.price);
+        return ratio >= 1.01 && ratio <= 1.05;
       });
 
       if (!paired) continue;
@@ -240,8 +256,8 @@ export class GridExecutorService {
 
       newPnlUSD += profit;
       newRts++;
+      toReplenish.push({ buyPrice, sellPrice, qty: sellQty });
 
-      // Quitar el buy de la lista para no reusar
       const idx = buys.indexOf(paired);
       if (idx !== -1) buys.splice(idx, 1);
 
@@ -255,12 +271,232 @@ export class GridExecutorService {
       });
     }
 
-    if (newRts > 0) {
+    // Actualizar estado con PnL y cursor
+    if (newRts > 0 || latestTs > startTime) {
       this.gridState.set(symbol, {
         roundTrips: state.roundTrips + newRts,
         pnlAccumUSD: state.pnlAccumUSD + newPnlUSD,
+        fillsLastTs: latestTs + 1,
       });
     }
+
+    // Re-colocar los niveles consumidos (fire-and-forget, no bloquea el check)
+    for (const rt of toReplenish) {
+      this.replenishLevel(symbol, rt.buyPrice, rt.sellPrice, rt.qty).catch(
+        (e) =>
+          this.logger.error(
+            `${symbol}: error reponiendo nivel BUY@${rt.buyPrice} — ${(e as Error).message}`,
+          ),
+      );
+    }
+  }
+
+  /**
+   * Re-coloca el BUY y el SELL consumidos en un round-trip.
+   * Alineado con el simulador (simulator.ts líneas 270-275): después del RT
+   * ambos niveles quedan disponibles para la próxima oscilación.
+   */
+  private async replenishLevel(
+    symbol: string,
+    buyPrice: number,
+    sellPrice: number,
+    qty: number,
+  ): Promise<void> {
+    const state = this.gridState.get(symbol);
+    if (!state?.config) return;
+
+    const usdcSym = toUsdcSymbol(symbol);
+    const precision = await this.getQuantityPrecision(usdcSym);
+    const qtyFixed = parseFloat(qty.toFixed(precision));
+
+    // Re-colocar BUY
+    let newBuyId: string | null = null;
+    try {
+      const res = await this.post<OrderResponse>('/fapi/v1/order', {
+        symbol: usdcSym,
+        side: 'BUY',
+        type: 'LIMIT',
+        price: buyPrice.toFixed(4),
+        quantity: qtyFixed,
+        timeInForce: 'GTC',
+      });
+      newBuyId = String(res.orderId);
+    } catch (e) {
+      this.logger.error(
+        `${symbol}: replenish BUY@${buyPrice} falló — ${(e as Error).message}`,
+      );
+    }
+
+    await this.sleep(120);
+
+    // Re-colocar SELL
+    let newSellId: string | null = null;
+    try {
+      const res = await this.post<OrderResponse>('/fapi/v1/order', {
+        symbol: usdcSym,
+        side: 'SELL',
+        type: 'LIMIT',
+        price: sellPrice.toFixed(4),
+        quantity: qtyFixed,
+        timeInForce: 'GTC',
+      });
+      newSellId = String(res.orderId);
+    } catch (e) {
+      this.logger.error(
+        `${symbol}: replenish SELL@${sellPrice} falló — ${(e as Error).message}`,
+      );
+    }
+
+    // Actualizar los orderIds en el estado de los niveles correspondientes
+    const current = this.gridState.get(symbol);
+    if (!current) return;
+
+    const updatedLevels = current.levels.map((lv) => {
+      if (
+        lv.side === 'BUY' &&
+        Math.abs(lv.price / buyPrice - 1) < 0.001 &&
+        newBuyId
+      ) {
+        return { ...lv, orderId: newBuyId, filled: false, filledAt: null };
+      }
+      if (
+        lv.side === 'SELL' &&
+        Math.abs(lv.price / sellPrice - 1) < 0.001 &&
+        newSellId
+      ) {
+        return { ...lv, orderId: newSellId, filled: false, filledAt: null };
+      }
+      return lv;
+    });
+
+    this.gridState.set(symbol, { levels: updatedLevels });
+    this.logger.log(
+      `${symbol}: nivel repuesto — BUY@${buyPrice.toFixed(4)} (${newBuyId ?? 'FAILED'}) SELL@${sellPrice.toFixed(4)} (${newSellId ?? 'FAILED'})`,
+    );
+  }
+
+  // ─── Stop dinámico ───────────────────────────────────────────────────────────
+
+  /**
+   * Calcula el precio de liquidación de la posición LONG acumulada.
+   * Fórmula Binance Isolated Margin:
+   *   Liq = (totalQty × avgEntry − capitalUSD) / (totalQty × (1 − MMR))
+   *
+   * @param totalQty  suma de qty de todos los BUY fills activos
+   * @param avgEntry  precio promedio ponderado de los BUY fills
+   * @param capitalUSD capital en el margen aislado
+   * @param mmr       Maintenance Margin Rate (0.004 para notional < $5,000)
+   */
+  calcLiqPrice(
+    totalQty: number,
+    avgEntry: number,
+    capitalUSD: number,
+    mmr: number,
+  ): number {
+    if (totalQty <= 0) return 0;
+    return (totalQty * avgEntry - capitalUSD) / (totalQty * (1 - mmr));
+  }
+
+  /**
+   * Coloca o actualiza el stop loss dinámico.
+   * Si ya existe un stop (stopOrderId en el estado), lo cancela primero.
+   * Usa STOP_MARKET con closePosition: true → cierra toda la posición.
+   *
+   * @param symbol      símbolo en formato USDT (eg. DOTUSDT)
+   * @param stopPrice   precio de activación del stop
+   * @param currentStop orderId del stop actual a reemplazar (null si no hay)
+   * @returns nuevo orderId, o null si falló
+   */
+  async setDynamicStop(
+    symbol: string,
+    stopPrice: number,
+    currentStopId: string | null,
+  ): Promise<string | null> {
+    const usdcSym = toUsdcSymbol(symbol);
+
+    // Cancelar stop anterior si existe (DELETE — no POST)
+    if (currentStopId) {
+      try {
+        await this.deleteOrder(usdcSym, currentStopId);
+      } catch {
+        // Puede que ya se haya ejecutado — continuar igual
+      }
+    }
+
+    // Colocar nuevo stop
+    try {
+      const res = await this.post<OrderResponse>('/fapi/v1/order', {
+        symbol: usdcSym,
+        side: 'SELL',
+        type: 'STOP_MARKET',
+        stopPrice: stopPrice.toFixed(4),
+        closePosition: 'true',
+        timeInForce: 'GTE_GTC',
+        workingType: 'MARK_PRICE',
+      });
+      this.logger.log(
+        `${symbol}: stop dinámico colocado en $${stopPrice.toFixed(4)} (orderId=${res.orderId})`,
+      );
+      return String(res.orderId);
+    } catch (e) {
+      this.logger.error(
+        `${symbol}: error colocando stop en $${stopPrice.toFixed(4)} — ${(e as Error).message}`,
+      );
+      return null;
+    }
+  }
+
+  /**
+   * Cancela el stop loss activo del símbolo.
+   * Llamado al cerrar el grid (re-anchor, regime exit, etc.)
+   */
+  async cancelStop(symbol: string, stopOrderId: string): Promise<void> {
+    const usdcSym = toUsdcSymbol(symbol);
+    try {
+      await this.deleteOrder(usdcSym, stopOrderId);
+      this.logger.log(`${symbol}: stop cancelado (orderId=${stopOrderId})`);
+    } catch (e) {
+      this.logger.warn(
+        `${symbol}: no se pudo cancelar stop ${stopOrderId} — ${(e as Error).message}`,
+      );
+    }
+  }
+
+  private deleteOrder(
+    usdcSym: string,
+    orderId: string | number,
+  ): Promise<unknown> {
+    const apiKey = process.env.BINANCE_API_KEY ?? '';
+    const body = this.sign({ symbol: usdcSym, orderId, timestamp: Date.now() });
+    return new Promise((resolve, reject) => {
+      const req = https.request(
+        {
+          hostname: new URL(BASE_FAPI).hostname,
+          path: `/fapi/v1/order?${body}`,
+          method: 'DELETE',
+          headers: {
+            'X-MBX-APIKEY': apiKey,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+        },
+        (res) => {
+          let data = '';
+          res.on('data', (c) => (data += c));
+          res.on('end', () => {
+            try {
+              const parsed = JSON.parse(data);
+              if (parsed.code && parsed.code < 0)
+                reject(new Error(`Binance ${parsed.code}: ${parsed.msg}`));
+              else resolve(parsed);
+            } catch {
+              resolve(data);
+            }
+          });
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
   }
 
   // ─── Balance USDC ────────────────────────────────────────────────────────────
@@ -277,12 +513,17 @@ export class GridExecutorService {
   // ─── Precisión del símbolo ───────────────────────────────────────────────────
 
   private async getQuantityPrecision(usdcSym: string): Promise<number> {
+    if (this.precisionCache.has(usdcSym)) {
+      return this.precisionCache.get(usdcSym)!;
+    }
     try {
       const info = await this.getPublic<{
         symbols: { symbol: string; quantityPrecision: number }[];
       }>(`/fapi/v1/exchangeInfo`);
       const sym = info.symbols.find((s) => s.symbol === usdcSym);
-      return sym?.quantityPrecision ?? 3;
+      const precision = sym?.quantityPrecision ?? 3;
+      this.precisionCache.set(usdcSym, precision);
+      return precision;
     } catch {
       return 3;
     }
@@ -306,10 +547,11 @@ export class GridExecutorService {
     return new Promise((r) => setTimeout(r, ms));
   }
 
-  private post<T = unknown>(
+  private async post<T = unknown>(
     endpoint: string,
     params: Record<string, string | number>,
   ): Promise<T> {
+    await acquireBinanceToken();
     const apiKey = process.env.BINANCE_API_KEY ?? '';
     const body = this.sign({ ...params, timestamp: Date.now() });
 
@@ -376,10 +618,11 @@ export class GridExecutorService {
     });
   }
 
-  private getAuth<T>(
+  private async getAuth<T>(
     endpoint: string,
     params: Record<string, string | number>,
   ): Promise<T> {
+    await acquireBinanceToken();
     const apiKey = process.env.BINANCE_API_KEY ?? '';
     const query = this.sign({ ...params, timestamp: Date.now() });
 

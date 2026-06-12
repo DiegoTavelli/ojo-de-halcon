@@ -29,7 +29,6 @@ import {
   logDailyScan,
   logGridOpened,
   logGridClosed,
-  logReanchor,
   logFloorDetected,
   logRegimeChange,
   logPoolStatus,
@@ -366,8 +365,7 @@ export class SmartGridService implements OnModuleInit {
     // Dirección cambió o ya no es trending
     const sameDirection =
       regime === 'TRENDING' &&
-      snapshot.trendDir ===
-        state.config?.type?.replace('LONG', 'LONG').replace('SHORT', 'SHORT');
+      snapshot.trendDir === state.config?.type;
 
     if (regime === 'TRENDING' && sameDirection) return 'HOLD';
 
@@ -444,6 +442,17 @@ export class SmartGridService implements OnModuleInit {
       this.gridState.appendEpisode(episode);
     }
 
+    // Cancelar stop dinámico si existe antes de liberar capital
+    if (state.stopOrderId) {
+      this.gridExecutor
+        .cancelStop(symbol, state.stopOrderId)
+        .catch((e) =>
+          this.logger.error(
+            `${symbol}: cancelStop on close failed — ${(e as Error).message}`,
+          ),
+        );
+    }
+
     this.capitalPool.release(symbol);
     this.gridState.set(symbol, {
       state: nextState,
@@ -453,6 +462,9 @@ export class SmartGridService implements OnModuleInit {
       pnlAccumUSD: 0,
       roundTrips: 0,
       reanchors: 0,
+      stopOrderId: null,
+      liqPrice: null,
+      stopPrice: null,
       ...(nextState === 'NEUTRAL_WAITING'
         ? { waitingSince: now }
         : { waitingSince: null }),

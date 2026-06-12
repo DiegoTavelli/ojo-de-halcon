@@ -29,7 +29,9 @@ export class GridStateService {
   // ─── Lectura ─────────────────────────────────────────────────────────────────
 
   getAll(): Record<string, SgSymbolState> {
-    return { ...this.states };
+    return Object.fromEntries(
+      Object.entries(this.states).map(([k, v]) => [k, { ...v }]),
+    );
   }
 
   get(symbol: string): SgSymbolState | null {
@@ -111,6 +113,10 @@ export class GridStateService {
       roundTrips: 0,
       lastRegime: null,
       updatedAt: Date.now(),
+      stopOrderId: null,
+      liqPrice: null,
+      stopPrice: null,
+      fillsLastTs: null,
     };
   }
 }
