@@ -48,11 +48,11 @@ export class SmartGridController {
     return { symbols, pool: poolState };
   }
 
-  /** Balance USDC disponible en la cuenta USDC-M de Binance. */
+  /** Balance USDT disponible en la sub-cuenta de Binance. */
   @Get('balance')
   async getBalance() {
-    const usdc = await this.executor.getUsdcBalance();
-    return { usdcBalance: usdc };
+    const usdt = await this.executor.getUsdtBalance();
+    return { usdtBalance: usdt };
   }
 
   /** Historia de episodios cerrados (últimos 30 días). */

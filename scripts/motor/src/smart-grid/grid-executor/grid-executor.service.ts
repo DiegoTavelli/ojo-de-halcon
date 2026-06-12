@@ -1,19 +1,17 @@
 /**
  * grid-executor.service.ts
  *
- * Ejecución real de órdenes del Smart Grid en Binance USDC-M.
- * Los contratos USDC-M van por el mismo fapi.binance.com que USDT-M,
- * pero los símbolos terminan en USDC (ej. DOTUSDC en vez de DOTUSDT).
+ * Ejecución real de órdenes del Smart Grid en Binance USDT-M (sub-cuenta dedicada).
  *
  * Responsabilidades:
- *   - openGrid:       coloca todas las órdenes LIMIT del grid en Binance
- *   - closeGrid:      cancela todas las órdenes abiertas del símbolo
- *   - cancelLevel:    cancela una orden individual por orderId
- *   - checkFills:     consulta fills recientes y detecta round-trips completados
- *   - getUsdcBalance: balance disponible en USDC
+ *   - openGrid:        coloca todas las órdenes LIMIT del grid en Binance
+ *   - closeGrid:       cancela todas las órdenes abiertas del símbolo
+ *   - cancelLevel:     cancela una orden individual por orderId
+ *   - checkFills:      consulta fills recientes y detecta round-trips completados
+ *   - getUsdtBalance:  balance disponible en USDT
  *
  * Importante:
- *   - USDC-M no soporta Hedge Mode — One-way mode siempre.
+ *   - Sub-cuenta dedicada en One-way mode siempre.
  *   - Para grids neutrales: BUY limit debajo del centro, SELL limit arriba.
  *   - Rate: máximo una orden cada 100ms para no saturar el rate limit.
  */
@@ -35,9 +33,11 @@ import type {
 
 // ─── Config de entorno ────────────────────────────────────────────────────────
 
+// Smart Grid usa sub-cuenta dedicada (One-way mode, siempre producción)
+// Keys en build/.env.smartgrid (SG_API_KEY / SG_API_SECRET)
 for (const file of [
   '../../../../build/.env',
-  `../../../../build/.env.${process.env.BINANCE_ENV || 'production'}`,
+  '../../../../build/.env.smartgrid',
 ]) {
   const p = path.resolve(__dirname, file);
   if (fs.existsSync(p)) {
@@ -49,26 +49,9 @@ for (const file of [
   }
 }
 
-const BASE_FAPI =
-  process.env.BINANCE_ENV === 'testnet'
-    ? 'https://testnet.binancefuture.com'
-    : 'https://fapi.binance.com';
+// Sub-cuenta siempre apunta a producción, independiente de BINANCE_ENV del motor
+const BASE_FAPI = 'https://fapi.binance.com';
 
-// Mapa USDT → USDC para los símbolos del Smart Grid
-const USDC_SYMBOL: Record<string, string> = {
-  DOTUSDT: 'DOTUSDC',
-  ATOMUSDT: 'ATOMUSDC',
-  NEARUSDT: 'NEARUSDC',
-  SUIUSDT: 'SUIUSDC',
-  INJUSDT: 'INJUSDC',
-  RENDERUSDT: 'RENDERUSDC',
-  APTUSDT: 'APTUSDC',
-  OPUSDT: 'OPUSDC',
-};
-
-function toUsdcSymbol(symbol: string): string {
-  return USDC_SYMBOL[symbol] ?? symbol.replace('USDT', 'USDC');
-}
 
 interface OrderResponse {
   orderId: number;
@@ -95,7 +78,8 @@ export class GridExecutorService {
   // Cache de precisión por símbolo USDC — se carga una vez y no caduca
   private readonly precisionCache = new Map<string, number>();
   private readonly tickSizeCache = new Map<string, number>();
-  private hedgeMode: boolean | null = null; // null = no detectado aún
+  // Sub-cuenta dedicada siempre en one-way mode — no necesita detección dinámica
+  private hedgeMode: boolean | null = false;
 
   constructor(
     private readonly gridState: GridStateService,
@@ -114,7 +98,7 @@ export class GridExecutorService {
    * Retorna false si no existe (ej. ATOMUSDC) — para abortar antes de allocate.
    */
   async symbolExists(symbol: string): Promise<boolean> {
-    const usdcSym = toUsdcSymbol(symbol);
+    const usdcSym = symbol;
     await this.getSymbolInfo(usdcSym);
     // getSymbolInfo deja tickSizeCache vacío solo si el símbolo no existió
     return this.tickSizeCache.has(usdcSym);
@@ -130,7 +114,7 @@ export class GridExecutorService {
     config: SgGridConfig,
     levels: SgOrderLevel[],
   ): Promise<number> {
-    const usdcSym = toUsdcSymbol(symbol);
+    const usdcSym = symbol;
 
     // Configurar leverage e isolated margin antes de colocar órdenes
     await this.post('/fapi/v1/leverage', {
@@ -230,7 +214,7 @@ export class GridExecutorService {
    * Usa DELETE /fapi/v1/allOpenOrders para eficiencia.
    */
   async closeGrid(symbol: string): Promise<void> {
-    const usdcSym = toUsdcSymbol(symbol);
+    const usdcSym = symbol;
     try {
       await this.deleteAllOrders(usdcSym);
       this.logger.log(`${symbol}: todas las órdenes canceladas`);
@@ -257,7 +241,7 @@ export class GridExecutorService {
     const state = this.gridState.get(symbol);
     if (!state || !state.config || !state.openedAt) return;
 
-    const usdcSym = toUsdcSymbol(symbol);
+    const usdcSym = symbol;
     // Cursor: solo trades nuevos desde el último check
     const startTime = state.fillsLastTs ?? state.openedAt;
 
@@ -374,7 +358,7 @@ export class GridExecutorService {
     const state = this.gridState.get(symbol);
     if (!state?.config) return;
 
-    const usdcSym = toUsdcSymbol(symbol);
+    const usdcSym = symbol;
     const precision = await this.getQuantityPrecision(usdcSym);
     const tickSize = await this.getTickSize(usdcSym);
     const tickDecimals = tickSize < 1 ? Math.round(-Math.log10(tickSize)) : 0;
@@ -501,7 +485,7 @@ export class GridExecutorService {
     stopPrice: number,
     currentStopId: string | null,
   ): Promise<string | null> {
-    const usdcSym = toUsdcSymbol(symbol);
+    const usdcSym = symbol;
 
     // Cancelar stop anterior si existe (DELETE — no POST)
     if (currentStopId) {
@@ -544,7 +528,7 @@ export class GridExecutorService {
     entryPrice: number;
     isolatedMargin: number;
   } | null> {
-    const usdcSym = toUsdcSymbol(symbol);
+    const usdcSym = symbol;
     try {
       const positions = await this.getAuth<
         {
@@ -574,7 +558,7 @@ export class GridExecutorService {
    * Llamado al cerrar el grid (re-anchor, regime exit, etc.)
    */
   async cancelStop(symbol: string, stopOrderId: string): Promise<void> {
-    const usdcSym = toUsdcSymbol(symbol);
+    const usdcSym = symbol;
     try {
       await this.deleteOrder(usdcSym, stopOrderId);
       this.logger.log(`${symbol}: stop cancelado (orderId=${stopOrderId})`);
@@ -589,7 +573,7 @@ export class GridExecutorService {
     usdcSym: string,
     orderId: string | number,
   ): Promise<unknown> {
-    const apiKey = process.env.BINANCE_API_KEY ?? '';
+    const apiKey = process.env.SG_API_KEY ?? process.env.BINANCE_API_KEY ?? '';
     const body = this.sign({ symbol: usdcSym, orderId, timestamp: Date.now() });
     return new Promise((resolve, reject) => {
       const req = https.request(
@@ -622,15 +606,15 @@ export class GridExecutorService {
     });
   }
 
-  // ─── Balance USDC ────────────────────────────────────────────────────────────
+  // ─── Balance USDT ────────────────────────────────────────────────────────────
 
-  async getUsdcBalance(): Promise<number> {
+  async getUsdtBalance(): Promise<number> {
     const data = await this.getAuth<{ asset: string; balance: string }[]>(
       '/fapi/v2/balance',
       {},
     );
-    const usdc = data.find((b) => b.asset === 'USDC');
-    return usdc ? parseFloat(usdc.balance) : 0;
+    const usdt = data.find((b) => b.asset === 'USDT');
+    return usdt ? parseFloat(usdt.balance) : 0;
   }
 
   // ─── Precisión del símbolo ───────────────────────────────────────────────────
@@ -699,7 +683,7 @@ export class GridExecutorService {
   // ─── HTTP helpers ─────────────────────────────────────────────────────────────
 
   private sign(params: Record<string, string | number>): string {
-    const secret = process.env.BINANCE_API_SECRET ?? '';
+    const secret = process.env.SG_API_SECRET ?? process.env.BINANCE_API_SECRET ?? '';
     const query = new URLSearchParams(
       Object.entries(params).map(([k, v]) => [k, String(v)]),
     ).toString();
@@ -719,7 +703,7 @@ export class GridExecutorService {
     params: Record<string, string | number>,
   ): Promise<T> {
     await acquireBinanceToken();
-    const apiKey = process.env.BINANCE_API_KEY ?? '';
+    const apiKey = process.env.SG_API_KEY ?? process.env.BINANCE_API_KEY ?? '';
     const body = this.sign({ ...params, timestamp: Date.now() });
 
     return new Promise((resolve, reject) => {
@@ -754,7 +738,7 @@ export class GridExecutorService {
   }
 
   private deleteAllOrders(usdcSym: string): Promise<unknown> {
-    const apiKey = process.env.BINANCE_API_KEY ?? '';
+    const apiKey = process.env.SG_API_KEY ?? process.env.BINANCE_API_KEY ?? '';
     const body = this.sign({ symbol: usdcSym, timestamp: Date.now() });
 
     return new Promise((resolve, reject) => {
@@ -790,7 +774,7 @@ export class GridExecutorService {
     params: Record<string, string | number>,
   ): Promise<T> {
     await acquireBinanceToken();
-    const apiKey = process.env.BINANCE_API_KEY ?? '';
+    const apiKey = process.env.SG_API_KEY ?? process.env.BINANCE_API_KEY ?? '';
     const query = this.sign({ ...params, timestamp: Date.now() });
 
     return new Promise((resolve, reject) => {
