@@ -160,11 +160,11 @@
         "s1Btc": "NEUTRAL",
         "s2": "LATERAL",
         "rsiZone": "NEUTRAL",
-        "rsi1h": 46.37065891083567,
-        "ci14": 65.29457066158237,
-        "adx14": 9.995089708251252,
-        "price": 6.56,
-        "ts": 1781298000000
+        "rsi1h": 46.75066117933258,
+        "ci14": 63.924819663350675,
+        "adx14": 8.573828166761354,
+        "price": 6.566,
+        "ts": 1781301600000
       },
       "lookup": {
         "key": "BEAR+LATERAL+NEUTRAL",
@@ -181,11 +181,11 @@
         "entryMechanism": "FAILURE_SWING"
       },
       "resolvedCapital": 48,
-      "refPrice": 6.56,
-      "generatedAt": 1781303405408,
+      "refPrice": 6.566,
+      "generatedAt": 1781305232277,
       "expiresAt": 1781308800000
     },
-    "startedAt": 1781303405409,
+    "startedAt": 1781305232277,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -210,11 +210,11 @@
         "s1Btc": "NEUTRAL",
         "s2": "GRIS_CLEAN",
         "rsiZone": "NEUTRAL",
-        "rsi1h": 45.075102492704886,
-        "ci14": 57.44370034770848,
-        "adx14": 11.507601189050545,
-        "price": 0.747,
-        "ts": 1781298000000
+        "rsi1h": 46.694470776062865,
+        "ci14": 56.14143066532842,
+        "adx14": 8.920506573045254,
+        "price": 0.749,
+        "ts": 1781301600000
       },
       "lookup": {
         "key": "BEAR+GRIS_CLEAN+NEUTRAL",
@@ -231,11 +231,11 @@
         "entryMechanism": "FAILURE_SWING"
       },
       "resolvedCapital": 40,
-      "refPrice": 0.747,
-      "generatedAt": 1781303406034,
+      "refPrice": 0.749,
+      "generatedAt": 1781305232948,
       "expiresAt": 1781308800000
     },
-    "startedAt": 1781303406034,
+    "startedAt": 1781305232948,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -260,11 +260,11 @@
         "s1Btc": "NEUTRAL",
         "s2": "LATERAL",
         "rsiZone": "NEUTRAL",
-        "rsi1h": 46.11113566605389,
-        "ci14": 65.74777526347809,
-        "adx14": 16.185894919174697,
-        "price": 0.6406,
-        "ts": 1781298000000
+        "rsi1h": 45.65086335671937,
+        "ci14": 68.11880077686487,
+        "adx14": 15.147704329902444,
+        "price": 0.6402,
+        "ts": 1781301600000
       },
       "lookup": {
         "key": "BEAR+LATERAL+NEUTRAL",
@@ -281,11 +281,11 @@
         "entryMechanism": "FAILURE_SWING"
       },
       "resolvedCapital": 40,
-      "refPrice": 0.6406,
-      "generatedAt": 1781303406348,
+      "refPrice": 0.6402,
+      "generatedAt": 1781305233261,
       "expiresAt": 1781308800000
     },
-    "startedAt": 1781303406349,
+    "startedAt": 1781305233261,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -310,11 +310,11 @@
         "s1Btc": "NEUTRAL",
         "s2": "GRIS_CLEAN",
         "rsiZone": "NEUTRAL",
-        "rsi1h": 42.331331939200055,
-        "ci14": 58.94762111439594,
-        "adx14": 14.191013485499594,
-        "price": 0.03346,
-        "ts": 1781298000000
+        "rsi1h": 45.539256936682214,
+        "ci14": 58.89977221327081,
+        "adx14": 14.404381245795822,
+        "price": 0.03371,
+        "ts": 1781301600000
       },
       "lookup": {
         "key": "BEAR+GRIS_CLEAN+NEUTRAL",
@@ -331,11 +331,11 @@
         "entryMechanism": "FAILURE_SWING"
       },
       "resolvedCapital": 40,
-      "refPrice": 0.03346,
-      "generatedAt": 1781303410768,
+      "refPrice": 0.03371,
+      "generatedAt": 1781305237865,
       "expiresAt": 1781308800000
     },
-    "startedAt": 1781303410768,
+    "startedAt": 1781305237866,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
