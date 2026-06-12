@@ -41,7 +41,7 @@ export class GridMonitorService implements OnModuleInit {
   // ─── Scheduler horario: minuto 2 de cada hora ────────────────────────────────
 
   private scheduleNext(): void {
-    const now  = new Date();
+    const now = new Date();
     const next = new Date();
     next.setMinutes(2, 0, 0);
     if (next <= now) next.setHours(next.getHours() + 1);
@@ -58,7 +58,9 @@ export class GridMonitorService implements OnModuleInit {
       try {
         await this.checkSymbol(symbol);
       } catch (e) {
-        this.logger.error(`${symbol}: error en hourlyCheck — ${(e as Error).message}`);
+        this.logger.error(
+          `${symbol}: error en hourlyCheck — ${(e as Error).message}`,
+        );
       }
     }
   }
@@ -107,46 +109,51 @@ export class GridMonitorService implements OnModuleInit {
     logReanchor({
       symbol,
       dir,
-      oldCenter:  centerPrice,
-      newCenter:  currentPrice,
-      waitBars:   SG_ENGINE_CONFIG.floorConfirmBars,
+      oldCenter: centerPrice,
+      newCenter: currentPrice,
+      waitBars: SG_ENGINE_CONFIG.floorConfirmBars,
     });
 
     // Cerrar todas las órdenes en Binance
     await this.executor.closeGrid(symbol);
 
     // Registrar episodio y pasar a NEUTRAL_WAITING
-    const now    = Date.now();
+    const now = Date.now();
     const openedAt = state.openedAt ?? now;
     const daysActive = (now - openedAt) / 86400000;
 
     this.gridState.appendEpisode({
-      tradeId:        `SG-${new Date(openedAt).toISOString().slice(0, 10).replace(/-/g, '')}-${symbol}-${config.type}-${new Date(openedAt).toISOString().slice(11, 19).replace(/:/g, '')}`,
+      tradeId: `SG-${new Date(openedAt).toISOString().slice(0, 10).replace(/-/g, '')}-${symbol}-${config.type}-${new Date(openedAt).toISOString().slice(11, 19).replace(/:/g, '')}`,
       symbol,
-      type:           config.type,
+      type: config.type,
       openedAt,
-      closedAt:       now,
+      closedAt: now,
       daysActive,
-      capitalUSD:     config.capitalUSD,
-      pnlUSD:         state.pnlAccumUSD,
-      roundTrips:     state.roundTrips,
-      reanchors:      state.reanchors + 1,
-      closeReason:    reason,
-      regimeAtOpen:   state.lastRegime ?? 'LATERAL',
-      trendDirAtOpen: config.type === 'LONG' ? 'LONG' : config.type === 'SHORT' ? 'SHORT' : null,
-      centerPrice:    config.centerPrice,
-      closePrice:     currentPrice,
+      capitalUSD: config.capitalUSD,
+      pnlUSD: state.pnlAccumUSD,
+      roundTrips: state.roundTrips,
+      reanchors: state.reanchors + 1,
+      closeReason: reason,
+      regimeAtOpen: state.lastRegime ?? 'LATERAL',
+      trendDirAtOpen:
+        config.type === 'LONG'
+          ? 'LONG'
+          : config.type === 'SHORT'
+            ? 'SHORT'
+            : null,
+      centerPrice: config.centerPrice,
+      closePrice: currentPrice,
     });
 
     this.gridState.set(symbol, {
-      state:        'NEUTRAL_WAITING',
-      config:       null,
-      levels:       [],
-      openedAt:     null,
+      state: 'NEUTRAL_WAITING',
+      config: null,
+      levels: [],
+      openedAt: null,
       waitingSince: now,
-      reanchors:    state.reanchors + 1,
-      pnlAccumUSD:  0,
-      roundTrips:   0,
+      reanchors: state.reanchors + 1,
+      pnlAccumUSD: 0,
+      roundTrips: 0,
     });
 
     this.stableBars[symbol] = 0;
@@ -163,17 +170,21 @@ export class GridMonitorService implements OnModuleInit {
     // Log periódico de espera
     logWaitingFloor({
       symbol,
-      dir:       'DOWN',
-      since:     state.waitingSince,
+      dir: 'DOWN',
+      since: state.waitingSince,
       currentPx: 0, // se actualiza en dailyScan
     });
 
     if (waitDays >= SG_ENGINE_CONFIG.floorMaxWaitDays) {
       // El dailyScan manejará el timeout — aquí solo logeamos
-      this.logger.log(`${symbol}: ${waitDays.toFixed(1)}d esperando floor — dailyScan reabrirá`);
+      this.logger.log(
+        `${symbol}: ${waitDays.toFixed(1)}d esperando floor — dailyScan reabrirá`,
+      );
       return;
     }
 
-    this.logger.debug(`${symbol}: esperando floor — ${waitDays.toFixed(1)}d / ${SG_ENGINE_CONFIG.floorMaxWaitDays}d`);
+    this.logger.debug(
+      `${symbol}: esperando floor — ${waitDays.toFixed(1)}d / ${SG_ENGINE_CONFIG.floorMaxWaitDays}d`,
+    );
   }
 }
