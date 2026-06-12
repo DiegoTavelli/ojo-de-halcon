@@ -701,7 +701,7 @@ export class FailureSwingEntryService {
         }
 
         // ── Evaluar Lupa según mecanismo ─────────────────────────────────────
-        const lupaThreshold = isM1B ? 5 : 7;
+        const lupaThreshold = isM1B ? 6 : 7;
 
         if (isM1B) {
           const m1bResult = this.lupaM1B.evaluate({

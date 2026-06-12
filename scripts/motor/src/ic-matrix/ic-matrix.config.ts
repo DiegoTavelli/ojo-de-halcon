@@ -2596,11 +2596,18 @@ export const IC_TABLES: Record<string, IcLookupEntry[]> = {
 };
 
 /**
- * Símbolos excluidos del mecanismo M1B.
- * Motivo: OOS=60% en todos los thresholds (validado h28-h29).
+ * Símbolos excluidos del mecanismo M1B (validado h28-h30).
  * Siguen operando con M1A (pico ≥60) sin restricción.
+ *
+ *   1000PEPEUSDT — OOS=60% en todos los thresholds (h28-h29)
+ *   AAVEUSDT     — OOS=44.4% en score≥5, OOS=50.0% en score≥6 (h30)
+ *   FETUSDT      — OOS=60.0% en score≥5 (h30)
  */
-export const M1B_EXCLUDED_SYMBOLS = new Set<string>(['1000PEPEUSDT']);
+export const M1B_EXCLUDED_SYMBOLS = new Set<string>([
+  '1000PEPEUSDT',
+  'AAVEUSDT',
+  'FETUSDT',
+]);
 
 /** Umbrales mínimos para emitir señal */
 export const IC_THRESHOLDS = {
