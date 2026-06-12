@@ -52,7 +52,7 @@ export const SG_SYMBOL_PARAMS: Record<string, SgSymbolParams> = {
   DOTUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
   NEARUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
   AVAXUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
-  ATOMUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
+  ATOMUSDT: { enabled: false, capitalUSD: 7, ...SG_DEFAULTS }, // sin contrato USDC-M
   RUNEUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
   SOLUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
   ETHUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },

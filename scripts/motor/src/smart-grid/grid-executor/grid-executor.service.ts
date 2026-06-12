@@ -89,8 +89,8 @@ interface TradeResponse {
 export class GridExecutorService {
   private readonly logger = new Logger(GridExecutorService.name);
   // Cache de precisión por símbolo USDC — se carga una vez y no caduca
-  // (la precisión del símbolo no cambia salvo mantenimiento de Binance)
   private readonly precisionCache = new Map<string, number>();
+  private readonly tickSizeCache  = new Map<string, number>();
 
   constructor(
     private readonly gridState: GridStateService,
@@ -104,11 +104,27 @@ export class GridExecutorService {
    * Rate-limited: una orden cada 120ms.
    * Escribe el orderId en el estado persistido inmediatamente.
    */
+  /**
+   * Valida que el símbolo USDC-M existe en Binance.
+   * Retorna false si no existe (ej. ATOMUSDC) — para abortar antes de allocate.
+   */
+  async symbolExists(symbol: string): Promise<boolean> {
+    const usdcSym = toUsdcSymbol(symbol);
+    await this.getSymbolInfo(usdcSym);
+    // getSymbolInfo deja tickSizeCache vacío solo si el símbolo no existió
+    return this.tickSizeCache.has(usdcSym);
+  }
+
+  /**
+   * Coloca todas las órdenes LIMIT del grid en Binance.
+   * Retorna el número de órdenes colocadas exitosamente.
+   * Si retorna 0 el caller debe hacer rollback (release capital + reset estado).
+   */
   async openGrid(
     symbol: string,
     config: SgGridConfig,
     levels: SgOrderLevel[],
-  ): Promise<void> {
+  ): Promise<number> {
     const usdcSym = toUsdcSymbol(symbol);
 
     // Configurar leverage e isolated margin antes de colocar órdenes
@@ -128,16 +144,21 @@ export class GridExecutorService {
     });
 
     const precision = await this.getQuantityPrecision(usdcSym);
+    const tickSize  = await this.getTickSize(usdcSym);
+    const tickDecimals = tickSize < 1 ? Math.round(-Math.log10(tickSize)) : 0;
+
+    let placed = 0;
 
     for (let i = 0; i < levels.length; i++) {
       const lv = levels[i];
       try {
-        const qty = parseFloat(lv.qty.toFixed(precision));
+        const qty   = parseFloat(lv.qty.toFixed(precision));
+        const price = this.roundToTick(lv.price, tickSize).toFixed(tickDecimals);
         const res = await this.post<OrderResponse>('/fapi/v1/order', {
           symbol: usdcSym,
           side: lv.side,
           type: 'LIMIT',
-          price: lv.price.toFixed(4),
+          price,
           quantity: qty,
           timeInForce: 'GTC',
         });
@@ -146,29 +167,22 @@ export class GridExecutorService {
         const state = this.gridState.get(symbol);
         if (state) {
           const updatedLevels = [...state.levels];
-          updatedLevels[i] = {
-            ...updatedLevels[i],
-            orderId: String(res.orderId),
-          };
+          updatedLevels[i] = { ...updatedLevels[i], orderId: String(res.orderId) };
           this.gridState.set(symbol, { levels: updatedLevels });
         }
 
-        this.logger.debug(
-          `${symbol} nivel ${lv.side} $${lv.price.toFixed(4)} → orderId=${res.orderId}`,
-        );
+        placed++;
       } catch (e) {
         this.logger.error(
           `${symbol}: error colocando nivel ${i} ${lv.side} $${lv.price.toFixed(4)} — ${(e as Error).message}`,
         );
       }
 
-      // Rate limit: 120ms entre órdenes (~8/s, lejos del límite de 20/s de Binance)
       await this.sleep(120);
     }
 
-    this.logger.log(
-      `${symbol}: grid abierto — ${levels.length} niveles colocados`,
-    );
+    this.logger.log(`${symbol}: grid abierto — ${placed}/${levels.length} niveles colocados`);
+    return placed;
   }
 
   // ─── Cierre del grid ─────────────────────────────────────────────────────────
@@ -305,9 +319,13 @@ export class GridExecutorService {
     const state = this.gridState.get(symbol);
     if (!state?.config) return;
 
-    const usdcSym = toUsdcSymbol(symbol);
-    const precision = await this.getQuantityPrecision(usdcSym);
-    const qtyFixed = parseFloat(qty.toFixed(precision));
+    const usdcSym   = toUsdcSymbol(symbol);
+    const precision  = await this.getQuantityPrecision(usdcSym);
+    const tickSize   = await this.getTickSize(usdcSym);
+    const tickDecimals = tickSize < 1 ? Math.round(-Math.log10(tickSize)) : 0;
+    const qtyFixed   = parseFloat(qty.toFixed(precision));
+    const buyPriceStr  = this.roundToTick(buyPrice, tickSize).toFixed(tickDecimals);
+    const sellPriceStr = this.roundToTick(sellPrice, tickSize).toFixed(tickDecimals);
 
     // Re-colocar BUY
     let newBuyId: string | null = null;
@@ -316,7 +334,7 @@ export class GridExecutorService {
         symbol: usdcSym,
         side: 'BUY',
         type: 'LIMIT',
-        price: buyPrice.toFixed(4),
+        price: buyPriceStr,
         quantity: qtyFixed,
         timeInForce: 'GTC',
       });
@@ -336,7 +354,7 @@ export class GridExecutorService {
         symbol: usdcSym,
         side: 'SELL',
         type: 'LIMIT',
-        price: sellPrice.toFixed(4),
+        price: sellPriceStr,
         quantity: qtyFixed,
         timeInForce: 'GTC',
       });
@@ -512,21 +530,44 @@ export class GridExecutorService {
 
   // ─── Precisión del símbolo ───────────────────────────────────────────────────
 
-  private async getQuantityPrecision(usdcSym: string): Promise<number> {
-    if (this.precisionCache.has(usdcSym)) {
-      return this.precisionCache.get(usdcSym)!;
-    }
+  private async getSymbolInfo(usdcSym: string): Promise<void> {
+    if (this.precisionCache.has(usdcSym)) return;
     try {
       const info = await this.getPublic<{
-        symbols: { symbol: string; quantityPrecision: number }[];
+        symbols: {
+          symbol: string;
+          quantityPrecision: number;
+          filters: { filterType: string; tickSize?: string }[];
+        }[];
       }>(`/fapi/v1/exchangeInfo`);
       const sym = info.symbols.find((s) => s.symbol === usdcSym);
-      const precision = sym?.quantityPrecision ?? 3;
-      this.precisionCache.set(usdcSym, precision);
-      return precision;
+      if (!sym) {
+        // Símbolo no existe en USDC-M — no cachear quantity, dejar tickSize ausente
+        // symbolExists() detecta la ausencia del tickSizeCache
+        this.logger.warn(`${usdcSym}: símbolo no encontrado en USDC-M fapi`);
+        return;
+      }
+      this.precisionCache.set(usdcSym, sym.quantityPrecision);
+      const tickFilter = sym.filters.find((f) => f.filterType === 'PRICE_FILTER');
+      const tickSize = tickFilter?.tickSize ? parseFloat(tickFilter.tickSize) : 0.0001;
+      this.tickSizeCache.set(usdcSym, tickSize);
     } catch {
-      return 3;
+      // Error de red — no cachear, permitir reintento en próximo scan
     }
+  }
+
+  private async getQuantityPrecision(usdcSym: string): Promise<number> {
+    await this.getSymbolInfo(usdcSym);
+    return this.precisionCache.get(usdcSym)!;
+  }
+
+  private async getTickSize(usdcSym: string): Promise<number> {
+    await this.getSymbolInfo(usdcSym);
+    return this.tickSizeCache.get(usdcSym)!;
+  }
+
+  private roundToTick(price: number, tickSize: number): number {
+    return Math.round(price / tickSize) * tickSize;
   }
 
   // ─── HTTP helpers ─────────────────────────────────────────────────────────────

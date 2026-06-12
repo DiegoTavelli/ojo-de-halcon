@@ -1,0 +1,287 @@
+﻿{
+    "DOTUSDT":  {
+                    "symbol":  "DOTUSDT",
+                    "state":  "IDLE",
+                    "config":  null,
+                    "levels":  [
+
+                               ],
+                    "openedAt":  null,
+                    "waitingSince":  null,
+                    "reanchors":  0,
+                    "pnlAccumUSD":  0,
+                    "roundTrips":  0,
+                    "lastRegime":  "NO_GRID",
+                    "updatedAt":  1781250742527,
+                    "stopOrderId":  null,
+                    "liqPrice":  null,
+                    "stopPrice":  null,
+                    "fillsLastTs":  null
+                },
+    "NEARUSDT":  {
+                     "symbol":  "NEARUSDT",
+                     "state":  "IDLE",
+                     "config":  null,
+                     "levels":  [
+
+                                ],
+                     "openedAt":  null,
+                     "waitingSince":  null,
+                     "reanchors":  0,
+                     "pnlAccumUSD":  0,
+                     "roundTrips":  0,
+                     "lastRegime":  "NO_GRID",
+                     "updatedAt":  1781250742829,
+                     "stopOrderId":  null,
+                     "liqPrice":  null,
+                     "stopPrice":  null,
+                     "fillsLastTs":  null
+                 },
+    "AVAXUSDT":  {
+                     "symbol":  "AVAXUSDT",
+                     "state":  "IDLE",
+                     "config":  null,
+                     "levels":  [
+
+                                ],
+                     "openedAt":  null,
+                     "waitingSince":  null,
+                     "reanchors":  0,
+                     "pnlAccumUSD":  0,
+                     "roundTrips":  0,
+                     "lastRegime":  "NO_GRID",
+                     "updatedAt":  1781250743136,
+                     "stopOrderId":  null,
+                     "liqPrice":  null,
+                     "stopPrice":  null,
+                     "fillsLastTs":  null
+                 },
+    "ATOMUSDT":  {
+                     "symbol":  "ATOMUSDT",
+                     "state":  "IDLE",
+                     "config":  null,
+                     "levels":  [
+
+                                ],
+                     "openedAt":  null,
+                     "waitingSince":  null,
+                     "reanchors":  0,
+                     "pnlAccumUSD":  0,
+                     "roundTrips":  0,
+                     "lastRegime":  "GRIS_NOISY",
+                     "updatedAt":  1781250743749,
+                     "stopOrderId":  null,
+                     "liqPrice":  null,
+                     "stopPrice":  null,
+                     "fillsLastTs":  null
+                 },
+    "RUNEUSDT":  {
+                     "symbol":  "RUNEUSDT",
+                     "state":  "IDLE",
+                     "config":  null,
+                     "levels":  [
+
+                                ],
+                     "openedAt":  null,
+                     "waitingSince":  null,
+                     "reanchors":  0,
+                     "pnlAccumUSD":  0,
+                     "roundTrips":  0,
+                     "lastRegime":  "NO_GRID",
+                     "updatedAt":  1781250744065,
+                     "stopOrderId":  null,
+                     "liqPrice":  null,
+                     "stopPrice":  null,
+                     "fillsLastTs":  null
+                 },
+    "SOLUSDT":  {
+                    "symbol":  "SOLUSDT",
+                    "state":  "IDLE",
+                    "config":  null,
+                    "levels":  [
+
+                               ],
+                    "openedAt":  null,
+                    "waitingSince":  null,
+                    "reanchors":  0,
+                    "pnlAccumUSD":  0,
+                    "roundTrips":  0,
+                    "lastRegime":  "NO_GRID",
+                    "updatedAt":  1781250744376,
+                    "stopOrderId":  null,
+                    "liqPrice":  null,
+                    "stopPrice":  null,
+                    "fillsLastTs":  null
+                },
+    "ETHUSDT":  {
+                    "symbol":  "ETHUSDT",
+                    "state":  "IDLE",
+                    "config":  null,
+                    "levels":  [
+
+                               ],
+                    "openedAt":  null,
+                    "waitingSince":  null,
+                    "reanchors":  0,
+                    "pnlAccumUSD":  0,
+                    "roundTrips":  0,
+                    "lastRegime":  "NO_GRID",
+                    "updatedAt":  1781250744683,
+                    "stopOrderId":  null,
+                    "liqPrice":  null,
+                    "stopPrice":  null,
+                    "fillsLastTs":  null
+                },
+    "FILUSDT":  {
+                    "symbol":  "FILUSDT",
+                    "state":  "IDLE",
+                    "config":  null,
+                    "levels":  [
+
+                               ],
+                    "openedAt":  null,
+                    "waitingSince":  null,
+                    "reanchors":  0,
+                    "pnlAccumUSD":  0,
+                    "roundTrips":  0,
+                    "lastRegime":  "GRIS_CLEAN",
+                    "updatedAt":  1781250745304,
+                    "stopOrderId":  null,
+                    "liqPrice":  null,
+                    "stopPrice":  null,
+                    "fillsLastTs":  null
+                },
+    "LINKUSDT":  {
+                     "symbol":  "LINKUSDT",
+                     "state":  "IDLE",
+                     "config":  null,
+                     "levels":  [
+
+                                ],
+                     "openedAt":  null,
+                     "waitingSince":  null,
+                     "reanchors":  0,
+                     "pnlAccumUSD":  0,
+                     "roundTrips":  0,
+                     "lastRegime":  "NO_GRID",
+                     "updatedAt":  1781250745609,
+                     "stopOrderId":  null,
+                     "liqPrice":  null,
+                     "stopPrice":  null,
+                     "fillsLastTs":  null
+                 },
+    "CRVUSDT":  {
+                    "symbol":  "CRVUSDT",
+                    "state":  "IDLE",
+                    "config":  null,
+                    "levels":  [
+
+                               ],
+                    "openedAt":  null,
+                    "waitingSince":  null,
+                    "reanchors":  0,
+                    "pnlAccumUSD":  0,
+                    "roundTrips":  0,
+                    "lastRegime":  "NO_GRID",
+                    "updatedAt":  1781250745916,
+                    "stopOrderId":  null,
+                    "liqPrice":  null,
+                    "stopPrice":  null,
+                    "fillsLastTs":  null
+                },
+    "XRPUSDT":  {
+                    "symbol":  "XRPUSDT",
+                    "state":  "IDLE",
+                    "config":  null,
+                    "levels":  [
+
+                               ],
+                    "openedAt":  null,
+                    "waitingSince":  null,
+                    "reanchors":  0,
+                    "pnlAccumUSD":  0,
+                    "roundTrips":  0,
+                    "lastRegime":  "NO_GRID",
+                    "updatedAt":  1781250746222,
+                    "stopOrderId":  null,
+                    "liqPrice":  null,
+                    "stopPrice":  null,
+                    "fillsLastTs":  null
+                },
+    "AAVEUSDT":  {
+                     "symbol":  "AAVEUSDT",
+                     "state":  "IDLE",
+                     "config":  null,
+                     "levels":  [
+
+                                ],
+                     "openedAt":  null,
+                     "waitingSince":  null,
+                     "reanchors":  0,
+                     "pnlAccumUSD":  0,
+                     "roundTrips":  0,
+                     "lastRegime":  "NO_GRID",
+                     "updatedAt":  1781250746527,
+                     "stopOrderId":  null,
+                     "liqPrice":  null,
+                     "stopPrice":  null,
+                     "fillsLastTs":  null
+                 },
+    "UNIUSDT":  {
+                    "symbol":  "UNIUSDT",
+                    "state":  "IDLE",
+                    "config":  null,
+                    "levels":  [
+
+                               ],
+                    "openedAt":  null,
+                    "waitingSince":  null,
+                    "reanchors":  0,
+                    "pnlAccumUSD":  0,
+                    "roundTrips":  0,
+                    "lastRegime":  "NO_GRID",
+                    "updatedAt":  1781250746834,
+                    "stopOrderId":  null,
+                    "liqPrice":  null,
+                    "stopPrice":  null,
+                    "fillsLastTs":  null
+                },
+    "BNBUSDT":  {
+                    "symbol":  "BNBUSDT",
+                    "state":  "IDLE",
+                    "config":  null,
+                    "levels":  [
+
+                               ],
+                    "openedAt":  null,
+                    "waitingSince":  null,
+                    "reanchors":  0,
+                    "pnlAccumUSD":  0,
+                    "roundTrips":  0,
+                    "lastRegime":  "GRIS_NOISY",
+                    "updatedAt":  1781250747451,
+                    "stopOrderId":  null,
+                    "liqPrice":  null,
+                    "stopPrice":  null,
+                    "fillsLastTs":  null
+                },
+    "LTCUSDT":  {
+                    "symbol":  "LTCUSDT",
+                    "state":  "IDLE",
+                    "config":  null,
+                    "levels":  [
+
+                               ],
+                    "openedAt":  null,
+                    "waitingSince":  null,
+                    "reanchors":  0,
+                    "pnlAccumUSD":  0,
+                    "roundTrips":  0,
+                    "lastRegime":  "NO_GRID",
+                    "updatedAt":  1781250747765,
+                    "stopOrderId":  null,
+                    "liqPrice":  null,
+                    "stopPrice":  null,
+                    "fillsLastTs":  null
+                }
+}
