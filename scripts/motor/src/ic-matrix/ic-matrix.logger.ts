@@ -195,6 +195,7 @@ export function logWindowInvalidated(
     EXTENDED: `ventana extendida (S1 sin cambio al cierre 4h)`,
     TIMEOUT: `sin entrada en todos los cierres 4h`,
     H3_EXPIRED: `vela 4h en H3 — ventana consumida`,
+    FRESH_GATE: `2+ velas 1h opuestas — transición estructural post-apertura`,
   };
   const color = reason === 'EXTENDED' ? BLUE : YELLOW;
   const icon = reason === 'EXTENDED' ? '↻' : '✗';

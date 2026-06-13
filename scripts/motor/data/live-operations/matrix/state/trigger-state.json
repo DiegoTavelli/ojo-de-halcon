@@ -1,14 +1,14 @@
 {
-  "STRKUSDT": {
+  "ENAUSDT": {
     "direction": "SHORT",
-    "lupaScore": 8,
+    "lupaScore": 6,
     "scoreA": 2,
     "scoreB": 0,
     "total": 2,
-    "rsi1m": 38.256684411774486,
-    "obAvg": 0.6439437375587663,
-    "clv": -0.20000000000005547,
+    "rsi1m": 39.67664916184513,
+    "obAvg": 0.3377569857744866,
+    "clv": 0.8571428571429138,
     "ttlLeft": 5,
-    "updatedAt": 1781264695129
+    "updatedAt": 1781337595484
   }
 }

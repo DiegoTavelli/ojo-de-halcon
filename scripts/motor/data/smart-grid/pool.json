@@ -1,8 +1,6 @@
 {
-  "totalUSD": 100,
-  "availableUSD": 94,
-  "allocated": {
-    "BNBUSDT": 6
-  },
-  "updatedAt": 1781290588303
+  "totalUSD": 1000,
+  "availableUSD": 1000,
+  "allocated": {},
+  "updatedAt": 1781386965000
 }

@@ -281,11 +281,20 @@ export class EntryExecutorService implements OnModuleInit {
     currentS1: IcImpulse,
     currentRsi1h: number,
     currentPrice: number,
+    s1_1h_last: IcImpulse,
+    s1_1h_prev: IcImpulse,
   ): Promise<void> {
     const window = this.activeWindows.get(symbol);
     if (!window) return;
 
     const { signal } = window;
+
+    // Fresh Gate retroactivo: invalida ventanas abiertas cuando aparece transición estructural 1h
+    const flipTarget: IcImpulse = signal.direction === 'SHORT' ? 'BULL' : 'BEAR';
+    if (s1_1h_last === flipTarget && s1_1h_prev === flipTarget) {
+      this.invalidate(symbol, 'FRESH_GATE');
+      return;
+    }
 
     if (currentS1 !== window.s1AtSignal) {
       this.logger.warn(

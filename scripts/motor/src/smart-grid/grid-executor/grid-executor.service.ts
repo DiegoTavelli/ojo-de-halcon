@@ -494,30 +494,33 @@ export class GridExecutorService {
   ): Promise<string | null> {
     const usdcSym = symbol;
 
-    // Cancelar stop anterior si existe (DELETE — no POST)
+    // Cancelar stop anterior si existe usando Algo API
     if (currentStopId) {
       try {
-        await this.deleteOrder(usdcSym, currentStopId);
+        await this.deleteAlgoOrder(usdcSym, currentStopId);
       } catch {
         // Puede que ya se haya ejecutado — continuar igual
       }
     }
 
-    // Colocar nuevo stop
+    // Colocar nuevo stop via Algo Order API (mismo endpoint que IC Matrix)
     try {
-      const res = await this.post<OrderResponse>('/fapi/v1/order', {
-        symbol: usdcSym,
-        side: 'SELL',
-        type: 'STOP_MARKET',
-        stopPrice: stopPrice.toFixed(4),
-        closePosition: 'true',
-        timeInForce: 'GTE_GTC',
-        workingType: 'MARK_PRICE',
-      });
-      this.logger.log(
-        `${symbol}: stop dinámico colocado en $${stopPrice.toFixed(4)} (orderId=${res.orderId})`,
+      const res = await this.post<{ algoId: number; algoStatus: string }>(
+        '/fapi/v1/algoOrder',
+        {
+          algoType: 'CONDITIONAL',
+          symbol: usdcSym,
+          side: 'SELL',
+          type: 'STOP_MARKET',
+          triggerPrice: stopPrice.toFixed(4),
+          closePosition: 'true',
+          workingType: 'MARK_PRICE',
+        },
       );
-      return String(res.orderId);
+      this.logger.log(
+        `${symbol}: stop dinámico colocado en $${stopPrice.toFixed(4)} (algoId=${res.algoId})`,
+      );
+      return String(res.algoId);
     } catch (e) {
       this.logger.error(
         `${symbol}: error colocando stop en $${stopPrice.toFixed(4)} — ${(e as Error).message}`,
@@ -561,19 +564,84 @@ export class GridExecutorService {
   }
 
   /**
+   * Cierra la posición abierta del símbolo con una orden MARKET.
+   * Detecta la dirección (LONG → SELL, SHORT → BUY) desde la posición real.
+   * Llamado antes de closeGrid() en re-anchor para alinear producción con el simulador
+   * (DGT_UPSIDE/DOWNSIDE en el simulador resetea los niveles y la posición desaparece).
+   */
+  async closePosition(symbol: string): Promise<void> {
+    const position = await this.getPosition(symbol);
+    if (!position) return;
+
+    const side = position.positionAmt > 0 ? 'SELL' : 'BUY';
+    try {
+      await this.post<OrderResponse>('/fapi/v1/order', {
+        symbol,
+        side,
+        type: 'MARKET',
+        closePosition: 'true',
+      });
+      this.logger.log(
+        `${symbol}: posición cerrada MARKET ${side} (posAmt=${position.positionAmt.toFixed(4)}, entry=${position.entryPrice.toFixed(4)})`,
+      );
+    } catch (e) {
+      this.logger.error(
+        `${symbol}: error cerrando posición en re-anchor — ${(e as Error).message}`,
+      );
+    }
+  }
+
+  /**
    * Cancela el stop loss activo del símbolo.
    * Llamado al cerrar el grid (re-anchor, regime exit, etc.)
    */
   async cancelStop(symbol: string, stopOrderId: string): Promise<void> {
     const usdcSym = symbol;
     try {
-      await this.deleteOrder(usdcSym, stopOrderId);
-      this.logger.log(`${symbol}: stop cancelado (orderId=${stopOrderId})`);
+      await this.deleteAlgoOrder(usdcSym, stopOrderId);
+      this.logger.log(`${symbol}: stop cancelado (algoId=${stopOrderId})`);
     } catch (e) {
       this.logger.warn(
         `${symbol}: no se pudo cancelar stop ${stopOrderId} — ${(e as Error).message}`,
       );
     }
+  }
+
+  private deleteAlgoOrder(
+    usdcSym: string,
+    algoId: string | number,
+  ): Promise<unknown> {
+    const apiKey = process.env.SG_API_KEY ?? process.env.BINANCE_API_KEY ?? '';
+    const body = this.sign({ symbol: usdcSym, algoId: Number(algoId), timestamp: Date.now() });
+    return new Promise((resolve, reject) => {
+      const req = https.request(
+        {
+          hostname: new URL(BASE_FAPI).hostname,
+          path: `/fapi/v1/algoOrder?${body}`,
+          method: 'DELETE',
+          headers: {
+            'X-MBX-APIKEY': apiKey,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+        },
+        (res) => {
+          let data = '';
+          res.on('data', (c) => (data += c));
+          res.on('end', () => {
+            try {
+              const parsed = JSON.parse(data);
+              if (parsed.code && parsed.code < 0)
+                reject(new Error(`Binance ${parsed.code}: ${parsed.msg}`));
+              else resolve(parsed);
+            } catch {
+              resolve(data);
+            }
+          });
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
   }
 
   private deleteOrder(

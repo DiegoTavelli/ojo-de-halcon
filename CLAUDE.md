@@ -107,16 +107,22 @@ Alertas: [ninguna / lista]
 
 ## El sistema — Tres pilares
 
-### Pilar 1 — Grids conservadores (capital principal)
-Grid neutral USD-M, ~60 niveles, ~1% entre niveles, 3x leverage, margen aislado, rango 30-40%.
-Principio validado: mover lo menos posible, compounding cada $50, los shifts son costosos.
+### Pilar 1 — Smart Grid autónomo (capital principal)
+Motor NestJS en `scripts/motor/src/smart-grid/`. Detecta régimen diario (00:05 ART) con ADX(14)/DI+/DI-/Choppiness/SMA50 y abre grids automáticamente:
+- **NEUTRAL** (LATERAL / GRIS_CLEAN / GRIS_NOISY): 8 BUYs abajo + 8 SELLs arriba, 2% spacing, 5x leverage
+- **TRENDING LONG**: solo BUYs por debajo del precio (DI+ > DI-)
+- **TRENDING SHORT**: solo SELLs por encima del precio (DI- > DI+)
 
-**Extensión direccional:**
-- LONG: 1 shift ↑ + BTC mensual >8% → `docs/estrategias/pilar1-transicion-long.md`
-- SHORT: dos shifts ↓ + BTC mensual <-10% → `docs/estrategias/pilar1-transicion-short.md`
-- Modelo integrado validado: `scripts/backtesting/pilar1-integrado/consolidated/pilar1-integrado-v1-2026-04.cjs`
+Sin intervención manual. El motor detecta, abre, monitorea y re-ancla solo.
+Universo: 33 símbolos validados en sg-13 (backtesting 2020-2026). Pool $100 testnet actual.
+→ Config: `scripts/motor/src/smart-grid/smart-grid.config.ts`
+→ Modelo: `scripts/motor/src/smart-grid/MODELO.md`
 
-→ Bots activos de Diego: `docs/equipo/traders/diego/watchlist.md`
+> ⚠️ **DEPRECADO** — Las condiciones manuales "BTC mensual >8% / 1 shift ↑" y los docs
+> `pilar1-transicion-long/short.md` correspondían a los bots de Binance de Diego (grids manuales).
+> Ese flujo ya no existe. Cuando se habla de Pilar 1 = Smart Grid del motor, no bots de Binance.
+
+→ Bots activos de Diego: `docs/equipo/traders/diego/watchlist.md` (referencia histórica)
 
 ### Pilar 2 — Estrategias activas (capital de riesgo ~$100-200)
 

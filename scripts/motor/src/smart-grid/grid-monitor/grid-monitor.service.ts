@@ -129,6 +129,12 @@ export class GridMonitorService implements OnModuleInit {
       await this.executor.cancelStop(symbol, state.stopOrderId);
     }
 
+    // Cerrar posición abierta (LONG o SHORT) antes de cancelar las limit orders.
+    // Alinea producción con el simulador: en DGT_UPSIDE/DOWNSIDE el grid se resetea
+    // y la posición desaparece. En producción closeGrid() solo cancela limit orders
+    // pendientes — sin este paso la posición quedaría abierta sin protección.
+    await this.executor.closePosition(symbol);
+
     // Cerrar todas las órdenes en Binance
     await this.executor.closeGrid(symbol);
 
@@ -208,10 +214,11 @@ export class GridMonitorService implements OnModuleInit {
 
     const newStop = parseFloat((liqPrice * SG_STOP_CONFIG.buffer).toFixed(4));
 
-    // No bajar el stop (solo trailing up)
+    // No bajar el stop (solo trailing up) — pero si stopOrderId es null, siempre colocar
     if (
       SG_STOP_CONFIG.onlyMoveUp &&
       state.stopPrice !== null &&
+      state.stopOrderId !== null &&
       newStop <= state.stopPrice
     ) {
       return;
