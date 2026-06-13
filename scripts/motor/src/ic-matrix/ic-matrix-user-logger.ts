@@ -157,7 +157,7 @@ export function logLupaEvaluation(params: {
   capitalRatio: number;
   conviction: 'LOW' | 'MEDIUM' | 'HIGH';
   enterOnM1: boolean;
-  mechanism?: 'A' | 'B';
+  mechanism?: 'A' | 'CIMA';
 }): void {
   const {
     symbol,
@@ -256,7 +256,7 @@ export function logLupaEvaluation(params: {
     hInWindow <= 1 ? `H=${hInWindow} ≤1→+1` : `H=${hInWindow} >1→+0`;
 
   // Decisión
-  const mechLabel = params.mechanism === 'B' ? ' [M1-B pico 55-60]' : '';
+  const mechLabel = params.mechanism === 'CIMA' ? ' [CIMA Cardwell]' : '';
   const decisionColor = enterOnM1 ? GREEN : YELLOW;
   const decisionText = enterOnM1
     ? `→ WAITING_M1_CONFIRMATION  (score aprobado, Trigger 1m listo)`

@@ -47,8 +47,7 @@ interface PersistedWindow {
       | 'WAITING_M1_CONFIRMATION'
       | 'WAITING_PULLBACK'
       | 'WAITING_M2'
-      | 'WAITING_BREAK'
-      | 'WAITING_PPCO';
+      | 'WAITING_BREAK';
     m1Rsi: number;
     m1Price: number;
     m1High: number;
@@ -57,8 +56,6 @@ interface PersistedWindow {
     lupaScore: number;
     enterOnM1: boolean;
     lupaCapitalRatio: number;
-    ppcoM1CandleTs?: number;
-    ppcoSlDistAbs?: number;
     lastEvaluatedPeakRsi?: number;
   };
 }
