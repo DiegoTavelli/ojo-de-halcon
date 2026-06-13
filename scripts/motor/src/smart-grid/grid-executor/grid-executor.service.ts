@@ -561,6 +561,34 @@ export class GridExecutorService {
   }
 
   /**
+   * Cierra la posición abierta del símbolo con una orden MARKET.
+   * Detecta la dirección (LONG → SELL, SHORT → BUY) desde la posición real.
+   * Llamado antes de closeGrid() en re-anchor para alinear producción con el simulador
+   * (DGT_UPSIDE/DOWNSIDE en el simulador resetea los niveles y la posición desaparece).
+   */
+  async closePosition(symbol: string): Promise<void> {
+    const position = await this.getPosition(symbol);
+    if (!position) return;
+
+    const side = position.positionAmt > 0 ? 'SELL' : 'BUY';
+    try {
+      await this.post<OrderResponse>('/fapi/v1/order', {
+        symbol,
+        side,
+        type: 'MARKET',
+        closePosition: 'true',
+      });
+      this.logger.log(
+        `${symbol}: posición cerrada MARKET ${side} (posAmt=${position.positionAmt.toFixed(4)}, entry=${position.entryPrice.toFixed(4)})`,
+      );
+    } catch (e) {
+      this.logger.error(
+        `${symbol}: error cerrando posición en re-anchor — ${(e as Error).message}`,
+      );
+    }
+  }
+
+  /**
    * Cancela el stop loss activo del símbolo.
    * Llamado al cerrar el grid (re-anchor, regime exit, etc.)
    */

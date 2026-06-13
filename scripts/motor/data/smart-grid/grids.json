@@ -393,11 +393,25 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_CLEAN",
-    "updatedAt": 1781321774904,
+    "updatedAt": 1781353921646,
     "stopOrderId": null,
     "liqPrice": null,
     "stopPrice": null,
-    "fillsLastTs": null
+    "fillsLastTs": 1781353278685,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 0.775,
+        "qty": 11.5,
+        "ts": 1781335211080
+      },
+      {
+        "side": "SELL",
+        "price": 0.79,
+        "qty": 11.2,
+        "ts": 1781353278684
+      }
+    ]
   },
   "LINKUSDT": {
     "symbol": "LINKUSDT",
@@ -781,12 +795,49 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_NOISY",
-    "updatedAt": 1781321791535,
+    "updatedAt": 1781360223485,
     "stopOrderId": null,
     "liqPrice": null,
     "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "fillsLastTs": 1781360208747,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 0.1023,
+        "qty": 97.7,
+        "ts": 1781330400903
+      },
+      {
+        "side": "SELL",
+        "price": 0.1043,
+        "qty": 95.9,
+        "ts": 1781332309713
+      },
+      {
+        "side": "SELL",
+        "price": 0.1063,
+        "qty": 94.1,
+        "ts": 1781335578796
+      },
+      {
+        "side": "SELL",
+        "price": 0.1083,
+        "qty": 92.3,
+        "ts": 1781339292270
+      },
+      {
+        "side": "SELL",
+        "price": 0.1103,
+        "qty": 90.6,
+        "ts": 1781358763465
+      },
+      {
+        "side": "SELL",
+        "price": 0.1123,
+        "qty": 89,
+        "ts": 1781360208746
+      }
+    ]
   },
   "INJUSDT": {
     "symbol": "INJUSDT",

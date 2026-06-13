@@ -563,6 +563,27 @@ export class FailureSwingEntryService {
 
         // ── CIMA: Lupa CIMA (zona media [48,62) / (38,52]) ───────────────────
         if (isCima) {
+          // Gate RSI 1h slope — validado h39: +7-11pp OOS vs entradas contra tendencia 1h.
+          // SHORT requiere slope negativo (RSI 1h bajando en las últimas 4h).
+          // LONG  requiere slope positivo (RSI 1h subiendo en las últimas 4h).
+          const slope = lupaFeatures.rsi1hSlope4h;
+          const slopeOk = slope === undefined
+            ? true  // sin dato → no vetar (degradación segura)
+            : direction === 'SHORT' ? slope < 0 : slope > 0;
+
+          if (!slopeOk) {
+            logMechanismTick(
+              symbol,
+              'FAILURE_SWING',
+              `CIMA bloqueada — RSI 1h slope en contra (slope=${slope?.toFixed(1)}pp, dir=${direction})`,
+              `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)}`,
+            );
+            state.phase = 'WAITING_M1';
+            state.m1WaitTicks = 0;
+            state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
+            return;
+          }
+
           const cimaResult = this.lupaCima.evaluate({
             rsiPeak: prevRsi,
             direction,
@@ -928,8 +949,8 @@ export class FailureSwingEntryService {
     macdHistSlope4h?: number;
     macdHistSlope1h?: number;
     barsSinceFlip4h?: number;
-    /** RSI del extremo 1h más reciente (pico para SHORT, trough para LONG) en las últimas 16h. null = sin extremo. */
     prev1hExtremeRsi?: number | null;
+    rsi1hSlope4h?: number;
   }> {
     try {
       const [candles4h, candles1h] = await Promise.all([
@@ -943,6 +964,8 @@ export class FailureSwingEntryService {
         macdHistSlope1h?: number;
         barsSinceFlip4h?: number;
         prev1hExtremeRsi?: number | null;
+        /** Slope RSI 1h: valor actual menos valor hace 4h. Negativo = declive (validado h39: +7-11pp OOS para CIMA). */
+        rsi1hSlope4h?: number;
       } = {};
 
       if (candles4h.length >= 15) {
@@ -1012,6 +1035,11 @@ export class FailureSwingEntryService {
         }
 
         result.prev1hExtremeRsi = bestRsi;
+
+        // Slope RSI 1h: RSI actual vs hace 4 velas (4h). Validado h39.
+        if (last1h >= 4) {
+          result.rsi1hSlope4h = rsi1hArr[last1h] - rsi1hArr[last1h - 4];
+        }
       }
 
       return result;
