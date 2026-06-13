@@ -1,21 +1,21 @@
 /**
  * failure-swing-entry.service.ts
  *
- * Mecanismo M1-only — Entry Executor para señales IC Matrix.
- * Trackea el RSI 15m buscando picos M1 de agotamiento (Wilder/Cardwell).
+ * Detecta picos de agotamiento RSI 15m y delega al Trigger 1m cuando la calidad es suficiente.
+ *
+ * Mecanismos activos:
+ *   M1A  — pico RSI ≥60 (SHORT) / ≤40 (LONG), drop≥5pp, Lupa M1A score≥7
+ *   CIMA — pico RSI [48,62) (SHORT) / (38,52] (LONG), drop≥3pp, S1 4h alineado, Lupa CIMA score≥5
+ *           Cardwell Negative/Positive Reversal (lower high / higher low vs extremo 1h previo)
  *
  * Flujo:
- *   WAITING_M1            → RSI ≥60 y declina (SHORT) / ≤40 y sube (LONG)
+ *   WAITING_M1            → busca pico M1A o CIMA
  *   WAITING_M1_CONFIRMATION → 1 tick para confirmar que el pico no fue superado
- *   score ≥7 (v3) → Trigger 1m toma el control
- *   score <7 (SHORT o LONG) → BELOW_THRESHOLD → vuelve a WAITING_M1
- *
- * PPCO rescue (WAITING_PPCO): DESACTIVADO — H13 demostró WR 47.9% con EV negativo.
- * El código está preservado en el handler pero nunca se enruta a esa fase.
- * Ver: scripts/backtesting-matrix/tests/test-profit/h13-ppco-entry-at-m1plus2.ts
+ *   score ok → Trigger 1m toma el control
+ *   score bajo → BELOW_THRESHOLD → vuelve a WAITING_M1
  *
  * SL/TP: ATR dinámico 4h × 0.20 (simétrico 1:1 R:R).
- * Capital: sizing Lupa v3 ($25 / $38 / $50 según score).
+ * Capital: M1A sizing ($25/$38/$50), CIMA capitalRatio (0.50/0.75/1.00).
  */
 
 import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
@@ -27,16 +27,8 @@ import {
   IcMatrixLupaService,
   countRsiPeaks,
 } from '../lupa/ic-matrix-lupa.service';
-import { IcMatrixLupaMBService } from '../lupa/ic-matrix-lupa-m1b.service';
-import { M1B_EXCLUDED_SYMBOLS } from '../ic-matrix.config';
+import { IcMatrixLupaCimaService } from '../lupa/ic-matrix-lupa-cima.service';
 import { IcMatrixTriggerService } from '../trigger/ic-matrix-trigger.service';
-import { PeakMemoryService } from '../peak-memory/peak-memory.service';
-import {
-  calcClvBar,
-  checkPpcoGate,
-  extractPpcoMetrics,
-  countClosedAfterM1,
-} from '../post-peak-gate/post-peak-gate';
 import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
 
 // ─── Estado del failure swing por símbolo ────────────────────────────────────
@@ -54,8 +46,7 @@ interface SwingState {
     | 'WAITING_M1_CONFIRMATION'
     | 'WAITING_PULLBACK'
     | 'WAITING_M2'
-    | 'WAITING_BREAK'
-    | 'WAITING_PPCO';
+    | 'WAITING_BREAK';
   /** Score Lupa calculado al detectar M1 */
   lupaScore: number;
   /** true = score ≥ 4, entrar en M1 sin esperar M2 */
@@ -72,20 +63,14 @@ interface SwingState {
   lastTickRsi?: number;
   /** RSI de la vela anterior al último tick */
   lastTickPrevRsi?: number;
-  /** Mecanismo que detectó M1: A (pico ≥60) o B (pico 55-60 + rsi1h gate) */
-  m1Mechanism?: 'A' | 'B';
+  /** Mecanismo que detectó M1: A (pico ≥60), CIMA (zona media [48,62)) */
+  m1Mechanism?: 'A' | 'CIMA';
   /**
    * Ring buffer RSI 15m al momento del M1 — últimos 20 valores cerrados.
    * Persiste en pending.json para trazabilidad y generación de fixtures de test.
    * Índice [-1] = currentRsi, [-2] = prevRsi (pico M1), [-3] = prevPrevRsi.
    */
   m1RsiWindow?: number[];
-  /**
-   * PPCO rescue — contexto del pico BELOW_THRESHOLD esperando evaluación post-peak.
-   * Solo activo en fase WAITING_PPCO (SHORT únicamente).
-   */
-  ppcoM1CandleTs?: number; // timestamp en segundos de la vela M1 (para localizar en fetches futuros)
-  ppcoSlDistAbs?: number; // SL distance calculado al momento del M1
 }
 
 // ─── Helpers de indicadores ───────────────────────────────────────────────────
@@ -144,11 +129,6 @@ export interface M1Input {
   direction: 'SHORT' | 'LONG';
 }
 
-export interface M1BInput extends M1Input {
-  rsi1hAtSignal: number;
-  s1AtSignal: 'BULL' | 'BEAR' | 'NEUTRAL';
-}
-
 /** Condición M1-A: pico RSI15m ≥60 (SHORT) / ≤40 (LONG) con drop ≥5pp */
 export function checkM1A({
   prevPrevRsi,
@@ -162,44 +142,6 @@ export function checkM1A({
         currentRsi < prevRsi &&
         prevRsi - currentRsi >= 5
     : prevRsi <= 40 &&
-        prevRsi < prevPrevRsi &&
-        currentRsi > prevRsi &&
-        currentRsi - prevRsi >= 5;
-}
-
-/**
- * Condición M1-B: pico RSI15m [52,60) (SHORT) / (40,48] (LONG) con gates rsi1h y S1.
- *
- * Cambios vs versión anterior (h24–h29):
- *   - Floor bajado de 55 a 52 (validado en h26–h27: OOS estable hasta 52)
- *   - rsi1h gate: ≤55 → ≤50 (solo rsi1h muy bajista = edge real)
- *   - S1 gate: BEAR o NEUTRAL → solo BEAR (NEUTRAL añadía ruido sin edge)
- *
- * Nota: el gate barsSinceFlip≤5 se verifica en checkSwing() post-fetchLupaFeatures,
- * no aquí, porque requiere datos 4h que aún no están disponibles en este punto.
- */
-export function checkM1B({
-  prevPrevRsi,
-  prevRsi,
-  currentRsi,
-  direction,
-  rsi1hAtSignal,
-  s1AtSignal,
-}: M1BInput): boolean {
-  if (checkM1A({ prevPrevRsi, prevRsi, currentRsi, direction })) return false;
-  const rsi1hGate =
-    direction === 'SHORT' ? rsi1hAtSignal <= 50 : rsi1hAtSignal >= 50;
-  const s1Gate =
-    direction === 'SHORT' ? s1AtSignal === 'BEAR' : s1AtSignal === 'BULL';
-  if (!rsi1hGate || !s1Gate) return false;
-  return direction === 'SHORT'
-    ? prevRsi >= 52 &&
-        prevRsi < 60 &&
-        prevRsi > prevPrevRsi &&
-        currentRsi < prevRsi &&
-        prevRsi - currentRsi >= 5
-    : prevRsi > 40 &&
-        prevRsi <= 48 &&
         prevRsi < prevPrevRsi &&
         currentRsi > prevRsi &&
         currentRsi - prevRsi >= 5;
@@ -285,9 +227,8 @@ export class FailureSwingEntryService {
   constructor(
     private readonly fetcher: FetcherService,
     private readonly lupa: IcMatrixLupaService,
-    private readonly lupaM1B: IcMatrixLupaMBService,
+    private readonly lupaCima: IcMatrixLupaCimaService,
     private readonly trigger: IcMatrixTriggerService,
-    private readonly peakMemory: PeakMemoryService,
     @Inject(forwardRef(() => EntryExecutorService))
     private readonly entryExecutor: EntryExecutorService,
   ) {}
@@ -304,8 +245,6 @@ export class FailureSwingEntryService {
       lupaScore: number;
       enterOnM1: boolean;
       lupaCapitalRatio: number;
-      ppcoM1CandleTs?: number;
-      ppcoSlDistAbs?: number;
       lastEvaluatedPeakRsi?: number;
     },
   ): void {
@@ -334,8 +273,6 @@ export class FailureSwingEntryService {
       lupaScore: restoredState?.lupaScore ?? 0,
       enterOnM1: restoredState?.enterOnM1 ?? false,
       lupaCapitalRatio: restoredState?.lupaCapitalRatio ?? 0.5,
-      ppcoM1CandleTs: restoredState?.ppcoM1CandleTs,
-      ppcoSlDistAbs: restoredState?.ppcoSlDistAbs,
       lastEvaluatedPeakRsi: restoredState?.lastEvaluatedPeakRsi,
       m1WaitTicks: 0,
       m1RsiExtreme: signal.direction === 'SHORT' ? 0 : 100,
@@ -364,8 +301,6 @@ export class FailureSwingEntryService {
         | 'lupaScore'
         | 'enterOnM1'
         | 'lupaCapitalRatio'
-        | 'ppcoM1CandleTs'
-        | 'ppcoSlDistAbs'
         | 'lastEvaluatedPeakRsi'
       >
     | undefined {
@@ -381,8 +316,6 @@ export class FailureSwingEntryService {
       lupaScore: s.lupaScore,
       enterOnM1: s.enterOnM1,
       lupaCapitalRatio: s.lupaCapitalRatio,
-      ppcoM1CandleTs: s.ppcoM1CandleTs,
-      ppcoSlDistAbs: s.ppcoSlDistAbs,
       lastEvaluatedPeakRsi: s.lastEvaluatedPeakRsi,
     };
   }
@@ -402,13 +335,6 @@ export class FailureSwingEntryService {
       lastEvaluatedPeakRsi?: number;
       rsi1hAtSignal?: number;
       s1AtSignal?: string;
-      mecC?: {
-        peakRsi: number;
-        dropMin: number;
-        dropValidated: boolean;
-        expiresAt: number;
-        ageMs: number;
-      } | null;
     }
   > {
     const out = new Map<
@@ -425,13 +351,6 @@ export class FailureSwingEntryService {
         lastEvaluatedPeakRsi?: number;
         rsi1hAtSignal?: number;
         s1AtSignal?: string;
-        mecC?: {
-          peakRsi: number;
-          dropMin: number;
-          dropValidated: boolean;
-          expiresAt: number;
-          ageMs: number;
-        } | null;
       }
     >();
     for (const [symbol, s] of this.swingStates) {
@@ -447,7 +366,6 @@ export class FailureSwingEntryService {
         lastEvaluatedPeakRsi: s.lastEvaluatedPeakRsi,
         rsi1hAtSignal: s.signal.context.rsi1h,
         s1AtSignal: s.signal.context.s1,
-        mecC: this.peakMemory.getMecCDisplay(symbol, s.signal.direction),
       });
     }
     return out;
@@ -487,70 +405,34 @@ export class FailureSwingEntryService {
         const currentHigh = candles[candles.length - 2].h;
         const currentLow = candles[candles.length - 2].l;
 
-        // Actualizar dropMin del peak activo en PeakMemory (si lo hay).
-        // Se llama siempre, antes de cualquier evaluación — no importa si hay M1 o no.
-        this.peakMemory.updateDrop(symbol, direction, currentRsi);
-
-        // ── Mec C: prioridad máxima sobre M1A y M1B ─────────────────────────
-        // Un pico local en [52,60) con Peak1≥60 activo (drop≤48) siempre dispara
-        // Mec C, independientemente de si también calificaría como M1B.
-        // Esto garantiza que el ciclo Peak1→caída→Peak2 Cardwell sea completo.
-        {
-          const isLocalPeak =
-            direction === 'SHORT'
-              ? prevRsi > prevPrevRsi && prevRsi > currentRsi
-              : prevRsi < prevPrevRsi && prevRsi < currentRsi;
-
-          if (
-            isLocalPeak &&
-            this.peakMemory.isWeakRecovery(symbol, direction, prevRsi)
-          ) {
-            const peakBar2 = candles[candles.length - 3];
-            const peak2High = direction === 'SHORT' ? peakBar2.h : peakBar2.l;
-
-            // Consumir peak antes de activar Trigger — evita doble disparo
-            this.peakMemory.consumePeak(symbol, direction, prevRsi);
-
-            const slDistAbs = await this.calcSlDistAbs(
-              symbol,
-              peak2High,
-              currentPrice,
-            );
-
-            // Detener poll 15m — el Trigger 1m toma el control
-            const pollHandle = this.activePolls.get(symbol);
-            if (pollHandle) {
-              clearInterval(pollHandle);
-              this.activePolls.delete(symbol);
-            }
-
-            this.trigger.startTracking({
-              signal: state.signal,
-              m1Rsi: prevRsi,
-              m1High: peak2High,
-              m1Price: currentPrice,
-              lupaScore: 0,
-              lupaCapitalRatio: 0.5,
-              slDistAbs,
-              mechanism: 'WEAK_RECOVERY',
-            });
-            return;
-          }
-        }
-
-        // ── Detección M1: dos paths (Mec C ya descartado arriba) ────────────
+        // ── Detección M1: M1A o CIMA ─────────────────────────────────────────
         const m1Base = { prevPrevRsi, prevRsi, currentRsi, direction };
         const isM1A = checkM1A(m1Base);
-        // M1B: pico [52,60) + rsi1h≤50 + BEAR solo.
-        // Validado h24–h29: OOS=84.6% (score≥5), floor en 52 confirmado en h27.
-        const isM1B = checkM1B({
-          ...m1Base,
-          rsi1hAtSignal: state.signal.context.rsi1h,
-          s1AtSignal: state.signal.context.s1,
-        });
 
-        const isM1 = isM1A || isM1B;
-        const m1Mechanism: 'A' | 'B' = isM1B ? 'B' : 'A';
+        // CIMA: pico local en zona [48,62) SHORT / (38,52] LONG + S1 4h alineado + drop≥3pp
+        const isLocalPeakCima =
+          direction === 'SHORT'
+            ? prevRsi > prevPrevRsi && prevRsi > currentRsi
+            : prevRsi < prevPrevRsi && prevRsi < currentRsi;
+        const inCimaZone =
+          direction === 'SHORT'
+            ? prevRsi >= 48 && prevRsi < 62
+            : prevRsi > 38 && prevRsi <= 52;
+        const cimaS1Gate =
+          direction === 'SHORT'
+            ? state.signal.context.s1 === 'BEAR'
+            : state.signal.context.s1 === 'BULL';
+        const cimaDrop =
+          direction === 'SHORT' ? prevRsi - currentRsi : currentRsi - prevRsi;
+        const isCima =
+          !isM1A && // M1A tiene precedencia
+          isLocalPeakCima &&
+          inCimaZone &&
+          cimaS1Gate &&
+          cimaDrop >= 3;
+
+        const isM1 = isM1A || isCima;
+        const m1Mechanism: 'A' | 'CIMA' = isCima ? 'CIMA' : 'A';
 
         if (!isM1) {
           // RSI zone exit: si en 2h el RSI nunca llegó a la zona media (50), la
@@ -676,40 +558,16 @@ export class FailureSwingEntryService {
         // Features que requieren fetch 4h + 1h (paralelo)
         const lupaFeatures = await this.fetchLupaFeatures(symbol);
 
-        // ── Gate barsSinceFlip≤5 para M1B (validado h25) ────────────────────
-        // Si el régimen BEAR lleva más de 5 barras 4h, el edge de M1B desaparece.
-        // 1000PEPEUSDT excluido del mecanismo M1B: OOS=60% en todos los thresholds.
-        if (isM1B) {
-          const flip = lupaFeatures.barsSinceFlip4h ?? 99;
-          if (flip > 5 || M1B_EXCLUDED_SYMBOLS.has(symbol)) {
-            state.lastEvaluatedPeakRsi = prevRsi;
-            state.m1Rsi = 0;
-            state.m1Price = 0;
-            state.m1High = 0;
-            const reason = flip > 5 ? `flip=${flip}>5` : 'símbolo excluido M1B';
-            logMechanismTick(
-              symbol,
-              'FAILURE_SWING',
-              `M1-B descartado (${reason}) — esperando M1-A ≥60`,
-              `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)}`,
-            );
-            state.phase = 'WAITING_M1';
-            state.m1WaitTicks = 0;
-            state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
-            return;
-          }
-        }
-
         // ── Evaluar Lupa según mecanismo ─────────────────────────────────────
-        const lupaThreshold = isM1B ? 6 : 7;
+        const lupaThreshold = 7; // M1A: score≥7. CIMA: score≥5 (manejado dentro de lupaCima)
 
-        if (isM1B) {
-          const m1bResult = this.lupaM1B.evaluate({
+        // ── CIMA: Lupa CIMA (zona media [48,62) / (38,52]) ───────────────────
+        if (isCima) {
+          const cimaResult = this.lupaCima.evaluate({
             rsiPeak: prevRsi,
             direction,
-            hInWindow,
+            prev1hExtremeRsi: lupaFeatures.prev1hExtremeRsi ?? null,
             rsi1h: state.signal.context.rsi1h,
-            barsSinceFlip4h: lupaFeatures.barsSinceFlip4h ?? 5,
             wickRatio,
             macdHistSlope4h: lupaFeatures.macdHistSlope4h,
             macdHistSlope1h: lupaFeatures.macdHistSlope1h,
@@ -718,30 +576,29 @@ export class FailureSwingEntryService {
           state.m1Rsi = prevRsi;
           state.m1Price = peakBar.c;
           state.m1High = direction === 'SHORT' ? peakBar.h : peakBar.l;
-          state.lupaScore = m1bResult.score;
-          state.enterOnM1 = m1bResult.enterOnM1;
-          state.lupaCapitalRatio = m1bResult.capitalRatio;
-          state.m1Mechanism = m1Mechanism;
+          state.lupaScore = cimaResult.score;
+          state.enterOnM1 = cimaResult.enterOnCima;
+          state.lupaCapitalRatio = cimaResult.capitalRatio;
+          state.m1Mechanism = 'CIMA';
           state.m1RsiWindow = rsiArr
             .slice(-20)
             .map((v) => Math.round(v * 100) / 100);
 
           this.logger.log(
-            `[FAILURE_SWING] ${symbol} M1-B score=${m1bResult.score} (>${lupaThreshold}=${m1bResult.enterOnM1}) ` +
-              `rsi1h=${state.signal.context.rsi1h.toFixed(1)} flip=${lupaFeatures.barsSinceFlip4h ?? '?'} ` +
-              `wick=${wickRatio?.toFixed(2) ?? '?'} macd=${m1bResult.breakdown.macdScore} ` +
-              `breakdown: rsi1h=${m1bResult.breakdown.rsi1hScore} flip=${m1bResult.breakdown.flipScore} ` +
-              `zone=${m1bResult.breakdown.peakZoneScore} timing=${m1bResult.breakdown.timingScore} ` +
-              `wick=${m1bResult.breakdown.wickScore} macdA=${m1bResult.breakdown.macdScore}`,
+            `[FAILURE_SWING] ${symbol} CIMA score=${cimaResult.score} enter=${cimaResult.enterOnCima} ` +
+              `lhMag=${cimaResult.lhMagnitude.toFixed(1)} cardwell=${cimaResult.isCardwell} ` +
+              `rsi1h=${state.signal.context.rsi1h.toFixed(1)} wick=${wickRatio?.toFixed(2) ?? '?'} ` +
+              `breakdown: lh=${cimaResult.breakdown.lhScore} rsi1h=${cimaResult.breakdown.rsi1hScore} ` +
+              `pos=${cimaResult.breakdown.peakPos} wick=${cimaResult.breakdown.wickScore} macd=${cimaResult.breakdown.macdScore}`,
           );
 
-          if (m1bResult.enterOnM1) {
+          if (cimaResult.enterOnCima) {
             state.phase = 'WAITING_M1_CONFIRMATION';
             logMechanismTick(
               symbol,
               'FAILURE_SWING',
-              `M1-B confirmado (score=${m1bResult.score}) — esperando 1 tick para descartar sub-pico`,
-              `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)}`,
+              `CIMA confirmado (score=${cimaResult.score} capitalRatio=${cimaResult.capitalRatio}) — esperando 1 tick`,
+              `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)} lhMag=${cimaResult.lhMagnitude.toFixed(1)}pp`,
             );
             return;
           }
@@ -753,7 +610,7 @@ export class FailureSwingEntryService {
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `BELOW_THRESHOLD M1-B (score=${m1bResult.score} <${lupaThreshold}) — esperando M1-A ≥60 o M1-B más fuerte`,
+            `BELOW_THRESHOLD CIMA (score=${cimaResult.score} <5) — esperando pico CIMA más fuerte o M1A ≥60`,
             `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)}`,
           );
           state.phase = 'WAITING_M1';
@@ -802,18 +659,6 @@ export class FailureSwingEntryService {
           mechanism: m1Mechanism,
         });
 
-        // Registrar Peak1 para Mec C siempre que sea M1-A (RSI ≥60), independiente
-        // del score Lupa. El patrón geométrico es válido aunque Lupa no apruebe entrar:
-        // si el precio hace un Peak2 débil después, Mec C puede disparar igual.
-        if (m1Mechanism === 'A') {
-          this.peakMemory.recordPeak(
-            symbol,
-            direction,
-            prevRsi,
-            peakBar.ts * 1000,
-          );
-        }
-
         if (lupaResult.enterOnM1) {
           state.phase = 'WAITING_M1_CONFIRMATION';
           logMechanismTick(
@@ -826,7 +671,6 @@ export class FailureSwingEntryService {
         }
 
         // score < threshold → BELOW_THRESHOLD — reset y esperar pico más fuerte.
-        // PPCO rescue desactivado (H13: WR 47.9%, EV negativo). Aplica igual a SHORT y LONG.
         state.lastEvaluatedPeakRsi = prevRsi;
         state.m1Rsi = 0;
         state.m1Price = 0;
@@ -1005,20 +849,6 @@ export class FailureSwingEntryService {
 
         await this.executeEntry(symbol, state, currentPrice);
       }
-
-      /* ── WAITING_PPCO — DESACTIVADO ──────────────────────────────────────────
-       * H13 demostró WR 47.9% con EV negativo al entrar en M1+2.
-       * El sistema nunca enruta a esta fase desde el bloque BELOW_THRESHOLD.
-       * Código preservado para referencia histórica.
-       * Para re-activar: restaurar el bloque BELOW_THRESHOLD SHORT de arriba
-       * y descomentar este handler.
-       *
-       * Backtests de referencia:
-       *   h13-ppco-entry-at-m1plus2.ts — WR real 47.9%
-       *   h17-score-entry-matrix.ts    — pérdida WR por delay: 20-29pp según score
-       *
-       * if (state.phase === 'WAITING_PPCO') { ... handler PPCO ... }
-       */
     } catch (err) {
       this.logger.error(
         `[FAILURE_SWING] ${symbol}: error — ${(err as Error).message}`,
@@ -1028,34 +858,28 @@ export class FailureSwingEntryService {
 
   /**
    * Re-arma el swing a WAITING_M1 después de una entrada ejecutada.
-   * Mantiene el loop 15m corriendo para detectar T2 (nuevo M1-A/B o Mec C).
+   * Mantiene el loop 15m corriendo para detectar T2 (nuevo M1A o CIMA).
    *
    * Diferencias vs resumeFrom:
    *  - Setea lastEvaluatedPeakRsi = m1Rsi del Peak1 → previene re-evaluar el mismo pico con Lupa
    *  - Reinicia el poll si estaba apagado (viene del path Trigger que lo apaga)
-   *  - PeakMemory sigue recibiendo updateDrop() → Mec C puede validar el drop
    */
   rearmAfterEntry(symbol: string): void {
     const state = this.swingStates.get(symbol);
     if (!state) return;
 
     // Fijar el RSI del Peak1 como barrera: Lupa no re-evalúa el mismo nivel.
-    // Un pico genuinamente más bajo (Mec C) o más alto (nuevo M1-A válido) sí pasa.
     state.lastEvaluatedPeakRsi = state.m1Rsi || state.lastEvaluatedPeakRsi;
 
-    // Reset de campos de tracking al estado inicial
     state.m1Rsi = 0;
     state.m1Price = 0;
     state.m1High = 0;
     state.lupaScore = 0;
     state.enterOnM1 = false;
-    state.ppcoM1CandleTs = undefined;
-    state.ppcoSlDistAbs = undefined;
     state.m1WaitTicks = 0;
     state.m1RsiExtreme = state.signal.direction === 'SHORT' ? 0 : 100;
     state.phase = 'WAITING_M1';
 
-    // Reiniciar poll si el Trigger lo apagó (path normal de Mec A/B)
     if (!this.activePolls.has(symbol)) {
       const handle = setInterval(() => void this.checkSwing(symbol), 60_000);
       this.activePolls.set(symbol, handle);
@@ -1063,8 +887,7 @@ export class FailureSwingEntryService {
 
     this.logger.log(
       `[FAILURE_SWING] ${symbol}: re-armado post-entrada — ` +
-        `lastEvaluatedPeakRsi=${state.lastEvaluatedPeakRsi?.toFixed(1)} | ` +
-        `PeakMemory activo para Mec C`,
+        `lastEvaluatedPeakRsi=${state.lastEvaluatedPeakRsi?.toFixed(1)}`,
     );
   }
 
@@ -1083,8 +906,6 @@ export class FailureSwingEntryService {
       state.m1High = 0;
       state.lupaScore = 0;
       state.enterOnM1 = false;
-      state.ppcoM1CandleTs = undefined;
-      state.ppcoSlDistAbs = undefined;
       state.m1WaitTicks = 0;
       state.m1RsiExtreme = state.signal.direction === 'SHORT' ? 0 : 100;
     }
@@ -1107,11 +928,13 @@ export class FailureSwingEntryService {
     macdHistSlope4h?: number;
     macdHistSlope1h?: number;
     barsSinceFlip4h?: number;
+    /** RSI del extremo 1h más reciente (pico para SHORT, trough para LONG) en las últimas 16h. null = sin extremo. */
+    prev1hExtremeRsi?: number | null;
   }> {
     try {
       const [candles4h, candles1h] = await Promise.all([
         this.fetcher.symKlines(symbol, '4h', 40),
-        this.fetcher.symKlines(symbol, '1h', 35),
+        this.fetcher.symKlines(symbol, '1h', 100), // 100 velas = ~4 días, cubre ventana 16h + warmup RSI
       ]);
 
       const result: {
@@ -1119,6 +942,7 @@ export class FailureSwingEntryService {
         macdHistSlope4h?: number;
         macdHistSlope1h?: number;
         barsSinceFlip4h?: number;
+        prev1hExtremeRsi?: number | null;
       } = {};
 
       if (candles4h.length >= 15) {
@@ -1141,11 +965,58 @@ export class FailureSwingEntryService {
         const hist1h = calcMacdHist(closes1h);
         const last1h = closes1h.length - 1;
         result.macdHistSlope1h = hist1h[last1h] - hist1h[last1h - 1];
+
+        // ── Extremo 1h para CIMA (pico para SHORT, trough para LONG) ─────────
+        const direction =
+          this.swingStates.get(symbol)?.signal.direction ?? 'SHORT';
+        const rsi1hArr = calcRsiArray(closes1h);
+        const nowMs = candles1h[candles1h.length - 1].ts * 1000;
+        const cutoffMs = nowMs - 16 * 3_600_000;
+        const RSI_PEAK_MIN = 48;
+        const RSI_TROUGH_MAX = 52;
+
+        let bestTs = 0;
+        let bestRsi: number | null = null;
+
+        for (let i = 1; i < candles1h.length - 1; i++) {
+          const ts = candles1h[i].ts * 1000;
+          if (ts < cutoffMs || ts >= nowMs) continue;
+          const r = rsi1hArr[i];
+          if (isNaN(r)) continue;
+
+          if (direction === 'SHORT') {
+            // Pico local: máximo local RSI ≥ 48
+            if (
+              r > rsi1hArr[i - 1] &&
+              r > rsi1hArr[i + 1] &&
+              r >= RSI_PEAK_MIN
+            ) {
+              if (ts > bestTs) {
+                bestTs = ts;
+                bestRsi = r;
+              }
+            }
+          } else {
+            // Trough local: mínimo local RSI ≤ 52
+            if (
+              r < rsi1hArr[i - 1] &&
+              r < rsi1hArr[i + 1] &&
+              r <= RSI_TROUGH_MAX
+            ) {
+              if (ts > bestTs) {
+                bestTs = ts;
+                bestRsi = r;
+              }
+            }
+          }
+        }
+
+        result.prev1hExtremeRsi = bestRsi;
       }
 
       return result;
     } catch {
-      // Si falla el fetch extra, Lupa degrada a v1 sin penalización
+      // Si falla el fetch extra, Lupa degrada sin penalización
       return {};
     }
   }
@@ -1175,8 +1046,6 @@ export class FailureSwingEntryService {
     state: SwingState,
     entryPrice: number,
   ): Promise<void> {
-    // Limpiar peak: Mec C no debe disparar mientras hay posición Mec A activa
-    this.peakMemory.clearPeak(symbol, state.signal.direction);
     this.stopTracking(symbol);
 
     const { direction } = state.signal;
@@ -1219,64 +1088,6 @@ export class FailureSwingEntryService {
       entryTs: Date.now(),
     };
 
-    this.entryExecutor.onEntryFound(entry);
-  }
-
-  /**
-   * Ejecuta entrada Mec C (Cardwell Negative Reversal / Recuperación débil).
-   * Llamado cuando Peak2 [52,60) es detectado después de Peak1 ≥60.
-   * Peak1 ya validó drop ≤48 y ventana ≤4h en PeakMemoryService.
-   */
-  private async executeMecCEntry(
-    symbol: string,
-    state: SwingState,
-    peak2Bar: { ts: number; h: number; l: number; c: number; o: number },
-    peak2Rsi: number,
-    entryPrice: number,
-  ): Promise<void> {
-    const { direction } = state.signal;
-    const peak2High = direction === 'SHORT' ? peak2Bar.h : peak2Bar.l;
-
-    let slPct: number;
-    let tpPct: number;
-    try {
-      const slDistAbs = await this.calcSlDistAbs(symbol, peak2High, entryPrice);
-      const atrBased = (slDistAbs / entryPrice) * 100;
-      slPct = Math.max(atrBased, 0.5);
-      tpPct = slPct;
-    } catch (e: unknown) {
-      throw new Error(
-        `ATR 4h fetch falló para ${symbol} (MecC): ${(e as Error).message}`,
-      );
-    }
-
-    // Marcar peak como consumido antes de detener tracking
-    this.peakMemory.consumePeak(symbol, direction, peak2Rsi);
-    this.stopTracking(symbol);
-
-    const entry: EntryReadySignal = {
-      tradeId: this.entryExecutor.getTradeId(symbol),
-      symbol,
-      direction,
-      entryPrice,
-      sl_pct: slPct,
-      tp_pct: tpPct,
-      capitalRatio: 0.5, // Mec C no usa Lupa — sizing conservador fijo
-      lupaScore: 0,
-      ic4h: state.signal.lookup.ic4h,
-      icir: state.signal.lookup.icir,
-      n: state.signal.lookup.n,
-      leverage: state.signal.lookup.leverage,
-      signalType: state.signal.lookup.entryMechanism,
-      mechanism: 'WEAK_RECOVERY',
-      icContext: state.signal.context,
-      signalTs: state.signal.generatedAt,
-      entryTs: Date.now(),
-    };
-
-    this.logger.log(
-      `[FAILURE_SWING] ${symbol} ${direction}: Mec C disparado — Peak2 RSI=${peak2Rsi.toFixed(1)} SL=${slPct.toFixed(2)}%`,
-    );
     this.entryExecutor.onEntryFound(entry);
   }
 }
