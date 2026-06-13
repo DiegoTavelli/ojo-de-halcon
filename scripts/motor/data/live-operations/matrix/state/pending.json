@@ -1,54 +1,4 @@
 {
-  "WLDUSDT": {
-    "_schema": "matrix_window_v1",
-    "tradeId": "MTX-20260612-WLD-SHORT-050025-8916",
-    "signal": {
-      "symbol": "WLDUSDT",
-      "direction": "SHORT",
-      "context": {
-        "s1": "BEAR",
-        "s1Btc": "NEUTRAL",
-        "s2": "GRIS_NOISY",
-        "rsiZone": "NEUTRAL",
-        "rsi1h": 46.75574231262439,
-        "ci14": 59.56761374384483,
-        "adx14": 29.892505209393306,
-        "price": 0.4717,
-        "ts": 1781308800000
-      },
-      "lookup": {
-        "key": "BEAR+NEUTRAL",
-        "direction": "SHORT",
-        "ic4h": -0.478,
-        "icir": 2.25,
-        "n": 4035,
-        "magWin": 1.79,
-        "magLoss": 2.25,
-        "sl_pct": 2.7,
-        "tp_pct": 1.4,
-        "kelly_fraction": 0.4,
-        "leverage": 10,
-        "entryMechanism": "FAILURE_SWING"
-      },
-      "resolvedCapital": 40,
-      "refPrice": 0.4717,
-      "generatedAt": 1781312434169,
-      "expiresAt": 1781323200000
-    },
-    "startedAt": 1781312434169,
-    "s1AtSignal": "BEAR",
-    "swingState": {
-      "phase": "WAITING_M1",
-      "m1Rsi": 0,
-      "m1Price": 0,
-      "m1High": 0,
-      "pullbackRsi": 0,
-      "pullbackPrice": 0,
-      "lupaScore": 0,
-      "enterOnM1": false,
-      "lupaCapitalRatio": 0.5
-    }
-  },
   "INJUSDT": {
     "_schema": "matrix_window_v1",
     "tradeId": "MTX-20260612-INJ-SHORT-090031-8054",
@@ -133,10 +83,10 @@
       },
       "resolvedCapital": 84.6,
       "refPrice": 2.019,
-      "generatedAt": 1781321696907,
+      "generatedAt": 1781322178719,
       "expiresAt": 1781323200000
     },
-    "startedAt": 1781321696908,
+    "startedAt": 1781322178720,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -149,158 +99,6 @@
       "enterOnM1": false,
       "lupaCapitalRatio": 0.5,
       "lastEvaluatedPeakRsi": 55.55836704834331
-    }
-  },
-  "AVAXUSDT": {
-    "_schema": "matrix_window_v1",
-    "tradeId": "MTX-20260612-AVAX-SHORT-130032-4751",
-    "signal": {
-      "symbol": "AVAXUSDT",
-      "direction": "SHORT",
-      "context": {
-        "s1": "BEAR",
-        "s1Btc": "NEUTRAL",
-        "s2": "LATERAL",
-        "rsiZone": "NEUTRAL",
-        "rsi1h": 52.7537834027265,
-        "ci14": 63.924819663350654,
-        "adx14": 8.13155087988279,
-        "price": 6.615,
-        "ts": 1781312400000
-      },
-      "lookup": {
-        "key": "BEAR+LATERAL+NEUTRAL",
-        "direction": "SHORT",
-        "ic4h": -0.587,
-        "icir": 1.52,
-        "n": 790,
-        "magWin": 1.41,
-        "magLoss": 2.22,
-        "sl_pct": 2.7,
-        "tp_pct": 1.1,
-        "kelly_fraction": 0.48,
-        "leverage": 10,
-        "entryMechanism": "FAILURE_SWING"
-      },
-      "resolvedCapital": 48,
-      "refPrice": 6.615,
-      "generatedAt": 1781316032271,
-      "expiresAt": 1781323200000
-    },
-    "startedAt": 1781316032272,
-    "s1AtSignal": "BEAR",
-    "swingState": {
-      "phase": "WAITING_M1",
-      "m1Rsi": 0,
-      "m1Price": 0,
-      "m1High": 0,
-      "pullbackRsi": 0,
-      "pullbackPrice": 0,
-      "lupaScore": 0,
-      "enterOnM1": false,
-      "lupaCapitalRatio": 0.5
-    }
-  },
-  "SUIUSDT": {
-    "_schema": "matrix_window_v1",
-    "tradeId": "MTX-20260612-SUI-SHORT-130032-3247",
-    "signal": {
-      "symbol": "SUIUSDT",
-      "direction": "SHORT",
-      "context": {
-        "s1": "BEAR",
-        "s1Btc": "NEUTRAL",
-        "s2": "GRIS_CLEAN",
-        "rsiZone": "NEUTRAL",
-        "rsi1h": 48.62068665421787,
-        "ci14": 54.44801580630632,
-        "adx14": 6.802298730499653,
-        "price": 0.7512,
-        "ts": 1781308800000
-      },
-      "lookup": {
-        "key": "BEAR+GRIS_CLEAN+NEUTRAL",
-        "direction": "SHORT",
-        "ic4h": -0.48,
-        "icir": 1.95,
-        "n": 1422,
-        "magWin": 1.4,
-        "magLoss": 1.94,
-        "sl_pct": 2.3,
-        "tp_pct": 1.1,
-        "kelly_fraction": 0.4,
-        "leverage": 10,
-        "entryMechanism": "FAILURE_SWING"
-      },
-      "resolvedCapital": 40,
-      "refPrice": 0.7512,
-      "generatedAt": 1781312432913,
-      "expiresAt": 1781323200000
-    },
-    "startedAt": 1781312432914,
-    "s1AtSignal": "BEAR",
-    "swingState": {
-      "phase": "WAITING_M1",
-      "m1Rsi": 0,
-      "m1Price": 0,
-      "m1High": 0,
-      "pullbackRsi": 0,
-      "pullbackPrice": 0,
-      "lupaScore": 4,
-      "enterOnM1": false,
-      "lupaCapitalRatio": 0.5,
-      "lastEvaluatedPeakRsi": 64.6279968641135
-    }
-  },
-  "APTUSDT": {
-    "_schema": "matrix_window_v1",
-    "tradeId": "MTX-20260612-APT-SHORT-130033-4568",
-    "signal": {
-      "symbol": "APTUSDT",
-      "direction": "SHORT",
-      "context": {
-        "s1": "BEAR",
-        "s1Btc": "NEUTRAL",
-        "s2": "GRIS_CLEAN",
-        "rsiZone": "NEUTRAL",
-        "rsi1h": 52.51181295109636,
-        "ci14": 58.657374911798044,
-        "adx14": 13.478159429128867,
-        "price": 0.6503,
-        "ts": 1781312400000
-      },
-      "lookup": {
-        "key": "BEAR+GRIS_CLEAN+NEUTRAL",
-        "direction": "SHORT",
-        "ic4h": -0.502,
-        "icir": 2.1,
-        "n": 1668,
-        "magWin": 1.4,
-        "magLoss": 1.81,
-        "sl_pct": 2.2,
-        "tp_pct": 1.1,
-        "kelly_fraction": 0.4,
-        "leverage": 10,
-        "entryMechanism": "FAILURE_SWING"
-      },
-      "resolvedCapital": 40,
-      "refPrice": 0.6503,
-      "generatedAt": 1781316033219,
-      "expiresAt": 1781323200000
-    },
-    "startedAt": 1781316033219,
-    "s1AtSignal": "BEAR",
-    "swingState": {
-      "phase": "WAITING_M1",
-      "m1Rsi": 0,
-      "m1Price": 0,
-      "m1High": 0,
-      "pullbackRsi": 0,
-      "pullbackPrice": 0,
-      "lupaScore": 0,
-      "enterOnM1": false,
-      "lupaCapitalRatio": 0.5,
-      "lastEvaluatedPeakRsi": 60.45112727171816
     }
   },
   "STRKUSDT": {
@@ -336,10 +134,10 @@
       },
       "resolvedCapital": 72,
       "refPrice": 0.03373,
-      "generatedAt": 1781321703971,
+      "generatedAt": 1781322185596,
       "expiresAt": 1781323200000
     },
-    "startedAt": 1781321703971,
+    "startedAt": 1781322185596,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -386,10 +184,10 @@
       },
       "resolvedCapital": 81,
       "refPrice": 0.2611,
-      "generatedAt": 1781321701044,
+      "generatedAt": 1781322182776,
       "expiresAt": 1781323200000
     },
-    "startedAt": 1781321701045,
+    "startedAt": 1781322182776,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -437,10 +235,10 @@
       },
       "resolvedCapital": 90,
       "refPrice": 0.39,
-      "generatedAt": 1781321701460,
+      "generatedAt": 1781322183090,
       "expiresAt": 1781323200000
     },
-    "startedAt": 1781321701460,
+    "startedAt": 1781322183091,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -487,10 +285,10 @@
       },
       "resolvedCapital": 72,
       "refPrice": 0.07711,
-      "generatedAt": 1781321702096,
+      "generatedAt": 1781322183709,
       "expiresAt": 1781323200000
     },
-    "startedAt": 1781321702096,
+    "startedAt": 1781322183710,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",

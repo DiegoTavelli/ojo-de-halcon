@@ -273,7 +273,6 @@ export class IcMatrixService implements OnModuleInit {
     }, delay);
   }
 
-
   /** Estado actual de un símbolo: S1, S2, RSI zone y si está en tabla */
   async getSymbolState(symbol: string): Promise<{
     symbol: string;
@@ -407,28 +406,33 @@ export class IcMatrixService implements OnModuleInit {
       candlesBtc4h.slice(0, -1) as unknown as Candle[],
     );
 
-    // ── P0: Invalidación por S1 flip — SIEMPRE antes de evaluar nueva señal ──
-    // checkEntry() detecta si S1 cambió desde que la ventana abrió y la invalida.
-    // Sin esta llamada, ventanas activas sobreviven aunque el régimen 4h se revierta.
+    // S1_1h para Fresh Gate retroactivo (misma lógica que P2 más abajo, calculada aquí
+    // para que checkEntry() pueda invalidar ventanas activas antes de evaluar nueva señal)
+    const s1_1h_last: IcImpulse = calcImpulse(
+      candles1h.slice(0, -1) as unknown as Candle[],
+    );
+    const s1_1h_prev: IcImpulse = calcImpulse(
+      candles1h.slice(0, -2) as unknown as Candle[],
+    );
+
+    // ── P0: Invalidación por S1 flip / Fresh Gate — SIEMPRE antes de evaluar nueva señal ──
+    // checkEntry() detecta si S1 4h cambió (S1_FLIP) o si Fresh Gate se activó post-apertura.
+    // Sin esta llamada, ventanas activas sobreviven aunque el régimen se revierta.
     // Causa directa del incidente 2026-06-04: 6 SHORTs durante reversión BTC.
-    await this.entryExecutor.checkEntry(symbol, s1, rsi1h, price);
+    await this.entryExecutor.checkEntry(
+      symbol,
+      s1,
+      rsi1h,
+      price,
+      s1_1h_last,
+      s1_1h_prev,
+    );
 
     // H3 veto removido — OOS backtest (2024-06 → 2026-06) confirmó que las señales
     // en H3 con Lupa v3 ≥7 tienen WR 72-77%, igual o mejor que el universo general.
     // El filtro eliminaba 166 operaciones válidas por símbolo sin mejorar el WR neto.
     const floor4h = Math.floor(ts / 14_400_000) * 14_400_000;
     const hInWindow = Math.floor((ts - floor4h) / 3_600_000);
-
-    // ── P2: Fresh Gate — detectar transición estructural via 1h ──────────────
-    // 2+ velas 1h consecutivas con S1 opuesto = flip en curso, no pullback.
-    // calcImpulse ya existe en este archivo — reutilizar sin nuevo fetch.
-    // 1 sola vela opuesta = pullback normal (Elder) → no bloquear.
-    const s1_1h_last: IcImpulse = calcImpulse(
-      candles1h.slice(0, -1) as unknown as Candle[], // última cerrada
-    );
-    const s1_1h_prev: IcImpulse = calcImpulse(
-      candles1h.slice(0, -2) as unknown as Candle[], // penúltima cerrada
-    );
 
     // ── S2 régimen ────────────────────────────────────────────────────────────
     const s2 = getCiRegime(ci14, adx14);

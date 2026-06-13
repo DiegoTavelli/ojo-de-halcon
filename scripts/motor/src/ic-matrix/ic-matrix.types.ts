@@ -128,7 +128,8 @@ export type InvalidationReason =
   | 'OPPOSITE_SIGNAL' // llegó señal en dirección contraria
   | 'EXTENDED' // S1 igual al próximo 4h → ventana extendida (no es invalidación real)
   | 'TIMEOUT' // se agotaron todos los cierres 4h sin entrada
-  | 'H3_EXPIRED'; // la vela 4h entró en H3 — ventana consumida, esperar próxima
+  | 'H3_EXPIRED' // la vela 4h entró en H3 — ventana consumida, esperar próxima
+  | 'FRESH_GATE'; // 2+ velas 1h consecutivas con S1 opuesto — transición estructural detectada post-apertura
 
 // ─── Señal que emite el Entry Executor cuando encontró entrada ────────────────
 

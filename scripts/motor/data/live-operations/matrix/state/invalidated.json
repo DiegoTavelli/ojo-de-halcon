@@ -1,56 +1,38 @@
 {
-  "LINKUSDT": {
+  "AVAXUSDT": {
     "_schema": "matrix_invalidation_v1",
-    "reason": "S1_FLIP",
-    "direction": "SHORT",
-    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
-    "invalidatedAt": 1781294431686,
-    "tradeId": "MTX-20260612-LINK-SHORT-130031-2463",
-    "invalidated_at": "2026-06-12T20:00:31.686Z"
-  },
-  "DOTUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "S1_FLIP",
-    "direction": "SHORT",
-    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
-    "invalidatedAt": 1781294432633,
-    "tradeId": "MTX-20260612-DOT-SHORT-130032-5732",
-    "invalidated_at": "2026-06-12T20:00:32.633Z"
-  },
-  "LDOUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "S1_FLIP",
-    "direction": "SHORT",
-    "key": "BEAR+NEUTRAL",
-    "invalidatedAt": 1781294434861,
-    "tradeId": "MTX-20260612-LDO-SHORT-130034-9720",
-    "invalidated_at": "2026-06-12T20:00:34.861Z"
-  },
-  "ENAUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "S1_FLIP",
-    "direction": "SHORT",
-    "key": "BEAR+GRIS_NOISY+NEUTRAL",
-    "invalidatedAt": 1781294435832,
-    "tradeId": "MTX-20260612-ENA-SHORT-130035-0084",
-    "invalidated_at": "2026-06-12T20:00:35.832Z"
-  },
-  "XRPUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "S1_FLIP",
-    "direction": "SHORT",
-    "key": "BEAR+GRIS_NOISY+NEUTRAL",
-    "invalidatedAt": 1781294438047,
-    "tradeId": "MTX-20260612-XRP-SHORT-130037-4267",
-    "invalidated_at": "2026-06-12T20:00:38.047Z"
-  },
-  "ETHUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "S1_FLIP",
+    "reason": "FRESH_GATE",
     "direction": "SHORT",
     "key": "BEAR+LATERAL+NEUTRAL",
-    "invalidatedAt": 1781294438365,
-    "tradeId": "MTX-20260612-ETH-SHORT-130038-3432",
-    "invalidated_at": "2026-06-12T20:00:38.365Z"
+    "invalidatedAt": 1781322180284,
+    "tradeId": "MTX-20260612-AVAX-SHORT-130032-4751",
+    "invalidated_at": "2026-06-13T03:43:00.284Z"
+  },
+  "SUIUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "FRESH_GATE",
+    "direction": "SHORT",
+    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
+    "invalidatedAt": 1781322180910,
+    "tradeId": "MTX-20260612-SUI-SHORT-130032-3247",
+    "invalidated_at": "2026-06-13T03:43:00.910Z"
+  },
+  "APTUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "FRESH_GATE",
+    "direction": "SHORT",
+    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
+    "invalidatedAt": 1781322181222,
+    "tradeId": "MTX-20260612-APT-SHORT-130033-4568",
+    "invalidated_at": "2026-06-13T03:43:01.222Z"
+  },
+  "WLDUSDT": {
+    "_schema": "matrix_invalidation_v1",
+    "reason": "FRESH_GATE",
+    "direction": "SHORT",
+    "key": "BEAR+NEUTRAL",
+    "invalidatedAt": 1781322182149,
+    "tradeId": "MTX-20260612-WLD-SHORT-050025-8916",
+    "invalidated_at": "2026-06-13T03:43:02.149Z"
   }
 }
