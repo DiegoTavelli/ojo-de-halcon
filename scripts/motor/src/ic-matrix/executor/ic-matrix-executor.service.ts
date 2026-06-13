@@ -246,18 +246,25 @@ export class IcMatrixExecutorService {
       });
 
       const tsOpen = new Date().toISOString();
-      let entryPrice = result.fill.price > 0
-        ? result.fill.price
-        : (signal.entryPrice > 0 ? signal.entryPrice : 0);
+      let entryPrice =
+        result.fill.price > 0
+          ? result.fill.price
+          : signal.entryPrice > 0
+            ? signal.entryPrice
+            : 0;
       // Si ambas fuentes fallaron, consultar el último fill real en Binance
       if (entryPrice === 0) {
-        this.logger.warn(`[${symbol}] fill.price=0 y signal.entryPrice=0 — intentando obtener fill real de Binance`);
+        this.logger.warn(
+          `[${symbol}] fill.price=0 y signal.entryPrice=0 — intentando obtener fill real de Binance`,
+        );
         const realFill = await this.executor.getLastFillPrice(symbol);
         if (realFill && realFill > 0) {
           entryPrice = realFill;
           this.logger.log(`[${symbol}] fill real obtenido: $${entryPrice}`);
         } else {
-          this.logger.error(`[${symbol}] entry_price irrecuperable — PnL quedará null`);
+          this.logger.error(
+            `[${symbol}] entry_price irrecuperable — PnL quedará null`,
+          );
         }
       }
 
@@ -371,19 +378,23 @@ export class IcMatrixExecutorService {
     const tsOpenMs = new Date(pos.ts_open).getTime();
     const durationMs = Date.now() - tsOpenMs;
 
-    const grossPnl = pos.entry_price > 0
-      ? Math.round(
-          ((pos.direction === 'SHORT'
-            ? (pos.entry_price - exitPrice) / pos.entry_price
-            : (exitPrice - pos.entry_price) / pos.entry_price) *
-            pos.leverage * pos.capital_usd) * 100
-        ) / 100
-      : null;
+    const grossPnl =
+      pos.entry_price > 0
+        ? Math.round(
+            (pos.direction === 'SHORT'
+              ? (pos.entry_price - exitPrice) / pos.entry_price
+              : (exitPrice - pos.entry_price) / pos.entry_price) *
+              pos.leverage *
+              pos.capital_usd *
+              100,
+          ) / 100
+        : null;
 
     // pnl_usd = gross − fees cuando tenemos fees reales; si no, bruto
-    const pnlUsd = grossPnl !== null && feesUsd !== null
-      ? Math.round((grossPnl - feesUsd) * 100) / 100
-      : grossPnl;
+    const pnlUsd =
+      grossPnl !== null && feesUsd !== null
+        ? Math.round((grossPnl - feesUsd) * 100) / 100
+        : grossPnl;
 
     // Actualizar trade en el archivo del día
     this.updateTradeClose(pos.trade_id, {
@@ -405,12 +416,12 @@ export class IcMatrixExecutorService {
 
     // Sellar el record de history con el resultado
     updateHistory(pos.trade_id, {
-      status:      outcome === 'TP_HIT' ? 'TP' : 'SL',
-      exit_price:  exitPrice,
+      status: outcome === 'TP_HIT' ? 'TP' : 'SL',
+      exit_price: exitPrice,
       outcome,
-      pnl_usd:     pnlUsd,
+      pnl_usd: pnlUsd,
       duration_ms: durationMs,
-      closed_at:   tsClose,
+      closed_at: tsClose,
     });
   }
 

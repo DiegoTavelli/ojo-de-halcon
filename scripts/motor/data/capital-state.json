@@ -6,7 +6,7 @@
     "ic_matrix": {
       "currency": "USDT",
       "capital_usd": 1000,
-      "daily_risk_budget_usd": 60,
+      "daily_risk_budget_usd": 50,
       "daily_risk_used_usd": 0,
       "min_available_usd": 100,
       "pnl_date": "2026-06-09",
