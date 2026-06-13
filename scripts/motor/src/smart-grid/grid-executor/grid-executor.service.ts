@@ -25,6 +25,7 @@ import { acquireBinanceToken } from '../../common/binance-token-bucket';
 import { GridStateService } from '../state/grid-state.service';
 import { CapitalPoolService } from '../pool/capital-pool.service';
 import { logRoundTrip } from '../smart-grid-user-logger';
+import { SG_SYMBOL_SPECS } from '../smart-grid.config';
 import type {
   SgOrderLevel,
   SgGridConfig,
@@ -654,9 +655,7 @@ export class GridExecutorService {
       }>(`/fapi/v1/exchangeInfo`);
       const sym = info.symbols.find((s) => s.symbol === usdcSym);
       if (!sym) {
-        // Símbolo no existe en USDC-M — no cachear quantity, dejar tickSize ausente
-        // symbolExists() detecta la ausencia del tickSizeCache
-        this.logger.warn(`${usdcSym}: símbolo no encontrado en USDC-M fapi`);
+        this.logger.warn(`${usdcSym}: símbolo no encontrado en USDT-M fapi`);
         return;
       }
       this.precisionCache.set(usdcSym, sym.quantityPrecision);
@@ -668,18 +667,33 @@ export class GridExecutorService {
         : 0.0001;
       this.tickSizeCache.set(usdcSym, tickSize);
     } catch {
-      // Error de red — no cachear, permitir reintento en próximo scan
+      // Error de red — usar tabla estática si el símbolo está en el universo
+      const spec = SG_SYMBOL_SPECS[usdcSym];
+      if (spec) {
+        this.logger.warn(
+          `${usdcSym}: exchangeInfo falló — usando specs estáticas verificadas (${new Date().toISOString()})`,
+        );
+        this.precisionCache.set(usdcSym, spec.quantityPrecision);
+        this.tickSizeCache.set(usdcSym, spec.tickSize);
+      }
+      // Símbolo fuera del universo: no cachear → getQuantityPrecision lanza → replenish abortado
     }
   }
 
   private async getQuantityPrecision(usdcSym: string): Promise<number> {
     await this.getSymbolInfo(usdcSym);
-    return this.precisionCache.get(usdcSym)!;
+    const precision = this.precisionCache.get(usdcSym);
+    if (precision === undefined)
+      throw new Error(`${usdcSym}: quantityPrecision no disponible`);
+    return precision;
   }
 
   private async getTickSize(usdcSym: string): Promise<number> {
     await this.getSymbolInfo(usdcSym);
-    return this.tickSizeCache.get(usdcSym)!;
+    const tickSize = this.tickSizeCache.get(usdcSym);
+    if (tickSize === undefined)
+      throw new Error(`${usdcSym}: tickSize no disponible`);
+    return tickSize;
   }
 
   private roundToTick(price: number, tickSize: number): number {
