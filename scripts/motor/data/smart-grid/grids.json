@@ -169,11 +169,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_NOISY",
-    "updatedAt": 1781321764038,
+    "updatedAt": 1781368321329,
     "stopOrderId": null,
-    "liqPrice": null,
-    "stopPrice": null,
-    "fillsLastTs": null
+    "liqPrice": 1.5706736947791167,
+    "stopPrice": 1.7277,
+    "fillsLastTs": 1781367818541,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 1.955,
+        "qty": 6.82,
+        "ts": 1781367818540
+      }
+    ]
   },
   "RUNEUSDT": {
     "symbol": "RUNEUSDT",
