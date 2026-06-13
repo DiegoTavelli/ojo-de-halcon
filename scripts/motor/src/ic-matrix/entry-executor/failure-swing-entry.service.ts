@@ -120,6 +120,22 @@ function calcMacdHist(closes: number[]): number[] {
   return line.map((v, i) => v - sig[i]);
 }
 
+// ─── Gate B CIMA — función pura exportada para testing ───────────────────────
+
+/**
+ * Gate RSI 1h slope (validado h39: +7-11pp OOS).
+ * SHORT requiere slope < 0 (RSI 1h declinando en las últimas 4h).
+ * LONG  requiere slope > 0.
+ * undefined → true (degradación segura: sin dato no se veta).
+ */
+export function checkCimaGateBSlope(
+  slope: number | undefined,
+  direction: 'SHORT' | 'LONG',
+): boolean {
+  if (slope === undefined) return true;
+  return direction === 'SHORT' ? slope < 0 : slope > 0;
+}
+
 // ─── Detección M1 — funciones puras exportadas para testing ──────────────────
 
 export interface M1Input {
@@ -567,9 +583,7 @@ export class FailureSwingEntryService {
           // SHORT requiere slope negativo (RSI 1h bajando en las últimas 4h).
           // LONG  requiere slope positivo (RSI 1h subiendo en las últimas 4h).
           const slope = lupaFeatures.rsi1hSlope4h;
-          const slopeOk = slope === undefined
-            ? true  // sin dato → no vetar (degradación segura)
-            : direction === 'SHORT' ? slope < 0 : slope > 0;
+          const slopeOk = checkCimaGateBSlope(slope, direction);
 
           if (!slopeOk) {
             logMechanismTick(

@@ -323,6 +323,48 @@ async function run() {
     );
   }
 
+  // ─── 6. Análisis DGT_UPSIDE — ¿vale la pena detectar antes? ──────────────
+
+  const reasons = ['DGT_UPSIDE', 'DGT_DOWNSIDE_HOLD', 'DYNAMIC_STOP', 'END_OF_DATA'];
+  console.log('\n' + '═'.repeat(W));
+  console.log(' 6. DESGLOSE POR CLOSE REASON — ¿qué pasa en DGT_UPSIDE?');
+  console.log('═'.repeat(W));
+  console.log(' Close reason       │   N  │   %  │ PnL mean │ PnL p25 │ PnL med │ PnL p75 │ Days mean');
+  console.log(SEP);
+
+  for (const r of reasons) {
+    const sub  = allEpisodes.filter(e => e.closeReason === r);
+    if (!sub.length) continue;
+    const pct  = (sub.length / total * 100).toFixed(1);
+    const pnls = sub.map(e => e.totalPnl);
+    const days = sub.map(e => e.daysActive);
+    console.log(
+      ` ${r.padEnd(18)} │ ${String(sub.length).padStart(4)} │ ${pct.padStart(4)}% │` +
+      ` ${mean(pnls).toFixed(2).padStart(8)} │` +
+      ` ${percentile(pnls, 0.25).toFixed(2).padStart(7)} │` +
+      ` ${percentile(pnls, 0.50).toFixed(2).padStart(7)} │` +
+      ` ${percentile(pnls, 0.75).toFixed(2).padStart(7)} │` +
+      ` ${mean(days).toFixed(1).padStart(9)}d`
+    );
+  }
+
+  // DGT_UPSIDE: ¿cuántos tenían PnL positivo antes de re-anchor?
+  const dgtUp = allEpisodes.filter(e => e.closeReason === 'DGT_UPSIDE');
+  const dgtUpPos = dgtUp.filter(e => e.realizedPnl > 0);
+  const dgtUpNeg = dgtUp.filter(e => e.realizedPnl <= 0);
+  console.log(`\n DGT_UPSIDE breakdown:`);
+  console.log(`   Con realized PnL > 0 (round trips antes del re-anchor): ${dgtUpPos.length} (${(dgtUpPos.length/dgtUp.length*100).toFixed(0)}%)`);
+  console.log(`   Con realized PnL ≤ 0 (precio subió directo, sin round trips): ${dgtUpNeg.length} (${(dgtUpNeg.length/dgtUp.length*100).toFixed(0)}%)`);
+  if (dgtUpNeg.length) {
+    console.log(`   → Estos ${dgtUpNeg.length} son los que un early warning podría haber cortado antes`);
+    console.log(`   → PnL medio en esos casos: $${mean(dgtUpNeg.map(e=>e.totalPnl)).toFixed(2)}`);
+  }
+
+  // ¿Cuántos días duran los DGT_UPSIDE antes de llegar al límite?
+  console.log(`\n DGT_UPSIDE duración hasta re-anchor:`);
+  const dgtDays = dgtUp.map(e => e.daysActive);
+  console.log(`   p25: ${percentile(dgtDays, 0.25).toFixed(0)}d  median: ${percentile(dgtDays, 0.50).toFixed(0)}d  p75: ${percentile(dgtDays, 0.75).toFixed(0)}d  mean: ${mean(dgtDays).toFixed(1)}d`);
+
   console.log('\n' + '═'.repeat(W));
   console.log(' Interpretación:');
   console.log('   Si PnL mean mejora con age bajo → hay valor en esperar el inicio del lateral');

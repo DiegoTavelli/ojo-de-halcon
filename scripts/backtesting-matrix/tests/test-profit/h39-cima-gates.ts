@@ -327,6 +327,27 @@ async function run() {
     console.log(` ${label.padEnd(20)} │ ${String(wins).padStart(5)} │ ${String(losses).padStart(6)} │ ${String(subset.length).padStart(6)} │ ${String(wr).padStart(5)}%`);
   }
 
+  // ─── Gate B desglosado por dirección ─────────────────────────────────────
+
+  console.log('\n' + '═'.repeat(W));
+  console.log(' GATE B POR DIRECCIÓN — score≥5, IS vs OOS');
+  console.log('═'.repeat(W));
+  console.log(HDR);
+  console.log(SEP);
+
+  for (const dir of ['SHORT', 'LONG'] as const) {
+    const byDir = allTrades.filter(t => t.score >= 5 && t.dir === dir);
+    const bOk   = mkBucket();
+    const bNok  = mkBucket();
+    byDir.forEach(t => {
+      const ok = dir === 'SHORT' ? t.rsi1hSlope4h < 0 : t.rsi1hSlope4h > 0;
+      if (ok) addTrade(bOk, t); else addTrade(bNok, t);
+    });
+    console.log(` ${dir} slope ok   ${''.padEnd(32)} │ ${fmt(bOk)}`);
+    console.log(` ${dir} slope malo ${''.padEnd(31)} │ ${fmt(bNok)}`);
+    console.log(SEP);
+  }
+
   console.log('\n' + '═'.repeat(W));
   console.log(' Interpretación:');
   console.log('   Gate A útil si: CON lhMag≥8 tiene OOS significativamente > SIN');
