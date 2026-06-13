@@ -9,9 +9,10 @@
  *   - precio dentro del rango → sin acción
  *
  * También cubre:
- *   - detección del stop dinámico en updateDynamicStop
+ *   - stop dinámico en updateDynamicStop
+ *     La posición se consulta desde Binance (getPosition) — no desde BUY fills locales.
+ *     Sin posición real → no coloca stop. Con posición → calcula liqPrice y coloca stop.
  *   - trailing up (stop solo sube)
- *   - floors sin fills (sin BUYs activos → no coloca stop)
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -25,7 +26,7 @@ vi.mock('fs', () => ({
 
 import { GridStateService } from '../../src/smart-grid/state/grid-state.service';
 import { GridMonitorService } from '../../src/smart-grid/grid-monitor/grid-monitor.service';
-import type { SgOrderLevel } from '../../src/smart-grid.types';
+import type { SgOrderLevel } from '../../src/smart-grid/smart-grid.types';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -34,17 +35,20 @@ function makeConfig(centerPrice = 5.0) {
     type: 'NEUTRAL' as const,
     symbol: 'DOTUSDT',
     centerPrice,
-    upperLimit: 5.75,   // +15%
-    lowerLimit: 4.25,   // -15%
+    upperLimit: 5.75,
+    lowerLimit: 4.25,
     spacingPct: 0.02,
     levels: 4,
-    capitalUSD: 150,
+    capitalUSD: 7,
     leverage: 5,
     wel: 0.8,
   };
 }
 
-function makeDeps(currentPrice: number, upperLimit = 5.75, lowerLimit = 4.25) {
+/** Posición real devuelta por getPosition cuando hay BUYs fillados */
+const MOCK_POSITION = { positionAmt: 30.6, entryPrice: 4.9, isolatedMargin: 30 };
+
+function makeDeps(currentPrice: number) {
   const gridState = new GridStateService();
 
   const fetcher = {
@@ -60,14 +64,11 @@ function makeDeps(currentPrice: number, upperLimit = 5.75, lowerLimit = 4.25) {
     checkFills: vi.fn().mockResolvedValue(undefined),
     setDynamicStop: vi.fn().mockResolvedValue('new-stop-id'),
     calcLiqPrice: vi.fn().mockReturnValue(2.5),
+    // Posición real en Binance — por defecto retorna una posición activa
+    getPosition: vi.fn().mockResolvedValue(MOCK_POSITION),
   };
 
-  const svc = new GridMonitorService(
-    fetcher as any,
-    gridState,
-    executor as any,
-  );
-
+  const svc = new GridMonitorService(fetcher as any, gridState, executor as any);
   return { svc, gridState, fetcher, executor };
 }
 
@@ -77,43 +78,22 @@ describe('GridMonitorService — re-anchor', () => {
 
   describe('precio dentro del rango → sin acción', () => {
     it('precio en el centro → NEUTRAL_ACTIVE se mantiene', async () => {
-      const price = 5.0;
-      const { svc, gridState } = makeDeps(price);
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [],
-        openedAt: Date.now() - 86400000,
-      });
-
+      const { svc, gridState } = makeDeps(5.0);
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000 });
       await (svc as any).checkActiveLimits('DOTUSDT');
       expect(gridState.get('DOTUSDT')!.state).toBe('NEUTRAL_ACTIVE');
     });
 
     it('precio justo por debajo del upperLimit → sin re-anchor', async () => {
-      const price = 5.74; // < 5.75
-      const { svc, gridState } = makeDeps(price);
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [],
-        openedAt: Date.now() - 86400000,
-      });
-
+      const { svc, gridState } = makeDeps(5.74);
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000 });
       await (svc as any).checkActiveLimits('DOTUSDT');
       expect(gridState.get('DOTUSDT')!.state).toBe('NEUTRAL_ACTIVE');
     });
 
     it('precio justo por encima del lowerLimit → sin re-anchor', async () => {
-      const price = 4.26; // > 4.25
-      const { svc, gridState } = makeDeps(price);
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [],
-        openedAt: Date.now() - 86400000,
-      });
-
+      const { svc, gridState } = makeDeps(4.26);
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000 });
       await (svc as any).checkActiveLimits('DOTUSDT');
       expect(gridState.get('DOTUSDT')!.state).toBe('NEUTRAL_ACTIVE');
     });
@@ -121,45 +101,24 @@ describe('GridMonitorService — re-anchor', () => {
 
   describe('precio toca upperLimit → REANCHOR_UP', () => {
     it('precio = upperLimit exacto → re-anchor (≥ activa)', async () => {
-      const price = 5.75;
-      const { svc, gridState, executor } = makeDeps(price);
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [],
-        openedAt: Date.now() - 86400000,
-      });
-
+      const { svc, gridState, executor } = makeDeps(5.75);
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000 });
       await (svc as any).checkActiveLimits('DOTUSDT');
       expect(gridState.get('DOTUSDT')!.state).toBe('NEUTRAL_WAITING');
       expect(executor.closeGrid).toHaveBeenCalledWith('DOTUSDT');
     });
 
     it('precio > upperLimit → re-anchor', async () => {
-      const price = 6.0;
-      const { svc, gridState } = makeDeps(price);
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [],
-        openedAt: Date.now() - 86400000,
-      });
-
+      const { svc, gridState } = makeDeps(6.0);
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000 });
       await (svc as any).checkActiveLimits('DOTUSDT');
       expect(gridState.get('DOTUSDT')!.state).toBe('NEUTRAL_WAITING');
     });
 
     it('re-anchor resetea waitingSince con timestamp actual', async () => {
-      const price = 5.75;
-      const { svc, gridState } = makeDeps(price);
+      const { svc, gridState } = makeDeps(5.75);
       const before = Date.now();
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [],
-        openedAt: before - 86400000,
-      });
-
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: before - 86400000 });
       await (svc as any).checkActiveLimits('DOTUSDT');
       const s = gridState.get('DOTUSDT')!;
       expect(s.waitingSince).not.toBeNull();
@@ -167,46 +126,22 @@ describe('GridMonitorService — re-anchor', () => {
     });
 
     it('re-anchor incrementa el contador de reanchors', async () => {
-      const price = 5.75;
-      const { svc, gridState } = makeDeps(price);
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [],
-        openedAt: Date.now() - 86400000,
-        reanchors: 2,
-      });
-
+      const { svc, gridState } = makeDeps(5.75);
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000, reanchors: 2 });
       await (svc as any).checkActiveLimits('DOTUSDT');
       expect(gridState.get('DOTUSDT')!.reanchors).toBe(3);
     });
 
     it('re-anchor cancela stop dinámico si existía', async () => {
-      const price = 5.75;
-      const { svc, gridState, executor } = makeDeps(price);
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [],
-        openedAt: Date.now() - 86400000,
-        stopOrderId: 'stop-abc',
-      });
-
+      const { svc, gridState, executor } = makeDeps(5.75);
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000, stopOrderId: 'stop-abc' });
       await (svc as any).checkActiveLimits('DOTUSDT');
       expect(executor.cancelStop).toHaveBeenCalledWith('DOTUSDT', 'stop-abc');
     });
 
     it('re-anchor sin stop activo → cancelStop no se llama', async () => {
-      const price = 5.75;
-      const { svc, gridState, executor } = makeDeps(price);
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [],
-        openedAt: Date.now() - 86400000,
-        stopOrderId: null,
-      });
-
+      const { svc, gridState, executor } = makeDeps(5.75);
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000, stopOrderId: null });
       await (svc as any).checkActiveLimits('DOTUSDT');
       expect(executor.cancelStop).not.toHaveBeenCalled();
     });
@@ -214,70 +149,52 @@ describe('GridMonitorService — re-anchor', () => {
 
   describe('precio toca lowerLimit → REANCHOR_DOWN', () => {
     it('precio = lowerLimit exacto → re-anchor', async () => {
-      const price = 4.25;
-      const { svc, gridState, executor } = makeDeps(price);
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [],
-        openedAt: Date.now() - 86400000,
-      });
-
+      const { svc, gridState, executor } = makeDeps(4.25);
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000 });
       await (svc as any).checkActiveLimits('DOTUSDT');
       expect(gridState.get('DOTUSDT')!.state).toBe('NEUTRAL_WAITING');
       expect(executor.closeGrid).toHaveBeenCalledWith('DOTUSDT');
     });
 
     it('precio < lowerLimit → re-anchor', async () => {
-      const price = 4.0;
-      const { svc, gridState } = makeDeps(price);
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [],
-        openedAt: Date.now() - 86400000,
-      });
-
+      const { svc, gridState } = makeDeps(4.0);
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000 });
       await (svc as any).checkActiveLimits('DOTUSDT');
       expect(gridState.get('DOTUSDT')!.state).toBe('NEUTRAL_WAITING');
     });
   });
 
   describe('stop dinámico — updateDynamicStop', () => {
-
-    it('sin BUY fills activos → no coloca stop', async () => {
+    it('sin posición real en Binance → no coloca stop', async () => {
       const { svc, gridState, executor } = makeDeps(5.0);
+      executor.getPosition.mockResolvedValue(null); // Binance no reporta posición
       gridState.set('DOTUSDT', {
         state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [
-          { price: 4.9, side: 'BUY', orderId: '1', filled: false, filledAt: null, qty: 30.6 },
-        ],
+        config: makeConfig(),
+        levels: [{ price: 4.9, side: 'BUY', orderId: '1', filled: true, filledAt: Date.now(), qty: 30.6 }],
         openedAt: Date.now() - 3600000,
       });
-
       await (svc as any).updateDynamicStop('DOTUSDT');
       expect(executor.setDynamicStop).not.toHaveBeenCalled();
     });
 
-    it('con BUY fills activos → calcula liqPrice y coloca stop', async () => {
+    it('con posición real en Binance → calcula liqPrice y coloca stop', async () => {
       const { svc, gridState, executor } = makeDeps(5.0);
+      // getPosition ya devuelve MOCK_POSITION por defecto
       const levels: SgOrderLevel[] = [
         { price: 4.9, side: 'BUY', orderId: '1', filled: true, filledAt: Date.now(), qty: 30.6 },
         { price: 5.1, side: 'SELL', orderId: '2', filled: false, filledAt: null, qty: 29.4 },
       ];
       gridState.set('DOTUSDT', {
         state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
+        config: makeConfig(),
         levels,
         openedAt: Date.now() - 3600000,
         stopOrderId: null,
         stopPrice: null,
       });
-
       await (svc as any).updateDynamicStop('DOTUSDT');
       expect(executor.setDynamicStop).toHaveBeenCalled();
-      // El stopId del estado se actualiza
       expect(gridState.get('DOTUSDT')!.stopOrderId).toBe('new-stop-id');
     });
 
@@ -288,47 +205,38 @@ describe('GridMonitorService — re-anchor', () => {
       ];
       gridState.set('DOTUSDT', {
         state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
+        config: makeConfig(),
         levels,
         openedAt: Date.now() - 3600000,
         stopOrderId: 'old-stop',
-        stopPrice: 9999, // stop muy alto — el nuevo calculado será < este
+        stopPrice: 9999, // stop muy alto — el nuevo calculado (≈2.75) será menor
       });
-
       await (svc as any).updateDynamicStop('DOTUSDT');
       expect(executor.setDynamicStop).not.toHaveBeenCalled();
     });
 
-    it('liqPrice ≤ 0 → no coloca stop (posición sin riesgo real)', async () => {
+    it('liqPrice ≤ 0 → no coloca stop', async () => {
       const { svc, gridState, executor } = makeDeps(5.0);
-      executor.calcLiqPrice.mockReturnValue(-1); // posición muy segura
-
+      executor.calcLiqPrice.mockReturnValue(-1);
       const levels: SgOrderLevel[] = [
         { price: 4.9, side: 'BUY', orderId: '1', filled: true, filledAt: Date.now(), qty: 30.6 },
       ];
       gridState.set('DOTUSDT', {
         state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
+        config: makeConfig(),
         levels,
         openedAt: Date.now() - 3600000,
       });
-
       await (svc as any).updateDynamicStop('DOTUSDT');
       expect(executor.setDynamicStop).not.toHaveBeenCalled();
     });
   });
 
   describe('checkSymbol — despacho correcto por estado', () => {
-    it('estado NEUTRAL_ACTIVE → llama checkFills y updateDynamicStop', async () => {
-      const price = 5.0;
-      const { svc, gridState, executor } = makeDeps(price);
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_ACTIVE',
-        config: makeConfig(5.0),
-        levels: [],
-        openedAt: Date.now() - 86400000,
-      });
-
+    it('estado NEUTRAL_ACTIVE → llama checkFills', async () => {
+      const { svc, gridState, executor } = makeDeps(5.0);
+      executor.getPosition.mockResolvedValue(null); // sin posición → stop no se coloca
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000 });
       await (svc as any).checkSymbol('DOTUSDT');
       expect(executor.checkFills).toHaveBeenCalledWith('DOTUSDT');
     });
@@ -336,18 +244,13 @@ describe('GridMonitorService — re-anchor', () => {
     it('estado IDLE → no llama checkFills ni checkActiveLimits', async () => {
       const { svc, gridState, fetcher } = makeDeps(5.0);
       gridState.set('DOTUSDT', { state: 'IDLE' });
-
       await (svc as any).checkSymbol('DOTUSDT');
       expect(fetcher.symKlines).not.toHaveBeenCalled();
     });
 
     it('estado NEUTRAL_WAITING → no llama checkActiveLimits', async () => {
       const { svc, gridState, fetcher } = makeDeps(5.0);
-      gridState.set('DOTUSDT', {
-        state: 'NEUTRAL_WAITING',
-        waitingSince: Date.now() - 86400000,
-      });
-
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_WAITING', waitingSince: Date.now() - 86400000 });
       await (svc as any).checkSymbol('DOTUSDT');
       expect(fetcher.symKlines).not.toHaveBeenCalled();
     });

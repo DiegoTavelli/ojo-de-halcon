@@ -3,15 +3,16 @@
  *
  * Pool de capital: reglas de allocate/release, límites, edge cases.
  *
- * El pool es la capa que controla cuánto capital está desplegado.
- * Si falla, podemos sobredesplegar capital que no tenemos.
- *
- * Config actual: totalUSD $1000, maxDeployedPct 90%, minReserveUSD $100
+ * Config productiva actual (smart-grid.config.ts):
+ *   totalUSD: $100 | minReserveUSD: $6 | maxDeployedPct: 97%
+ *   Tier 1 → $7/símbolo | Tier 2 → $6/símbolo
+ *   minReserveUSD ($6) es la restricción activa — maxDeployedPct (97%)
+ *   no puede alcanzarse sin antes violar minReserveUSD.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
+import { vi } from 'vitest';
 
-// Mock del filesystem antes de importar el service
 vi.mock('fs', () => ({
   readFileSync: vi.fn(() => { throw new Error('ENOENT'); }),
   writeFileSync: vi.fn(),
@@ -28,42 +29,38 @@ function makePool(): CapitalPoolService {
 describe('CapitalPoolService', () => {
 
   describe('estado inicial', () => {
-    it('arranca con $1000 disponibles', () => {
-      const pool = makePool();
-      expect(pool.getAvailable()).toBe(1000);
+    it('arranca con $100 disponibles', () => {
+      expect(makePool().getAvailable()).toBe(100);
     });
 
     it('arranca sin capital asignado', () => {
-      const pool = makePool();
-      expect(Object.keys(pool.getAllocated())).toHaveLength(0);
+      expect(Object.keys(makePool().getAllocated())).toHaveLength(0);
     });
 
-    it('total = $1000', () => {
-      const pool = makePool();
-      expect(pool.getTotal()).toBe(1000);
+    it('total = $100', () => {
+      expect(makePool().getTotal()).toBe(100);
     });
   });
 
   describe('allocate — flujo normal', () => {
-    it('allocate $150 para DOT → disponible baja a $850', () => {
+    it('allocate $7 para DOT (Tier 1) → disponible baja a $93', () => {
       const pool = makePool();
-      const ok = pool.allocate('DOTUSDT', 150);
-      expect(ok).toBe(true);
-      expect(pool.getAvailable()).toBe(850);
+      expect(pool.allocate('DOTUSDT', 7)).toBe(true);
+      expect(pool.getAvailable()).toBe(93);
     });
 
     it('allocated refleja el símbolo y monto', () => {
       const pool = makePool();
-      pool.allocate('DOTUSDT', 150);
-      expect(pool.getAllocated()['DOTUSDT']).toBe(150);
+      pool.allocate('DOTUSDT', 7);
+      expect(pool.getAllocated()['DOTUSDT']).toBe(7);
     });
 
     it('múltiples símbolos se acumulan', () => {
       const pool = makePool();
-      pool.allocate('DOTUSDT', 150);
-      pool.allocate('ATOMUSDT', 150);
-      pool.allocate('NEARUSDT', 150);
-      expect(pool.getAvailable()).toBe(550);
+      pool.allocate('DOTUSDT', 7);
+      pool.allocate('NEARUSDT', 7);
+      pool.allocate('SOLUSDT', 7);
+      expect(pool.getAvailable()).toBe(79);
       expect(Object.keys(pool.getAllocated())).toHaveLength(3);
     });
   });
@@ -71,63 +68,40 @@ describe('CapitalPoolService', () => {
   describe('allocate — límites y rechazos', () => {
     it('mismo símbolo dos veces → segundo falla (ya asignado)', () => {
       const pool = makePool();
-      pool.allocate('DOTUSDT', 150);
-      const second = pool.allocate('DOTUSDT', 150);
-      expect(second).toBe(false);
-      expect(pool.getAvailable()).toBe(850); // no cambió
+      pool.allocate('DOTUSDT', 7);
+      expect(pool.allocate('DOTUSDT', 7)).toBe(false);
+      expect(pool.getAvailable()).toBe(93);
     });
 
-    it('no puede exceder maxDeployedPct 90% ($900 desplegados)', () => {
-      const pool = makePool();
-      // Desplegar $900 en 6 símbolos de $150
-      pool.allocate('SYM1', 150);
-      pool.allocate('SYM2', 150);
-      pool.allocate('SYM3', 150);
-      pool.allocate('SYM4', 150);
-      pool.allocate('SYM5', 150);
-      pool.allocate('SYM6', 150); // $900 desplegados = 90%
-      // El 7mo debe fallar
-      const result = pool.allocate('SYM7', 100);
-      expect(result).toBe(false);
+    it('minReserveUSD $6 — asignar $95 dejaría $5 < $6 → rechazado', () => {
+      expect(makePool().allocate('BIGUSDT', 95)).toBe(false);
     });
 
-    it('respetar minReserveUSD $100 — no puede quedar menos', () => {
+    it('asignar $94 deja exactamente $6 = mínimo → aprobado', () => {
       const pool = makePool();
-      // $1000 disponibles, quiero asignar $950 → dejaría $50 < $100 mínimo
-      const result = pool.allocate('BIGUSDT', 950);
-      expect(result).toBe(false);
+      expect(pool.allocate('BIGUSDT', 94)).toBe(true);
+      expect(pool.getAvailable()).toBe(6);
     });
 
-    it('$800 asignados → queda $200 disponibles → puede asignar $100 más (queda exactamente $100)', () => {
+    it('con $6 disponibles → cualquier asignación viola minReserveUSD → rechazado', () => {
       const pool = makePool();
-      pool.allocate('SYM1', 400);
-      pool.allocate('SYM2', 400);
-      // Quedan $200. Asignar $100 deja $100 = exactamente el mínimo
-      const result = pool.allocate('SYM3', 100);
-      expect(result).toBe(true);
-      expect(pool.getAvailable()).toBe(100);
-    });
-
-    it('$800 asignados → intentar asignar $101 → falla (dejaría $99 < $100)', () => {
-      const pool = makePool();
-      pool.allocate('SYM1', 400);
-      pool.allocate('SYM2', 400);
-      const result = pool.allocate('SYM3', 101);
-      expect(result).toBe(false);
+      pool.allocate('SYM1', 94);
+      expect(pool.allocate('SYM2', 6)).toBe(false);
+      expect(pool.allocate('SYM2', 1)).toBe(false);
     });
   });
 
   describe('release — flujo normal', () => {
     it('release devuelve capital al pool', () => {
       const pool = makePool();
-      pool.allocate('DOTUSDT', 150);
+      pool.allocate('DOTUSDT', 7);
       pool.release('DOTUSDT');
-      expect(pool.getAvailable()).toBe(1000);
+      expect(pool.getAvailable()).toBe(100);
     });
 
     it('release elimina el símbolo del mapa allocated', () => {
       const pool = makePool();
-      pool.allocate('DOTUSDT', 150);
+      pool.allocate('DOTUSDT', 7);
       pool.release('DOTUSDT');
       expect(pool.getAllocated()['DOTUSDT']).toBeUndefined();
     });
@@ -135,41 +109,39 @@ describe('CapitalPoolService', () => {
     it('release de símbolo no asignado no rompe el pool', () => {
       const pool = makePool();
       expect(() => pool.release('NOTEXIST')).not.toThrow();
-      expect(pool.getAvailable()).toBe(1000); // sin cambios
+      expect(pool.getAvailable()).toBe(100);
     });
   });
 
   describe('ciclos allocate → release', () => {
-    it('ciclo completo: asignar 4 símbolos, liberar todos, pool restaurado', () => {
+    it('ciclo completo: 4 símbolos Tier 1 ($7 c/u), liberar todos, pool restaurado', () => {
       const pool = makePool();
-      const symbols = ['DOTUSDT', 'ATOMUSDT', 'NEARUSDT', 'SUIUSDT'];
-      for (const sym of symbols) pool.allocate(sym, 150);
-      expect(pool.getAvailable()).toBe(400);
+      const symbols = ['DOTUSDT', 'NEARUSDT', 'SOLUSDT', 'RUNEUSDT'];
+      for (const sym of symbols) pool.allocate(sym, 7);
+      expect(pool.getAvailable()).toBe(72);
       for (const sym of symbols) pool.release(sym);
-      expect(pool.getAvailable()).toBe(1000);
+      expect(pool.getAvailable()).toBe(100);
       expect(Object.keys(pool.getAllocated())).toHaveLength(0);
     });
 
     it('liberar uno permite re-asignar otro', () => {
       const pool = makePool();
-      pool.allocate('SYM1', 400);
-      pool.allocate('SYM2', 400); // $200 disponibles
-      pool.release('SYM1');       // vuelven $400 → $600 disponibles
-      const ok = pool.allocate('SYM3', 400);
-      expect(ok).toBe(true);
-      expect(pool.getAvailable()).toBe(200);
+      pool.allocate('SYM1', 47);
+      pool.allocate('SYM2', 47); // $6 disponibles — en el límite
+      pool.release('SYM1');      // vuelven $47 → $53 disponibles
+      expect(pool.allocate('SYM3', 47)).toBe(true);
+      expect(pool.getAvailable()).toBe(6);
     });
   });
 
   describe('getSnapshot — inmutabilidad', () => {
     it('modificar el snapshot no cambia el estado del pool', () => {
       const pool = makePool();
-      pool.allocate('DOTUSDT', 150);
+      pool.allocate('DOTUSDT', 7);
       const snapshot = pool.getSnapshot();
       snapshot.allocated['FAKEUSDT'] = 999;
       snapshot.availableUSD = 0;
-      // El pool no fue afectado
-      expect(pool.getAvailable()).toBe(850);
+      expect(pool.getAvailable()).toBe(93);
       expect(pool.getAllocated()['FAKEUSDT']).toBeUndefined();
     });
   });

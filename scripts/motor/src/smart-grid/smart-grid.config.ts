@@ -101,6 +101,52 @@ export const SG_ACTIVE_SYMBOLS: string[] = Object.entries(SG_SYMBOL_PARAMS)
   .filter(([, p]) => p.enabled)
   .map(([sym]) => sym);
 
+// ─── Precisiones estáticas USDT-M (fallback si Binance no responde) ───────────
+//
+// Valores obtenidos de /fapi/v1/exchangeInfo el 2026-06-12.
+// quantityPrecision y tickSize son fijos por contrato de futuros — solo cambian
+// si Binance relista el par (se anunciaría con días de anticipación).
+// Si se agrega un símbolo nuevo al universo: verificar en fapi y agregar aquí.
+
+export const SG_SYMBOL_SPECS: Record<
+  string,
+  { quantityPrecision: number; tickSize: number }
+> = {
+  '1000PEPEUSDT': { quantityPrecision: 0, tickSize: 0.0000001 },
+  AAVEUSDT: { quantityPrecision: 1, tickSize: 0.01 },
+  APTUSDT: { quantityPrecision: 1, tickSize: 0.0001 },
+  ARBUSDT: { quantityPrecision: 1, tickSize: 0.00001 },
+  ATOMUSDT: { quantityPrecision: 2, tickSize: 0.001 },
+  AVAXUSDT: { quantityPrecision: 0, tickSize: 0.001 },
+  BCHUSDT: { quantityPrecision: 3, tickSize: 0.01 },
+  BNBUSDT: { quantityPrecision: 2, tickSize: 0.01 },
+  CRVUSDT: { quantityPrecision: 1, tickSize: 0.0001 },
+  DOGEUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  DOTUSDT: { quantityPrecision: 1, tickSize: 0.001 },
+  ENAUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  ETHUSDT: { quantityPrecision: 3, tickSize: 0.01 },
+  FETUSDT: { quantityPrecision: 0, tickSize: 0.0001 },
+  FILUSDT: { quantityPrecision: 1, tickSize: 0.001 },
+  INJUSDT: { quantityPrecision: 1, tickSize: 0.001 },
+  JUPUSDT: { quantityPrecision: 0, tickSize: 0.0001 },
+  LDOUSDT: { quantityPrecision: 0, tickSize: 0.0001 },
+  LINKUSDT: { quantityPrecision: 2, tickSize: 0.001 },
+  LTCUSDT: { quantityPrecision: 3, tickSize: 0.01 },
+  NEARUSDT: { quantityPrecision: 0, tickSize: 0.001 },
+  OPUSDT: { quantityPrecision: 1, tickSize: 0.0001 },
+  PENDLEUSDT: { quantityPrecision: 0, tickSize: 0.0001 },
+  RUNEUSDT: { quantityPrecision: 0, tickSize: 0.0001 },
+  SEIUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  SOLUSDT: { quantityPrecision: 2, tickSize: 0.01 },
+  STRKUSDT: { quantityPrecision: 1, tickSize: 0.00001 },
+  SUIUSDT: { quantityPrecision: 1, tickSize: 0.0001 },
+  TIAUSDT: { quantityPrecision: 0, tickSize: 0.0001 },
+  UNIUSDT: { quantityPrecision: 0, tickSize: 0.001 },
+  WIFUSDT: { quantityPrecision: 1, tickSize: 0.0001 },
+  WLDUSDT: { quantityPrecision: 0, tickSize: 0.0001 },
+  XRPUSDT: { quantityPrecision: 1, tickSize: 0.0001 },
+};
+
 // ─── Config del pool ──────────────────────────────────────────────────────────
 
 export const SG_POOL_CONFIG = {
