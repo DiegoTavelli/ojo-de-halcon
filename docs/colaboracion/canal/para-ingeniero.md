@@ -282,6 +282,25 @@
   **Estado:** idea conceptual documentada con 3 casos reales. No tocar hasta que Diego
   lo priorice y se corra el backtest de validación.
 
+- [ ] **[INVESTIGACIÓN] IC Matrix — mecanismo de entrada LONG alternativo al Failure Swing**
+
+  El sistema IC Matrix tiene edge asimétrico: 303 entries SHORT vs 85 LONG.
+  La causa es estructural: LONGs requieren S1=BULL + RSI oversold — combinación rara
+  porque en tendencia alcista 4h el RSI 1h raramente llega a zona oversold antes de rebotar.
+
+  Validado en h44 y h45: ni con S1=NEUTRAL ni durante el bull run real de SOL ($20→$180)
+  los LONGs alcanzan WR ≥ 84% OOS. El Failure Swing Bottom no tiene el mismo edge que el Top.
+
+  **Hipótesis a explorar:** para LONGs, usar un mecanismo de entrada distinto al Failure Swing.
+  Candidatos a backtestear:
+  - Breakout de estructura (precio supera resistencia con volumen)
+  - Pullback a EMA en tendencia (EMA21 o EMA50 en 1h con impulso 4h positivo)
+  - RSI divergencia alcista 15m (similar a lo que hace Garza pero en timeframe mayor)
+
+  **Prerequisito:** ninguno — investigación pura en backtesting-matrix.
+  **Prioridad:** baja — el sistema funciona bien en SHORT. Esto amplía cobertura en bull markets.
+  **Estado:** agendado 2026-06-13. No tocar hasta que Diego lo priorice.
+
 - [ ] **[OPTIMIZACIÓN] TP LIMIT (maker fee) en Colibrí — baja prioridad**
 
   Reemplazar `TAKE_PROFIT_MARKET` por `TAKE_PROFIT` (limit-conditional) via `/fapi/v1/order`.

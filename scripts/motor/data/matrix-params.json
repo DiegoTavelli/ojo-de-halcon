@@ -1,4 +1,4 @@
-﻿{
+{
   "_comment": "ParÃ¡metros IC Matrix. SL/TP son ATR-dinÃ¡micos (Ã— 0.20). Sizing es Lupa: 50%/75%/100% de max_capital_usd segÃºn score.",
   "global": {
     "enabled": true,
