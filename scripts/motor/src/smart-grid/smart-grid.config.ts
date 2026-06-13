@@ -46,53 +46,54 @@ export const SG_DEFAULTS: Omit<SgSymbolParams, 'enabled' | 'capitalUSD'> = {
 
 export const SG_SYMBOL_PARAMS: Record<string, SgSymbolParams> = {
   // ══════════════════════════════════════════════════════════════════════════
-  // TIER 1 — Claros (>$3,000 PnL en backtesting) — ACTIVOS
+  // TIER 1 — Claros (>$3,000 PnL en backtesting)
   // ══════════════════════════════════════════════════════════════════════════
 
-  DOTUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
-  NEARUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
-  AVAXUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
-  ATOMUSDT: { enabled: false, capitalUSD: 7, ...SG_DEFAULTS }, // sin contrato USDC-M
-  RUNEUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
-  SOLUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
-  ETHUSDT: { enabled: true, capitalUSD: 7, ...SG_DEFAULTS },
+  DOTUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  NEARUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  AVAXUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  ATOMUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  RUNEUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  SOLUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  ETHUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
 
   // ══════════════════════════════════════════════════════════════════════════
-  // TIER 2 — Buenos ($2,000–3,000 PnL) — ACTIVOS
+  // TIER 2 — Buenos ($2,000–3,000 PnL)
   // ══════════════════════════════════════════════════════════════════════════
 
-  FILUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
-  LINKUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
-  CRVUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
-  XRPUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
-  AAVEUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
-  UNIUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
-  BNBUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
-  LTCUSDT: { enabled: true, capitalUSD: 6, ...SG_DEFAULTS },
+  FILUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  LINKUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  CRVUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  XRPUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  AAVEUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  UNIUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  BNBUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  LTCUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
 
   // ══════════════════════════════════════════════════════════════════════════
-  // TIER 3 — Soporte (<$2,000 PnL o historia corta) — DESHABILITADOS
-  // Activar después de validar Tier 1+2 en producción
+  // TIER 3 — Soporte (<$2,000 PnL o historia corta)
+  // Nota: símbolos de precio muy bajo (ENA, STRK, SEI, 1000PEPE, DOGE)
+  // pueden fallar por notional < $5/nivel — el pool libera capital automáticamente.
   // ══════════════════════════════════════════════════════════════════════════
 
-  DOGEUSDT: { enabled: false, capitalUSD: 100, ...SG_DEFAULTS },
-  BCHUSDT: { enabled: false, capitalUSD: 100, ...SG_DEFAULTS },
-  OPUSDT: { enabled: false, capitalUSD: 100, ...SG_DEFAULTS },
-  INJUSDT: { enabled: false, capitalUSD: 100, ...SG_DEFAULTS },
-  LDOUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
-  WIFUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
-  FETUSDT: { enabled: false, capitalUSD: 100, ...SG_DEFAULTS },
-  TIAUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
-  ARBUSDT: { enabled: false, capitalUSD: 100, ...SG_DEFAULTS },
-  WLDUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
-  PENDLEUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
-  STRKUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
-  SUIUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
-  ENAUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
-  APTUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
-  '1000PEPEUSDT': { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
-  SEIUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
-  JUPUSDT: { enabled: false, capitalUSD: 75, ...SG_DEFAULTS },
+  DOGEUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  BCHUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  OPUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  INJUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  LDOUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  WIFUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  FETUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  TIAUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  ARBUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  WLDUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  PENDLEUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  STRKUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  SUIUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  ENAUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  APTUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  '1000PEPEUSDT': { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  SEIUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
+  JUPUSDT: { enabled: true, capitalUSD: 20, ...SG_DEFAULTS },
 };
 
 // ─── Lista de símbolos activos (los que corren en producción) ─────────────────
