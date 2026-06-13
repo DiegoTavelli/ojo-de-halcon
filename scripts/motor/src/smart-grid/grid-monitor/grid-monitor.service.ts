@@ -214,10 +214,11 @@ export class GridMonitorService implements OnModuleInit {
 
     const newStop = parseFloat((liqPrice * SG_STOP_CONFIG.buffer).toFixed(4));
 
-    // No bajar el stop (solo trailing up)
+    // No bajar el stop (solo trailing up) — pero si stopOrderId es null, siempre colocar
     if (
       SG_STOP_CONFIG.onlyMoveUp &&
       state.stopPrice !== null &&
+      state.stopOrderId !== null &&
       newStop <= state.stopPrice
     ) {
       return;
