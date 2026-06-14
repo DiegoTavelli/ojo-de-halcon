@@ -1,4 +1,0 @@
-{"ts":"2026-05-28T19:16:44.614Z","trade_id":"COL-20260528-LINKUSDT-SHORT-8372","event":"ENTRY_EXECUTED","symbol":"LINKUSDT","direction":"SHORT","entry":9.019,"tp":8.929,"sl":9.109,"trigger":"15M","score":4,"conviction":"MEDIA"}
-{"ts":"2026-05-28T19:16:45.153Z","trade_id":"COL-20260528-SOLUSDT-SHORT-8123","event":"ENTRY_EXECUTED","symbol":"SOLUSDT","direction":"SHORT","entry":82.44,"tp":81.62,"sl":83.26,"trigger":"15M","score":7,"conviction":"ALTA"}
-{"ts":"2026-05-28T20:21:49.707Z","trade_id":"COL-20260528-SOLUSDT-SHORT-8123","event":"TRADE_CLOSED","symbol":"SOLUSDT","direction":"SHORT","outcome":"SL_BE_HIT","exit_source":"binance_sl","exit_class":"breakeven","pnl_net_usd":-0.09,"pnl_source":"binance"}
-{"ts":"2026-05-28T20:22:16.705Z","trade_id":"COL-20260528-LINKUSDT-SHORT-8372","event":"TRADE_CLOSED","symbol":"LINKUSDT","direction":"SHORT","outcome":"RECONCILER","exit_source":"reconciler","exit_class":"unknown","pnl_net_usd":-1.27,"pnl_source":"binance"}

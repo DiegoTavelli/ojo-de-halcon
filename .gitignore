@@ -49,11 +49,45 @@ yarn-error.log*
 .claude/scheduled_tasks.lock
 .claude/settings.local.json
 
-# motor runtime data — estado en vivo, no versionar
+# ── Motor runtime data — estado en vivo, no versionar ────────────────────────
+# Config estática que SÍ se versiona: scripts/motor/data/matrix-params.json
+
+# Smart Grid
 scripts/motor/data/smart-grid/grids.json
 scripts/motor/data/smart-grid/pool.json
+scripts/motor/data/smart-grid/grids-*.jsonl
+
+# IC Matrix — estado en memoria
 scripts/motor/data/capital-state.json
-scripts/motor/data/live-operations/matrix/state/pending.json
+scripts/motor/data/ic-matrix-state.json
+scripts/motor/data/matrix-cooldowns.json
+scripts/motor/data/matrix-pending.json
+
+# IC Matrix — operaciones diarias
+scripts/motor/data/history/
+scripts/motor/data/live-operations/matrix/positions/
+scripts/motor/data/live-operations/matrix/state/
+scripts/motor/data/live-operations/matrix/trades/
+
+# Logs y estado efímero
+scripts/motor/data/live-operations/scanner-dedup-state.json
+scripts/motor/data/live-operations/signals.log
+scripts/motor/data/trade-error.log
+scripts/motor/data/trade-log.json
+
+# Colibrí y Halcón — sistemas deprecados
+scripts/motor/data/colibri-params.json
+scripts/motor/data/colibri-pending.json
+scripts/motor/data/colibri-state.json
+scripts/motor/data/ema-scanner-state.json
+scripts/motor/data/halcon-params.json
+scripts/motor/data/halcon-state.json
+scripts/motor/data/live-operations/colibri/
+scripts/motor/data/live-operations/halcon/
+
+# Backups diarios (generados por el motor, no versionar)
+scripts/motor/data/backups/
+
 yarn.lock
 
 .env*

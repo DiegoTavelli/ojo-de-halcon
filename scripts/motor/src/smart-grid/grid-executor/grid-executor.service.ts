@@ -277,6 +277,18 @@ export class GridExecutorService {
       ts: t.time,
     }));
 
+    // JSONL: registrar cada fill nuevo
+    for (const fill of newFills) {
+      this.gridState.appendGridEvent({
+        ts: fill.ts,
+        sym: symbol,
+        event: 'FILL',
+        side: fill.side,
+        price: fill.price,
+        qty: fill.qty,
+      });
+    }
+
     // Pool: fills de ciclos anteriores + fills nuevos
     const pool = [...(state.unpairedFills ?? []), ...newFills];
 
@@ -316,6 +328,17 @@ export class GridExecutorService {
         profit,
         totalRTs: state.roundTrips + newRts,
         accumPnl: state.pnlAccumUSD + newPnlUSD,
+      });
+
+      // JSONL: round trip completado
+      this.gridState.appendGridEvent({
+        ts: sell.ts,
+        sym: symbol,
+        event: 'ROUND_TRIP',
+        buyPrice: paired.price,
+        sellPrice: sell.price,
+        pnlUSD: parseFloat(profit.toFixed(4)),
+        roundTripN: state.roundTrips + newRts,
       });
     }
 
@@ -449,6 +472,18 @@ export class GridExecutorService {
     });
 
     this.gridState.set(symbol, { levels: updatedLevels });
+
+    // JSONL: nivel repuesto
+    this.gridState.appendGridEvent({
+      ts: Date.now(),
+      sym: symbol,
+      event: 'REPLENISH',
+      buyPrice,
+      sellPrice,
+      newBuyId,
+      newSellId,
+    });
+
     this.logger.log(
       `${symbol}: nivel repuesto — BUY@${buyPrice.toFixed(4)} (${newBuyId ?? 'FAILED'}) SELL@${sellPrice.toFixed(4)} (${newSellId ?? 'FAILED'})`,
     );

@@ -291,7 +291,8 @@ export class EntryExecutorService implements OnModuleInit {
     const { signal } = window;
 
     // Fresh Gate retroactivo: invalida ventanas abiertas cuando aparece transición estructural 1h
-    const flipTarget: IcImpulse = signal.direction === 'SHORT' ? 'BULL' : 'BEAR';
+    const flipTarget: IcImpulse =
+      signal.direction === 'SHORT' ? 'BULL' : 'BEAR';
     if (s1_1h_last === flipTarget && s1_1h_prev === flipTarget) {
       this.invalidate(symbol, 'FRESH_GATE');
       return;
@@ -354,23 +355,25 @@ export class EntryExecutorService implements OnModuleInit {
         .toISOString()
         .slice(0, 10);
       const rec: MatrixHistoryRecord = {
-        _schema:    'matrix_history_v1',
-        trade_id:   window.tradeId,
-        date:       dateArt,
-        symbol:     entry.symbol,
-        direction:  entry.direction,
-        status:     'ENTERED',
-        signal:     window.signal,
+        _schema: 'matrix_history_v1',
+        trade_id: window.tradeId,
+        date: dateArt,
+        symbol: entry.symbol,
+        direction: entry.direction,
+        status: 'ENTERED',
+        signal: window.signal,
         lupa_score: entry.lupaScore,
         lupa_rsi1h: entry.icContext.rsi1h,
-        opened_at:  new Date(window.startedAt).toISOString(),
-        sealed_at:  now.toISOString(),
+        opened_at: new Date(window.startedAt).toISOString(),
+        sealed_at: now.toISOString(),
       };
       writeHistory(rec);
 
       // Re-armar ventana: reset timeout 12h desde esta entrada.
       // El loop 15m sigue vivo para detectar T2 (nuevo M1-A/B o Mec C).
       window.startedAt = Date.now();
+      // Nuevo trade_id para la próxima re-entrada — evita duplicados en history.
+      window.tradeId = generateTradeId(entry.symbol, entry.direction);
     }
 
     this.failureSwing.rearmAfterEntry(entry.symbol);
@@ -441,18 +444,20 @@ export class EntryExecutorService implements OnModuleInit {
         .toISOString()
         .slice(0, 10);
       const status =
-        reason === 'H3_EXPIRED' || reason === 'TIMEOUT' ? 'EXPIRED' : 'INVALIDATED';
+        reason === 'H3_EXPIRED' || reason === 'TIMEOUT'
+          ? 'EXPIRED'
+          : 'INVALIDATED';
       const rec: MatrixHistoryRecord = {
-        _schema:              'matrix_history_v1',
-        trade_id:             window.tradeId,
-        date:                 dateArt,
+        _schema: 'matrix_history_v1',
+        trade_id: window.tradeId,
+        date: dateArt,
         symbol,
-        direction:            window.signal.direction,
+        direction: window.signal.direction,
         status,
-        invalidation_reason:  reason,
-        signal:               window.signal,
-        opened_at:            new Date(window.startedAt).toISOString(),
-        sealed_at:            now.toISOString(),
+        invalidation_reason: reason,
+        signal: window.signal,
+        opened_at: new Date(window.startedAt).toISOString(),
+        sealed_at: now.toISOString(),
       };
       writeHistory(rec);
     }

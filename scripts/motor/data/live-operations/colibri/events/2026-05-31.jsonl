@@ -1,2 +1,0 @@
-{"ts":"2026-05-31T04:35:26.124Z","trade_id":"COL-20260531-SUIUSDT-SHORT-4455","event":"ENTRY_EXECUTED","symbol":"SUIUSDT","direction":"SHORT","entry":0.9164,"tp":0.9072,"sl":0.9256,"trigger":"FORMING_15M","score":4,"conviction":"MEDIA"}
-{"ts":"2026-05-31T04:49:38.542Z","trade_id":"COL-20260531-SUIUSDT-SHORT-4455","event":"TRADE_CLOSED","symbol":"SUIUSDT","direction":"SHORT","outcome":"SL_HIT","exit_source":"binance_sl","exit_class":"loss","pnl_net_usd":-9.06,"pnl_source":"binance"}

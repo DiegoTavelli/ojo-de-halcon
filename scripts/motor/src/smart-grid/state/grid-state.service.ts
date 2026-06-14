@@ -10,12 +10,29 @@
  */
 
 import { Injectable, Logger } from '@nestjs/common';
-import { readFileSync, writeFileSync, appendFileSync, existsSync, readdirSync } from 'fs';
+import {
+  readFileSync,
+  writeFileSync,
+  appendFileSync,
+  existsSync,
+  readdirSync,
+} from 'fs';
 import { resolve } from 'path';
-import type { SgSymbolState, SgEpisodeRecord } from '../smart-grid.types';
+import type {
+  SgSymbolState,
+  SgEpisodeRecord,
+  SgGridEvent,
+} from '../smart-grid.types';
 
-const GRIDS_PATH = resolve(__dirname, '../../../../motor/data/smart-grid/grids.json');
-const HISTORY_DIR = resolve(__dirname, '../../../../motor/data/smart-grid/history');
+const GRIDS_PATH = resolve(
+  __dirname,
+  '../../../../motor/data/smart-grid/grids.json',
+);
+const HISTORY_DIR = resolve(
+  __dirname,
+  '../../../../motor/data/smart-grid/history',
+);
+const GRID_EVENTS_DIR = resolve(__dirname, '../../../../motor/data/smart-grid');
 
 @Injectable()
 export class GridStateService {
@@ -79,13 +96,43 @@ export class GridStateService {
           .split('\n')
           .filter(Boolean);
         for (const line of lines) {
-          try { records.push(JSON.parse(line) as SgEpisodeRecord); } catch { /* skip malformed */ }
+          try {
+            records.push(JSON.parse(line) as SgEpisodeRecord);
+          } catch {
+            /* skip malformed */
+          }
         }
       }
     } catch (e) {
       this.logger.error(`Error leyendo historial: ${(e as Error).message}`);
     }
     return records.sort((a, b) => b.closedAt - a.closedAt);
+  }
+
+  getGridEvents(date: string): SgGridEvent[] {
+    const filePath = resolve(GRID_EVENTS_DIR, `grids-${date}.jsonl`);
+    if (!existsSync(filePath)) return [];
+    try {
+      return readFileSync(filePath, 'utf-8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as SgGridEvent);
+    } catch (e) {
+      this.logger.error(`Error leyendo grid events: ${(e as Error).message}`);
+      return [];
+    }
+  }
+
+  appendGridEvent(ev: SgGridEvent): void {
+    const date = new Date(ev.ts).toISOString().slice(0, 10);
+    const path = resolve(GRID_EVENTS_DIR, `grids-${date}.jsonl`);
+    try {
+      appendFileSync(path, JSON.stringify(ev) + '\n');
+    } catch (e) {
+      this.logger.error(
+        `No se pudo escribir grid event: ${(e as Error).message}`,
+      );
+    }
   }
 
   appendEpisode(record: SgEpisodeRecord): void {

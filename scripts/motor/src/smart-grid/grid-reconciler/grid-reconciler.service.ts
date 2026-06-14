@@ -29,6 +29,7 @@ import * as fs from 'fs';
 import { GridStateService } from '../state/grid-state.service';
 import { CapitalPoolService } from '../pool/capital-pool.service';
 import { SG_ACTIVE_SYMBOLS } from '../smart-grid.config';
+import type { SgGridEvent } from '../smart-grid.types';
 
 // ─── Config de entorno (igual que grid-executor) ─────────────────────────────
 
@@ -119,9 +120,12 @@ export class GridReconcilerService implements OnModuleInit {
     // Consultar posición abierta
     let positions: BinancePosition[];
     try {
-      positions = await this.getAuth<BinancePosition[]>('/fapi/v2/positionRisk', {
-        symbol: usdcSym,
-      });
+      positions = await this.getAuth<BinancePosition[]>(
+        '/fapi/v2/positionRisk',
+        {
+          symbol: usdcSym,
+        },
+      );
     } catch {
       positions = [];
     }
@@ -137,16 +141,20 @@ export class GridReconcilerService implements OnModuleInit {
     );
     const binanceOrderIds = new Set(openOrders.map((o) => String(o.orderId)));
 
-    const matchingOrders = [...stateOrderIds].filter((id) => binanceOrderIds.has(id));
-    const orphanedInState = [...stateOrderIds].filter((id) => !binanceOrderIds.has(id));
+    const matchingOrders = [...stateOrderIds].filter((id) =>
+      binanceOrderIds.has(id),
+    );
+    const orphanedInState = [...stateOrderIds].filter(
+      (id) => !binanceOrderIds.has(id),
+    );
 
     this.logger.log(
       `${symbol}: estado=${state.state} | ` +
-      `órdenes en estado=${stateOrderIds.size} | ` +
-      `órdenes en Binance=${openOrders.length} | ` +
-      `coinciden=${matchingOrders.length} | ` +
-      `huérfanas=${orphanedInState.length} | ` +
-      `posición=${positionAmt.toFixed(4)}`,
+        `órdenes en estado=${stateOrderIds.size} | ` +
+        `órdenes en Binance=${openOrders.length} | ` +
+        `coinciden=${matchingOrders.length} | ` +
+        `huérfanas=${orphanedInState.length} | ` +
+        `posición=${positionAmt.toFixed(4)}`,
     );
 
     // ── Caso 1: grid activo pero sin órdenes ni posición en Binance ──────────
@@ -154,8 +162,18 @@ export class GridReconcilerService implements OnModuleInit {
     if (openOrders.length === 0 && Math.abs(positionAmt) < 0.001) {
       this.logger.warn(
         `${symbol}: ⚠️ GRID CERRADO EXTERNAMENTE — no hay órdenes ni posición en Binance. ` +
-        `Transicionando a IDLE y liberando capital.`,
+          `Transicionando a IDLE y liberando capital. ` +
+          `RTs acumulados preservados: ${state.roundTrips} / PnL: $${state.pnlAccumUSD.toFixed(2)}`,
       );
+
+      // Registrar la divergencia en el JSONL antes de resetear
+      const stopEvent: SgGridEvent = {
+        ts: Date.now(),
+        sym: symbol,
+        event: 'STOP_HIT',
+        stopPrice: state.stopPrice ?? 0,
+      };
+      this.gridState.appendGridEvent(stopEvent);
 
       this.capitalPool.release(symbol);
       this.gridState.set(symbol, {
@@ -163,12 +181,14 @@ export class GridReconcilerService implements OnModuleInit {
         config: null,
         levels: [],
         openedAt: null,
-        pnlAccumUSD: 0,
-        roundTrips: 0,
+        // Preservar pnl y rts acumulados — no perder el historial en memoria
+        pnlAccumUSD: state.pnlAccumUSD,
+        roundTrips: state.roundTrips,
         stopOrderId: null,
         liqPrice: null,
         stopPrice: null,
         fillsLastTs: null,
+        unpairedFills: [],
       });
       return;
     }
@@ -178,7 +198,7 @@ export class GridReconcilerService implements OnModuleInit {
     if (openOrders.length > 0 && matchingOrders.length === 0) {
       this.logger.warn(
         `${symbol}: ⚠️ DESINCRONIZACIÓN — Binance tiene ${openOrders.length} órdenes ` +
-        `pero ninguna coincide con el estado. Actualizando orderIds.`,
+          `pero ninguna coincide con el estado. Actualizando orderIds.`,
       );
 
       // Actualizar niveles con los orderIds reales de Binance (por precio)
@@ -213,7 +233,8 @@ export class GridReconcilerService implements OnModuleInit {
   // ─── HTTP helper ─────────────────────────────────────────────────────────────
 
   private sign(params: Record<string, string | number>): string {
-    const secret = process.env.SG_API_SECRET ?? process.env.BINANCE_API_SECRET ?? '';
+    const secret =
+      process.env.SG_API_SECRET ?? process.env.BINANCE_API_SECRET ?? '';
     const query = new URLSearchParams(
       Object.entries(params).map(([k, v]) => [k, String(v)]),
     ).toString();

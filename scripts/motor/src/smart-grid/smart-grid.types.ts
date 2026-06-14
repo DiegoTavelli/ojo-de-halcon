@@ -148,6 +148,45 @@ export interface SgSymbolParams {
   minAtrPct: number; // ATR mínimo para abrir (filtra vol muy baja)
 }
 
+// ─── Eventos del grid (JSONL por día en data/smart-grid/) ────────────────────
+
+export type SgGridEvent =
+  | {
+      ts: number;
+      sym: string;
+      event: 'FILL';
+      side: 'BUY' | 'SELL';
+      price: number;
+      qty: number;
+    }
+  | {
+      ts: number;
+      sym: string;
+      event: 'ROUND_TRIP';
+      buyPrice: number;
+      sellPrice: number;
+      pnlUSD: number;
+      roundTripN: number;
+    }
+  | {
+      ts: number;
+      sym: string;
+      event: 'REPLENISH';
+      buyPrice: number;
+      sellPrice: number;
+      newBuyId: string | null;
+      newSellId: string | null;
+    }
+  | {
+      ts: number;
+      sym: string;
+      event: 'REANCHOR';
+      dir: 'UP' | 'DOWN';
+      oldCenter: number;
+      newCenter: number;
+    }
+  | { ts: number; sym: string; event: 'STOP_HIT'; stopPrice: number };
+
 // ─── Evento de transición (para logging) ─────────────────────────────────────
 
 export type SgTransitionEvent =
