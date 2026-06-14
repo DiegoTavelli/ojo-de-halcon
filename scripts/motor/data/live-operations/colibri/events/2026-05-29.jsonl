@@ -1,2 +1,0 @@
-{"ts":"2026-05-29T09:42:37.985Z","trade_id":"COL-20260529-NEARUSDT-SHORT-7913","event":"ENTRY_EXECUTED","symbol":"NEARUSDT","direction":"SHORT","entry":2.513,"tp":2.48,"sl":2.538,"trigger":"15M","score":3,"conviction":"MEDIA"}
-{"ts":"2026-05-29T11:01:41.834Z","trade_id":"COL-20260529-NEARUSDT-SHORT-7913","event":"TRADE_CLOSED","symbol":"NEARUSDT","direction":"SHORT","outcome":"TP_HIT","exit_source":"binance_tp","exit_class":"profit","pnl_net_usd":36.41,"pnl_source":"binance"}

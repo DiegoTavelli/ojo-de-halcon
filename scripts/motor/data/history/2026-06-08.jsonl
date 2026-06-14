@@ -1,1 +1,0 @@
-{"_schema":"matrix_history_v1","trade_id":"MTX-20260608-RENDER-SHORT-130037-6327","date":"2026-06-08","symbol":"RENDERUSDT","direction":"SHORT","status":"INVALIDATED","invalidation_reason":"S1_FLIP","signal":{"ic4h":0,"icir":0,"n":0,"s1":"BEAR"},"opened_at":"2026-06-08T16:00:37.000Z","sealed_at":"2026-06-08T20:00:37.238Z"}

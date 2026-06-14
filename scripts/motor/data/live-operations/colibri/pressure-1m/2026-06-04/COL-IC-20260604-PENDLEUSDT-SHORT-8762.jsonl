@@ -1,4 +1,0 @@
-{"type":"OPEN","trade_id":"COL-IC-20260604-PENDLEUSDT-SHORT-8762","symbol":"PENDLEUSDT","direction":"SHORT","entryPrice":1.3322068,"baseline":16631,"baselineSpread":0.00455,"baseline5m":0,"mode":"ACTIVE"}
-{"t":-1,"dir":"bull","net":0.365,"vol":65460,"vsBase":3.94,"body":0.851,"clv":0.931,"spreadRatio":1.912,"evr":5.24,"price":1.3321,"exitScore":1.65,"cvdRunning":0.365,"wouldExit":false}
-{"t":0,"dir":"bear","net":-0.321,"vol":27011,"vsBase":1.62,"body":0.719,"clv":-0.688,"spreadRatio":1.407,"evr":4.38,"price":1.3275,"exitScore":1.65,"cvdRunning":0.044,"wouldExit":false}
-{"type":"CLOSE","outcome":"UNKNOWN","candles":2,"durationMin":1,"cvdFinal":0.044}
