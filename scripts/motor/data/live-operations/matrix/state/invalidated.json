@@ -1,20 +1,11 @@
 {
-  "INJUSDT": {
+  "LDOUSDT": {
     "_schema": "matrix_invalidation_v1",
     "reason": "S1_FLIP",
     "direction": "SHORT",
-    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
-    "invalidatedAt": 1781395231469,
-    "tradeId": "MTX-20260613-INJ-SHORT-170031-7788",
-    "invalidated_at": "2026-06-14T00:00:31.469Z"
-  },
-  "BNBUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "S1_FLIP",
-    "direction": "SHORT",
-    "key": "NEUTRAL+TRENDING+OB_APPROACH",
-    "invalidatedAt": 1781395236886,
-    "tradeId": "MTX-20260613-BNB-SHORT-190036-1449",
-    "invalidated_at": "2026-06-14T00:00:36.886Z"
+    "key": "BEAR+NEUTRAL",
+    "invalidatedAt": 1781409634807,
+    "tradeId": "MTX-20260613-LDO-SHORT-170035-7633",
+    "invalidated_at": "2026-06-14T04:00:34.807Z"
   }
 }

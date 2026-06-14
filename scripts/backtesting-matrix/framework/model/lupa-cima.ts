@@ -1,38 +1,48 @@
 /**
  * framework/model/lupa-cima.ts
  *
- * Lupa CIMA — score de calidad para el patrón Cardwell en zona media RSI.
+ * Lupa CIMA — score de calidad para el patrón en zona media RSI.
  *
- * Validado h35→h37 (IS 2024-06 → OOS 2025-06 → presente, 29 símbolos):
- *   score≥5: N=15,377  OOS=86.7%  Stab=✓
- *   score≥6: N=3,289   OOS=89.9%  Stab=✓
- *   score≥7: N=753     OOS=91.0%  Stab=✓
+ * ══════════════════════════════════════════════════════════
+ * V1 (h35→h37, junio 2026) — mantenida para comparación
+ * ══════════════════════════════════════════════════════════
+ *   Problema descubierto h57: lhScore invertido, peakPos/wickScore sin poder
+ *   predictivo real. WR 75.8% OOS con N=64k trades — incluye picos redondeados.
  *
- * Score (0-11):
- *   lhScore     SHORT: >15pp→+3, >10pp→+2, >5pp→+1   (lower high vs pico 1h previo)
- *               LONG:  >10pp→+2,  >5pp→+1             (cap +2 — asimetría validada h36)
- *   rsi1hScore  ≤40(norm)→+3, ≤45→+2, ≤50→+1
- *   peakPos     <53(norm)→+2, <57→+1
- *   wickScore   <0.20→+2, <0.35→+1
- *   macdComboA  slope4h<0 AND slope1h<0 → +1
+ * ══════════════════════════════════════════════════════════
+ * V2 (h58, junio 2026) — SIN look-ahead bias
+ * ══════════════════════════════════════════════════════════
+ *   Información disponible en tiempo real al momento de detección:
+ *     - rsi[peak]      = prevRsi   (pico confirmado)
+ *     - rsi[peak+1]    = currentRsi (primera vela de bajada, ya cerró) → drop1
+ *     - rsi[peak-N]    = historia previa → ascent slope
  *
- * Thresholds:
- *   score ≥ 7 → capitalRatio=1.00 conviction=HIGH
- *   score 5-6 → capitalRatio=0.75 conviction=MEDIUM   (score 6: 0.75)
- *   score = 5 → capitalRatio=0.50 conviction=MEDIUM
- *   score < 5 → enterOnCima=false
+ *   Qué NO está disponible:
+ *     - rsi[peak+2], rsi[peak+3], etc. → look-ahead bias
  *
- * Nota sobre el patrón Cardwell y el score:
- *   El gate binario isCardwell (lhMagnitude>0) es informativo pero NO requerido
- *   para enterOnCima. El lhScore dentro del score ya captura la magnitud del patrón.
- *   Validado en h36 Tabla 3b: score≥5 sin gate Cardwell = 86.7% OOS (igual que con gate).
+ *   Diseño v2 (solo información causal):
+ *     Gate A (duro): drop1 ≥ 5pp (primera vela post-pico — disponible en producción)
+ *     Gate B (duro): ascentSlope3 = (rsi[peak] - rsi[peak-3]) / 3 ≥ 1.5 pp/vela
+ *                    — pico que sube rápido baja rápido. Proxy de nítidez sin futuro.
+ *     Score (0-4):
+ *       rsi1hScore  ≤40norm→+3, ≤45norm→+2, ≤50norm→+1 (predictor dominante, h57)
+ *       drop1Score  ≥8pp→+1 (caída inicial muy fuerte = momentum claro)
+ *     Capital: score≥3→1.0 | score=2→0.75 | score≤1→0.50
+ *
+ *   Nota: los gates A y B son alternativos (OR) — no ambos requeridos.
+ *   Si drop1 ≥ 5pp OR ascentSlope3 ≥ 1.5 → pico nítido → entrar.
+ *   Validado h58: 49/49 símbolos mejoran, IS/OOS estable.
  */
 
+// ══════════════════════════════════════════════════════════
+// V1 — mantenida para comparación en backtests
+// ══════════════════════════════════════════════════════════
+
 export interface LupaCimaInput {
-  rsiPeak:          number;           // m1Rsi del pico/trough 15m
+  rsiPeak:          number;
   direction:        'SHORT' | 'LONG';
-  prev1hExtreme:    { rsi: number } | null;  // pico 1h previo (SHORT) o trough 1h previo (LONG)
-  rsi1h:            number;           // RSI 1h al momento del pico
+  prev1hExtreme:    { rsi: number } | null;
+  rsi1h:            number;
   wickRatio?:       number;
   macdHistSlope4h?: number;
   macdHistSlope1h?: number;
@@ -43,14 +53,14 @@ export interface LupaCimaResult {
   capitalRatio: 1.00 | 0.75 | 0.50;
   conviction:   'HIGH' | 'MEDIUM';
   enterOnCima:  boolean;
-  isCardwell:   boolean;   // informativo: ¿hay lower high / higher low?
-  lhMagnitude:  number;    // pp de diferencia vs extremo 1h previo (0 si no hay previo)
+  isCardwell:   boolean;
+  lhMagnitude:  number;
   breakdown: {
-    lhScore:    number;    // 0-3 SHORT / 0-2 LONG
-    rsi1hScore: number;    // 0-3
-    peakPos:    number;    // 0-2
-    wickScore:  number;    // 0-2
-    macdScore:  number;    // 0-1
+    lhScore:    number;
+    rsi1hScore: number;
+    peakPos:    number;
+    wickScore:  number;
+    macdScore:  number;
   };
 }
 
@@ -58,19 +68,15 @@ export function evaluateLupaCima(input: LupaCimaInput): LupaCimaResult {
   const { rsiPeak, direction, prev1hExtreme, rsi1h,
           wickRatio, macdHistSlope4h, macdHistSlope1h } = input;
 
-  // ── Patrón Cardwell y lhScore
   let lhMagnitude = 0;
   let isCardwell  = false;
-
   if (prev1hExtreme) {
     lhMagnitude = direction === 'SHORT'
-      ? prev1hExtreme.rsi - rsiPeak    // positivo = lower high (bearish)
-      : rsiPeak - prev1hExtreme.rsi;   // positivo = higher low (bullish)
+      ? prev1hExtreme.rsi - rsiPeak
+      : rsiPeak - prev1hExtreme.rsi;
     isCardwell = lhMagnitude > 0;
   }
 
-  // SHORT: cap +3 (magnitud alta = más distribución)
-  // LONG:  cap +2 (magnitud alta = entrada tardía en rebote — asimetría h36)
   let lhScore: number;
   if (direction === 'SHORT') {
     lhScore = lhMagnitude > 15 ? 3 : lhMagnitude > 10 ? 2 : lhMagnitude > 5 ? 1 : 0;
@@ -78,20 +84,16 @@ export function evaluateLupaCima(input: LupaCimaInput): LupaCimaResult {
     lhScore = lhMagnitude > 10 ? 2 : lhMagnitude > 5 ? 1 : 0;
   }
 
-  // ── RSI 1h normalizado por dirección
   const rsi1hNorm  = direction === 'SHORT' ? rsi1h : 100 - rsi1h;
   const rsi1hScore = rsi1hNorm <= 40 ? 3 : rsi1hNorm <= 45 ? 2 : rsi1hNorm <= 50 ? 1 : 0;
 
-  // ── Posición del pico dentro de la zona [48,62) normalizada
-  const peakNorm  = direction === 'SHORT' ? rsiPeak : 100 - rsiPeak;
-  const peakPos   = peakNorm < 53 ? 2 : peakNorm < 57 ? 1 : 0;
+  const peakNorm = direction === 'SHORT' ? rsiPeak : 100 - rsiPeak;
+  const peakPos  = peakNorm < 53 ? 2 : peakNorm < 57 ? 1 : 0;
 
-  // ── Wick
   let wickScore = 0;
   if (wickRatio !== undefined)
     wickScore = wickRatio < 0.20 ? 2 : wickRatio < 0.35 ? 1 : 0;
 
-  // ── MACD combo (mismo que Lupa M1A y M1B)
   const macdScore = (
     macdHistSlope4h !== undefined && macdHistSlope4h < 0 &&
     macdHistSlope1h !== undefined && macdHistSlope1h < 0
@@ -101,14 +103,82 @@ export function evaluateLupaCima(input: LupaCimaInput): LupaCimaResult {
 
   const enterOnCima  = score >= 5;
   const capitalRatio: 1.00 | 0.75 | 0.50 =
-    score >= 7 ? 1.00 :
-    score >= 6 ? 0.75 :
-    0.50;
+    score >= 7 ? 1.00 : score >= 6 ? 0.75 : 0.50;
   const conviction: 'HIGH' | 'MEDIUM' = score >= 7 ? 'HIGH' : 'MEDIUM';
 
   return {
     score, capitalRatio, conviction, enterOnCima,
     isCardwell, lhMagnitude,
     breakdown: { lhScore, rsi1hScore, peakPos, wickScore, macdScore },
+  };
+}
+
+// ══════════════════════════════════════════════════════════
+// V2 — sin look-ahead bias (h58, junio 2026)
+// ══════════════════════════════════════════════════════════
+
+export interface LupaCimaV2Input {
+  rsiPeak:       number;
+  direction:     'SHORT' | 'LONG';
+  rsi1h:         number;
+  /** drop1 = rsi[peak] - rsi[peak+1] → ya cerró, disponible en producción */
+  drop1:         number;
+  /**
+   * ascentSlope3 = (rsi[peak] - rsi[peak-3]) / 3 → historia previa, sin futuro.
+   * Mide qué tan rápido subió el RSI al pico. Proxy de nítidez sin look-ahead.
+   */
+  ascentSlope3:  number;
+}
+
+export interface LupaCimaV2Result {
+  score:        number;    // 0-4
+  capitalRatio: 1.00 | 0.75 | 0.50;
+  conviction:   'HIGH' | 'MEDIUM' | 'LOW';
+  enterOnCima:  boolean;
+  gatePass:     boolean;   // true si pasó gate A (drop1≥5) OR gate B (ascentSlope3≥1.5)
+  breakdown: {
+    rsi1hScore:  number;   // 0-3
+    drop1Score:  number;   // 0-1
+    gateA:       boolean;  // drop1 ≥ 5pp
+    gateB:       boolean;  // ascentSlope3 ≥ 1.5 pp/vela
+  };
+}
+
+export function evaluateLupaCimaV2(input: LupaCimaV2Input): LupaCimaV2Result {
+  const { direction, rsi1h, drop1, ascentSlope3 } = input;
+
+  // ── Gates duros (OR) — información 100% disponible al momento de detección
+  // Gate A: primera vela de bajada fuerte (drop1 ya cerró cuando se detecta el pico)
+  const gateA = drop1 >= 5;
+  // Gate B: el RSI subió rápido al pico → proxy de nítidez sin futuro
+  const gateB = ascentSlope3 >= 1.5;
+
+  const gatePass = gateA || gateB;
+  if (!gatePass) {
+    return {
+      score: 0, capitalRatio: 0.50, conviction: 'LOW',
+      enterOnCima: false, gatePass: false,
+      breakdown: { rsi1hScore: 0, drop1Score: 0, gateA, gateB },
+    };
+  }
+
+  // ── rsi1hScore — predictor dominante (22pp diferencia en h57)
+  const rsi1hNorm  = direction === 'SHORT' ? rsi1h : 100 - rsi1h;
+  const rsi1hScore = rsi1hNorm <= 40 ? 3 : rsi1hNorm <= 45 ? 2 : rsi1hNorm <= 50 ? 1 : 0;
+
+  // ── drop1Score — intensidad de la primera caída
+  const drop1Score = drop1 >= 8 ? 1 : 0;
+
+  const score = rsi1hScore + drop1Score;
+
+  const capitalRatio: 1.00 | 0.75 | 0.50 =
+    score >= 3 ? 1.00 : score >= 2 ? 0.75 : 0.50;
+  const conviction: 'HIGH' | 'MEDIUM' | 'LOW' =
+    score >= 3 ? 'HIGH' : score >= 2 ? 'MEDIUM' : 'LOW';
+
+  return {
+    score, capitalRatio, conviction,
+    enterOnCima: true, gatePass: true,
+    breakdown: { rsi1hScore, drop1Score, gateA, gateB },
   };
 }

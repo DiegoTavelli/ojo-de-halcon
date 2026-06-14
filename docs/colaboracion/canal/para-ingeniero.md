@@ -301,6 +301,44 @@
   **Prioridad:** baja — el sistema funciona bien en SHORT. Esto amplía cobertura en bull markets.
   **Estado:** agendado 2026-06-13. No tocar hasta que Diego lo priorice.
 
+---
+
+## 🔲 Pendientes de sesión 2026-06-14 (prioridad alta)
+
+- [ ] **[FEATURE] Gate M1A SHORT — implementar en motor**
+
+  Spec validado con backtesting (h52→h55, 49 símbolos, OOS 2025-06→presente):
+  ```
+  Veto M1A SHORT si ER_1h_signed > +0.618
+  ER_1h_signed = (close_1h[i] - close_1h[i-10]) / Σ|close_1h[j]-close_1h[j-1]|  → [-1,+1]
+  Aplica SOLO cuando: mechanism === M1A AND dir === SHORT
+  ```
+  Impacto: 7727 → 6226 trades (-19.4%) | WR 88.2% → 89.5% (+1.4pp)
+  CIMA no necesita gate (pérdidas distribuidas uniformemente, h55 lo confirmó).
+
+  **Dónde implementar:** `scripts/motor/src/ic-matrix/ic-matrix.service.ts`
+  Necesita: función `calcER1hSigned(closes: number[], period=10): number` y veto antes de encolar señal M1A SHORT.
+
+- [x] **[VALIDAR] MCP binance-smartgrid — confirmar acceso a sub-cuenta** ✓ 2026-06-14
+
+  Validado via HTTP directo con keys SG_: balance $1,000.70 USDT — distinto a la cuenta principal.
+  El servidor MCP cargará correctamente tras reiniciar VS Code.
+  Sin posiciones abiertas al momento de validación.
+
+---
+
+## 🔲 Pendientes de sesión 2026-06-14 (baja prioridad)
+
+- [ ] **[INVESTIGACIÓN] ER para CIMA — explorar otros timeframes**
+
+  h55 buscó gates CIMA en CI_1h. Sin resultado útil (+0.5pp máximo).
+  Si en el futuro se quiere explorar más: probar ER_4h_signed (¿CIMA entra contra tendencia 4h?).
+  Por ahora: CIMA no tiene gate de market mood — documentado y cerrado.
+
+---
+
+## 🔲 Pendientes previos (vigentes)
+
 - [ ] **[OPTIMIZACIÓN] TP LIMIT (maker fee) en Colibrí — baja prioridad**
 
   Reemplazar `TAKE_PROFIT_MARKET` por `TAKE_PROFIT` (limit-conditional) via `/fapi/v1/order`.
