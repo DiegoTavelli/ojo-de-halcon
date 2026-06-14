@@ -2595,12 +2595,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_CLEAN",
-    "updatedAt": 1781406428738,
+    "updatedAt": 1781416931570,
     "stopOrderId": null,
     "liqPrice": null,
     "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "fillsLastTs": 1781416799160,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 0.08081,
+        "qty": 247.5,
+        "ts": 1781416799159
+      }
+    ]
   },
   "TRBUSDT": {
     "symbol": "TRBUSDT",
@@ -3661,12 +3668,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_NOISY",
-    "updatedAt": 1781406483916,
+    "updatedAt": 1781416937099,
     "stopOrderId": null,
     "liqPrice": null,
     "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "fillsLastTs": 1781416275308,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 0.03165,
+        "qty": 790,
+        "ts": 1781416275307
+      }
+    ]
   },
   "ARPAUSDT": {
     "symbol": "ARPAUSDT",
