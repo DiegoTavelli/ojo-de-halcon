@@ -58,6 +58,13 @@ export interface TriggerContext {
    * Mec C lo setea en 'WEAK_RECOVERY' para trazabilidad en el signal.
    */
   mechanism?: IcEntryMechanism;
+  /**
+   * Nivel de invalidación suave para WATCHING_FRESH_DROP.
+   * Si el RSI fresco (vela 15m abierta) sube por encima de este nivel,
+   * el Trigger devuelve control → FailureSwing vuelve a WATCHING_FRESH_DROP.
+   * Solo presente cuando el Trigger fue lanzado desde WATCHING_FRESH_DROP.
+   */
+  invalidationLevel?: number;
 }
 
 // ─── Estado interno ───────────────────────────────────────────────────────────
@@ -228,13 +235,38 @@ export class IcMatrixTriggerService {
       // ── RSI 15m para invalidación M1 (100 velas para Wilder estabilizado) ──
       const candles15m = await this.fetcher.symKlines(symbol, '15m', 100);
       if (candles15m.length < 20) return;
+
+      // Invalidación suave WATCHING_FRESH_DROP: RSI fresco (vela abierta incluida)
+      // Si recupera por encima del invalidationLevel → devolver a WATCHING_FRESH_DROP
+      if (ctx.invalidationLevel !== undefined) {
+        const closes15mFresh = candles15m.map((c) => c.c); // incluye vela abierta
+        const rsi15mFresh = calcRsi(closes15mFresh);
+        const freshInvalidated =
+          ctx.signal.direction === 'SHORT'
+            ? rsi15mFresh > ctx.invalidationLevel
+            : rsi15mFresh < ctx.invalidationLevel;
+
+        if (freshInvalidated) {
+          logTriggerReturn({
+            symbol,
+            direction: ctx.signal.direction,
+            reason: 'FRESH_RECOVERED',
+            rsi15m: rsi15mFresh,
+            m1Rsi: ctx.m1Rsi,
+          });
+          clearInterval(trigger.handle);
+          this.active.delete(symbol);
+          this.clearTriggerStateFile(symbol);
+          this.entryExecutor.onTriggerFreshRecovered(symbol);
+          return;
+        }
+      }
+
       const closes15m = candles15m.slice(0, -1).map((c) => c.c);
       const rsi15m = calcRsi(closes15m);
 
-      // ── Invalidación M1 ───────────────────────────────────────────────────────
-      // Si el RSI 15m volvió por encima del M1, el momentum bajista se anuló.
-      // No es un veto — ese M1 simplemente ya no tiene validez.
-      // m1Rsi almacena el PICO (prevRsi) — el techo de invalidación es el pico mismo (+1 ruido)
+      // ── Invalidación M1 dura ─────────────────────────────────────────────────
+      // Si el RSI 15m cerrado volvió por encima del M1, el momentum se anuló.
       const m1Invalidated =
         ctx.signal.direction === 'SHORT'
           ? rsi15m > ctx.m1Rsi + 1

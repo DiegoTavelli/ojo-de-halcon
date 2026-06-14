@@ -43,6 +43,7 @@ interface SwingState {
   pullbackPrice: number;
   phase:
     | 'WAITING_M1'
+    | 'WATCHING_FRESH_DROP'
     | 'WAITING_M1_CONFIRMATION'
     | 'WAITING_PULLBACK'
     | 'WAITING_M2'
@@ -55,6 +56,12 @@ interface SwingState {
   lupaCapitalRatio: number;
   /** Ticks acumulados en WAITING_M1 (1 tick = 60s) */
   m1WaitTicks: number;
+  /** RSI del pico M1A que activó WATCHING_FRESH_DROP */
+  freshDropPeakRsi?: number;
+  /** Nivel de invalidación para el Trigger 1m: peakRsi - 4.5 (SHORT) / + 4.5 (LONG) */
+  invalidationLevel?: number;
+  /** Timestamp (ms) de inicio de la vela 15m que se monitorea en WATCHING_FRESH_DROP */
+  freshDropCandleTs?: number;
   /** RSI extremo visto en WAITING_M1: máximo para SHORT, mínimo para LONG */
   m1RsiExtreme: number;
   /** RSI del pico ya evaluado por Lupa con BELOW_THRESHOLD — evita re-evaluar el mismo pico */
@@ -695,12 +702,18 @@ export class FailureSwingEntryService {
         });
 
         if (lupaResult.enterOnM1) {
-          state.phase = 'WAITING_M1_CONFIRMATION';
+          // WATCHING_FRESH_DROP: monitorear vela abierta sin esperar cierre de 15m
+          state.phase = 'WATCHING_FRESH_DROP';
+          state.freshDropPeakRsi = prevRsi;
+          state.invalidationLevel =
+            direction === 'SHORT' ? prevRsi - 4.5 : prevRsi + 4.5;
+          // Timestamp de la vela abierta actual — si en el próximo tick ya cerró, expire
+          state.freshDropCandleTs = candles[candles.length - 1].ts * 1000;
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `M1-${m1Mechanism} confirmado (score=${lupaResult.score}) — esperando 1 tick para descartar sub-pico`,
-            `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)}`,
+            `M1-A score=${lupaResult.score} → WATCHING_FRESH_DROP | peak=${prevRsi.toFixed(1)} invalidation=${state.invalidationLevel.toFixed(1)}`,
+            `RSI_cerrado=${currentRsi.toFixed(1)} drop_cerrado=${(prevRsi - currentRsi).toFixed(1)}pp candleTs=${new Date(state.freshDropCandleTs).toISOString()}`,
           );
           return;
         }
@@ -719,6 +732,102 @@ export class FailureSwingEntryService {
         state.phase = 'WAITING_M1';
         state.m1WaitTicks = 0;
         state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
+        return;
+      }
+
+      // ── WATCHING_FRESH_DROP — RSI fresco de la vela abierta ─────────────────
+      if (state.phase === 'WATCHING_FRESH_DROP') {
+        const { direction } = state.signal;
+        const peakRsi = state.freshDropPeakRsi!;
+        const openCandle = candles[candles.length - 1];
+
+        // Si la vela que monitoreamos ya cerró (nueva vela abrió) → expire.
+        // Ir a WAITING_M1: el peak fresco pasó a cerrado y se evalúa por mecanismo normal.
+        if (
+          state.freshDropCandleTs !== undefined &&
+          openCandle.ts * 1000 !== state.freshDropCandleTs
+        ) {
+          state.phase = 'WAITING_M1';
+          state.freshDropPeakRsi = undefined;
+          state.invalidationLevel = undefined;
+          state.freshDropCandleTs = undefined;
+          state.lastEvaluatedPeakRsi = undefined; // permitir re-evaluar el peak ahora cerrado
+          state.m1WaitTicks = 0;
+          state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `WATCHING_FRESH_DROP: vela cerró → WAITING_M1 (peak=${peakRsi.toFixed(1)} ahora cerrado, se re-evalúa)`,
+            '',
+          );
+          return;
+        }
+
+        // RSI incluyendo la vela en formación (closes completo)
+        const freshRsiArr = calcRsiArray(closes);
+        const freshRsi = freshRsiArr[freshRsiArr.length - 1];
+        const freshDrop =
+          direction === 'SHORT' ? peakRsi - freshRsi : freshRsi - peakRsi;
+
+        // Si el RSI fresco superó el pico → el peak no era el techo real, reset
+        const peakExceeded =
+          direction === 'SHORT' ? freshRsi >= peakRsi : freshRsi <= peakRsi;
+
+        if (peakExceeded) {
+          state.phase = 'WAITING_M1';
+          state.freshDropPeakRsi = undefined;
+          state.invalidationLevel = undefined;
+          state.lastEvaluatedPeakRsi = peakRsi; // no re-evaluar el mismo pico con Lupa
+          state.m1Rsi = 0;
+          state.m1Price = 0;
+          state.m1High = 0;
+          state.m1WaitTicks = 0;
+          state.m1RsiExtreme = direction === 'SHORT' ? freshRsi : freshRsi;
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `WATCHING_FRESH_DROP: RSI fresco=${freshRsi.toFixed(1)} superó peak=${peakRsi.toFixed(1)} → WAITING_M1`,
+            '',
+          );
+          return;
+        }
+
+        logMechanismTick(
+          symbol,
+          'FAILURE_SWING',
+          `WATCHING_FRESH_DROP | RSI_fresco=${freshRsi.toFixed(1)} drop=${freshDrop.toFixed(1)}pp (necesita ≥5pp) peak=${peakRsi.toFixed(1)}`,
+          `invalidation=${state.invalidationLevel?.toFixed(1)}`,
+        );
+
+        if (freshDrop >= 5) {
+          const openCandle = candles[candles.length - 1];
+          const slDistAbs = await this.calcSlDistAbs(
+            symbol,
+            state.m1High,
+            openCandle.c,
+          );
+          const pollHandle = this.activePolls.get(symbol);
+          if (pollHandle) {
+            clearInterval(pollHandle);
+            this.activePolls.delete(symbol);
+          }
+          logMechanismTick(
+            symbol,
+            'FAILURE_SWING',
+            `WATCHING_FRESH_DROP → Trigger 1m | drop_fresco=${freshDrop.toFixed(1)}pp peak=${peakRsi.toFixed(1)} inv=${state.invalidationLevel?.toFixed(1)}`,
+            `precio_abierto=$${openCandle.c}`,
+          );
+          this.trigger.startTracking({
+            signal: state.signal,
+            m1Rsi: peakRsi,
+            m1High: state.m1High,
+            m1Price: state.m1Price,
+            lupaScore: state.lupaScore,
+            lupaCapitalRatio: state.lupaCapitalRatio,
+            slDistAbs,
+            invalidationLevel: state.invalidationLevel,
+          });
+        }
         return;
       }
 
@@ -936,6 +1045,9 @@ export class FailureSwingEntryService {
     if (!state) return; // ventana ya invalidada mientras Trigger corría
 
     if (phase === 'WAITING_M1') {
+      // WAITING_M1 real: reset completo incluyendo el contexto WATCHING_FRESH_DROP.
+      // Llega aquí por TIMEOUT (vela cerró) o M1_INVALIDATED (RSI cerrado superó peak).
+      // En ambos casos el peak viejo ya no es válido.
       state.m1Rsi = 0;
       state.m1Price = 0;
       state.m1High = 0;
@@ -943,7 +1055,11 @@ export class FailureSwingEntryService {
       state.enterOnM1 = false;
       state.m1WaitTicks = 0;
       state.m1RsiExtreme = state.signal.direction === 'SHORT' ? 0 : 100;
+      state.freshDropPeakRsi = undefined;
+      state.invalidationLevel = undefined;
     }
+    // WATCHING_FRESH_DROP: mantiene freshDropPeakRsi e invalidationLevel intactos
+    // para poder relanzar el Trigger en la misma vela 15m.
 
     state.phase = phase;
 

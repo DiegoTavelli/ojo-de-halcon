@@ -2256,12 +2256,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_CLEAN",
-    "updatedAt": 1781406408980,
-    "stopOrderId": null,
-    "liqPrice": null,
-    "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "updatedAt": 1781416031183,
+    "stopOrderId": "2000001120473617",
+    "liqPrice": 28.537253017752835,
+    "stopPrice": 31.391,
+    "fillsLastTs": 1781414737618,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 35.52,
+        "qty": 0.704,
+        "ts": 1781414737617
+      }
+    ]
   },
   "CTSIUSDT": {
     "symbol": "CTSIUSDT",

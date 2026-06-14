@@ -44,6 +44,7 @@ interface PersistedWindow {
   swingState?: {
     phase:
       | 'WAITING_M1'
+      | 'WATCHING_FRESH_DROP'
       | 'WAITING_M1_CONFIRMATION'
       | 'WAITING_PULLBACK'
       | 'WAITING_M2'
@@ -397,20 +398,28 @@ export class EntryExecutorService implements OnModuleInit {
     this.invalidate(symbol, 'H3_EXPIRED');
   }
 
-  /** Llamado por IcMatrixTriggerService cuando RSI 15m volvió a superar m1Rsi+2pts */
+  /** Llamado por IcMatrixTriggerService cuando RSI 15m cerrado superó m1Rsi (invalidación dura) */
   onTriggerM1Invalidated(symbol: string): void {
     this.logger.log(
-      `[${symbol}] Trigger: M1 invalidado → FailureSwing busca nuevo pico`,
+      `[${symbol}] Trigger: M1 invalidado (RSI cerrado) → FailureSwing busca nuevo pico`,
     );
     this.failureSwing.resumeFrom(symbol, 'WAITING_M1');
   }
 
-  /** Llamado por IcMatrixTriggerService cuando la vela 15m cerró sin entrada */
+  /** Llamado por IcMatrixTriggerService cuando la vela 15m cerró sin entrada (TIMEOUT) */
   onTriggerTimeout(symbol: string): void {
     this.logger.log(
-      `[${symbol}] Trigger: timeout → FailureSwing vuelve a WAITING_M1 (M2 deshabilitado)`,
+      `[${symbol}] Trigger: timeout (vela cerró) → FailureSwing vuelve a WAITING_M1`,
     );
     this.failureSwing.resumeFrom(symbol, 'WAITING_M1');
+  }
+
+  /** Llamado por IcMatrixTriggerService cuando RSI fresco recuperó sobre invalidationLevel (suave) */
+  onTriggerFreshRecovered(symbol: string): void {
+    this.logger.log(
+      `[${symbol}] Trigger: RSI fresco recuperó → volviendo a WATCHING_FRESH_DROP`,
+    );
+    this.failureSwing.resumeFrom(symbol, 'WATCHING_FRESH_DROP');
   }
 
   private invalidate(symbol: string, reason: InvalidationReason): void {
