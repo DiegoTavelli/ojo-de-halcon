@@ -1,0 +1,47 @@
+════════════════════════════════════════════════════════════════════════
+ H46 — CI Delta como filtro de entrada IC Matrix
+ Threshold: ±6 puntos CI en 4 velas 1h
+ Símbolos: LDOUSDT, INJUSDT, RUNEUSDT, SOLUSDT, LINKUSDT
+════════════════════════════════════════════════════════════════════════
+
+  Procesando LDOUSDT... 32400 velas
+  Procesando INJUSDT... 32400 velas
+  Procesando RUNEUSDT... 32400 velas
+  Procesando SOLUSDT... 32400 velas
+  Procesando LINKUSDT... 32400 velas
+
+════════════════════════════════════════════════════════════════════════
+ RESULTADO GLOBAL — WR% SHORT por CI Delta bucket
+ (acumulado sobre 5 símbolos, IS 2024-06→2025-06, OOS 2025-06→hoy)
+════════════════════════════════════════════════════════════════════════
+ Bucket                IS WR%     IS N   OOS WR%    OOS N  Δ OOS-IS
+────────────────────────────────────────────────────────────────────────
+ TRANSITION_IN          44.3%     8935     39.8%     9144  -4.5% ← BLOQUEAR?
+ STABLE                 43.6%    23685     41.0%    24426  -2.6%
+ TRANSITION_OUT         42.2%     9510     40.8%     9853  -1.4%
+
+────────────────────────────────────────────────────────────────────────
+ DETALLE POR SÍMBOLO — OOS WR% por bucket
+────────────────────────────────────────────────────────────────────────
+ Símbolo         TRANS_IN      STABLE   TRANS_OUT
+────────────────────────────────────────────────────────────────────────
+ LDOUSDT       41.3% N=1867  43.1% N=4898  41.9% N=1955
+ INJUSDT       43.7% N=1835  42.5% N=4900  43.6% N=1979
+ RUNEUSDT      39.3% N=1840  40.3% N=4796  42.1% N=1999
+ SOLUSDT       36.8% N=1783  39.4% N=4984  37.3% N=1933
+ LINKUSDT      37.7% N=1819  39.6% N=4848  39.3% N=1987
+
+════════════════════════════════════════════════════════════════════════
+ SIMULACIÓN — Señales de hoy (17:00 ART) ¿bloqueadas? ¿eran ganadoras?
+════════════════════════════════════════════════════════════════════════
+  (sin datos para la hora exacta de las señales)
+
+════════════════════════════════════════════════════════════════════════
+ VEREDICTO
+════════════════════════════════════════════════════════════════════════
+ ❌ CI Delta no discrimina significativamente (diferencia: 1.2%)
+    El filtro no agrega valor estadístico con threshold ±6
+
+════════════════════════════════════════════════════════════════════════
+ FIN H46
+════════════════════════════════════════════════════════════════════════
