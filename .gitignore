@@ -48,6 +48,12 @@ yarn-error.log*
 # claude code runtime files
 .claude/scheduled_tasks.lock
 .claude/settings.local.json
+
+# motor runtime data — estado en vivo, no versionar
+scripts/motor/data/smart-grid/grids.json
+scripts/motor/data/smart-grid/pool.json
+scripts/motor/data/capital-state.json
+scripts/motor/data/live-operations/matrix/state/pending.json
 yarn.lock
 
 .env*

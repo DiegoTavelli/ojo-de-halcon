@@ -32,10 +32,10 @@
       },
       "resolvedCapital": 75,
       "refPrice": 0.3739,
-      "generatedAt": 1781414388646,
+      "generatedAt": 1781415003934,
       "expiresAt": 1781424000000
     },
-    "startedAt": 1781414388647,
+    "startedAt": 1781415003934,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -183,10 +183,10 @@
       },
       "resolvedCapital": 72,
       "refPrice": 5.144,
-      "generatedAt": 1781414384929,
+      "generatedAt": 1781414999863,
       "expiresAt": 1781424000000
     },
-    "startedAt": 1781414384930,
+    "startedAt": 1781414999863,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
