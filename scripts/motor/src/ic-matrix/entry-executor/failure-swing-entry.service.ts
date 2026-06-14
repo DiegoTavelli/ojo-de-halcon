@@ -5,14 +5,19 @@
  *
  * Mecanismos activos:
  *   M1A  — pico RSI ≥60 (SHORT) / ≤40 (LONG), drop≥5pp, Lupa M1A score≥7
- *   CIMA — pico RSI [48,62) (SHORT) / (38,52] (LONG), drop≥5pp, S1 4h alineado, Lupa CIMA score≥5
- *           Cardwell Negative/Positive Reversal (lower high / higher low vs extremo 1h previo)
+ *           score≥7 → WATCHING_FRESH_DROP (vela abierta, puede relanzar Trigger varias veces)
+ *   CIMA — pico RSI [48,62) (SHORT) / (38,52] (LONG), drop≥5pp, S1 4h alineado, slope 1h alineado
+ *           Lupa CIMA V2: rsi1hScore (0-3) + drop1Score (0-1) — siempre entra (no BELOW_THRESHOLD)
+ *           capitalRatio: score≥3→1.0, score=2→0.75, score≤1→0.50
  *
- * Flujo:
- *   WAITING_M1            → busca pico M1A o CIMA
- *   WAITING_M1_CONFIRMATION → 1 tick para confirmar que el pico no fue superado
- *   score ok → Trigger 1m toma el control
- *   score bajo → BELOW_THRESHOLD → vuelve a WAITING_M1
+ * Flujo M1A:
+ *   WAITING_M1 → WATCHING_FRESH_DROP → Trigger 1m (con invalidationLevel)
+ *   Trigger FRESH_RECOVERED → WATCHING_FRESH_DROP (misma vela, re-lanza Trigger)
+ *   Trigger TIMEOUT/M1_INVALIDATED → WAITING_M1 (reset completo)
+ *
+ * Flujo CIMA:
+ *   WAITING_M1 → WAITING_M1_CONFIRMATION → Trigger 1m (sin invalidationLevel)
+ *   Trigger TIMEOUT/M1_INVALIDATED → WAITING_M1 (reset completo)
  *
  * SL/TP: ATR dinámico 4h × 0.20 (simétrico 1:1 R:R).
  * Capital: M1A sizing ($25/$38/$50), CIMA capitalRatio (0.50/0.75/1.00).
@@ -432,7 +437,7 @@ export class FailureSwingEntryService {
         const m1Base = { prevPrevRsi, prevRsi, currentRsi, direction };
         const isM1A = checkM1A(m1Base);
 
-        // CIMA: pico local en zona [48,62) SHORT / (38,52] LONG + S1 4h alineado + drop≥3pp
+        // CIMA: pico local en zona [48,62) SHORT / (38,52] LONG + S1 4h alineado + drop≥5pp
         const isLocalPeakCima =
           direction === 'SHORT'
             ? prevRsi > prevPrevRsi && prevRsi > currentRsi
@@ -582,9 +587,9 @@ export class FailureSwingEntryService {
         const lupaFeatures = await this.fetchLupaFeatures(symbol);
 
         // ── Evaluar Lupa según mecanismo ─────────────────────────────────────
-        const lupaThreshold = 7; // M1A: score≥7. CIMA: score≥5 (manejado dentro de lupaCima)
+        const lupaThreshold = 7; // M1A: score≥7
 
-        // ── CIMA: Lupa CIMA (zona media [48,62) / (38,52]) ───────────────────
+        // ── CIMA: Lupa CIMA V2 (zona media [48,62) / (38,52]) ────────────────
         if (isCima) {
           // Gate RSI 1h slope — validado h39: +7-11pp OOS vs entradas contra tendencia 1h.
           // SHORT requiere slope negativo (RSI 1h bajando en las últimas 4h).
@@ -605,14 +610,11 @@ export class FailureSwingEntryService {
             return;
           }
 
+          // V2 (h58): solo rsi1h normalizado + drop1 (≥5pp gate ya validado arriba)
           const cimaResult = this.lupaCima.evaluate({
-            rsiPeak: prevRsi,
             direction,
-            prev1hExtremeRsi: lupaFeatures.prev1hExtremeRsi ?? null,
             rsi1h: state.signal.context.rsi1h,
-            wickRatio,
-            macdHistSlope4h: lupaFeatures.macdHistSlope4h,
-            macdHistSlope1h: lupaFeatures.macdHistSlope1h,
+            drop1: cimaDrop,
           });
 
           state.m1Rsi = prevRsi;
@@ -627,37 +629,20 @@ export class FailureSwingEntryService {
             .map((v) => Math.round(v * 100) / 100);
 
           this.logger.log(
-            `[FAILURE_SWING] ${symbol} CIMA score=${cimaResult.score} enter=${cimaResult.enterOnCima} ` +
-              `lhMag=${cimaResult.lhMagnitude.toFixed(1)} cardwell=${cimaResult.isCardwell} ` +
-              `rsi1h=${state.signal.context.rsi1h.toFixed(1)} wick=${wickRatio?.toFixed(2) ?? '?'} ` +
-              `breakdown: lh=${cimaResult.breakdown.lhScore} rsi1h=${cimaResult.breakdown.rsi1hScore} ` +
-              `pos=${cimaResult.breakdown.peakPos} wick=${cimaResult.breakdown.wickScore} macd=${cimaResult.breakdown.macdScore}`,
+            `[FAILURE_SWING] ${symbol} CIMA V2 score=${cimaResult.score} conviction=${cimaResult.conviction} ` +
+              `capitalRatio=${cimaResult.capitalRatio} rsi1h=${state.signal.context.rsi1h.toFixed(1)} ` +
+              `drop1=${cimaDrop.toFixed(1)}pp ` +
+              `breakdown: rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score}`,
           );
 
-          if (cimaResult.enterOnCima) {
-            state.phase = 'WAITING_M1_CONFIRMATION';
-            logMechanismTick(
-              symbol,
-              'FAILURE_SWING',
-              `CIMA confirmado (score=${cimaResult.score} capitalRatio=${cimaResult.capitalRatio}) — esperando 1 tick`,
-              `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)} lhMag=${cimaResult.lhMagnitude.toFixed(1)}pp`,
-            );
-            return;
-          }
-
-          state.lastEvaluatedPeakRsi = prevRsi;
-          state.m1Rsi = 0;
-          state.m1Price = 0;
-          state.m1High = 0;
+          // V2: enterOnCima siempre true — gate duro (drop≥5pp) ya validado en detección
+          state.phase = 'WAITING_M1_CONFIRMATION';
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `BELOW_THRESHOLD CIMA (score=${cimaResult.score} <5) — esperando pico CIMA más fuerte o M1A ≥60`,
-            `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)}`,
+            `CIMA V2 confirmado (score=${cimaResult.score} conviction=${cimaResult.conviction} capitalRatio=${cimaResult.capitalRatio}) — esperando 1 tick`,
+            `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)} drop1=${cimaDrop.toFixed(1)}pp`,
           );
-          state.phase = 'WAITING_M1';
-          state.m1WaitTicks = 0;
-          state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
           return;
         }
 

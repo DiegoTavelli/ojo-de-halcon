@@ -1,14 +1,14 @@
 {
-  "SOLUSDT": {
+  "INJUSDT": {
     "direction": "SHORT",
-    "lupaScore": 7,
-    "scoreA": 2,
+    "lupaScore": 3,
+    "scoreA": 3,
     "scoreB": 1,
-    "total": 3,
-    "rsi1m": 27.253346614978057,
-    "obAvg": 0.5827495440701558,
-    "clv": 0,
-    "ttlLeft": 0,
-    "updatedAt": 1781391599717
+    "total": 4,
+    "rsi1m": 45.1670248331636,
+    "obAvg": 0.6494161357487485,
+    "clv": -1,
+    "ttlLeft": 773,
+    "updatedAt": 1781459227425
   }
 }

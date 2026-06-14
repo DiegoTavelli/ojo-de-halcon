@@ -1,11 +1,11 @@
 {
-  "LDOUSDT": {
+  "ARBUSDT": {
     "_schema": "matrix_invalidation_v1",
-    "reason": "S1_FLIP",
+    "reason": "TIMEOUT",
     "direction": "SHORT",
     "key": "BEAR+NEUTRAL",
-    "invalidatedAt": 1781409634807,
-    "tradeId": "MTX-20260613-LDO-SHORT-170035-7633",
-    "invalidated_at": "2026-06-14T04:00:34.807Z"
+    "invalidatedAt": 1781456434319,
+    "tradeId": "MTX-20260614-ARB-SHORT-010033-4363",
+    "invalidated_at": "2026-06-14T17:00:34.319Z"
   }
 }

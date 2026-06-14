@@ -1,131 +1,71 @@
 /**
  * ic-matrix-lupa-cima.service.ts
  *
- * Lupa CIMA — calidad del patrón Cardwell en zona media RSI [48,62) / (38,52].
+ * Lupa CIMA V2 — calidad del patrón en zona media RSI [48,62) / (38,52].
  *
- * Validado h35→h37 (IS 2024-06 → OOS 2025-06 → presente, 29 símbolos):
- *   score≥5: N=15,377  OOS=86.7%  Stab=✓
- *   score≥6: N=3,289   OOS=89.9%  Stab=✓
- *   score≥7: N=753     OOS=91.0%  Stab=✓
+ * V2 (h58, junio 2026) — SIN look-ahead bias, validado 49/49 símbolos:
+ *   Gate duro: drop1 ≥ 5pp (primera vela cerrada post-pico) — ya garantizado
+ *              por el gate de detección en failure-swing-entry.service.ts
  *
- * Score (0-11):
- *   lhScore     SHORT: >15pp→+3, >10pp→+2, >5pp→+1   (lower high vs pico 1h previo)
- *               LONG:  >10pp→+2,  >5pp→+1             (cap +2 — asimetría validada h36)
- *   rsi1hScore  ≤40(norm)→+3, ≤45→+2, ≤50→+1
- *   peakPos     <53(norm)→+2, <57→+1
- *   wickScore   <0.20→+2, <0.35→+1
- *   macdComboA  slope4h<0 AND slope1h<0 → +1
+ *   Score (0-4):
+ *     rsi1hScore  rsi1h normalizado ≤40→+3, ≤45→+2, ≤50→+1  (predictor dominante, 22pp diff h57)
+ *     drop1Score  drop1 ≥ 8pp → +1  (caída inicial muy fuerte = momentum claro)
  *
- * Thresholds:
- *   score ≥ 7 → capitalRatio=1.00  conviction=HIGH
- *   score = 6 → capitalRatio=0.75  conviction=MEDIUM
- *   score = 5 → capitalRatio=0.50  conviction=MEDIUM
- *   score < 5 → enterOnCima=false
+ *   Capital:
+ *     score ≥ 3 → capitalRatio=1.00  conviction=HIGH
+ *     score = 2 → capitalRatio=0.75  conviction=MEDIUM
+ *     score ≤ 1 → capitalRatio=0.50  conviction=LOW
+ *
+ *   enterOnCima: siempre true (el gate duro ya fue validado antes de llamar aquí)
+ *
+ * V1 (h35→h37) descartada: lhScore (Cardwell) estaba invertido — WR sin Cardwell
+ * 82.7% vs con Cardwell fuerte 68.4%. peakPos/wickScore sin poder predictivo real.
  */
 
 import { Injectable } from '@nestjs/common';
 
 export interface LupaCimaInput {
-  rsiPeak: number;
   direction: 'SHORT' | 'LONG';
-  /** Extremo 1h previo: pico RSI para SHORT, trough RSI para LONG. null = sin previo. */
-  prev1hExtremeRsi: number | null;
   rsi1h: number;
-  wickRatio?: number;
-  macdHistSlope4h?: number;
-  macdHistSlope1h?: number;
+  /** drop1 = prevRsi - currentRsi (primera vela cerrada post-pico) */
+  drop1: number;
 }
 
 export interface LupaCimaResult {
   score: number;
   capitalRatio: 1.0 | 0.75 | 0.5;
-  conviction: 'HIGH' | 'MEDIUM';
+  conviction: 'HIGH' | 'MEDIUM' | 'LOW';
   enterOnCima: boolean;
-  isCardwell: boolean;
-  lhMagnitude: number;
   breakdown: {
-    lhScore: number;
     rsi1hScore: number;
-    peakPos: number;
-    wickScore: number;
-    macdScore: number;
+    drop1Score: number;
   };
 }
 
 @Injectable()
 export class IcMatrixLupaCimaService {
   evaluate(input: LupaCimaInput): LupaCimaResult {
-    const {
-      rsiPeak,
-      direction,
-      prev1hExtremeRsi,
-      rsi1h,
-      wickRatio,
-      macdHistSlope4h,
-      macdHistSlope1h,
-    } = input;
+    const { direction, rsi1h, drop1 } = input;
 
-    // ── Patrón Cardwell y lhScore
-    let lhMagnitude = 0;
-    let isCardwell = false;
-
-    if (prev1hExtremeRsi !== null) {
-      lhMagnitude =
-        direction === 'SHORT'
-          ? prev1hExtremeRsi - rsiPeak // positivo = lower high (bearish)
-          : rsiPeak - prev1hExtremeRsi; // positivo = higher low (bullish)
-      isCardwell = lhMagnitude > 0;
-    }
-
-    // SHORT: cap +3 (magnitud alta = más distribución)
-    // LONG:  cap +2 (magnitud alta = entrada tardía en rebote — asimetría h36)
-    let lhScore: number;
-    if (direction === 'SHORT') {
-      lhScore =
-        lhMagnitude > 15 ? 3 : lhMagnitude > 10 ? 2 : lhMagnitude > 5 ? 1 : 0;
-    } else {
-      lhScore = lhMagnitude > 10 ? 2 : lhMagnitude > 5 ? 1 : 0;
-    }
-
-    // ── RSI 1h normalizado por dirección
     const rsi1hNorm = direction === 'SHORT' ? rsi1h : 100 - rsi1h;
     const rsi1hScore =
       rsi1hNorm <= 40 ? 3 : rsi1hNorm <= 45 ? 2 : rsi1hNorm <= 50 ? 1 : 0;
 
-    // ── Posición del pico dentro de la zona [48,62) normalizada
-    const peakNorm = direction === 'SHORT' ? rsiPeak : 100 - rsiPeak;
-    const peakPos = peakNorm < 53 ? 2 : peakNorm < 57 ? 1 : 0;
+    const drop1Score = drop1 >= 8 ? 1 : 0;
 
-    // ── Wick
-    let wickScore = 0;
-    if (wickRatio !== undefined) {
-      wickScore = wickRatio < 0.2 ? 2 : wickRatio < 0.35 ? 1 : 0;
-    }
+    const score = rsi1hScore + drop1Score;
 
-    // ── MACD combo (ambas pendientes negativas para SHORT, positivas implica normalización)
-    const macdScore =
-      macdHistSlope4h !== undefined &&
-      macdHistSlope4h < 0 &&
-      macdHistSlope1h !== undefined &&
-      macdHistSlope1h < 0
-        ? 1
-        : 0;
-
-    const score = lhScore + rsi1hScore + peakPos + wickScore + macdScore;
-
-    const enterOnCima = score >= 5;
     const capitalRatio: 1.0 | 0.75 | 0.5 =
-      score >= 7 ? 1.0 : score >= 6 ? 0.75 : 0.5;
-    const conviction: 'HIGH' | 'MEDIUM' = score >= 7 ? 'HIGH' : 'MEDIUM';
+      score >= 3 ? 1.0 : score >= 2 ? 0.75 : 0.5;
+    const conviction: 'HIGH' | 'MEDIUM' | 'LOW' =
+      score >= 3 ? 'HIGH' : score >= 2 ? 'MEDIUM' : 'LOW';
 
     return {
       score,
       capitalRatio,
       conviction,
-      enterOnCima,
-      isCardwell,
-      lhMagnitude,
-      breakdown: { lhScore, rsi1hScore, peakPos, wickScore, macdScore },
+      enterOnCima: true,
+      breakdown: { rsi1hScore, drop1Score },
     };
   }
 }

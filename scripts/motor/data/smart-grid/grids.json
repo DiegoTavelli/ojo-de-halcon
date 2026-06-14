@@ -186,12 +186,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_NOISY",
-    "updatedAt": 1781406309898,
-    "stopOrderId": null,
-    "liqPrice": null,
-    "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "updatedAt": 1781443922240,
+    "stopOrderId": "2000001121946192",
+    "liqPrice": 0.06113977911646587,
+    "stopPrice": 0.0673,
+    "fillsLastTs": 1781443872452,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 0.0761,
+        "qty": 328,
+        "ts": 1781443872451
+      }
+    ]
   },
   "BANDUSDT": {
     "symbol": "BANDUSDT",
@@ -400,12 +407,25 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_CLEAN",
-    "updatedAt": 1781406319472,
+    "updatedAt": 1781448421644,
     "stopOrderId": null,
     "liqPrice": null,
     "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "fillsLastTs": 1781447690211,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 0.1076,
+        "qty": 265.5,
+        "ts": 1781447198157
+      },
+      {
+        "side": "SELL",
+        "price": 0.1097,
+        "qty": 260.4,
+        "ts": 1781447690210
+      }
+    ]
   },
   "FILUSDT": {
     "symbol": "FILUSDT",
@@ -558,12 +578,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_CLEAN",
-    "updatedAt": 1781406329167,
-    "stopOrderId": null,
-    "liqPrice": null,
-    "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "updatedAt": 1781448423818,
+    "stopOrderId": "2000001122241787",
+    "liqPrice": 0.6097909638554218,
+    "stopPrice": 0.6708,
+    "fillsLastTs": 1781447643998,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 0.759,
+        "qty": 32.9,
+        "ts": 1781447643997
+      }
+    ]
   },
   "XTZUSDT": {
     "symbol": "XTZUSDT",
@@ -1440,12 +1467,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_CLEAN",
-    "updatedAt": 1781406367108,
-    "stopOrderId": null,
-    "liqPrice": null,
-    "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "updatedAt": 1781452926943,
+    "stopOrderId": "2000001122515237",
+    "liqPrice": 13.947628525554586,
+    "stopPrice": 15.3424,
+    "fillsLastTs": 1781440683015,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 17.36,
+        "qty": 1.921,
+        "ts": 1781440683014
+      }
+    ]
   },
   "RVNUSDT": {
     "symbol": "RVNUSDT",
@@ -1668,12 +1702,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_NOISY",
-    "updatedAt": 1781406379224,
-    "stopOrderId": null,
-    "liqPrice": null,
-    "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "updatedAt": 1781452928510,
+    "stopOrderId": "2000001122515306",
+    "liqPrice": 269.571331690398,
+    "stopPrice": 296.5285,
+    "fillsLastTs": 1781444008928,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 335.49,
+        "qty": 0.066,
+        "ts": 1781444008927
+      }
+    ]
   },
   "XRPUSDT": {
     "symbol": "XRPUSDT",
@@ -2080,12 +2121,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_CLEAN",
-    "updatedAt": 1781406398964,
-    "stopOrderId": null,
-    "liqPrice": null,
-    "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "updatedAt": 1781459231181,
+    "stopOrderId": "2000001122863554",
+    "liqPrice": 0.07198586345381526,
+    "stopPrice": 0.0792,
+    "fillsLastTs": 1781458740711,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 0.0896,
+        "qty": 319,
+        "ts": 1781458740710
+      }
+    ]
   },
   "DUSKUSDT": {
     "symbol": "DUSKUSDT",
@@ -2256,17 +2304,23 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_CLEAN",
-    "updatedAt": 1781416031183,
-    "stopOrderId": "2000001120473617",
-    "liqPrice": 28.537253017752835,
-    "stopPrice": 31.391,
-    "fillsLastTs": 1781414737618,
+    "updatedAt": 1781448430632,
+    "stopOrderId": "2000001120865224",
+    "liqPrice": 28.539502441584524,
+    "stopPrice": 31.3935,
+    "fillsLastTs": 1781447898526,
     "unpairedFills": [
       {
         "side": "SELL",
         "price": 35.52,
         "qty": 0.704,
         "ts": 1781414737617
+      },
+      {
+        "side": "SELL",
+        "price": 34.79,
+        "qty": 0.719,
+        "ts": 1781447898525
       }
     ]
   },
@@ -2405,12 +2459,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_CLEAN",
-    "updatedAt": 1781406417313,
-    "stopOrderId": null,
-    "liqPrice": null,
-    "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "updatedAt": 1781445731774,
+    "stopOrderId": "2000001122058388",
+    "liqPrice": 0.0186311626538622,
+    "stopPrice": 0.0205,
+    "fillsLastTs": 1781445079424,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 0.02319,
+        "qty": 1232,
+        "ts": 1781445079423
+      }
+    ]
   },
   "GTCUSDT": {
     "symbol": "GTCUSDT",
@@ -2595,17 +2656,41 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_CLEAN",
-    "updatedAt": 1781416931570,
+    "updatedAt": 1781425031475,
     "stopOrderId": null,
     "liqPrice": null,
     "stopPrice": null,
-    "fillsLastTs": 1781416799160,
+    "fillsLastTs": 1781424650353,
     "unpairedFills": [
       {
         "side": "SELL",
         "price": 0.08081,
         "qty": 247.5,
         "ts": 1781416799159
+      },
+      {
+        "side": "SELL",
+        "price": 0.0824,
+        "qty": 242.7,
+        "ts": 1781424606110
+      },
+      {
+        "side": "SELL",
+        "price": 0.08398,
+        "qty": 65.7,
+        "ts": 1781424607352
+      },
+      {
+        "side": "SELL",
+        "price": 0.08398,
+        "qty": 172.4,
+        "ts": 1781424611381
+      },
+      {
+        "side": "SELL",
+        "price": 0.08557,
+        "qty": 233.7,
+        "ts": 1781424650352
       }
     ]
   },
@@ -2798,12 +2883,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_CLEAN",
-    "updatedAt": 1781406438290,
-    "stopOrderId": null,
-    "liqPrice": null,
-    "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "updatedAt": 1781448435580,
+    "stopOrderId": "2000001122242622",
+    "liqPrice": 0.13826748995983934,
+    "stopPrice": 0.1521,
+    "fillsLastTs": 1781447722067,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 0.1721,
+        "qty": 166,
+        "ts": 1781447722066
+      }
+    ]
   },
   "HOTUSDT": {
     "symbol": "HOTUSDT",
@@ -3076,12 +3168,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_NOISY",
-    "updatedAt": 1781406452385,
-    "stopOrderId": null,
-    "liqPrice": null,
-    "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "updatedAt": 1781442134954,
+    "stopOrderId": "2000001121823353",
+    "liqPrice": 0.09407973898168331,
+    "stopPrice": 0.1035,
+    "fillsLastTs": 1781441567068,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 0.1171,
+        "qty": 155.3,
+        "ts": 1781441567067
+      }
+    ]
   },
   "ATOMUSDT": {
     "symbol": "ATOMUSDT",
@@ -3668,17 +3767,35 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_NOISY",
-    "updatedAt": 1781416937099,
-    "stopOrderId": null,
-    "liqPrice": null,
-    "stopPrice": null,
-    "fillsLastTs": 1781416275308,
+    "updatedAt": 1781444840073,
+    "stopOrderId": "2000001122009658",
+    "liqPrice": 0.024431809425200804,
+    "stopPrice": 0.0269,
+    "fillsLastTs": 1781444282160,
     "unpairedFills": [
       {
         "side": "SELL",
         "price": 0.03165,
         "qty": 790,
         "ts": 1781416275307
+      },
+      {
+        "side": "SELL",
+        "price": 0.03041,
+        "qty": 295,
+        "ts": 1781444282154
+      },
+      {
+        "side": "SELL",
+        "price": 0.03041,
+        "qty": 171,
+        "ts": 1781444282159
+      },
+      {
+        "side": "SELL",
+        "price": 0.03041,
+        "qty": 356,
+        "ts": 1781444282159
       }
     ]
   },
