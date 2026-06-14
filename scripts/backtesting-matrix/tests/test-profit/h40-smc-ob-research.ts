@@ -35,11 +35,7 @@ import { scanSignals } from '../../framework/engine/signal-scanner';
 import { simulateTrade } from '../../framework/engine/trade-simulator';
 import { buildBar15mIndicators, extractFeatures } from '../../framework/engine/feature-extractor';
 import { calcWilderRsi, calcAtrRatio } from '../../framework/indicators/index';
-import { detectM1A, detectCima } from '../../framework/model/detector';
-import {
-  build1hRsiPeaks, build1hRsiTroughs,
-  findMostRecentPeak1h, findMostRecentTrough1h,
-} from '../../framework/model/rsi-memory-1h';
+import { detectM1A, detectCimaProd } from '../../framework/model/detector';
 import { calcSmc } from '../../../motor/src/smc/smc-engine';
 import { SYMBOLS } from '../../framework/model/symbols';
 import type { BarContext4h } from '../../framework/data/context-builder';
@@ -56,7 +52,8 @@ const TO       = Date.now();
 const CTX      = 60 * 86_400_000;
 const ATR_MULT = 0.20;
 const M1A_THRESHOLD  = 7;
-const CIMA_THRESHOLD = 5;
+// CIMA V2: no hay threshold de score — entra siempre que pase gates (drop≥5, S1, slope).
+// Score máx = 4 (rsi1hScore 0-3 + drop1Score 0-1). capitalRatio según score.
 
 // Cuántas velas 15m pasar al SMC engine (300 = 75h de warmup)
 const SMC_LOOKBACK = 300;
@@ -165,8 +162,8 @@ async function collectSymbol(sym: string): Promise<ObTrade[]> {
   const bars4hTs    = bars4h.map(b => b.ts);
   const s1Arr4h     = bars4h.map(b => (map4h.get(b.ts)?.s1 ?? 'NEUTRAL') as string);
 
-  const peaks1h   = build1hRsiPeaks(bars1h, rsi1hArr);
-  const troughs1h = build1hRsiTroughs(bars1h, rsi1hArr);
+  // slope RSI 1h: diferencia RSI1h[now] - RSI1h[now-4h] para el gate CIMA (h39)
+  // Usada en detectCimaProd — se calcula por señal en el loop de abajo.
 
   // threshold 52/48 captura M1A (≥60/≤40) y CIMA ([48,62)/[38,52]) en una sola pasada
   const allSignals = scanSignals(bars15m, map4h, map1h, {
@@ -218,19 +215,20 @@ async function collectSymbol(sym: string): Promise<ObTrade[]> {
     }
 
     // ── Intentar CIMA (pico [48,62) SHORT / [38,52] LONG) ────────────────────
-    const prev1h = dir === 'SHORT'
-      ? findMostRecentPeak1h(peaks1h, signal.ts)
-      : findMostRecentTrough1h(troughs1h, signal.ts);
+    // Gate slope RSI 1h: RSI1h[ahora] - RSI1h[hace 4h] — como en producción (h39)
+    const signalTs  = signal.ts;
+    const slotMs    = 4 * 3_600_000;
+    let idxNow = -1, idxPrev = -1;
+    for (let j = bars1h.length - 1; j >= 0; j--) {
+      if (idxNow === -1 && bars1h[j].ts <= signalTs) idxNow = j;
+      if (idxNow !== -1 && bars1h[j].ts <= signalTs - slotMs) { idxPrev = j; break; }
+    }
+    const rsi1hSlope4h = (idxNow >= 0 && idxPrev >= 0)
+      ? rsi1hArr[idxNow] - rsi1hArr[idxPrev]
+      : undefined;
 
-    const wickRatio = bb15m[i]?.wickRatio;
-
-    const cimaResult = detectCima(
-      signal, drop, prev1h, wickRatio,
-      signal.ctx4h.macdHistSlope,
-      signal.ctx1h.macdHistSlope,
-    );
+    const cimaResult = detectCimaProd(signal, drop, rsi1hSlope4h);
     if (!cimaResult || !cimaResult.fires) continue;
-    if (cimaResult.score < CIMA_THRESHOLD) continue;
 
     const ob = calcObFeatures(dir, i, bars15m, tp_pct);
     trades.push({
@@ -291,7 +289,7 @@ async function run() {
   console.log('═'.repeat(W));
   console.log(' H40 — SMC Order Block Research: correlación OB 15m con outcome IC Matrix M1A+CIMA');
   console.log(' Variables: demandObDist, supplyObDist, obBlocksTP, demandObFresh, internalOBDist');
-  console.log(` Baseline: M1A score≥${M1A_THRESHOLD} + CIMA score≥${CIMA_THRESHOLD} | IS: 2024-06→2025-06 | OOS: 2025-06→hoy`);
+  console.log(` Baseline: M1A score≥${M1A_THRESHOLD} + CIMA (gates: drop≥5, S1, slope1h) | IS: 2024-06→2025-06 | OOS: 2025-06→hoy`);
   console.log('═'.repeat(W));
 
   const allTrades: ObTrade[] = [];
@@ -327,7 +325,7 @@ async function run() {
   cimaTrades.forEach(t => addTrade(bCima, t));
   console.log(` TODOS (M1A+CIMA)${''.padEnd(35)}  │ ${fmt(bAll)}`);
   console.log(` M1A  score≥${M1A_THRESHOLD}${''.padEnd(39)}  │ ${fmt(bM1A)}`);
-  console.log(` CIMA score≥${CIMA_THRESHOLD}${''.padEnd(39)}  │ ${fmt(bCima)}`);
+  console.log(` CIMA (gates prod)${''.padEnd(34)}  │ ${fmt(bCima)}`);
 
   // ─── 2. DEMAND OB DIST — buckets ──────────────────────────────────────────
 

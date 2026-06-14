@@ -35,6 +35,7 @@ import {
 import { IcMatrixLupaCimaService } from '../lupa/ic-matrix-lupa-cima.service';
 import { IcMatrixTriggerService } from '../trigger/ic-matrix-trigger.service';
 import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
+import { calcSmc } from '../../smc/smc-engine';
 
 // ─── Estado del failure swing por símbolo ────────────────────────────────────
 
@@ -687,6 +688,42 @@ export class FailureSwingEntryService {
         });
 
         if (lupaResult.enterOnM1) {
+          // Gate OB <0.5%: h40 — demand OB muy cerca del entry baja WR OOS de 85% a 72%.
+          // Usar candles disponibles (60×15m = 15h); OB tan cerca siempre visible en esa ventana.
+          try {
+            const smcCandles = candles.map((c) => ({
+              time: c.ts,
+              open: c.o,
+              high: c.h,
+              low: c.l,
+              close: c.c,
+            }));
+            const smcResult = calcSmc(smcCandles, 50, 5);
+            const nearOb =
+              direction === 'SHORT'
+                ? smcResult.nearestBullishOB
+                : smcResult.nearestBearishOB;
+            const isNearBelow =
+              direction === 'SHORT'
+                ? (nearOb?.distPct ?? -1) > 0
+                : (nearOb?.distPct ?? 1) < 0;
+            const distPct = nearOb ? Math.abs(nearOb.distPct) : Infinity;
+            if (nearOb && isNearBelow && distPct < 0.5) {
+              logMechanismTick(
+                symbol,
+                'FAILURE_SWING',
+                `M1A gate OB — demand OB a ${distPct.toFixed(2)}% del entry (< 0.5%) → WAITING_M1`,
+                `RSI=${currentRsi.toFixed(1)} score=${lupaResult.score}`,
+              );
+              state.phase = 'WAITING_M1';
+              state.m1WaitTicks = 0;
+              state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
+              return;
+            }
+          } catch {
+            /* SMC con pocas velas — permitir entrada */
+          }
+
           // WATCHING_FRESH_DROP: monitorear vela abierta sin esperar cierre de 15m
           state.phase = 'WATCHING_FRESH_DROP';
           state.freshDropPeakRsi = prevRsi;
