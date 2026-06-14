@@ -5,7 +5,7 @@
  *
  * Mecanismos activos:
  *   M1A  — pico RSI ≥60 (SHORT) / ≤40 (LONG), drop≥5pp, Lupa M1A score≥7
- *   CIMA — pico RSI [48,62) (SHORT) / (38,52] (LONG), drop≥3pp, S1 4h alineado, Lupa CIMA score≥5
+ *   CIMA — pico RSI [48,62) (SHORT) / (38,52] (LONG), drop≥5pp, S1 4h alineado, Lupa CIMA score≥5
  *           Cardwell Negative/Positive Reversal (lower high / higher low vs extremo 1h previo)
  *
  * Flujo:
@@ -445,7 +445,7 @@ export class FailureSwingEntryService {
           isLocalPeakCima &&
           inCimaZone &&
           cimaS1Gate &&
-          cimaDrop >= 3;
+          cimaDrop >= 5; // v2: pico redondeado filtrado (h58 — 49/49 símbolos mejoran)
 
         const isM1 = isM1A || isCima;
         const m1Mechanism: 'A' | 'CIMA' = isCima ? 'CIMA' : 'A';
