@@ -1,6 +1,26 @@
 {
   "totalUSD": 1000,
-  "availableUSD": 1000,
-  "allocated": {},
-  "updatedAt": 1781386965000
+  "availableUSD": 50,
+  "allocated": {
+    "STORJUSDT": 50,
+    "ALICEUSDT": 50,
+    "FILUSDT": 50,
+    "RUNEUSDT": 50,
+    "ONTUSDT": 50,
+    "BATUSDT": 50,
+    "COMPUSDT": 50,
+    "XMRUSDT": 50,
+    "IOTAUSDT": 50,
+    "ALGOUSDT": 50,
+    "DASHUSDT": 50,
+    "CTSIUSDT": 50,
+    "GTCUSDT": 50,
+    "SUSHIUSDT": 50,
+    "DYDXUSDT": 50,
+    "ATOMUSDT": 50,
+    "MTLUSDT": 50,
+    "SFPUSDT": 50,
+    "ENJUSDT": 50
+  },
+  "updatedAt": 1781406476293
 }

@@ -1,0 +1,14 @@
+//@version=5
+indicator("Kaufman Efficiency Ratio (Directional)", overlay=false)
+
+length = input.int(10, minval=1, title="Length")
+
+direction = close - close[length]
+volatility = math.sum(math.abs(close - close[1]), length)
+
+ker = direction / volatility
+
+plot(ker, title="KER", color=color.aqua, linewidth=2)
+hline(0.6, "Bullish Threshold", color=color.green)
+hline(-0.6, "Bearish Threshold", color=color.red)
+hline(0, "Zero Line", color=color.gray)

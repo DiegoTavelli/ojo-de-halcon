@@ -1,2 +1,4 @@
 [2026-06-12T10:40:14.727Z] [MARKET_ENTRY STRKUSDT SHORT] ERROR: Binance error -4061: Order's position side does not match user's setting.
 [2026-06-12T10:40:14.729Z] [IC_MATRIX STRKUSDT SHORT] ERROR: Binance error -4061: Order's position side does not match user's setting.
+[2026-06-13T20:07:09.597Z] [IC_MATRIX LDOUSDT SHORT] ERROR: Unexpected token '﻿', "﻿{
+  "_com"... is not valid JSON

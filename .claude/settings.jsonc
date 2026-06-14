@@ -1,11 +1,11 @@
 {
-  "enabledMcpjsonServers": ["binance"]
+  "enabledMcpjsonServers": ["binance", "binance-smartgrid"]
 
   ,
   "permissions": {
     "allow": [
 
-      // ── MCP Binance — lectura ──────────────────────────────────────────────
+      // ── MCP Binance (cuenta principal) — lectura ──────────────────────────
       "mcp__binance__BinanceCustomFuturesAnalyze",
       "mcp__binance__BinanceCustomFuturesAccount",
       "mcp__binance__BinanceCustomFuturesBotStatus",
@@ -15,12 +15,25 @@
       "mcp__binance__BinanceTicker24hr",
       "mcp__binance__BinanceDepth",
 
-      // ── MCP Binance — ejecución ───────────────────────────────────────────
+      // ── MCP Binance (cuenta principal) — ejecución ────────────────────────
       "mcp__binance__BinanceCustomFuturesNewOrder",
       "mcp__binance__BinanceCustomFuturesAlgoOrder",
       "mcp__binance__BinanceCustomFuturesCancelAlgoOrder",
       "mcp__binance__BinanceDeleteOrder",
       "mcp__binance__BinanceGetOpenOrders",
+
+      // ── MCP Binance SmartGrid (sub-cuenta) — lectura ──────────────────────
+      "mcp__binance-smartgrid__BinanceCustomFuturesAccount",
+      "mcp__binance-smartgrid__BinanceCustomFuturesBotStatus",
+      "mcp__binance-smartgrid__BinanceCustomFuturesAlgoOpenOrders",
+      "mcp__binance-smartgrid__BinanceGetOpenOrders",
+      "mcp__binance-smartgrid__BinanceKlines",
+
+      // ── MCP Binance SmartGrid (sub-cuenta) — ejecución ───────────────────
+      "mcp__binance-smartgrid__BinanceCustomFuturesNewOrder",
+      "mcp__binance-smartgrid__BinanceCustomFuturesAlgoOrder",
+      "mcp__binance-smartgrid__BinanceCustomFuturesCancelAlgoOrder",
+      "mcp__binance-smartgrid__BinanceDeleteOrder",
 
       // ── Motor — arrancar y monitorear ─────────────────────────────────────
       "Bash(yarn start:prod*)",

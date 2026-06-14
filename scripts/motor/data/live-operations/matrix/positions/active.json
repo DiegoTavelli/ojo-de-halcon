@@ -1,1 +1,28 @@
-{}
+{
+  "NEARUSDT": {
+    "_schema": "matrix_position_v1",
+    "trade_id": "MTX-20260614-NEAR-SHORT-130030-8096",
+    "symbol": "NEARUSDT",
+    "direction": "SHORT",
+    "mechanism": "TRIGGER_1M",
+    "signal_key": "IC_BEAR",
+    "ic4h": -0.458,
+    "icir": 2.09,
+    "n": 7299,
+    "s1": "BEAR",
+    "lupa_score": 2,
+    "lupa_capital_ratio": 0.5625,
+    "entry_price": 2.084,
+    "capital_usd": 84.375,
+    "leverage": 10,
+    "sl_price": 2.099,
+    "tp_price": 2.069,
+    "sl_pct": 0.7260443859556116,
+    "tp_pct": 0.7260443859556116,
+    "sl_algo_id": 3000001848801685,
+    "tp_algo_id": 3000001848801717,
+    "ts_open": "2026-06-14T17:06:07.780Z",
+    "pnl_usd": null,
+    "pnl_updated_at": "2026-06-14T17:59:22.251Z"
+  }
+}

@@ -1,7 +1,7 @@
 {
   "_comment": "Fuente de verdad del capital IC Matrix. wallet_balance_usd = USDT disponible en la cuenta. El reconciler actualiza wallet_balance_usd cada 2 min.",
-  "wallet_balance_usd": 987.17,
-  "last_sync": "2026-06-13T14:28:23.416Z",
+  "wallet_balance_usd": 1000.78,
+  "last_sync": "2026-06-14T17:59:22.577Z",
   "strategies": {
     "ic_matrix": {
       "currency": "USDT",
@@ -17,5 +17,19 @@
       "operations": []
     }
   },
-  "orphaned_operations": []
+  "orphaned_operations": [
+    {
+      "symbol": "NEARUSDT",
+      "model": "auto",
+      "direction": "SHORT",
+      "opened": "2026-06-14",
+      "entry_price": 2.084,
+      "qty": 404,
+      "margin_usd": 84.19,
+      "leverage": 10,
+      "sl_algo_id": 0,
+      "tp_algo_id": 0,
+      "note": "Detectado por reconciler. unrealizedPnl=NaN"
+    }
+  ]
 }

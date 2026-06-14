@@ -1,65 +1,11 @@
 {
-  "NEARUSDT": {
+  "ARBUSDT": {
     "_schema": "matrix_invalidation_v1",
-    "reason": "FRESH_GATE",
-    "direction": "SHORT",
-    "key": "BEAR+GRIS_CLEAN+NEUTRAL",
-    "invalidatedAt": 1781337630614,
-    "tradeId": "MTX-20260612-NEAR-SHORT-130030-6234",
-    "invalidated_at": "2026-06-13T08:00:30.614Z"
-  },
-  "INJUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "FRESH_GATE",
+    "reason": "TIMEOUT",
     "direction": "SHORT",
     "key": "BEAR+NEUTRAL",
-    "invalidatedAt": 1781337631242,
-    "tradeId": "MTX-20260612-INJ-SHORT-090031-8054",
-    "invalidated_at": "2026-06-13T08:00:31.242Z"
-  },
-  "SUIUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "FRESH_GATE",
-    "direction": "SHORT",
-    "key": "BEAR+LATERAL+NEUTRAL",
-    "invalidatedAt": 1781337632797,
-    "tradeId": "MTX-20260613-SUI-SHORT-010032-7006",
-    "invalidated_at": "2026-06-13T08:00:32.797Z"
-  },
-  "LDOUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "S1_FLIP",
-    "direction": "SHORT",
-    "key": "BEAR+NEUTRAL",
-    "invalidatedAt": 1781337634740,
-    "tradeId": "MTX-20260612-LDO-SHORT-210034-8537",
-    "invalidated_at": "2026-06-13T08:00:34.740Z"
-  },
-  "RUNEUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "FRESH_GATE",
-    "direction": "SHORT",
-    "key": "BEAR+NEUTRAL",
-    "invalidatedAt": 1781337635049,
-    "tradeId": "MTX-20260612-RUNE-SHORT-210035-4105",
-    "invalidated_at": "2026-06-13T08:00:35.049Z"
-  },
-  "ENAUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "FRESH_GATE",
-    "direction": "SHORT",
-    "key": "BEAR+GRIS_NOISY+NEUTRAL",
-    "invalidatedAt": 1781337635671,
-    "tradeId": "MTX-20260612-ENA-SHORT-210035-7719",
-    "invalidated_at": "2026-06-13T08:00:35.671Z"
-  },
-  "BNBUSDT": {
-    "_schema": "matrix_invalidation_v1",
-    "reason": "S1_FLIP",
-    "direction": "SHORT",
-    "key": "BEAR+NEUTRAL",
-    "invalidatedAt": 1781337636600,
-    "tradeId": "MTX-20260613-BNB-SHORT-010036-2473",
-    "invalidated_at": "2026-06-13T08:00:36.600Z"
+    "invalidatedAt": 1781456434319,
+    "tradeId": "MTX-20260614-ARB-SHORT-010033-4363",
+    "invalidated_at": "2026-06-14T17:00:34.319Z"
   }
 }

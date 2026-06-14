@@ -51,7 +51,6 @@ for (const file of ['build/.env', 'build/.env.smartgrid']) {
 // Sub-cuenta siempre apunta a producción, independiente de BINANCE_ENV del motor
 const BASE_FAPI = 'https://fapi.binance.com';
 
-
 interface OrderResponse {
   orderId: number;
   symbol: string;
@@ -88,8 +87,8 @@ export class GridExecutorService {
     const mainKey = process.env.BINANCE_API_KEY ?? '';
     this.logger.log(
       `SG_API_KEY: ${sgKey ? sgKey.slice(0, 8) + '...' : 'NO CARGADA'} | ` +
-      `BINANCE_API_KEY: ${mainKey ? mainKey.slice(0, 8) + '...' : 'vacía'} | ` +
-      `usando: ${sgKey ? 'SG (sub-cuenta)' : 'BINANCE (cuenta principal — ERROR)'}`,
+        `BINANCE_API_KEY: ${mainKey ? mainKey.slice(0, 8) + '...' : 'vacía'} | ` +
+        `usando: ${sgKey ? 'SG (sub-cuenta)' : 'BINANCE (cuenta principal — ERROR)'}`,
     );
   }
 
@@ -505,6 +504,12 @@ export class GridExecutorService {
 
     // Colocar nuevo stop via Algo Order API (mismo endpoint que IC Matrix)
     try {
+      const tickSize = await this.getTickSize(usdcSym);
+      const tickDecimals = tickSize < 1 ? Math.round(-Math.log10(tickSize)) : 0;
+      const stopPriceStr = this.roundToTick(stopPrice, tickSize).toFixed(
+        tickDecimals,
+      );
+
       const res = await this.post<{ algoId: number; algoStatus: string }>(
         '/fapi/v1/algoOrder',
         {
@@ -512,13 +517,13 @@ export class GridExecutorService {
           symbol: usdcSym,
           side: 'SELL',
           type: 'STOP_MARKET',
-          triggerPrice: stopPrice.toFixed(4),
+          triggerPrice: stopPriceStr,
           closePosition: 'true',
           workingType: 'MARK_PRICE',
         },
       );
       this.logger.log(
-        `${symbol}: stop dinámico colocado en $${stopPrice.toFixed(4)} (algoId=${res.algoId})`,
+        `${symbol}: stop dinámico colocado en $${stopPriceStr} (algoId=${res.algoId})`,
       );
       return String(res.algoId);
     } catch (e) {
@@ -612,7 +617,11 @@ export class GridExecutorService {
     algoId: string | number,
   ): Promise<unknown> {
     const apiKey = process.env.SG_API_KEY ?? process.env.BINANCE_API_KEY ?? '';
-    const body = this.sign({ symbol: usdcSym, algoId: Number(algoId), timestamp: Date.now() });
+    const body = this.sign({
+      symbol: usdcSym,
+      algoId: Number(algoId),
+      timestamp: Date.now(),
+    });
     return new Promise((resolve, reject) => {
       const req = https.request(
         {
@@ -771,7 +780,8 @@ export class GridExecutorService {
   // ─── HTTP helpers ─────────────────────────────────────────────────────────────
 
   private sign(params: Record<string, string | number>): string {
-    const secret = process.env.SG_API_SECRET ?? process.env.BINANCE_API_SECRET ?? '';
+    const secret =
+      process.env.SG_API_SECRET ?? process.env.BINANCE_API_SECRET ?? '';
     const query = new URLSearchParams(
       Object.entries(params).map(([k, v]) => [k, String(v)]),
     ).toString();

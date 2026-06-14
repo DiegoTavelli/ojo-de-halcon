@@ -1,14 +1,14 @@
 {
-  "ENAUSDT": {
+  "INJUSDT": {
     "direction": "SHORT",
-    "lupaScore": 6,
-    "scoreA": 2,
-    "scoreB": 0,
-    "total": 2,
-    "rsi1m": 39.67664916184513,
-    "obAvg": 0.3377569857744866,
-    "clv": 0.8571428571429138,
-    "ttlLeft": 5,
-    "updatedAt": 1781337595484
+    "lupaScore": 3,
+    "scoreA": 3,
+    "scoreB": 1,
+    "total": 4,
+    "rsi1m": 45.1670248331636,
+    "obAvg": 0.6494161357487485,
+    "clv": -1,
+    "ttlLeft": 773,
+    "updatedAt": 1781459227425
   }
 }
