@@ -9,51 +9,51 @@
  *   2. updateHistory()  — cuando closePosition() obtiene el resultado TP/SL
  */
 
-import * as fs   from 'fs';
+import * as fs from 'fs';
 import * as path from 'path';
 import type { IcSignal, InvalidationReason } from './ic-matrix.types';
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
 export type HistoryStatus =
-  | 'ENTERED'      // entró al exchange — pendiente de resultado
-  | 'TP'           // cerró con ganancia
-  | 'SL'           // cerró con pérdida
-  | 'INVALIDATED'  // S1_FLIP / OPPOSITE_SIGNAL
-  | 'EXPIRED'      // H3_EXPIRED / TIMEOUT
-  | 'LUPA_FAIL';   // llegó a M1 pero Lupa rechazó el score
+  | 'ENTERED' // entró al exchange — pendiente de resultado
+  | 'TP' // cerró con ganancia
+  | 'SL' // cerró con pérdida
+  | 'INVALIDATED' // S1_FLIP / OPPOSITE_SIGNAL
+  | 'EXPIRED' // H3_EXPIRED / TIMEOUT
+  | 'LUPA_FAIL'; // llegó a M1 pero Lupa rechazó el score
 
 export interface MatrixHistoryRecord {
-  _schema:    'matrix_history_v1';
-  trade_id:   string;
-  date:       string;   // YYYY-MM-DD (ART)
-  symbol:     string;
-  direction:  'SHORT' | 'LONG';
-  status:     HistoryStatus;
+  _schema: 'matrix_history_v1';
+  trade_id: string;
+  date: string; // YYYY-MM-DD (ART)
+  symbol: string;
+  direction: 'SHORT' | 'LONG';
+  status: HistoryStatus;
   // Invalidación
   invalidation_reason?: InvalidationReason;
   // Señal completa al momento de sellado
-  signal:     IcSignal;
+  signal: IcSignal;
   // Lupa (si llegó a ese punto)
-  lupa_score?:     number;
+  lupa_score?: number;
   lupa_threshold?: number;
-  lupa_boosted?:   boolean;
-  lupa_rsi1h?:     number;
+  lupa_boosted?: boolean;
+  lupa_rsi1h?: number;
   // Entrada (si entró)
   entry_price?: number;
-  tp_price?:    number;
-  sl_price?:    number;
+  tp_price?: number;
+  sl_price?: number;
   capital_usd?: number;
-  leverage?:    number;
+  leverage?: number;
   // Cierre (si cerró)
   exit_price?: number;
-  outcome?:    'TP_HIT' | 'SL_HIT' | 'RECONCILER' | 'MANUAL';
-  pnl_usd?:   number;
+  outcome?: 'TP_HIT' | 'SL_HIT' | 'RECONCILER' | 'MANUAL';
+  pnl_usd?: number;
   duration_ms?: number;
   // Timestamps
-  opened_at:  string;   // ISO — cuando se abrió la ventana
-  sealed_at:  string;   // ISO — cuando salió de pending
-  closed_at?: string;   // ISO — cuando cerró la posición (si aplica)
+  opened_at: string; // ISO — cuando se abrió la ventana
+  sealed_at: string; // ISO — cuando salió de pending
+  closed_at?: string; // ISO — cuando cerró la posición (si aplica)
 }
 
 // ─── Path ─────────────────────────────────────────────────────────────────────
@@ -99,33 +99,60 @@ export function writeHistory(record: MatrixHistoryRecord): void {
 export function updateHistory(
   tradeId: string,
   patch: {
-    status:      'TP' | 'SL';
-    exit_price:  number;
-    outcome:     'TP_HIT' | 'SL_HIT' | 'RECONCILER' | 'MANUAL';
-    pnl_usd:     number | null;
+    status: 'TP' | 'SL';
+    exit_price: number;
+    outcome: 'TP_HIT' | 'SL_HIT' | 'RECONCILER' | 'MANUAL';
+    pnl_usd: number | null;
     duration_ms: number;
-    closed_at:   string;
+    closed_at: string;
   },
 ): void {
   try {
-    // Buscar el archivo por fecha — el trade_id codifica la fecha (MTX-20260608-...)
+    // Candidatos de fecha: primero la del trade_id, luego hoy y ayer ART.
+    // Necesario porque señales generadas cerca de medianoche UTC tienen date
+    // del día anterior en el trade_id pero el record se escribe en el día ART actual.
+    const candidateDates: string[] = [];
     const datePart = tradeId.split('-').slice(1, 2)[0]; // '20260608'
-    if (!datePart || datePart.length !== 8) return;
-    const date = `${datePart.slice(0, 4)}-${datePart.slice(4, 6)}-${datePart.slice(6, 8)}`;
-    const file = historyPath(date);
-    if (!fs.existsSync(file)) return;
+    if (datePart && datePart.length === 8) {
+      candidateDates.push(
+        `${datePart.slice(0, 4)}-${datePart.slice(4, 6)}-${datePart.slice(6, 8)}`,
+      );
+    }
+    const nowArt = Date.now() - 3 * 3600 * 1000;
+    const todayArt = new Date(nowArt).toISOString().slice(0, 10);
+    const yesterdayArt = new Date(nowArt - 24 * 3600 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    for (const d of [todayArt, yesterdayArt]) {
+      if (!candidateDates.includes(d)) candidateDates.push(d);
+    }
 
-    const lines = fs.readFileSync(file, 'utf-8').trim().split('\n');
-    const updated = lines.map(line => {
-      try {
-        const rec = JSON.parse(line) as MatrixHistoryRecord;
-        if (rec.trade_id !== tradeId) return line;
-        return JSON.stringify({ ...rec, ...patch });
-      } catch {
-        return line;
-      }
-    });
-    fs.writeFileSync(file, updated.join('\n') + '\n');
+    for (const date of candidateDates) {
+      const file = historyPath(date);
+      if (!fs.existsSync(file)) continue;
+      const raw = fs.readFileSync(file, 'utf-8').trim();
+      if (!raw) continue;
+      const lines = raw.split('\n');
+      const hasMatch = lines.some((line) => {
+        try {
+          return (JSON.parse(line) as MatrixHistoryRecord).trade_id === tradeId;
+        } catch {
+          return false;
+        }
+      });
+      if (!hasMatch) continue;
+      const updated = lines.map((line) => {
+        try {
+          const rec = JSON.parse(line) as MatrixHistoryRecord;
+          if (rec.trade_id !== tradeId) return line;
+          return JSON.stringify({ ...rec, ...patch });
+        } catch {
+          return line;
+        }
+      });
+      fs.writeFileSync(file, updated.join('\n') + '\n');
+      return;
+    }
   } catch {
     /* nunca romper el flujo principal */
   }
@@ -141,7 +168,7 @@ export function readHistoryDay(date: string): MatrixHistoryRecord[] {
       .trim()
       .split('\n')
       .filter(Boolean)
-      .map(l => JSON.parse(l) as MatrixHistoryRecord)
+      .map((l) => JSON.parse(l) as MatrixHistoryRecord)
       .reverse(); // más reciente primero
   } catch {
     return [];
@@ -154,8 +181,8 @@ export function listHistoryDates(limit = 30): string[] {
     ensureDir();
     return fs
       .readdirSync(HISTORY_DIR)
-      .filter(f => f.endsWith('.jsonl'))
-      .map(f => f.replace('.jsonl', ''))
+      .filter((f) => f.endsWith('.jsonl'))
+      .map((f) => f.replace('.jsonl', ''))
       .sort()
       .reverse()
       .slice(0, limit);

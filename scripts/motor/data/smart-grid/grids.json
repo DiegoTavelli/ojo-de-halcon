@@ -3780,11 +3780,11 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_NOISY",
-    "updatedAt": 1781444840073,
+    "updatedAt": 1781461937413,
     "stopOrderId": "2000001122009658",
     "liqPrice": 0.024431809425200804,
     "stopPrice": 0.0269,
-    "fillsLastTs": 1781444282160,
+    "fillsLastTs": 1781461890271,
     "unpairedFills": [
       {
         "side": "SELL",
@@ -3809,6 +3809,12 @@
         "price": 0.03041,
         "qty": 356,
         "ts": 1781444282159
+      },
+      {
+        "side": "SELL",
+        "price": 0.02979,
+        "qty": 839,
+        "ts": 1781461890270
       }
     ]
   },
