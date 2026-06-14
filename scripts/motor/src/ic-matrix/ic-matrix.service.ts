@@ -616,27 +616,29 @@ export class IcMatrixService implements OnModuleInit {
       /* sin posiciones abiertas */
     }
 
-    // Símbolos con posición abierta → POSITION_OPEN (no tienen ventana activa)
+    // Símbolos con posición abierta → POSITION_OPEN
+    // La posición siempre tiene precedencia sobre el swing state activo:
+    // si el símbolo ya fue agregado desde activeWindows, se reemplaza.
     for (const [symbol, pos] of Object.entries(icPositions)) {
-      if (!activeWindows[symbol]) {
-        symbolList.push({
-          symbol,
-          phase: 'POSITION_OPEN',
-          direction: pos.direction as 'SHORT' | 'LONG',
-          signal: undefined,
-          swing: undefined,
-          trigger: undefined,
-          position: {
-            entry_price: pos.entry_price,
-            sl_price: pos.sl_price,
-            tp_price: pos.tp_price,
-            capital_usd: pos.capital_usd,
-            pnl_usd: pos.pnl_usd ?? null,
-            pnl_updated_at: pos.pnl_updated_at ?? null,
-          },
-          updatedAt: now,
-        });
-      }
+      const existingIdx = symbolList.findIndex((s) => s.symbol === symbol);
+      if (existingIdx !== -1) symbolList.splice(existingIdx, 1);
+      symbolList.push({
+        symbol,
+        phase: 'POSITION_OPEN',
+        direction: pos.direction as 'SHORT' | 'LONG',
+        signal: undefined,
+        swing: undefined,
+        trigger: undefined,
+        position: {
+          entry_price: pos.entry_price,
+          sl_price: pos.sl_price,
+          tp_price: pos.tp_price,
+          capital_usd: pos.capital_usd,
+          pnl_usd: pos.pnl_usd ?? null,
+          pnl_updated_at: pos.pnl_updated_at ?? null,
+        },
+        updatedAt: now,
+      });
     }
 
     // Símbolos del universo que NO tienen ventana activa ni posición → fase WAITING_S1
