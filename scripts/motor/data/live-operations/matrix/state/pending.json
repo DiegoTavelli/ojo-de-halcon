@@ -563,11 +563,11 @@
         "s1Btc": "BEAR",
         "s2": "TRENDING",
         "rsiZone": "NEUTRAL",
-        "rsi1h": 44.877882683217955,
-        "ci14": 42.28655023284226,
-        "adx14": 29.6030426886789,
-        "price": 1.3036,
-        "ts": 1781452800000
+        "rsi1h": 42.34464331876429,
+        "ci14": 41.65659476415758,
+        "adx14": 27.909628220488766,
+        "price": 1.2973,
+        "ts": 1781456400000
       },
       "lookup": {
         "key": "BEAR+NEUTRAL",
@@ -584,11 +584,11 @@
         "entryMechanism": "FAILURE_SWING"
       },
       "resolvedCapital": 60,
-      "refPrice": 1.3036,
-      "generatedAt": 1781456431857,
+      "refPrice": 1.2973,
+      "generatedAt": 1781460031959,
       "expiresAt": 1781467200000
     },
-    "startedAt": 1781456431858,
+    "startedAt": 1781460031959,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",
@@ -613,11 +613,11 @@
         "s1Btc": "BEAR",
         "s2": "TRENDING",
         "rsiZone": "NEUTRAL",
-        "rsi1h": 44.77290444319402,
-        "ci14": 46.569639099972,
-        "adx14": 32.683740299987385,
-        "price": 0.3353,
-        "ts": 1781452800000
+        "rsi1h": 40.32139942602734,
+        "ci14": 48.965052877254486,
+        "adx14": 31.27847802957325,
+        "price": 0.3331,
+        "ts": 1781456400000
       },
       "lookup": {
         "key": "BEAR+NEUTRAL",
@@ -634,11 +634,61 @@
         "entryMechanism": "FAILURE_SWING"
       },
       "resolvedCapital": 60,
-      "refPrice": 0.3353,
-      "generatedAt": 1781456436495,
+      "refPrice": 0.3331,
+      "generatedAt": 1781460035428,
       "expiresAt": 1781467200000
     },
-    "startedAt": 1781456436495,
+    "startedAt": 1781460035429,
+    "s1AtSignal": "BEAR",
+    "swingState": {
+      "phase": "WAITING_M1",
+      "m1Rsi": 0,
+      "m1Price": 0,
+      "m1High": 0,
+      "pullbackRsi": 0,
+      "pullbackPrice": 0,
+      "lupaScore": 0,
+      "enterOnM1": false,
+      "lupaCapitalRatio": 0.5
+    }
+  },
+  "ARBUSDT": {
+    "_schema": "matrix_window_v1",
+    "tradeId": "MTX-20260614-ARB-SHORT-150033-6089",
+    "signal": {
+      "symbol": "ARBUSDT",
+      "direction": "SHORT",
+      "context": {
+        "s1": "BEAR",
+        "s1Btc": "BEAR",
+        "s2": "TRENDING",
+        "rsiZone": "NEUTRAL",
+        "rsi1h": 26.74175920680034,
+        "ci14": 47.50987495754761,
+        "adx14": 30.040118845549397,
+        "price": 0.08169,
+        "ts": 1781456400000
+      },
+      "lookup": {
+        "key": "BEAR+NEUTRAL",
+        "direction": "SHORT",
+        "ic4h": -0.522,
+        "icir": 3.81,
+        "n": 4500,
+        "magWin": 1.4,
+        "magLoss": 1.78,
+        "sl_pct": 2.1,
+        "tp_pct": 1.1,
+        "kelly_fraction": 0.45,
+        "leverage": 10,
+        "entryMechanism": "FAILURE_SWING"
+      },
+      "resolvedCapital": 67.5,
+      "refPrice": 0.08169,
+      "generatedAt": 1781460033856,
+      "expiresAt": 1781467200000
+    },
+    "startedAt": 1781460033856,
     "s1AtSignal": "BEAR",
     "swingState": {
       "phase": "WAITING_M1",

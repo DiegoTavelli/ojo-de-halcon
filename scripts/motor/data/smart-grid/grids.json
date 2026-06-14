@@ -1125,12 +1125,19 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_NOISY",
-    "updatedAt": 1781406355995,
-    "stopOrderId": null,
-    "liqPrice": null,
-    "stopPrice": null,
-    "fillsLastTs": null,
-    "unpairedFills": []
+    "updatedAt": 1781460127281,
+    "stopOrderId": "2000001122906394",
+    "liqPrice": 0.07013801205520649,
+    "stopPrice": 0.0772,
+    "fillsLastTs": 1781459375573,
+    "unpairedFills": [
+      {
+        "side": "SELL",
+        "price": 0.0873,
+        "qty": 286.3,
+        "ts": 1781459375572
+      }
+    ]
   },
   "AAVEUSDT": {
     "symbol": "AAVEUSDT",
@@ -3168,17 +3175,23 @@
     "pnlAccumUSD": 0,
     "roundTrips": 0,
     "lastRegime": "GRIS_NOISY",
-    "updatedAt": 1781442134954,
+    "updatedAt": 1781460135531,
     "stopOrderId": "2000001121823353",
     "liqPrice": 0.09407973898168331,
     "stopPrice": 0.1035,
-    "fillsLastTs": 1781441567068,
+    "fillsLastTs": 1781459713913,
     "unpairedFills": [
       {
         "side": "SELL",
         "price": 0.1171,
         "qty": 155.3,
         "ts": 1781441567067
+      },
+      {
+        "side": "SELL",
+        "price": 0.1147,
+        "qty": 158.5,
+        "ts": 1781459713912
       }
     ]
   },

@@ -1,4 +1,4 @@
-import { Controller, Get, Post } from '@nestjs/common';
+import { Controller, Get, Post, Query } from '@nestjs/common';
 import { GridStateService } from './state/grid-state.service';
 import { CapitalPoolService } from './pool/capital-pool.service';
 import { SmartGridService } from './smart-grid.service';
@@ -59,6 +59,17 @@ export class SmartGridController {
   @Get('history')
   getHistory() {
     return this.gridState.getRecentEpisodes(30);
+  }
+
+  /**
+   * Eventos del día (FILL, ROUND_TRIP, REPLENISH, REANCHOR, STOP_HIT).
+   * ?date=YYYY-MM-DD — por defecto hoy en ART (UTC-3).
+   */
+  @Get('events')
+  getEvents(@Query('date') date?: string) {
+    const target =
+      date ?? new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+    return this.gridState.getGridEvents(target);
   }
 
   /**
