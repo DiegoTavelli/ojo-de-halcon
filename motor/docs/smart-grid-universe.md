@@ -1,6 +1,6 @@
 # Smart Grid Universe — Análisis por símbolo
 
-> Generado: 2026-06-13 | sg-19 | Capital $100/símbolo, 5x leverage, 2% spacing
+> Generado: 2026-06-15 | sg-19 | Capital $100/símbolo, 5x leverage, 2% spacing
 > IS: 2020→2024 | OOS: 2024→hoy
 > Universo: 170 USDT-M perpetuals con historia ≥ 2.5 años
 
