@@ -10,7 +10,7 @@
  *   atrMult:    5      — validado sg-09
  *   wel:        0.80   — validado sg-16
  *   leverage:   5x     — validado sg-11
- *   capital:    $60/símbolo
+ *   capital:    $65/símbolo
  *
  * Orden: ranking por PnL lifetime NEUTRAL (mayor a menor).
  * Specs de precisión: obtenidos de /fapi/v1/exchangeInfo el 2026-06-13.
@@ -40,87 +40,87 @@ export const SG_DEFAULTS: Omit<SgSymbolParams, 'enabled' | 'capitalUSD'> = {
 
 export const SG_SYMBOL_PARAMS: Record<string, SgSymbolParams> = {
   // ── TIER 1 (6) ───────────────────────────────────────────────────────────────
-  COTIUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $2192 | OOS $627
-  STEEMUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1996 | OOS $1930
-  C98USDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1850 | OOS $630
-  XTZUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1635 | OOS $751
-  ICXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1576 | OOS $808
-  '1INCHUSDT': { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1552 | OOS $967
+  COTIUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $2192 | OOS $627
+  STEEMUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1996 | OOS $1930
+  C98USDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1850 | OOS $630
+  XTZUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1635 | OOS $751
+  ICXUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1576 | OOS $808
+  '1INCHUSDT': { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1552 | OOS $967
 
   // ── TIER 2 (30) ──────────────────────────────────────────────────────────────
-  HBARUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1660 | OOS $479
-  ARUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1573 | OOS $485
-  KSMUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1534 | OOS $532
-  CHRUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1448 | OOS $697
-  SNXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1377 | OOS $622
-  TLMUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1356 | OOS $1263
-  SANDUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1344 | OOS $495
-  ENJUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1333 | OOS $1006
-  ACEUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1325 | OOS $1325
-  GASUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1255 | OOS $1213
-  TIAUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1222 | OOS $1222
-  NFPUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1217 | OOS $1217
-  LDOUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1150 | OOS $1385
-  GRTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1101 | OOS $439
-  ONEUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1079 | OOS $721
-  ANKRUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1048 | OOS $1081
-  ILVUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1029 | OOS $980
-  ZRXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $931  | OOS $1048
-  POWRUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $915  | OOS $1041
-  YFIUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $890  | OOS $483
-  QNTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $866  | OOS $763
-  AUCTIONUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $865  | OOS $865
-  CELRUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $855  | OOS $1027
-  WAXPUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $838  | OOS $752
-  EDUUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $830  | OOS $825
-  MTLUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $827  | OOS $1129
-  ARKUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $776  | OOS $712
-  API3USDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $770  | OOS $529
-  GMXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $711  | OOS $817
-  ZILUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $708  | OOS $876
+  HBARUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1660 | OOS $479
+  ARUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1573 | OOS $485
+  KSMUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1534 | OOS $532
+  CHRUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1448 | OOS $697
+  SNXUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1377 | OOS $622
+  TLMUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1356 | OOS $1263
+  SANDUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1344 | OOS $495
+  ENJUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1333 | OOS $1006
+  ACEUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1325 | OOS $1325
+  GASUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1255 | OOS $1213
+  TIAUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1222 | OOS $1222
+  NFPUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1217 | OOS $1217
+  LDOUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1150 | OOS $1385
+  GRTUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1101 | OOS $439
+  ONEUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1079 | OOS $721
+  ANKRUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1048 | OOS $1081
+  ILVUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1029 | OOS $980
+  ZRXUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $931  | OOS $1048
+  POWRUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $915  | OOS $1041
+  YFIUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $890  | OOS $483
+  QNTUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $866  | OOS $763
+  AUCTIONUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $865  | OOS $865
+  CELRUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $855  | OOS $1027
+  WAXPUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $838  | OOS $752
+  EDUUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $830  | OOS $825
+  MTLUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $827  | OOS $1129
+  ARKUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $776  | OOS $712
+  API3USDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $770  | OOS $529
+  GMXUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $711  | OOS $817
+  ZILUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $708  | OOS $876
 
   // ── TIER 3 (42) ──────────────────────────────────────────────────────────────
-  GALAUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1149
-  '1000XECUSDT': { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $962
-  SPELLUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $806
-  DODOXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $688
-  UNIUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $677
-  HFTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $673
-  ACHUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $678
-  MAVUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $671
-  CELOUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $681
-  DOTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $640
-  APTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $645
-  ALGOUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $609
-  ZENUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $613
-  BEAMXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $611
-  KAVAUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $569
-  VETUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $566
-  THETAUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $531
-  IOSTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $532
-  '1000SATSUSDT': { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $522
-  BATUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $584
-  MINAUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $501
-  IOTAUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $499
-  ORDIUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $440
-  '1000PEPEUSDT': { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $547 (OOS mostly)
-  ONGUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $471
-  BSVUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $471
-  BNTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $371
-  RSRUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $459
-  ASTRUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $460
-  BLURUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $462
-  MAGICUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $468
-  CFXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $412
-  TWTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $352
-  XLMUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $352
-  HOTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $324
-  FILUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $328
-  IDUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $242
-  AXSUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $297
-  AVAXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $268
-  WOOUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $204
-  '1000RATSUSDT': { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $650 (OOS-heavy)
+  GALAUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $1149
+  '1000XECUSDT': { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $962
+  SPELLUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $806
+  DODOXUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $688
+  UNIUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $677
+  HFTUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $673
+  ACHUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $678
+  MAVUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $671
+  CELOUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $681
+  DOTUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $640
+  APTUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $645
+  ALGOUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $609
+  ZENUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $613
+  BEAMXUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $611
+  KAVAUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $569
+  VETUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $566
+  THETAUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $531
+  IOSTUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $532
+  '1000SATSUSDT': { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $522
+  BATUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $584
+  MINAUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $501
+  IOTAUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $499
+  ORDIUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $440
+  '1000PEPEUSDT': { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $547 (OOS mostly)
+  ONGUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $471
+  BSVUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $471
+  BNTUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $371
+  RSRUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $459
+  ASTRUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $460
+  BLURUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $462
+  MAGICUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $468
+  CFXUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $412
+  TWTUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $352
+  XLMUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $352
+  HOTUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $324
+  FILUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $328
+  IDUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $242
+  AXSUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $297
+  AVAXUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $268
+  WOOUSDT: { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $204
+  '1000RATSUSDT': { enabled: true, capitalUSD: 65, ...SG_DEFAULTS }, // LT $650 (OOS-heavy)
 };
 
 // ─── Lista activa ─────────────────────────────────────────────────────────────
