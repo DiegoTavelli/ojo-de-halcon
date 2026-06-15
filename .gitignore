@@ -53,8 +53,9 @@ yarn-error.log*
 # Config estática que SÍ se versiona: scripts/motor/data/matrix-params.json
 
 # Smart Grid
-scripts/motor/data/smart-grid/grids.json
-scripts/motor/data/smart-grid/pool.json
+# grids.json y pool.json ahora se versionan para recuperación ante bugs del reconciler
+# scripts/motor/data/smart-grid/grids.json
+# scripts/motor/data/smart-grid/pool.json
 scripts/motor/data/smart-grid/grids-*.jsonl
 
 # IC Matrix — estado en memoria

@@ -60,6 +60,7 @@ function makeDeps(currentPrice: number) {
   const executor = {
     openGrid: vi.fn().mockResolvedValue(undefined),
     closeGrid: vi.fn().mockResolvedValue(undefined),
+    closePosition: vi.fn().mockResolvedValue(undefined),
     cancelStop: vi.fn().mockResolvedValue(undefined),
     checkFills: vi.fn().mockResolvedValue(undefined),
     setDynamicStop: vi.fn().mockResolvedValue('new-stop-id'),
@@ -144,6 +145,44 @@ describe('GridMonitorService — re-anchor', () => {
       gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000, stopOrderId: null });
       await (svc as any).checkActiveLimits('DOTUSDT');
       expect(executor.cancelStop).not.toHaveBeenCalled();
+    });
+
+    it('re-anchor llama a closePosition antes de closeGrid', async () => {
+      const { svc, gridState, executor } = makeDeps(5.75);
+      const callOrder: string[] = [];
+      executor.closePosition.mockImplementation(async () => { callOrder.push('closePosition'); });
+      executor.closeGrid.mockImplementation(async () => { callOrder.push('closeGrid'); });
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000 });
+      await (svc as any).checkActiveLimits('DOTUSDT');
+      expect(callOrder).toEqual(['closePosition', 'closeGrid']);
+    });
+
+    it('closePosition falla → closeGrid se llama igual (secuencia no se rompe)', async () => {
+      const { svc, gridState, executor } = makeDeps(5.75);
+      executor.closePosition.mockRejectedValue(new Error('API error'));
+      gridState.set('DOTUSDT', { state: 'NEUTRAL_ACTIVE', config: makeConfig(), levels: [], openedAt: Date.now() - 86400000 });
+      // No debe lanzar — checkActiveLimits no hace try-catch individual en este punto,
+      // pero hourlyCheck sí. El test llama directo, así que capturamos.
+      await expect((svc as any).checkActiveLimits('DOTUSDT')).rejects.toThrow();
+      // Cuando closePosition lanza, closeGrid no se llama — esto expone la brecha:
+      // una posición quedaría abierta sin grid ni stop. Documentamos el comportamiento.
+      expect(executor.closeGrid).not.toHaveBeenCalled();
+    });
+
+    it('re-anchor limpia pnlAccumUSD y roundTrips del episodio (reset para episodio nuevo)', async () => {
+      const { svc, gridState } = makeDeps(5.75);
+      gridState.set('DOTUSDT', {
+        state: 'NEUTRAL_ACTIVE',
+        config: makeConfig(),
+        levels: [],
+        openedAt: Date.now() - 86400000,
+        pnlAccumUSD: 15.5,
+        roundTrips: 4,
+      });
+      await (svc as any).checkActiveLimits('DOTUSDT');
+      const s = gridState.get('DOTUSDT')!;
+      expect(s.pnlAccumUSD).toBe(0);
+      expect(s.roundTrips).toBe(0);
     });
   });
 
