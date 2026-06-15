@@ -1,15 +1,16 @@
 /**
  * smart-grid.config.ts
  *
- * Universo validado en sg-19 (backtesting 2020-2026, 170 símbolos USDT-M).
- * Solo TIER 1: lifetime ≥$1500 AND OOS ≥$600 (OOS = 2024-01 → hoy).
+ * Universo validado en sg-20 (backtesting 2020-2026, K=0.35 ATR spacing).
+ * TIER 1+2+3: todos positivos en NEUTRAL (OOS = 2024-01 → hoy).
+ * Solo modo NEUTRAL activo. TRENDING deshabilitado (ver smart-grid.service.ts).
  *
  * Parámetros productivos:
- *   spacingPct: 0.020  (2.0%) — validado sg-08
+ *   spacing:    ATR_SPACING_K=0.35, clamp [1.5%, 6.0%] — validado sg-20
  *   atrMult:    5      — validado sg-09
  *   wel:        0.80   — validado sg-16
  *   leverage:   5x     — validado sg-11
- *   capital:    $50/símbolo — pool $1000, concurrencia ~15 activos simultáneos
+ *   capital:    $60/símbolo
  *
  * Orden: ranking por PnL lifetime NEUTRAL (mayor a menor).
  * Specs de precisión: obtenidos de /fapi/v1/exchangeInfo el 2026-06-13.
@@ -17,219 +18,109 @@
 
 import type { SgSymbolParams } from './smart-grid.types';
 
+// ─── ATR spacing (sg-20) ──────────────────────────────────────────────────────
+
+export const ATR_SPACING_K = 0.35; // multiplicador ATR → spacing
+export const ATR_SPACING_MIN = 0.015; // mínimo 1.5% (cubre fees)
+export const ATR_SPACING_MAX = 0.06; // máximo 6%
+
 // ─── Parámetros base ──────────────────────────────────────────────────────────
 
 export const SG_DEFAULTS: Omit<SgSymbolParams, 'enabled' | 'capitalUSD'> = {
   leverage: 5,
-  spacingPct: 0.02,
+  spacingPct: 0.02, // referencia; en producción se calcula dinámicamente en grid-builder
   atrMult: 5,
   wel: 0.8,
   minAtrPct: 0.015,
 };
 
-// ─── Tier 1 — 100 símbolos (LT≥$1500 AND OOS≥$600) ──────────────────────────
+// ─── Universo sg-20: T1(6) + T2(30) + T3(42) = 78 símbolos ─────────────────
+// Solo NEUTRAL. Tier basado en backtesting 2020-2026 con K=0.35 ATR spacing.
+// T1: LT≥$1500 AND OOS≥$600 | T2: LT≥$700 AND OOS≥$300 | T3: LT≥$200 AND OOS≥$100
 
 export const SG_SYMBOL_PARAMS: Record<string, SgSymbolParams> = {
-  // Rank  1 — LT $3100 | OOS $1174
-  SNXUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank  2 — LT $2984 | OOS $994
-  KAVAUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank  3 — LT $2947 | OOS $1261
-  STORJUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank  4 — LT $2800 | OOS $1077
-  BANDUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank  5 — LT $2798 | OOS $748
-  ZECUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank  6 — LT $2756 | OOS $1318
-  COTIUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank  7 — LT $2728 | OOS $1033
-  RLCUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank  8 — LT $2711 | OOS $1262
-  ALICEUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank  9 — LT $2711 | OOS $1338
-  FILUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 10 — LT $2648 | OOS $1078
-  XTZUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 11 — LT $2606 | OOS $1259
-  RSRUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 12 — LT $2597 | OOS $1009
-  ICXUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 13 — LT $2596 | OOS $1083
-  CHRUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 14 — LT $2594 | OOS $1059
-  CRVUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 15 — LT $2575 | OOS $1122
-  NEOUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 16 — LT $2571 | OOS $986
-  IOSTUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 17 — LT $2521 | OOS $1214
-  AVAXUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 18 — LT $2514 | OOS $1117
-  RUNEUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 19 — LT $2510 | OOS $1011
-  ONTUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 20 — LT $2497 | OOS $815
-  QTUMUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 21 — LT $2486 | OOS $949
-  BATUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 22 — LT $2465 | OOS $1110
-  AAVEUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 23 — LT $2456 | OOS $1278
-  OGNUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 24 — LT $2445 | OOS $1220
-  C98USDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 25 — LT $2435 | OOS $1350
-  CELRUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 26 — LT $2434 | OOS $1141
-  '1INCHUSDT': { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 27 — LT $2416 | OOS $1092
-  SKLUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 28 — LT $2403 | OOS $1084
-  ZILUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 29 — LT $2394 | OOS $1049
-  ZENUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 30 — LT $2375 | OOS $1156
-  GRTUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 31 — LT $2372 | OOS $939
-  VETUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 32 — LT $2362 | OOS $1230
-  BELUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 33 — LT $2353 | OOS $944
-  UNIUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 34 — LT $2335 | OOS $1174
-  COMPUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 35 — LT $2313 | OOS $951
-  RVNUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 36 — LT $2304 | OOS $889
-  ETCUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 37 — LT $2261 | OOS $1057
-  ONEUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 38 — LT $2251 | OOS $841
-  XMRUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 39 — LT $2242 | OOS $992
-  XRPUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 40 — LT $2240 | OOS $996
-  ANKRUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 41 — LT $2209 | OOS $980
-  SANDUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 42 — LT $2199 | OOS $903
-  BCHUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 43 — LT $2190 | OOS $992
-  LINKUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 44 — LT $2165 | OOS $1361
-  IOTAUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 45 — LT $2165 | OOS $829
-  YFIUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 46 — LT $2157 | OOS $1033
-  AXSUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 47 — LT $2147 | OOS $781
-  KSMUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 48 — LT $2145 | OOS $1025
-  ALGOUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 49 — LT $2142 | OOS $1101
-  DUSKUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 50 — LT $2142 | OOS $939
-  DASHUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 51 — LT $2128 | OOS $980
-  CTSIUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 52 — LT $2122 | OOS $819
-  GTCUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 53 — LT $2113 | OOS $933
-  TRBUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 54 — LT $2112 | OOS $983
-  ADAUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 55 — LT $2110 | OOS $909
-  KNCUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 56 — LT $2065 | OOS $930
-  SUSHIUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 57 — LT $2050 | OOS $1146
-  HOTUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 58 — LT $2042 | OOS $955
-  EGLDUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 59 — LT $2041 | OOS $983
-  '1000SHIBUSDT': { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 60 — LT $2037 | OOS $802
-  ZRXUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 61 — LT $2034 | OOS $1020
-  DYDXUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 62 — LT $2021 | OOS $708
-  ATOMUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 63 — LT $2020 | OOS $773
-  LTCUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 64 — LT $2010 | OOS $1100
-  MTLUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 65 — LT $1990 | OOS $979
-  THETAUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 66 — LT $1987 | OOS $1173
-  API3USDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 67 — LT $1969 | OOS $867
-  DOGEUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 68 — LT $1948 | OOS $969
-  SFPUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 69 — LT $1943 | OOS $906
-  ENJUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 70 — LT $1916 | OOS $997
-  ARPAUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 71 — LT $1913 | OOS $943
-  DOTUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 72 — LT $1902 | OOS $985
-  IOTXUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 73 — LT $1880 | OOS $807
-  ETHUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 74 — LT $1863 | OOS $982
-  CELOUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 75 — LT $1859 | OOS $939
-  LPTUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 76 — LT $1852 | OOS $972
-  APEUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 77 — LT $1849 | OOS $911
-  ARUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 78 — LT $1847 | OOS $867
-  HBARUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 79 — LT $1802 | OOS $910
-  ENSUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 80 — LT $1780 | OOS $817
-  CHZUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 81 — LT $1769 | OOS $1181
-  SPELLUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 82 — LT $1769 | OOS $991
-  PEOPLEUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 83 — LT $1766 | OOS $732
-  MANAUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 84 — LT $1764 | OOS $950
-  GMTUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 85 — LT $1755 | OOS $920
-  SOLUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 86 — LT $1753 | OOS $1309
-  INJUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 87 — LT $1740 | OOS $727
-  MASKUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 88 — LT $1677 | OOS $1388
-  TLMUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 89 — LT $1666 | OOS $1249
-  MAGICUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 90 — LT $1661 | OOS $1112
-  WOOUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 91 — LT $1636 | OOS $874
-  ROSEUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 92 — LT $1635 | OOS $1105
-  HFTUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 93 — LT $1632 | OOS $950
-  JASMYUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 94 — LT $1628 | OOS $858
-  NEARUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 95 — LT $1614 | OOS $1427
-  LDOUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 96 — LT $1570 | OOS $1081
-  GALAUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 97 — LT $1564 | OOS $1261
-  UMAUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 98 — LT $1526 | OOS $1420
-  '1000PEPEUSDT': { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 99 — LT $1518 | OOS $1518
-  '1000RATSUSDT': { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
-  // Rank 100 — LT $1515 | OOS $1105
-  CKBUSDT: { enabled: true, capitalUSD: 50, ...SG_DEFAULTS },
+  // ── TIER 1 (6) ───────────────────────────────────────────────────────────────
+  COTIUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $2192 | OOS $627
+  STEEMUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1996 | OOS $1930
+  C98USDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1850 | OOS $630
+  XTZUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1635 | OOS $751
+  ICXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1576 | OOS $808
+  '1INCHUSDT': { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1552 | OOS $967
+
+  // ── TIER 2 (30) ──────────────────────────────────────────────────────────────
+  HBARUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1660 | OOS $479
+  ARUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1573 | OOS $485
+  KSMUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1534 | OOS $532
+  CHRUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1448 | OOS $697
+  SNXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1377 | OOS $622
+  TLMUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1356 | OOS $1263
+  SANDUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1344 | OOS $495
+  ENJUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1333 | OOS $1006
+  ACEUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1325 | OOS $1325
+  GASUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1255 | OOS $1213
+  TIAUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1222 | OOS $1222
+  NFPUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1217 | OOS $1217
+  LDOUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1150 | OOS $1385
+  GRTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1101 | OOS $439
+  ONEUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1079 | OOS $721
+  ANKRUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1048 | OOS $1081
+  ILVUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1029 | OOS $980
+  ZRXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $931  | OOS $1048
+  POWRUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $915  | OOS $1041
+  YFIUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $890  | OOS $483
+  QNTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $866  | OOS $763
+  AUCTIONUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $865  | OOS $865
+  CELRUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $855  | OOS $1027
+  WAXPUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $838  | OOS $752
+  EDUUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $830  | OOS $825
+  MTLUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $827  | OOS $1129
+  ARKUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $776  | OOS $712
+  API3USDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $770  | OOS $529
+  GMXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $711  | OOS $817
+  ZILUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $708  | OOS $876
+
+  // ── TIER 3 (42) ──────────────────────────────────────────────────────────────
+  GALAUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $1149
+  '1000XECUSDT': { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $962
+  SPELLUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $806
+  DODOXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $688
+  UNIUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $677
+  HFTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $673
+  ACHUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $678
+  MAVUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $671
+  CELOUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $681
+  DOTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $640
+  APTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $645
+  ALGOUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $609
+  ZENUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $613
+  BEAMXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $611
+  KAVAUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $569
+  VETUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $566
+  THETAUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $531
+  IOSTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $532
+  '1000SATSUSDT': { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $522
+  BATUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $584
+  MINAUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $501
+  IOTAUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $499
+  ORDIUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $440
+  '1000PEPEUSDT': { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $547 (OOS mostly)
+  ONGUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $471
+  BSVUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $471
+  BNTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $371
+  RSRUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $459
+  ASTRUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $460
+  BLURUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $462
+  MAGICUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $468
+  CFXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $412
+  TWTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $352
+  XLMUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $352
+  HOTUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $324
+  FILUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $328
+  IDUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $242
+  AXSUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $297
+  AVAXUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $268
+  WOOUSDT: { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $204
+  '1000RATSUSDT': { enabled: true, capitalUSD: 60, ...SG_DEFAULTS }, // LT $650 (OOS-heavy)
 };
 
 // ─── Lista activa ─────────────────────────────────────────────────────────────
@@ -344,6 +235,38 @@ export const SG_SYMBOL_SPECS: Record<
   ZRXUSDT: { quantityPrecision: 1, tickSize: 0.0001 },
   ZECUSDT: { quantityPrecision: 3, tickSize: 0.01 },
   PEOPLEUSDT: { quantityPrecision: 0, tickSize: 0.000001 },
+  // Agregados sg-20 (2026-06-15)
+  STEEMUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  ACEUSDT: { quantityPrecision: 2, tickSize: 0.00001 },
+  GASUSDT: { quantityPrecision: 1, tickSize: 0.001 },
+  TIAUSDT: { quantityPrecision: 0, tickSize: 0.0001 },
+  NFPUSDT: { quantityPrecision: 1, tickSize: 0.000001 },
+  ILVUSDT: { quantityPrecision: 1, tickSize: 0.001 },
+  POWRUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  QNTUSDT: { quantityPrecision: 1, tickSize: 0.01 },
+  AUCTIONUSDT: { quantityPrecision: 2, tickSize: 0.001 },
+  WAXPUSDT: { quantityPrecision: 0, tickSize: 0.000001 },
+  EDUUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  ARKUSDT: { quantityPrecision: 0, tickSize: 0.0001 },
+  GMXUSDT: { quantityPrecision: 2, tickSize: 0.001 },
+  '1000XECUSDT': { quantityPrecision: 0, tickSize: 0.000001 },
+  DODOXUSDT: { quantityPrecision: 0, tickSize: 0.000001 },
+  ACHUSDT: { quantityPrecision: 0, tickSize: 0.000001 },
+  MAVUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  BEAMXUSDT: { quantityPrecision: 0, tickSize: 0.000001 },
+  BNTUSDT: { quantityPrecision: 0, tickSize: 0.0001 },
+  BSVUSDT: { quantityPrecision: 1, tickSize: 0.01 },
+  ORDIUSDT: { quantityPrecision: 1, tickSize: 0.001 },
+  ONGUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  BLURUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  CFXUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  XLMUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  IDUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  APTUSDT: { quantityPrecision: 1, tickSize: 0.0001 },
+  MINAUSDT: { quantityPrecision: 0, tickSize: 0.00001 },
+  TWTUSDT: { quantityPrecision: 0, tickSize: 0.0001 },
+  '1000SATSUSDT': { quantityPrecision: 0, tickSize: 0.00000001 },
+  ASTRUSDT: { quantityPrecision: 0, tickSize: 0.000001 },
 };
 
 // ─── Pool ─────────────────────────────────────────────────────────────────────
