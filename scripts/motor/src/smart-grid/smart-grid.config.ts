@@ -349,7 +349,7 @@ export const SG_SYMBOL_SPECS: Record<
 // ─── Pool ─────────────────────────────────────────────────────────────────────
 
 export const SG_POOL_CONFIG = {
-  totalUSD: 1000,
+  totalUSD: 1500,
   minReserveUSD: 20,
   maxDeployedPct: 0.97,
 } as const;

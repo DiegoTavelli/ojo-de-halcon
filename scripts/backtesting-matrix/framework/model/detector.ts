@@ -83,13 +83,67 @@ export function detectM1A(
   };
 }
 
-// ─── CIMA ─────────────────────────────────────────────────────────────────────
+// ─── CIMA — detectCimaProd (réplica exacta de producción) ───────────────────
 //
-// El detector necesita el extremo 1h previo calculado externamente.
-// Para SHORT: el pico RSI 1h más reciente (local máximo ≥48) en las últimas 16h.
-// Para LONG:  el trough RSI 1h más reciente (local mínimo ≤52) en las últimas 16h.
+// Usa la misma lógica que failure-swing-entry.service.ts + IcMatrixLupaCimaService:
+//   - Zona [48,62) SHORT / (38,52] LONG
+//   - Drop ≥ 5pp (v2 — h58)
+//   - S1 4h gate
+//   - Gate slope RSI 1h: SHORT necesita slope < 0, LONG slope > 0 (h39)
+//   - LupaCima V2: rsi1hScore + drop1Score, enterOnCima siempre true
 //
-// Ver framework/model/rsi-memory-1h.ts para la función de lookup.
+// Para el cálculo de rsi1hSlope4h en tests:
+//   Buscar bars1h[idxNow] y bars1h[idxNow-4] por timestamp y restar sus RSI 1h.
+
+export function detectCimaProd(
+  signal:        RawSignal,
+  drop:          number,
+  rsi1hSlope4h?: number,   // RSI1h[now] - RSI1h[now-4h]. SHORT necesita < 0, LONG > 0.
+): DetectResult | null {
+  const { dir, m1Rsi, ctx4h } = signal;
+
+  // Zona CIMA: [48,62) SHORT / (38,52] LONG
+  const inZone = dir === 'SHORT'
+    ? m1Rsi >= 48 && m1Rsi < 62
+    : m1Rsi > 38 && m1Rsi <= 52;
+  if (!inZone) return null;
+
+  // Drop ≥ 5pp (v2 h58: filtra picos redondeados — validado 49/49 símbolos)
+  if (drop < 5) return null;
+
+  // S1 4h alineado
+  const s1Gate = dir === 'SHORT' ? ctx4h.s1 === 'BEAR' : ctx4h.s1 === 'BULL';
+  if (!s1Gate) return null;
+
+  // Gate slope RSI 1h (h39: +7-11pp OOS). undefined → pasar (degradación segura).
+  if (rsi1hSlope4h !== undefined) {
+    const slopeOk = dir === 'SHORT' ? rsi1hSlope4h < 0 : rsi1hSlope4h > 0;
+    if (!slopeOk) return null;
+  }
+
+  // LupaCima V2 — réplica exacta de IcMatrixLupaCimaService.evaluate()
+  const rsi1h      = signal.ctx1h.rsi;
+  const rsi1hNorm  = dir === 'SHORT' ? rsi1h : 100 - rsi1h;
+  const rsi1hScore = rsi1hNorm <= 40 ? 3 : rsi1hNorm <= 45 ? 2 : rsi1hNorm <= 50 ? 1 : 0;
+  const drop1Score = drop >= 8 ? 1 : 0;
+  const score      = rsi1hScore + drop1Score;
+
+  const capitalRatio = score >= 3 ? 1.0 : score >= 2 ? 0.75 : 0.5;
+  const conviction   = score >= 3 ? 'HIGH' : score >= 2 ? 'MEDIUM' : 'LOW';
+
+  return {
+    fires:        true,   // gate duro (drop≥5 + slope) ya pasó
+    mechanism:    'CIMA',
+    score,
+    capitalRatio,
+    conviction,
+    validated:    true,
+  };
+}
+
+// ─── CIMA legacy (V1 — experimentos h35-h57) ─────────────────────────────────
+//
+// Mantiene compatibilidad con tests históricos. No usar en tests nuevos.
 
 export function detectCima(
   signal:        RawSignal,
