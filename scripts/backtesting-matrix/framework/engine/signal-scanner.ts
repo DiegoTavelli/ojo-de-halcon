@@ -157,3 +157,118 @@ export function scanSignals(
 
   return signals;
 }
+
+// ─── CIMA production scanner (dos pasos) ─────────────────────────────────────
+//
+// Replica la lógica del IC Matrix en producción:
+//   Paso 1: detecta cuando RSI 15m entra en zona CIMA ([48,62) SHORT / (38,52] LONG)
+//           y captura S1 4h en ese momento (stale, igual a signal.context.s1 en prod.)
+//   Paso 2: dentro de la ventana activa busca local peaks CIMA y emite señales
+//           con el S1 stale del paso 1.
+//
+// Diferencia clave vs scanSignals: el S1 refleja el momento del scan del IC Matrix,
+// no el momento del peak CIMA — por eso producción puede entrar con S1 que ya cambió.
+
+export interface CimaScannerOptions {
+  /** Velas 15m de ventana activa tras zone-entry (default 24 = 6h) */
+  windowBars?: number;
+  from?: number;
+  to?:  number;
+}
+
+export function scanCimaSignalsProd(
+  bars15m: Candle[],
+  map4h:   Map<number, BarContext4h>,
+  map1h:   Map<number, BarContext1h>,
+  opts:    CimaScannerOptions = {},
+): RawSignal[] {
+  const { windowBars = 24, from, to } = opts;
+  const closes15m = bars15m.map(b => b.c);
+  const rsi15m    = calcWilderRsi(closes15m);
+  const signals: RawSignal[] = [];
+
+  const MAX_BARS = 192;
+  const limit    = bars15m.length - MAX_BARS - 2;
+
+  // Para cada dirección mantenemos el índice hasta el cual ya hay una ventana activa
+  // (evita abrir múltiples ventanas solapadas desde la misma entrada a zona)
+  let shortWindowEnd = 0;
+  let longWindowEnd  = 0;
+
+  for (let i = SCANNER_WARMUP + 1; i < limit; i++) {
+    const rPrev = rsi15m[i - 1];
+    const rNow  = rsi15m[i];
+    if (isNaN(rPrev) || isNaN(rNow)) continue;
+
+    // Paso 1: detectar cruce de entrada a zona CIMA
+    // SHORT: RSI pasa de < 48 a >= 48 (primera vela que entra en zona)
+    // LONG:  RSI pasa de > 52 a <= 52
+    const shortEntry = rPrev < 48 && rNow >= 48 && rNow < 62;
+    const longEntry  = rPrev > 52 && rNow <= 52 && rNow > 38;
+
+    for (const [isEntry, dir] of [[shortEntry, 'SHORT'], [longEntry, 'LONG']] as const) {
+      if (!isEntry) continue;
+
+      // Cooldown: si ya hay ventana activa para esta dirección, saltar
+      if (dir === 'SHORT' && i < shortWindowEnd) continue;
+      if (dir === 'LONG'  && i < longWindowEnd)  continue;
+
+      const entryTs = bars15m[i].ts;
+      if (from !== undefined && entryTs < from) continue;
+
+      // Capturar contexto stale en el momento de entrada a zona
+      const ctx4hStale = lookup4h(entryTs, map4h);
+      if (!ctx4hStale) continue;
+
+      // Gate S1 stale: SHORT requiere BEAR, LONG requiere BULL
+      const s1Ok = dir === 'SHORT' ? ctx4hStale.s1 === 'BEAR' : ctx4hStale.s1 === 'BULL';
+      if (!s1Ok) continue;
+
+      const winEnd = Math.min(i + windowBars, limit);
+      if (dir === 'SHORT') shortWindowEnd = winEnd;
+      else                  longWindowEnd  = winEnd;
+
+      // Paso 2: buscar local peaks CIMA dentro de la ventana
+      for (let j = i + 2; j < winEnd; j++) {
+        const ts   = bars15m[j].ts;
+        if (to !== undefined && ts > to) break;
+
+        const rJ     = rsi15m[j];
+        const rJPrev = rsi15m[j - 1];
+        const rJNext = rsi15m[j + 1];
+        if (isNaN(rJ) || isNaN(rJPrev) || isNaN(rJNext)) continue;
+
+        // Peak local en zona CIMA
+        const inZone = dir === 'SHORT' ? rJ >= 48 && rJ < 62 : rJ > 38 && rJ <= 52;
+        if (!inZone) continue;
+        const isPeak = dir === 'SHORT' ? rJ > rJPrev && rJ > rJNext : rJ < rJPrev && rJ < rJNext;
+        if (!isPeak) continue;
+
+        const ctx1hLive = lookup1h(ts, map1h);
+        if (!ctx1hLive) continue;
+
+        const hInWindow = hourIn4hWindow(ts);
+        const h3Ok      = hInWindow < 3;
+        const fgOk      = freshGateOk(ts, map1h, dir);
+        const peakCount = computePeakCount(rsi15m, j, dir);
+        const score     = computeScore(rJ, peakCount, hInWindow, dir);
+
+        signals.push({
+          ts, dir, m1Idx: j,
+          m1Bar:     bars15m[j],
+          m1Rsi:     rJ,
+          ctx4h:     ctx4hStale,   // S1 stale = igual que producción
+          ctx1h:     ctx1hLive,
+          c0Ok:      s1Ok,
+          h3Ok,
+          rsiStrong: false,
+          fgOk,
+          hInWindow,
+          peakCount, score,
+        });
+      }
+    }
+  }
+
+  return signals;
+}
