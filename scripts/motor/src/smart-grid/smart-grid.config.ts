@@ -27,7 +27,7 @@ export const ATR_SPACING_MAX = 0.06; // máximo 6%
 // ─── Parámetros base ──────────────────────────────────────────────────────────
 
 export const SG_DEFAULTS: Omit<SgSymbolParams, 'enabled' | 'capitalUSD'> = {
-  leverage: 5,
+  leverage: 7,
   spacingPct: 0.02, // referencia; en producción se calcula dinámicamente en grid-builder
   atrMult: 5,
   wel: 0.8,
