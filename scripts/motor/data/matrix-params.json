@@ -1,208 +1,61 @@
 {
-  "_comment": "ParÃ¡metros IC Matrix. SL/TP son ATR-dinÃ¡micos (Ã— 0.20). Sizing es Lupa: 50%/75%/100% de max_capital_usd segÃºn score.",
+  "_comment": "Parámetros IC Matrix. SL/TP son ATR-dinámicos (× 0.20). Sizing es Lupa: 50%/75%/100% de max_capital_usd según score.",
   "global": {
     "enabled": true,
     "long_enabled": true,
-    "max_concurrent": 3,
+    "max_concurrent": 5,
     "leverage": 10,
-    "_capital_note": "$150/op x 3 max = $450 deployado, $50 libre. Daily risk cap $50."
+    "_capital_note": "$5/op x 5 max = $25 deployado. Capital total $100. Daily risk cap $8."
   },
   "symbols": {
-    "SOLUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "NEARUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "ATOMUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "INJUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "LINKUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "PENDLEUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "AVAXUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "DOTUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "SUIUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "APTUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "OPUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "ARBUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "LDOUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "WLDUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "SEIUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "RUNEUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "TIAUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "ENAUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "JUPUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "WIFUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "BNBUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "1000PEPEUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "RENDERUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "STRKUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "XRPUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "ETHUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "FETUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "AAVEUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "CRVUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "ADAUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "DOGEUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "BCHUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "LTCUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "UNIUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "GRTUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "VETUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "ALGOUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "SANDUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "MANAUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "AXSUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "ETCUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "COMPUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "SUSHIUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "EGLDUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "DASHUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "XMRUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "ZECUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "KSMUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    },
-    "FILUSDT": {
-      "enabled": true,
-      "max_capital_usd": 150
-    }
+    "SOLUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "NEARUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "ATOMUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "INJUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "LINKUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "PENDLEUSDT":  { "enabled": true, "max_capital_usd": 5 },
+    "AVAXUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "DOTUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "SUIUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "APTUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "OPUSDT":      { "enabled": true, "max_capital_usd": 5 },
+    "ARBUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "LDOUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "WLDUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "SEIUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "RUNEUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "TIAUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "ENAUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "JUPUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "WIFUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "BNBUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "1000PEPEUSDT":{ "enabled": true, "max_capital_usd": 5 },
+    "RENDERUSDT":  { "enabled": true, "max_capital_usd": 5 },
+    "STRKUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "XRPUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "ETHUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "FETUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "AAVEUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "CRVUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "ADAUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "DOGEUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "BCHUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "LTCUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "UNIUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "GRTUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "VETUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "ALGOUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "SANDUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "MANAUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "AXSUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "ETCUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "COMPUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "SUSHIUSDT":   { "enabled": true, "max_capital_usd": 5 },
+    "EGLDUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "DASHUSDT":    { "enabled": true, "max_capital_usd": 5 },
+    "XMRUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "ZECUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "KSMUSDT":     { "enabled": true, "max_capital_usd": 5 },
+    "FILUSDT":     { "enabled": true, "max_capital_usd": 5 }
   }
 }

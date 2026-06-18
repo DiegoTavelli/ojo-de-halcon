@@ -47,7 +47,7 @@ import { BackupModule } from './backup/backup.module';
     MacdModule,
     SqueezeModule,
     IcMatrixModule,
-    SmartGridModule,
+    // SmartGridModule,  // desactivado — IC Matrix $100 mode
     BackupModule,
   ],
   controllers: [AppController],
