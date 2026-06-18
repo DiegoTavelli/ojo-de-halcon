@@ -14,9 +14,10 @@ import { IcMatrixExecutorService } from './executor/ic-matrix-executor.service';
 import { BtcMomentumService } from '../btc-momentum/btc-momentum.service';
 import { FetcherModule } from '../fetcher/fetcher.module';
 import { ExecutorModule } from '../executor/executor.module';
+import { NotifyModule } from '../notify/notify.module';
 
 @Module({
-  imports: [FetcherModule, ExecutorModule],
+  imports: [FetcherModule, ExecutorModule, NotifyModule],
   controllers: [IcMatrixController],
   providers: [
     IcMatrixService,
