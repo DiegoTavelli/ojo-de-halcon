@@ -333,8 +333,8 @@ export class IcMatrixService implements OnModuleInit {
         const rsi1h = rsi1hArr[forming];
         const price = candles1h[forming].c;
 
-        const isShortSetup = s1 === 'BEAR' && rsi1h >= 55 && rsi1h <= 72;
-        const isLongSetup = s1 === 'BULL' && rsi1h >= 28 && rsi1h <= 45;
+        const isShortSetup = s1 === 'BEAR' && rsi1h >= 55 && rsi1h <= 78;
+        const isLongSetup = s1 === 'BULL' && rsi1h >= 22 && rsi1h <= 45;
         if (!isShortSetup && !isLongSetup) continue;
 
         // Dirección y progreso dentro de la hora (cuántos minutos lleva la vela 1h)
