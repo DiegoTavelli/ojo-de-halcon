@@ -78,6 +78,8 @@ interface SwingState {
   lastTickPrevRsi?: number;
   /** Mecanismo que detectó M1: A (pico ≥60), CIMA (zona media [48,62)) */
   m1Mechanism?: 'A' | 'CIMA';
+  /** Timestamp (ms) de la vela M1 (peakBar) — anchor para lookback de price breach en Trigger */
+  m1Ts: number;
   /**
    * Ring buffer RSI 15m al momento del M1 — últimos 20 valores cerrados.
    * Persiste en pending.json para trazabilidad y generación de fixtures de test.
@@ -269,6 +271,7 @@ export class FailureSwingEntryService {
       m1Rsi: number;
       m1Price: number;
       m1High: number;
+      m1Ts?: number;
       pullbackRsi: number;
       pullbackPrice: number;
       lupaScore: number;
@@ -296,6 +299,8 @@ export class FailureSwingEntryService {
         restoredState?.phase === 'WAITING_M1'
           ? 0
           : (restoredState?.m1High ?? 0),
+      m1Ts:
+        restoredState?.phase === 'WAITING_M1' ? 0 : (restoredState?.m1Ts ?? 0),
       pullbackRsi: restoredState?.pullbackRsi ?? 0,
       pullbackPrice: restoredState?.pullbackPrice ?? 0,
       phase: restoredState?.phase ?? 'WAITING_M1',
@@ -325,6 +330,7 @@ export class FailureSwingEntryService {
         | 'm1Rsi'
         | 'm1Price'
         | 'm1High'
+        | 'm1Ts'
         | 'pullbackRsi'
         | 'pullbackPrice'
         | 'lupaScore'
@@ -340,6 +346,7 @@ export class FailureSwingEntryService {
       m1Rsi: s.m1Rsi,
       m1Price: s.m1Price,
       m1High: s.m1High,
+      m1Ts: s.m1Ts,
       pullbackRsi: s.pullbackRsi,
       pullbackPrice: s.pullbackPrice,
       lupaScore: s.lupaScore,
@@ -621,6 +628,7 @@ export class FailureSwingEntryService {
           state.m1Rsi = prevRsi;
           state.m1Price = peakBar.c;
           state.m1High = direction === 'SHORT' ? peakBar.h : peakBar.l;
+          state.m1Ts = peakBar.ts * 1000;
           state.lupaScore = cimaResult.score;
           state.enterOnM1 = cimaResult.enterOnCima;
           state.lupaCapitalRatio = cimaResult.capitalRatio;
@@ -662,6 +670,7 @@ export class FailureSwingEntryService {
         state.m1Rsi = prevRsi;
         state.m1Price = peakBar.c;
         state.m1High = direction === 'SHORT' ? peakBar.h : peakBar.l;
+        state.m1Ts = peakBar.ts * 1000;
         state.lupaScore = lupaResult.score;
         state.enterOnM1 = lupaResult.enterOnM1;
         state.lupaCapitalRatio = lupaResult.capitalRatio as number;
@@ -795,7 +804,15 @@ export class FailureSwingEntryService {
         const peakExceeded =
           direction === 'SHORT' ? freshRsi >= peakRsi : freshRsi <= peakRsi;
 
-        if (peakExceeded) {
+        // Gate estructural: el HIGH (SHORT) o LOW (LONG) de la vela abierta tocó m1High.
+        // Si el precio alcanzó el nivel del pico M1, la tesis está rota aunque RSI no lo refleje.
+        const priceBreach =
+          state.m1High !== 0 &&
+          (direction === 'SHORT'
+            ? openCandle.h >= state.m1High
+            : openCandle.l <= state.m1High);
+
+        if (peakExceeded || priceBreach) {
           state.phase = 'WAITING_M1';
           state.freshDropPeakRsi = undefined;
           state.invalidationLevel = undefined;
@@ -808,7 +825,9 @@ export class FailureSwingEntryService {
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `WATCHING_FRESH_DROP: RSI fresco=${freshRsi.toFixed(1)} superó peak=${peakRsi.toFixed(1)} → WAITING_M1`,
+            priceBreach
+              ? `PRICE_BREACH_M1H — high=$${openCandle.h} tocó m1High=$${state.m1High} → WAITING_M1`
+              : `WATCHING_FRESH_DROP: RSI fresco=${freshRsi.toFixed(1)} superó peak=${peakRsi.toFixed(1)} → WAITING_M1`,
             '',
           );
           return;
@@ -844,6 +863,7 @@ export class FailureSwingEntryService {
             m1Rsi: peakRsi,
             m1High: state.m1High,
             m1Price: state.m1Price,
+            m1Ts: state.m1Ts,
             lupaScore: state.lupaScore,
             lupaCapitalRatio: state.lupaCapitalRatio,
             slDistAbs,
@@ -906,6 +926,7 @@ export class FailureSwingEntryService {
           m1Rsi: state.m1Rsi,
           m1High: state.m1High,
           m1Price: state.m1Price,
+          m1Ts: state.m1Ts,
           lupaScore: state.lupaScore,
           lupaCapitalRatio: state.lupaCapitalRatio,
           slDistAbs,
@@ -1040,6 +1061,7 @@ export class FailureSwingEntryService {
     state.m1Rsi = 0;
     state.m1Price = 0;
     state.m1High = 0;
+    state.m1Ts = 0;
     state.lupaScore = 0;
     state.enterOnM1 = false;
     state.m1WaitTicks = 0;
@@ -1073,6 +1095,7 @@ export class FailureSwingEntryService {
       state.m1Rsi = 0;
       state.m1Price = 0;
       state.m1High = 0;
+      state.m1Ts = 0;
       state.lupaScore = 0;
       state.enterOnM1 = false;
       state.m1WaitTicks = 0;
@@ -1089,6 +1112,26 @@ export class FailureSwingEntryService {
     this.activePolls.set(symbol, handle);
     this.logger.log(
       `[FAILURE_SWING] ${symbol}: reanudando desde ${phase} (Trigger devolvió control)`,
+    );
+  }
+
+  /**
+   * Soft reset con barrera RSI — Option B para price breach.
+   * Igual que resumeFrom('WAITING_M1') pero setea lastEvaluatedPeakRsi = barrierRsi
+   * antes de resetear, forzando que el próximo M1A/CIMA tenga RSI más extremo.
+   */
+  resumeFromWithBarrier(
+    symbol: string,
+    phase: SwingState['phase'],
+    barrierRsi: number,
+  ): void {
+    const state = this.swingStates.get(symbol);
+    if (!state) return;
+
+    state.lastEvaluatedPeakRsi = barrierRsi;
+    this.resumeFrom(symbol, phase);
+    this.logger.log(
+      `[FAILURE_SWING] ${symbol}: barrera RSI=${barrierRsi.toFixed(1)} seteada — próximo M1 debe ser más extremo`,
     );
   }
 

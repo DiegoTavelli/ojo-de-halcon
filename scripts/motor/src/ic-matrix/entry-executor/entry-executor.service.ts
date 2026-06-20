@@ -52,6 +52,7 @@ interface PersistedWindow {
     m1Rsi: number;
     m1Price: number;
     m1High: number;
+    m1Ts?: number;
     pullbackRsi: number;
     pullbackPrice: number;
     lupaScore: number;
@@ -407,6 +408,18 @@ export class EntryExecutorService implements OnModuleInit {
       `[${symbol}] Trigger: M1 invalidado (RSI cerrado) → FailureSwing busca nuevo pico`,
     );
     this.failureSwing.resumeFrom(symbol, 'WAITING_M1');
+  }
+
+  /**
+   * Llamado por IcMatrixTriggerService cuando precio tocó m1High estructural (Option B).
+   * Soft reset: vuelve a WAITING_M1 con barrera RSI = m1Rsi del pico que falló.
+   * El próximo M1A/CIMA debe tener RSI más extremo que el nivel incumplido.
+   */
+  onTriggerPriceBreach(symbol: string, m1Rsi: number): void {
+    this.logger.log(
+      `[${symbol}] Trigger: precio tocó m1High → soft reset con barrera RSI=${m1Rsi.toFixed(1)}`,
+    );
+    this.failureSwing.resumeFromWithBarrier(symbol, 'WAITING_M1', m1Rsi);
   }
 
   /** Llamado por IcMatrixTriggerService cuando la vela 15m cerró sin entrada (TIMEOUT) */
