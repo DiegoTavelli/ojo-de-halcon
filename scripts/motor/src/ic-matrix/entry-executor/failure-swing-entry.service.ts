@@ -1108,6 +1108,8 @@ export class FailureSwingEntryService {
 
     state.phase = phase;
 
+    const existing = this.activePolls.get(symbol);
+    if (existing) clearInterval(existing);
     const handle = setInterval(() => void this.checkSwing(symbol), 60_000);
     this.activePolls.set(symbol, handle);
     this.logger.log(
