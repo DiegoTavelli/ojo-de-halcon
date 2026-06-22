@@ -139,9 +139,9 @@ export function scanSignals(
     const c0Ok       = dir === 'SHORT'
       ? (ctx4h.s1 === 'BEAR' || ctx4h.s1 === 'NEUTRAL')
       : (ctx4h.s1 === 'BULL' || ctx4h.s1 === 'NEUTRAL');
-    const h3Ok       = hInWindow < 3;
+    const h3Ok       = true;  // H3 veto removido en producción — igual que ic-matrix.service.ts
     const rsiStrong  = dir === 'SHORT' ? rNow >= 65 : rNow <= 35;
-    const fgOk       = freshGateOk(ts, map1h, dir);
+    const fgOk       = freshGateOk(ts, map1h, dir);  // bloquea si 2h 1h opuestas consecutivas
     const peakCount  = computePeakCount(rsi15m, i, dir);
     const score      = computeScore(rNow, peakCount, hInWindow, dir);
 

@@ -154,7 +154,7 @@ async function loadSignals(symbol: string): Promise<{ signals: RawSignal[]; bars
   const signals: RawSignal[] = [];
 
   for (const sig of raw) {
-    if (!sig.c0Ok || !sig.h3Ok || !sig.fgOk) continue;
+    if (!sig.c0Ok || !sig.fgOk) continue;  // h3Ok siempre true (removido en prod)
 
     const ft = extractFeatures(sig, bars15m, rsi15m, bb15m, atrRatio, s1Arr4h, bars4hTs);
     if (!ft) continue;

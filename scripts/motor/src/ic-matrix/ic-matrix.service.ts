@@ -19,7 +19,6 @@ import { EntryExecutorService } from './entry-executor/entry-executor.service';
 import { IC_TABLES, IC_THRESHOLDS } from './ic-matrix.config';
 import { logSignalDetected } from './ic-matrix.logger';
 import {
-  logFreshGateBlocked,
   logScanMatrix,
   type ScanSymbolResult,
 } from './ic-matrix-user-logger';
@@ -565,20 +564,8 @@ export class IcMatrixService implements OnModuleInit {
       )
         continue;
 
-      // Fresh Gate: si 2+ velas 1h consecutivas tienen S1 opuesto → transición estructural
-      // SHORT bloqueado si 2+ BULL seguidas. LONG bloqueado si 2+ BEAR seguidas.
-      // +3.5pp WR global validado en 24 símbolos. 1 sola vela opuesta = pullback Elder → OK.
-      const flipTarget: IcImpulse =
-        entry.direction === 'SHORT' ? 'BULL' : 'BEAR';
-      if (s1_1h_last === flipTarget && s1_1h_prev === flipTarget) {
-        logFreshGateBlocked({
-          symbol,
-          direction: entry.direction,
-          s1Last: s1_1h_last,
-          s1Prev: s1_1h_prev,
-        });
-        continue;
-      }
+      // Fresh Gate removido — backtest OOS (N=7802, 4 símbolos) confirmó que no agrega edge:
+      // WR sin FG = 85.3% vs con FG = 84.8%. Failure Swing + Lupa score discriminan sin necesitarlo.
 
       const maxCapital = this.getMaxCapital(symbol);
       const resolvedCapital =
