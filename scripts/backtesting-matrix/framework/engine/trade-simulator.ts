@@ -60,18 +60,7 @@ export function simulateTrade(
   for (let k = 1; k <= maxBars && m1Idx + k < bars15m.length; k++) {
     const b = bars15m[m1Idx + k];
 
-    // Activar lock si configurado y precio llegó al trigger
-    if (lockTriggerFrac != null && !lockSent) {
-      const best     = dir === 'SHORT' ? b.l : b.h;
-      const progress = dir === 'SHORT' ? (entry - best) / tpDist : (best - entry) / tpDist;
-      if (progress >= lockTriggerFrac) {
-        const lockSL = dir === 'SHORT' ? entry - tpDist * lockFloorFrac : entry + tpDist * lockFloorFrac;
-        if (dir === 'SHORT' && lockSL < currentSL) currentSL = lockSL;
-        if (dir === 'LONG'  && lockSL > currentSL) currentSL = lockSL;
-        lockSent = true;
-      }
-    }
-
+    // 1. Verificar SL/TP con el SL actual (ANTES de activar el lock en este bar)
     if (dir === 'SHORT') {
       if (b.h >= currentSL) {
         const exitPct = (entry - currentSL) / tpDist;
@@ -86,6 +75,18 @@ export function simulateTrade(
         return { result, bars: k, entryPrice: entry, slPrice: currentSL, tpPrice, slDistPct, exitPct: lockSent && exitPct > 0.05 ? exitPct : -1 };
       }
       if (b.h >= tpPrice) return { result: 'TP', bars: k, entryPrice: entry, slPrice: currentSL, tpPrice, slDistPct, exitPct: rrRatio };
+    }
+
+    // 2. Activar lock al cierre del bar — aplica desde el PRÓXIMO bar
+    if (lockTriggerFrac != null && !lockSent) {
+      const best     = dir === 'SHORT' ? b.l : b.h;
+      const progress = dir === 'SHORT' ? (entry - best) / tpDist : (best - entry) / tpDist;
+      if (progress >= lockTriggerFrac) {
+        const lockSL = dir === 'SHORT' ? entry - tpDist * lockFloorFrac : entry + tpDist * lockFloorFrac;
+        if (dir === 'SHORT' && lockSL < currentSL) currentSL = lockSL;
+        if (dir === 'LONG'  && lockSL > currentSL) currentSL = lockSL;
+        lockSent = true;
+      }
     }
   }
 

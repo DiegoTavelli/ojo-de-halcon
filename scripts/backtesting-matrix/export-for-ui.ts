@@ -88,7 +88,7 @@ async function main() {
     tpPrice: number;
     slPrice: number;
     exitPrice: number;
-    result: 'TP' | 'SL';
+    result: 'TP' | 'SL' | 'LOCK';
     bars: number;
     pnlPct: number;
     // consola paso a paso
@@ -118,7 +118,7 @@ async function main() {
   let id = 1;
 
   for (const sig of signals) {
-    if (!sig.c0Ok || !sig.h3Ok || !sig.fgOk) continue;
+    if (!sig.c0Ok) continue;  // H3 y FG removidos — espeja producción actual
 
     // ── Gate PRICE_BREACH_M1H ──────────────────────────────────────────────
     // Réplica del gate de producción: si la vela siguiente al M1 ya superó m1High,
@@ -149,7 +149,7 @@ async function main() {
       }
     }
 
-    const sim = simulateTrade(sig, bars15m, {});
+    const sim = simulateTrade(sig, bars15m, { lockTriggerFrac: 0.70, lockFloorFrac: 0.60 });
     if (sim.result === 'OPEN') continue;
 
     const features = extractFeatures(sig, bars15m, rsi15m, bb15m, atrRatio4h, s1Arr4h as string[], bars4hTs);
@@ -193,11 +193,13 @@ async function main() {
       tpPrice:    sim.tpPrice,
       slPrice:    sim.slPrice,
       exitPrice:  sim.result === 'TP' ? sim.tpPrice : sim.slPrice,
-      result:     sim.result as 'TP' | 'SL',
+      result:     sim.result as 'TP' | 'SL' | 'LOCK',
       bars:       sim.bars,
       pnlPct:     sim.result === 'TP'
         ? Math.abs(sim.tpPrice - sim.entryPrice) / sim.entryPrice * 100
-        : -Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100,
+        : sim.result === 'LOCK'
+          ? Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100
+          : -Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100,
       icSignal: {
         s1:             sig.ctx4h.s1,
         ic4h:           sig.ctx4h.macdHist ?? 0,
@@ -222,13 +224,12 @@ async function main() {
 
   // ── CIMA — Cardwell Negative/Positive Reversal ───────────────────────────
   // Excluye índices ya capturados por M1A para evitar duplicados.
-  const m1aIdxSet = new Set(signals.filter(s => s.c0Ok && s.h3Ok && s.fgOk).map(s => s.m1Idx));
+  const m1aIdxSet = new Set(signals.filter(s => s.c0Ok).map(s => s.m1Idx));
 
   const cimaSignals = scanCimaSignalsProd(bars15m, map4h, map1h, { from: FROM, to: TO });
 
   for (const sig of cimaSignals) {
     if (m1aIdxSet.has(sig.m1Idx)) continue;
-    if (!sig.h3Ok) continue;
 
     // Drop RSI desde peak CIMA hasta siguiente vela
     const dropRsi = sig.m1Rsi - (rsi15m[sig.m1Idx + 1] ?? sig.m1Rsi);
@@ -257,7 +258,7 @@ async function main() {
       ) continue;
     }
 
-    const sim = simulateTrade(sig, bars15m, {});
+    const sim = simulateTrade(sig, bars15m, { lockTriggerFrac: 0.70, lockFloorFrac: 0.60 });
     if (sim.result === 'OPEN') continue;
 
     const entryIdx = bars15m.findIndex(b => b.ts >= sig.ts);
@@ -275,11 +276,13 @@ async function main() {
       tpPrice:    sim.tpPrice,
       slPrice:    sim.slPrice,
       exitPrice:  sim.result === 'TP' ? sim.tpPrice : sim.slPrice,
-      result:     sim.result as 'TP' | 'SL',
+      result:     sim.result as 'TP' | 'SL' | 'LOCK',
       bars:       sim.bars,
       pnlPct:     sim.result === 'TP'
         ? Math.abs(sim.tpPrice - sim.entryPrice) / sim.entryPrice * 100
-        : -Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100,
+        : sim.result === 'LOCK'
+          ? Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100
+          : -Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100,
       icSignal: { s1: sig.ctx4h.s1, ic4h: 0, icir: 0, n: 0, rsi1hAtSignal: sig.ctx1h.rsi, capital: 0 },
       lupa: {
         score: cima.score, threshold: 0, boosted: false, rsi1h: sig.ctx1h.rsi,
@@ -323,9 +326,11 @@ async function main() {
   fs.writeFileSync(tradesPath,  JSON.stringify(output, null, 2));
   fs.writeFileSync(candlesPath, csvLines.join('\n'));
 
-  const wins = trades.filter(t => t.result === 'TP').length;
-  const wr   = trades.length ? (wins / trades.length * 100).toFixed(1) : '0';
-  console.log(`  ✅ ${SYMBOL}: ${trades.length} trades | WR=${wr}% | IS_END=${new Date(IS_END).toISOString().slice(0,10)}`);
+  const nTP   = trades.filter(t => t.result === 'TP').length;
+  const nLOCK = trades.filter(t => t.result === 'LOCK').length;
+  const nSL   = trades.filter(t => t.result === 'SL').length;
+  const wr    = trades.length ? ((nTP + nLOCK) / trades.length * 100).toFixed(1) : '0';
+  console.log(`  ✅ ${SYMBOL}: ${trades.length} trades | WR=${wr}% (TP=${nTP} LOCK=${nLOCK} SL=${nSL}) | IS_END=${new Date(IS_END).toISOString().slice(0,10)}`);
   console.log(`  → ${tradesPath}`);
   console.log(`  → ${candlesPath}\n`);
 }
