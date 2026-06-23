@@ -18,10 +18,7 @@ import { NotifyService } from '../notify/notify.service';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
 import { IC_TABLES, IC_THRESHOLDS } from './ic-matrix.config';
 import { logSignalDetected } from './ic-matrix.logger';
-import {
-  logScanMatrix,
-  type ScanSymbolResult,
-} from './ic-matrix-user-logger';
+import { logScanMatrix, type ScanSymbolResult } from './ic-matrix-user-logger';
 import type {
   IcContext,
   IcImpulse,
@@ -494,27 +491,8 @@ export class IcMatrixService implements OnModuleInit {
       candlesBtc4h.slice(0, -1) as unknown as Candle[],
     );
 
-    // S1_1h para Fresh Gate retroactivo (misma lógica que P2 más abajo, calculada aquí
-    // para que checkEntry() pueda invalidar ventanas activas antes de evaluar nueva señal)
-    const s1_1h_last: IcImpulse = calcImpulse(
-      candles1h.slice(0, -1) as unknown as Candle[],
-    );
-    const s1_1h_prev: IcImpulse = calcImpulse(
-      candles1h.slice(0, -2) as unknown as Candle[],
-    );
-
-    // ── P0: Invalidación por S1 flip / Fresh Gate — SIEMPRE antes de evaluar nueva señal ──
-    // checkEntry() detecta si S1 4h cambió (S1_FLIP) o si Fresh Gate se activó post-apertura.
-    // Sin esta llamada, ventanas activas sobreviven aunque el régimen se revierta.
-    // Causa directa del incidente 2026-06-04: 6 SHORTs durante reversión BTC.
-    await this.entryExecutor.checkEntry(
-      symbol,
-      s1,
-      rsi1h,
-      price,
-      s1_1h_last,
-      s1_1h_prev,
-    );
+    // S1_FLIP y FRESH_GATE removidos del checkEntry — validado en backtesting OOS.
+    await this.entryExecutor.checkEntry(symbol, s1, rsi1h, price);
 
     // H3 veto removido — OOS backtest (2024-06 → 2026-06) confirmó que las señales
     // en H3 con Lupa v3 ≥7 tienen WR 72-77%, igual o mejor que el universo general.

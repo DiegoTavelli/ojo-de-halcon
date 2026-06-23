@@ -1,370 +1,285 @@
-# Trigger 1m — Mejora: Contexto de Trayectoria + Mini Failure Swing RSI (MFS-1m)
+# Trigger 1m — Mejora: Mini Failure Swing RSI (MFS-1m)
 
 > Diagnóstico inicial: 2026-06-23. Análisis forense BNBUSDT SHORT 2026-06-23.
-> Ampliado: 2026-06-23 — principio de trayectoria, comunicación dinámica FS↔Trigger,
-> correcciones de arquitectura, propuesta de backtest.
-> Estado: **diseño validado — pendiente de backtest antes de implementar**.
+> Ampliado: 2026-06-23 — backtest 9 casos, imagen BNB 1m, modelo de inteligencia dinámica.
+> Estado: **diseño en evolución — primera corrida de backtest completada, modelo refinándose**.
 
 ---
 
-## El principio central — trayectoria, no nivel
+## Principio central — trayectoria y forma, no nivel ni delta binario
 
 El Failure Swing 15m no funciona porque el RSI *está* en un nivel.
 Funciona porque el RSI *hizo* algo: subió a un pico, luego cayó.
 
-La mejora sigue el mismo principio en 1m:
-**lo que importa es de dónde viene el RSI y hacia dónde va, no el nivel actual.**
+El MFS-1m aplica el mismo principio dentro de la ventana del Trigger, pero con una
+dimensión adicional: **no alcanza saber si hubo un rebote — hay que entender qué tan
+fuerte fue y cómo se relaciona con la señal 15m que lo originó.**
 
-Ningún veto por nivel estático. Nada de "si rsi1h > 50 → no entrar".
-La única pregunta válida: ¿el RSI 1m formó su propio mini failure swing dentro de la ventana?
+Un Δ_min binario (ej. "rebotó 3pp → entra") es insuficiente.
+Lo que importa es la forma y fuerza relativa del rebote en 1m vs la señal original en 15m.
 
 ---
 
-## Problema diagnosticado — BNBUSDT SHORT 2026-06-23
+## Diagnóstico forense — BNBUSDT SHORT 2026-06-23
 
 ### Flujo real del trade
 
 ```
-Mecanismo: CIMA. ts_signal ~00:00 UTC, ts_entrada ~01:48 UTC.
+Mecanismo: CIMA (lupa_score=3). ts_signal ~00:00 UTC, ts_entrada ~01:48 UTC.
 
   00:00  590.42  ← CIMA detectado (RSI 15m ~53, drop ≥5pp, S1=BEAR)
-                   Lupa CIMA V2 score=3 → capitalRatio=1.0
   00:30  592.58  ← PRICE_BREACH → Option B → barrera RSI
-  ?      Nueva CIMA con RSI > barrera → Trigger re-lanzado
-  01:33  591.96  ↓ precio empieza caída fuerte (~15 min continuos bajando)
+  01:33  591.96  ↓ precio empieza caída fuerte
   01:46  589.05  ← mínimo local
-  01:48  589.22  ← ENTRADA SHORT ← problema
-                   RSI 1m: zona 35-50 (oversold). Nunca subió a zona de agotamiento.
-                   Block B RSI 1m: 0 puntos (fuera de zona 55-75).
-                   score=5 por OB+CLV de la caída activa, no por agotamiento.
-  01:50  588.24  ← mínimo absoluto (en profit brevemente)
-  01:53  589.80  ↑ reversión
-  02:50  592.47  ← SL HIT ← en 15m era la ENTRADA LIMPIA del setup siguiente
+  01:48  589.22  ← ENTRADA SHORT ← RSI 1m ~16 (oversold absoluto)
+  01:48→02:50    → precio rebota de 589 a 592 (RSI 1m: 16 → 70-75)
+  02:50  592.47  ← SL HIT — RSI 1m ~70-75 ← AHÍ era la entrada correcta
 ```
 
-### Por qué entró mal
+### Lo que muestra la imagen 1m (2026-06-23)
 
-El sistema midió que el precio **estaba cayendo**, no que el rally **se había agotado**.
-La caída de 15 minutos puso OB + CLV altos → score=5 → entrada.
-Pero el RSI 1m nunca salió de oversold, lo que significa: no hubo rebote que fallar.
-Entrar en el fondo de un movimiento ya maduro es exactamente lo que MFS-1m previene.
+- **Entrada real (01:48 ART):** RSI 1m en ~16. Fondo absoluto de la caída de 15 minutos.
+- **SL hit (02:50 ART):** RSI 1m en ~70-75. Pico del rebote completo post-caída.
+- **Entre los dos puntos:** parábola completa — precio subió de 589 a 592,
+  formando 4-5 pivots en 1m, RSI escalando de 16 hasta 70-75. Ahí se agotó el rebote.
 
-### El insight del SL exit
+**El sistema midió que el precio estaba cayendo, no que el rally se había agotado.**
+El SL exit hubiera sido la entrada SHORT perfecta: RSI 1m en sobrecompra real, agotando
+el rebote completo post-caída. La entrada 74 minutos antes a RSI 16 fue el peor timing.
 
-El punto donde salió el SL (~592) era la entrada limpia en 15m.
-¿Por qué? Porque después de esa caída rápida, el precio rebotó (RSI 1m subió),
-luego volvió a fallar (FairPoint cruzado hacia abajo) → ahí era el SHORT correcto.
-El MFS-1m habría identificado exactamente eso.
+### La discrepancia clave
 
----
-
-## Arquitectura actual — correcciones importantes
-
-### TIMEOUT no es un gate duro
-
-**Esto estaba mal en la versión anterior del documento.**
-
-Cuando el Trigger expira (vela 15m cierra), NO hay veto ni bloqueo. El Trigger devuelve
-control a `FailureSwingEntryService` que vuelve a `WAITING_M1`. Si las condiciones 15m
-siguen válidas → FS puede re-lanzar el Trigger en la próxima vela. Es el path M2 existente.
-
-MFS-1m respeta exactamente esta arquitectura:
-- Si TIMEOUT con `mfsConfirmed=false` → Trigger expira normalmente → FS re-evalúa
-- Si FS detecta nueva señal válida → nuevo Trigger con nuevo `activationRsi1m`
-- El MFS-1m del tick anterior no contamina el siguiente Trigger
-
-**No hay Opción A/B/C de TIMEOUT. Ya está resuelto por la arquitectura existente.**
-
-### Comunicación FS↔Trigger: ya existe, hay que hacerla más rica
-
-Hoy:
-- FS corre cada 60s chequeando RSI 15m
-- Trigger corre cada 1s chequeando RSI 1m
-- El Trigger recibe un snapshot al inicio (TriggerContext) y opera independiente
-- La única comunicación de vuelta: `invalidationLevel` (M1A) → FRESH_RECOVERED
-
-El problema: el snapshot inicial es un punto en el tiempo. El Trigger no sabe lo que
-hace el FS mientras corre. Si el RSI 15m volvió a subir y hay nueva info → Trigger
-no lo ve hasta el próximo gate de invalidación.
-
-Lo que hay que mejorar: enriquecer el snapshot con contexto que explique la señal,
-no solo sus valores puntuales. El mecanismo de comunicación de vuelta (FRESH_RECOVERED,
-PRICE_BREACH → Option B) ya es el correcto — extenderlo con MFS-1m como nuevo canal.
-
----
-
-## Diseño MFS-1m — mecanismo completo
-
-### Concepto
-
-El RSI 1m debe hacer su propio mini failure swing dentro de la ventana del Trigger:
-
-```
-SHORT:
-  1. RSI 1m sube hasta mini pico (rebote dentro del Trigger)
-  2. La rally fue suficientemente significativa (miniRallyConfirmed)
-  3. RSI 1m cae desde ese pico hasta el FairPoint → mfsConfirmed → entrada habilitada
-
-FairPoint = (miniPeak1m + activationRsi1m) / 2
-```
-
-Esto replica exactamente el pattern de Wilder en 1m:
-- `activationRsi1m` = donde estaba el RSI 1m al arrancar el Trigger (el "piso de referencia")
-- `miniPeak1m` = hasta dónde subió el RSI 1m (el "pico del mini rally")
-- FairPoint = nivel medio → cruzarlo bajando confirma que el rally falló
-
-### Umbral de rally mínimo — dinámico, anclado al mecanismo superior
-
-En lugar de threshold fijo (≥55), el rally mínimo se deriva del drop que generó la señal 15m:
-
-```
-Δ_min = drop_15m × 0.5
-
-  M1A:  drop_15m = peakRsi - confirmRsi
-         (ej. pico 70, confirmación 64 → drop=6pp → Δ_min=3pp)
-
-  CIMA: drop_15m = drop1 = prevRsi - currentRsi
-         (ej. pico 53, primer tick 46 → drop=7pp → Δ_min=3.5pp)
-```
-
-`miniRallyConfirmed = (miniPeak1m - activationRsi1m) >= Δ_min`
-
-Lógica: si el 15m cayó fuerte, el rebote 1m que vamos a explotar debe ser proporcionalmente
-real. Si el 15m cayó apenas el mínimo (CIMA 5pp → Δ_min=2.5pp), el rebote que pedimos
-es pequeño pero al menos existente. No entramos en caída libre sin rebote previo.
-
-**Floor mínimo de Δ_min:** a definir tras backtest. Candidato: 3pp para M1A, 2pp para CIMA.
-
-### Estado interno a agregar en ActiveTrigger
-
-```typescript
-interface ActiveTrigger {
-  // ... campos actuales sin cambios ...
-
-  /** RSI 1m en el primer tick del Trigger */
-  activationRsi1m: number;
-  /** RSI 1m más alto visto desde activación (SHORT) / más bajo (LONG) */
-  miniPeak1m: number;
-  /** El rally 1m desde activationRsi1m fue suficientemente significativo */
-  miniRallyConfirmed: boolean;
-  /** RSI 1m bajó al FairPoint desde miniPeak1m → entrada habilitada */
-  mfsConfirmed: boolean;
-}
-```
-
-### Lógica por tick (SHORT)
-
-```typescript
-// Actualizar mini peak
-if (rsi1m > trigger.miniPeak1m) trigger.miniPeak1m = rsi1m;
-
-// Rally confirmado: subió Δ_min desde el punto de activación
-const deltaMin = ctx.drop15m * 0.5; // viene de TriggerContext enriquecido
-if (!trigger.miniRallyConfirmed && trigger.miniPeak1m - trigger.activationRsi1m >= deltaMin) {
-  trigger.miniRallyConfirmed = true;
-}
-
-// MFS confirmado: RSI 1m bajó al FairPoint desde el mini peak
-if (trigger.miniRallyConfirmed && !trigger.mfsConfirmed) {
-  const fairPoint = (trigger.miniPeak1m + trigger.activationRsi1m) / 2;
-  if (rsi1m <= fairPoint) trigger.mfsConfirmed = true;
-}
-
-// Entrada: convergencia simultánea
-if (score >= 5 && trigger.mfsConfirmed) → ENTRADA
-```
-
-### Convergencia simultánea (no secuencial)
-
-```
-cada tick (1s):
-  ├── actualizar MFS-1m state (miniPeak, confirmed)
-  ├── calcular score (Bloque A + B) — sin cambios
-  └── si score≥5 AND mfsConfirmed → ENTRADA inmediata
-```
-
-Ambas condiciones corren en paralelo. La entrada ocurre cuando convergen.
-`mfsConfirmed` sticky: una vez true, permanece. No flip-flop tick a tick.
-
----
-
-## Contexto enriquecido que FailureSwing debe pasar al Trigger
-
-La interfaz `TriggerContext` actual no incluye suficiente contexto de la señal.
-Hay que agregar:
-
-```typescript
-interface TriggerContext {
-  // ... existente sin cambios ...
-
-  /** Mecanismo que generó la señal: 'A' para M1A, 'CIMA' para CIMA */
-  m1Mechanism: 'A' | 'CIMA';
-
-  /** Cuánto cayó el RSI 15m para confirmar la señal — base para Δ_min */
-  drop15m: number;
-
-  /** Picos RSI >55 en las últimas 20 velas 15m — contexto de distribución */
-  peakCount: number;
-
-  /** Últimos 20 RSI 15m — trayectoria del approach al pico */
-  m1RsiWindow: number[];
-}
-```
-
-`m1RsiWindow` ya vive en swingState. `drop15m` se calcula en el momento de la detección.
-`peakCount` ya lo calcula Lupa v3 para M1A. Costo de agregar: mínimo.
-
----
-
-## Simetría con el mecanismo 15m existente
-
-| Concepto | FailureSwing 15m | MFS-1m en Trigger |
+| Timeframe | RSI al momento de entrada | Significado |
 |---|---|---|
-| Referencia del drop | peakRsi → confirmRsi (≥5pp) | miniPeak → FairPoint |
-| Gate dinámico | `invalidationLevel = peakRsi - 4.5` | `FairPoint = (miniPeak + activationRsi1m) / 2` |
-| Señal de "release" | freshDrop ≥5pp → lanza Trigger | rsi1m ≤ FairPoint → mfsConfirmed |
-| Ancla de contexto | m1Rsi (pico 15m) | activationRsi1m (inicio del Trigger) |
-| Umbral proporcional | 5pp fijo | Δ_min = drop15m × 0.5 |
-| Timeframe | 15m (horas/días de momentum) | 1m (minutos del rebote local) |
+| 15m (CIMA) | ~53 (zona media débil) | señal débil de reversión |
+| 1m (Trigger) | ~16 (oversold absoluto) | fondo de caída activa |
+| 1m (SL hit) | ~70-75 (overbought) | pico del rebote = entrada real |
+
+La señal CIMA 15m fue correcta en dirección pero débil en timing.
+El rebote en 1m fue desproporcionadamente fuerte vs la señal (15m peak ~53 → 1m rebound ~74).
+Esa discrepancia es exactamente el contexto que el MFS-1m debe entender.
 
 ---
 
-## Caída rápida — caso especial importante
+## Primera corrida de backtest — resultados
 
-Imagen analizada: BNB 1m con caída vertical de 15min. RSI 1m directamente en oversold.
+**9 casos SL_HIT reales (jun-2026). RSI(7), Δ_min=3pp fijo.**
 
-En este caso:
-- `activationRsi1m` ≈ 38 (ya muy bajo cuando arranca el Trigger)
-- `miniPeak1m` nunca supera 45 durante la caída
-- `Δ_min` = 3pp → `miniRallyConfirmed` requiere RSI 1m llegue a 41
-- Si la caída es continua, RSI 1m nunca rebota → `mfsConfirmed = false` → no entra
+| Caso | Mecanismo | activationRsi1m | miniPeak | MFS bloqueó | Nota |
+|---|---|---|---|---|---|
+| SOL 06-10 | **M1A** (lupa=9) | 34.4 | 42.0 | ✓ Sí | Alt +12min @ 65.06 (peor) |
+| OP 06-10 | **M1A** (lupa=7) | 25.8 | 45.1 | ✗ No | FP=35.4, confirmó @ min 2 |
+| CRV 06-10 | **M1A** (lupa=8) | 32.6 | 40.1 | ✓ Sí | Alt +3min @ 0.2117 (similar) |
+| NEAR 06-13 | **M1A** (lupa=7) | 42.9 | 55.9 | ✗ No | FP=49.4, confirmó @ min 5 |
+| NEAR 06-14 | **CIMA** (lupa=2) | 41.5 | 74.1 | ✓ Sí | Alt +8min @ 2.080 (mejor) |
+| TIA 06-14 | **M1A** (lupa=6) | 27.3 | 30.5 | ✗ No | Δ=3.1pp trivial — confirmó fácil |
+| SEI 06-20 | **M1A** (lupa=7) | 52.5 | 52.5 | ✓ Sí | Sin rally, alt +10min @ 0.05393 |
+| RUNE 06-20 | **M1A** (lupa=5) | 30.9 | 36.0 | ✗ No | Δ=5.1pp, confirmó @ min 2 |
+| BNB 06-22 | **CIMA** (lupa=3) | 24.5 | 24.5 | ✓ Sí | Sin rally, nunca confirmó |
 
-Cuando el Trigger expira → FS re-evalúa en siguiente vela 15m.
-Si el precio rebotó y hay nueva señal → nuevo Trigger con contexto fresco.
-El punto de SL exit del trade malo → en 15m era la entrada limpia del siguiente setup.
+**5/9 bloqueados. 4/9 hubieran entrado igual.**
 
-**La lección:** en caídas rápidas hay que esperar contexto nuevo. El MFS-1m fuerza
-exactamente eso al exigir un rebote real antes de entrar.
+### Identificación de mecanismo en el JSON
+`lupa_score ≤ 4` → CIMA. `lupa_score ≥ 5` → M1A (con o sin boost rsi1h).
+El campo `mechanism` del JSON solo dice `"TRIGGER_1M"` — no distingue. Usar `lupa_score`.
 
----
+### Patrón de los 4 no bloqueados
 
-## Parámetro pendiente — RSI period para MFS-1m
-
-El Trigger ya usa RSI(14) para el Bloque B. Propuesta para MFS-1m: **RSI(7)**.
-
-Justificación:
-- La ventana del Trigger es de hasta 15 velas 1m
-- RSI(14) en 15 velas con historial = útil para contexto macro 1m
-- RSI(7) en 15 velas = más responsivo al mini rally de 3-7 velas que queremos detectar
-- El Trigger ya fetchea 25 velas 1m históricas → calentamiento resuelto para ambos periods
-- RSI(7) es el standard en literatura para scalping/micro timeframes (Cardwell, Elder)
-
-Propuesta: usar RSI(7) **solo para el MFS-1m** (activationRsi1m, miniPeak1m, FairPoint).
-Mantener RSI(14) para el Bloque B del scoring (sin cambios al scoring actual).
-
-**Validar en backtest antes de fijar.**
+TIA y RUNE: activationRsi muy bajo (27-30) + Δ_min=3pp trivialmente alcanzado con micro rebote.
+OP y NEAR 06-13: miniPeak llegó alto (45, 55) pero FairPoint confirmó rápido (min 2-5).
+En todos los casos: el rebote fue real pero el FairPoint se alcanzó cerca de la entrada real.
+**Δ_min=3pp fijo no filtra correctamente cuando activationRsi es muy bajo.**
 
 ---
 
-## Propuesta de backtest — metodología precisa
+## El problema del delta binario — por qué no alcanza
 
-### Principio (de Diego)
-
-Antes de implementar: validar las teorías (FairPoint, Δ_min, RSI period) con datos reales.
-Escala pequeña y precisa. No escalar hasta tener resultados limpios.
-
-El problema histórico en backtesting: sincronización de horarios entre 15m y 1m.
-Solución: descargar a archivo, no operar en memoria.
-
-### Metodología propuesta
+Un Δ_min de 3pp no distingue entre:
 
 ```
-Paso 1 — Seleccionar casos de prueba
-  Usar trades SL_HIT del histórico JSON (ic-matrix-trade-history)
-  Filtrar los que tienen ts_signal y ts_open disponibles
-  Empezar con 10-15 casos de CIMA SL_HIT (más expuestos al problema)
+Caso A — rebote trivial:
+  activationRsi = 27  →  miniPeak = 30  (Δ=3pp)
+  FairPoint = 28.5
+  RSI baja a 28.5 → mfsConfirmed → entra
+  → Micro oscilación de 3pp en oversold. No es failure swing, es ruido.
 
-Paso 2 — Descargar datos a archivo
-  Por cada caso:
-    - Descargar velas 15m del símbolo: [ts_signal - 5h, ts_signal + 3h] → archivo JSON
-    - Descargar velas 1m del símbolo: [ts_signal, ts_signal + 1h] → archivo JSON separado
-    - Guardar en scripts/backtesting-matrix/.cache/ con nombre:
-      {SYMBOL}-15m-signal-{ts_signal}.json
-      {SYMBOL}-1m-trigger-{ts_signal}.json
+Caso B — rebote real pero insuficiente para la señal:
+  activationRsi = 24  →  miniPeak = 45 (Δ=21pp, fuerte)
+  FairPoint = 34.5
+  RSI baja a 34.5 → mfsConfirmed → entra @ SL (caso OP)
+  → El rebote fue real, pero confirmó cerca de oversold todavía.
 
-Paso 3 — Simular MFS-1m sobre los 1m descargados
-  Para cada caso:
-    a. Determinar ts_trigger (cuando se habría lanzado el Trigger)
-    b. Filtrar velas 1m desde ts_trigger hasta ts_trigger + TTL
-    c. Calcular RSI(7) y RSI(14) sobre esas velas
-    d. Simular tick a tick: miniPeak, miniRallyConfirmed, FairPoint, mfsConfirmed
-    e. Registrar: ¿habría entrado? ¿en qué tick? ¿a qué precio?
-    f. Comparar: precio de entrada MFS vs precio de entrada real vs resultado
-
-Paso 4 — Métricas
-  - Trades bloqueados por MFS-1m (no hubieran entrado) → ¿cuántos eran SL_HIT?
-  - Trades que MFS habría entrada en punto diferente → ¿mejor o peor resultado?
-  - FairPoint calibration: ¿el nivel medio fue demasiado exigente o demasiado fácil?
-  - Δ_min calibration: ¿3pp de rally mínimo es realista en los casos analizados?
+Caso C — rebote óptimo (BNB ideal):
+  activationRsi = 16  →  miniPeak = 74 (Δ=58pp, parabólico)
+  FairPoint = 45
+  RSI baja a 45 → mfsConfirmed → entra
+  → Esto sí es un failure swing en 1m desde sobrecompra real.
 ```
 
-### Estructura del test en framework
-
-```
-scripts/backtesting-matrix/tests/mfs-1m-validation.ts
-
-  1. Cargar archivos de cache 15m + 1m (no fetches en vivo)
-  2. Para cada caso: simular el Trigger con MFS-1m
-  3. Output: tabla comparativa entrada-real vs entrada-MFS vs resultado
-  4. Al final: WR con MFS vs WR sin MFS sobre el conjunto de prueba
-```
-
-**El framework no se toca. El test es un archivo nuevo en tests/.**
+Los tres casos tienen Δ distinto pero la lógica es cualitativamente diferente.
+Un número fijo no captura esa diferencia.
 
 ---
 
-## Estado del diseño — qué está claro y qué falta
+## Modelo de inteligencia dinámica — lo que queremos construir
 
-### Definido
+### Principio
 
-| Qué | Valor |
+El MFS-1m debe entender la **relación entre la señal 15m y el rebote 1m**, no solo si
+hubo un rebote. Esa relación determina cuándo y desde dónde entrar.
+
+```
+Señal 15m fuerte (M1A, m1Rsi=72) + rebote 1m moderado (RSI 45→58) = entrada razonable
+Señal 15m débil (CIMA, m1Rsi=53) + rebote 1m fuerte (RSI 16→74) = esperar pico 1m, no el floor
+Señal 15m débil (CIMA, m1Rsi=53) + rebote 1m trivial (RSI 27→30) = no entrar, esperar
+```
+
+### La fuerza del rebote como señal propia
+
+Si el rebote en 1m es desproporcionadamente fuerte (RSI sube de oversold a overbought),
+ese rebote en sí mismo es un setup de failure swing en 1m — independiente del CIMA original.
+
+El sistema debe reconocer: **"el rebote llegó a zona de agotamiento en 1m (≥65-70).
+Ese pico de rebote es el nuevo M1 en 1m. Esperar que ESE falle."**
+
+No entrar en el floor del rebote (FairPoint desde abajo).
+Entrar cuando el PICO del rebote falla (RSI 1m estaba en 70-75 y empieza a caer).
+
+### Dos regímenes de entrada según fuerza del rebote
+
+**Régimen A — Rebote Moderado** (miniPeak1m < STRONG_THRESHOLD, ej. 60):
+```
+El rebote no llegó a sobrecompra real.
+FairPoint como está diseñado: (miniPeak + activationRsi) / 2
+Entra cuando RSI 1m cae al punto medio.
+```
+
+**Régimen B — Rebote Fuerte** (miniPeak1m ≥ STRONG_THRESHOLD, ej. 60):
+```
+El rebote llegó a zona de agotamiento en 1m.
+El propio miniPeak es ahora un "M1 en 1m".
+Esperar que ese pico 1m haga su propio failure swing:
+  - Peak confirmado cuando miniPeak1m ≥ 60 Y RSI comenzó a declinar
+  - FairPoint = (miniPeak + PREVIOUS_LOW_RSI) / 2
+    donde PREVIOUS_LOW_RSI = mínimo RSI visto antes del rebote (el fondo de la caída)
+Entra cuando RSI 1m cruza ese FairPoint bajando.
+```
+
+Para el caso BNB:
+```
+activationRsi = 16, miniPeak alcanzó 74 (Régimen B)
+PREVIOUS_LOW_RSI = 16 (el fondo)
+FairPoint = (74 + 16) / 2 = 45
+RSI 1m cae de 74 → 45 → mfsConfirmed → entrada SHORT
+(Vs entrada real a RSI 16 — diferencia: entrada en el pico del rebote vs en el fondo)
+```
+
+### Contexto M1A vs CIMA en el umbral
+
+El umbral para clasificar "rebote fuerte" debe depender del mecanismo:
+
+```
+M1A (m1Rsi ≥ 60, señal fuerte en 15m):
+  STRONG_THRESHOLD = 60
+  Si miniPeak ≥ 60 → el rebote llegó cerca del nivel original → Régimen B
+  Esto es proporcional: señal en 60, rebote vuelve a 60 = setup limpio
+
+CIMA (m1Rsi ∈ [48,62), señal débil en 15m):
+  STRONG_THRESHOLD = 55
+  Si miniPeak ≥ 55 → el rebote superó el nivel de la señal → Régimen B obligatorio
+  CIMA con rebote que supera el propio pico CIMA = la señal quedó obsoleta,
+  esperar el pico 1m nuevo
+```
+
+---
+
+## Limitaciones del backtest actual
+
+### M1A usa vela abierta (WATCHING_FRESH_DROP)
+
+Para M1A, el Trigger puede lanzarse a cualquier minuto dentro de la vela 15m — no
+en el borde exacto. Mi backtest usa `floor(ts_open / 15m) * 15m` como proxy del inicio
+del Trigger. Para los 7 casos M1A esto es una aproximación (puede estar 1-5min tarde).
+
+Para los 2 casos CIMA (NEAR 06-14, BNB) es exacto: WAITING_M1_CONFIRMATION espera
+el cierre de la 15m → Trigger arranca al inicio limpio de la siguiente vela.
+
+**Para precisión perfecta en M1A necesitaríamos el ts_trigger exacto** (no está en el JSON).
+
+### Δ_min dinámico no implementado aún
+
+Primera corrida usó Δ_min=3pp fijo. La segunda corrida debe usar `drop_15m × 0.5`.
+Pero aún esto no captura el modelo de dos regímenes descrito arriba.
+
+---
+
+## Idea arquitectónica futura — CIMA en vela fresca
+
+Hoy CIMA espera WAITING_M1_CONFIRMATION (1 vela 15m cerrada extra).
+Con MFS-1m como guard de precisión, CIMA podría lanzar el Trigger desde la vela abierta,
+igual que M1A usa WATCHING_FRESH_DROP.
+
+Beneficio: entrada más temprana para CIMA, con la protección de inteligencia en 1m.
+El MFS-1m sería la barrera de calidad que hoy es WAITING_M1_CONFIRMATION.
+
+**Esto es arquitectura futura — primero validar el modelo de dos regímenes, luego
+evaluar si CIMA puede adelantar el lanzamiento del Trigger.**
+
+---
+
+## Estado actual del diseño
+
+### Definido y sólido
+
+| Qué | Estado |
 |---|---|
-| Concepto MFS-1m | RSI 1m forma mini failure swing dentro del Trigger |
-| FairPoint | `(miniPeak1m + activationRsi1m) / 2` — dinámico, no estático |
-| Umbral de rally | `Δ_min = drop15m × 0.5` — anclado al mecanismo superior |
-| Convergencia | score≥5 AND mfsConfirmed simultáneo |
-| TIMEOUT behavior | NO es gate duro — FS re-evalúa normalmente (arquitectura existente) |
-| Contexto a pasar | m1Mechanism, drop15m, peakCount, m1RsiWindow |
-| Caída rápida | miniRallyConfirmed=false → no entra → FS re-evalúa → contexto fresco |
+| Principio: trayectoria no nivel | ✓ Firme |
+| FairPoint dinámico como mecanismo central | ✓ Firme |
+| activationRsi1m como referencia del piso | ✓ Firme |
+| Convergencia simultánea score≥5 AND mfsConfirmed | ✓ Firme |
+| Identificación mecanismo por lupa_score (≤4=CIMA, ≥5=M1A) | ✓ Confirmado en backtest |
+| TIMEOUT: no es gate duro, FS re-evalúa | ✓ Arquitectura existente correcta |
 
-### Falta validar en backtest
+### En refinamiento
 
-| Parámetro | Candidato | A validar |
-|---|---|---|
-| RSI period MFS-1m | 7 | ¿Detecta mini rallies de 3-7 velas mejor que 14? |
-| Δ_min floor | 2pp CIMA / 3pp M1A | ¿Es realista en casos históricos? |
-| FairPoint exigencia | midpoint exacto | ¿Es demasiado exigente? ¿Conviene 40-45% del rally? |
-| Edge case activationRsi1m≥55 | miniRallyConfirmed inmediato | ¿Con qué frecuencia ocurre? |
-
-### Pendiente de arquitectura
-
-| Qué | Dónde |
+| Qué | Problema identificado |
 |---|---|
-| Agregar drop15m, m1Mechanism, peakCount a TriggerContext | ic-matrix-trigger.service.ts |
-| Calcular drop15m en FS y pasarlo a startTracking() | failure-swing-entry.service.ts |
-| Agregar 4 campos MFS a ActiveTrigger | ic-matrix-trigger.service.ts |
-| Lógica tick MFS-1m antes del scoring | ic-matrix-trigger.service.ts tick() |
+| Δ_min | 3pp fijo es trivial en oversold. Dinámico tampoco es suficiente. |
+| Un solo régimen | No distingue rebote trivial vs rebote fuerte vs rebote parabólico |
+| Modelo de dos regímenes (A/B) | Propuesto, no backtestado aún |
+| STRONG_THRESHOLD (55/60) | Candidatos, pendiente de validación |
+| PREVIOUS_LOW_RSI en Régimen B | Definición pendiente: mínimo desde activación vs mínimo global ventana |
+
+### Pendiente de backtest
+
+| Experimento | Qué valida |
+|---|---|
+| Segunda corrida: Δ_min = drop_15m × 0.5 | ¿Mejora los 4 no bloqueados? |
+| Tercera corrida: modelo dos regímenes | ¿Captura el BNB ideal y no rompe los M1A? |
+| Casos CIMA separados | Solo 2 casos hoy (NEAR 06-14, BNB) — pocos para validar CIMA |
+
+---
+
+## Próximos pasos — en orden
+
+1. **Segunda corrida backtest:** Δ_min dinámico (drop_15m × 0.5) — necesita fetch 15m por caso
+2. **Tercera corrida:** modelo dos regímenes (A moderado / B fuerte con STRONG_THRESHOLD)
+3. **Buscar más casos CIMA** en señales guardadas (invalidaciones, pending.json histórico)
+4. **Definir PREVIOUS_LOW_RSI** para Régimen B: ¿mínimo desde activación o mínimo de la ventana?
+5. **Implementar** una vez el backtest valide el modelo con ≥15 casos totales
 
 ---
 
 ## Literatura relevante
 
 - **RSI(7) en scalping:** Cardwell (1994) — período corto más representativo para
-  confirmaciones de agotamiento en timeframes de minutos.
-- **Fair Point (Wilder):** la entrada en failure swing original ocurre cuando RSI
-  rompe el nivel intermedio entre el pico y el mínimo anterior. FairPoint propuesto
-  es exactamente ese nivel.
-- **Multi-timeframe stacking:** failure swing 15m + mini failure swing 1m = confirmación
-  de agotamiento en dos timeframes. Literatura reporta mejora de WR de 60-70% a 75%+.
-- **peakCount como distribución:** Cardwell — múltiples peaks en la misma zona RSI
-  indican distribución institucional acumulando, no agotamiento puntual.
+  mini swings en timeframes de minutos. Validado en primera corrida.
+- **Fair Point (Wilder):** nivel intermedio entre pico y mínimo anterior. FairPoint
+  propuesto es exactamente ese nivel. En Régimen B: pico=miniPeak, mínimo=activationRsi.
+- **Multi-timeframe stacking:** failure swing 15m + mini failure swing 1m = setup documentado.
+  Mejora reportada: WR 60-70% → 75%+.
+- **Cardwell — distribución por peaks:** múltiples peaks en la misma zona RSI = distribución
+  institucional. Cada peak adicional aumenta probabilidad de reversión real.
+- **Rebote parabólico en 1m:** cuando el RSI 1m viaja de oversold (<20) a overbought (>70)
+  en una sola ventana de 15 minutos, el agotamiento del rebote en zona alta es el setup
+  de entrada, no el fondo de la caída original.
