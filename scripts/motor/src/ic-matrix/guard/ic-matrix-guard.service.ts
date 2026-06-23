@@ -58,7 +58,7 @@ interface PersistedGuard {
 
 const STATE_PATH = path.resolve(
   __dirname,
-  '../../../../data/ic-matrix-guard-state.json',
+  '../../../data/ic-matrix-guard-state.json',
 );
 
 const TICK_MS = 60_000;
@@ -223,6 +223,16 @@ export class IcMatrixGuardService implements OnModuleInit {
     // 5. Activar lock si alcanza el trigger y no lo enviamos aún
     const triggerFrac = cfg.lockTriggerDistFrac ?? 0.8;
     const floorFrac = cfg.lockFloorDistFrac ?? 0.7;
+
+    // Auto-corrección: qty puede ser 0 o undefined si el fill no fue capturado
+    // correctamente o si el estado fue restaurado de una versión anterior sin qty.
+    if (!cfg.qty && Math.abs(binancePos.positionAmt) > 0) {
+      cfg.qty = Math.abs(binancePos.positionAmt);
+      this.logger.warn(
+        `${symbol}: qty inválido en cfg — corregido a ${cfg.qty} desde posición Binance`,
+      );
+      this.persist();
+    }
 
     if (!state.lockSent && pctTraveled >= triggerFrac && inFavor > 0) {
       await this.moveSLtoLock(symbol, state, price, floorFrac);
