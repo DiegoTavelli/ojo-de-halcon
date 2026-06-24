@@ -392,6 +392,8 @@ export function logTriggerReturn(params: {
   direction: 'SHORT' | 'LONG';
   reason:
     | 'TIMEOUT'
+    | 'TIMEOUT_CONTINUE'       // M1A: M1 intacto → WATCHING_FRESH_DROP
+    | 'CIMA_TIMEOUT_CONTINUE'  // CIMA: M1 intacto + precio vigente → WAITING_M1_CONFIRMATION
     | 'M1_INVALIDATED'
     | 'FRESH_RECOVERED'
     | 'PRICE_BREACH_M1H'
@@ -407,29 +409,44 @@ export function logTriggerReturn(params: {
   const detail =
     reason === 'TIMEOUT'
       ? `Vela 15m cerró (TTL=${ttlLeft ?? 0}s). Sin setup de calidad — devolviendo control.`
-      : reason === 'FRESH_RECOVERED'
-        ? `RSI fresco=${rsi15m?.toFixed(1)} recuperó sobre nivel=${m1Rsi?.toFixed(1)} → volviendo a WATCHING_FRESH_DROP.`
-        : reason === 'PRICE_BREACH_M1H'
-          ? `Precio tocó m1High estructural — tesis del ${direction} rota antes de entrar.`
-          : reason === 'CHOCH_INVALIDATION'
-            ? (chochDetail ?? `CHoCH estructural detectado — estructura giró contra el ${direction}.`)
-            : `RSI 15m=${rsi15m?.toFixed(1)} superó M1=${m1Rsi?.toFixed(1)}+2pts → pico invalidado.`;
+      : reason === 'TIMEOUT_CONTINUE'
+        ? `[M1A] Vela 15m cerró pero M1 intacto (RSI=${rsi15m?.toFixed(1)} ≤ m1Rsi=${m1Rsi?.toFixed(1)}) → nueva vela, re-monitoreo en WATCHING_FRESH_DROP.`
+        : reason === 'CIMA_TIMEOUT_CONTINUE'
+          ? `[CIMA] Vela 15m cerró pero M1 intacto y precio vigente (RSI=${rsi15m?.toFixed(1)} ≤ m1Rsi=${m1Rsi?.toFixed(1)}) → nueva vela, re-confirmación en WAITING_M1_CONFIRMATION.`
+          : reason === 'FRESH_RECOVERED'
+            ? `RSI fresco=${rsi15m?.toFixed(1)} recuperó sobre nivel=${m1Rsi?.toFixed(1)} → volviendo a WATCHING_FRESH_DROP.`
+            : reason === 'PRICE_BREACH_M1H'
+              ? `Precio tocó m1High estructural — tesis del ${direction} rota antes de entrar.`
+              : reason === 'CHOCH_INVALIDATION'
+                ? (chochDetail ?? `CHoCH estructural detectado — estructura giró contra el ${direction}.`)
+                : `RSI 15m=${rsi15m?.toFixed(1)} superó M1=${m1Rsi?.toFixed(1)}+2pts → pico invalidado.`;
 
   const reasonLabel =
     reason === 'TIMEOUT'
-      ? 'Timeout 15m'
-      : reason === 'FRESH_RECOVERED'
-        ? 'RSI fresco recuperó (WATCHING_FRESH_DROP)'
-        : reason === 'PRICE_BREACH_M1H'
-          ? 'Precio tocó m1High — invalidación estructural'
-          : reason === 'CHOCH_INVALIDATION'
-            ? 'CHoCH estructural — estructura giró (Option B)'
-            : 'M1 invalidado (RSI 15m volvió)';
+      ? 'Timeout 15m — sin entrada'
+      : reason === 'TIMEOUT_CONTINUE'
+        ? 'Timeout 15m — M1A intacto, nueva vela (WATCHING_FRESH_DROP)'
+        : reason === 'CIMA_TIMEOUT_CONTINUE'
+          ? 'Timeout 15m — CIMA intacto, nueva vela (WAITING_M1_CONFIRMATION)'
+          : reason === 'FRESH_RECOVERED'
+            ? 'RSI fresco recuperó (WATCHING_FRESH_DROP)'
+            : reason === 'PRICE_BREACH_M1H'
+              ? 'Precio tocó m1High — invalidación estructural'
+              : reason === 'CHOCH_INVALIDATION'
+                ? 'CHoCH estructural — estructura giró (Option B)'
+                : 'M1 invalidado (RSI 15m volvió)';
+
+  const nextPhase =
+    reason === 'FRESH_RECOVERED' || reason === 'TIMEOUT_CONTINUE'
+      ? 'WATCHING_FRESH_DROP'
+      : reason === 'CIMA_TIMEOUT_CONTINUE'
+        ? 'WAITING_M1_CONFIRMATION'
+        : 'WAITING_M1';
 
   box(YELLOW, '↩', `TRIGGER 1m → FailureSwing — ${symbol} ${direction}`, [
     `Razón   : ${reasonLabel}`,
     detail,
-    `→ FailureSwing vuelve a ${reason === 'FRESH_RECOVERED' ? 'WATCHING_FRESH_DROP' : 'WAITING_M1'}`,
+    `→ FailureSwing vuelve a ${nextPhase}`,
   ]);
 }
 

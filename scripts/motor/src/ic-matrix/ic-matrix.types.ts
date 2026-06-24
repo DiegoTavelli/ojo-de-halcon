@@ -165,6 +165,18 @@ export interface EntryReadySignal {
   triggerScore?: number;
   triggerScoreA?: number;
   triggerScoreB?: number;
+  /** Multiplicador de capital aplicado por el Trigger (1.0 si score≥7, 0.75 si 5-6) */
+  triggerCapitalMultiplier?: number;
+  /** Mecanismo Lupa que clasificó el M1: 'A' = M1A (≥60), 'CIMA' = zona media */
+  lupaMechanism?: 'A' | 'CIMA';
+  /** Capital ratio pre-trigger (solo lupa, antes del multiplicador del trigger) */
+  lupaCapitalRatio?: number;
+  /** RSI del pico M1 que activó el Trigger */
+  m1Rsi?: number;
+  /** Timestamp de la vela M1 (ms) */
+  m1Ts?: number;
+  /** true = pico detectado via dropAnchor acumulado, no drop directo */
+  anchorFired?: boolean;
   /** Contexto original de la señal IC */
   icContext: IcContext;
   /** Timestamp de la señal original */

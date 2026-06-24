@@ -104,3 +104,6 @@ src/tools/binance-spot/a.txt
 
 # PM2 logs — rotados automáticamente, sin valor en git
 logs/
+
+# Backtesting cache — datos descargados de Binance, regenerables
+scripts/backtesting-matrix/.cache/

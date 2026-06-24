@@ -68,6 +68,10 @@ export interface TriggerContext {
    * Solo presente cuando el Trigger fue lanzado desde WATCHING_FRESH_DROP.
    */
   invalidationLevel?: number;
+  /** Mecanismo Lupa que clasificó el M1: 'A' = M1A (pico ≥60), 'CIMA' = zona media */
+  lupaMechanism?: 'A' | 'CIMA';
+  /** true = el M1 fue detectado via dropAnchor acumulado (no fue drop directo ≥5pp) */
+  anchorFired?: boolean;
 }
 
 // ─── Estado interno ───────────────────────────────────────────────────────────
@@ -187,15 +191,107 @@ export class IcMatrixTriggerService {
 
     // ── Timeout: vela 15m cerró — devolver control a FailureSwing ─────────────
     if (now >= timeoutAt) {
-      const ttlLeft = 0;
+      clearInterval(trigger.handle);
+      this.active.delete(symbol);
+      this.clearTriggerStateFile(symbol);
+
+      // ── Rutas de continuación post-TIMEOUT ──────────────────────────────────
+      //
+      // M1A  (invalidationLevel presente): el Trigger vino de WATCHING_FRESH_DROP.
+      //   → Verificar RSI 15m cerrado: si M1 intacto → TIMEOUT_CONTINUE → WATCHING_FRESH_DROP.
+      //
+      // CIMA (invalidationLevel ausente):  el Trigger vino de WAITING_M1_CONFIRMATION.
+      //   → Verificar RSI 15m cerrado + precio: si M1 intacto Y precio no llegó al TP
+      //     → CIMA_TIMEOUT_CONTINUE → WAITING_M1_CONFIRMATION (nueva vela, re-confirma).
+      //
+      // En ambos casos: si la condición no se cumple → WAITING_M1 clásico (reset).
+
+      if (ctx.invalidationLevel !== undefined) {
+        // ── M1A: continúa en WATCHING_FRESH_DROP si M1 sigue intacto ──────────
+        try {
+          const candles15mTimeout = await this.fetcher.symKlines(
+            symbol,
+            '15m',
+            20,
+          );
+          if (candles15mTimeout.length >= 2) {
+            const closes15mTimeout = candles15mTimeout
+              .slice(0, -1)
+              .map((c) => c.c);
+            const rsi15mTimeout = calcRsi(closes15mTimeout);
+            const m1Intact =
+              ctx.signal.direction === 'SHORT'
+                ? rsi15mTimeout <= ctx.m1Rsi
+                : rsi15mTimeout >= ctx.m1Rsi;
+
+            if (m1Intact) {
+              logTriggerReturn({
+                symbol,
+                direction: ctx.signal.direction,
+                reason: 'TIMEOUT_CONTINUE',
+                rsi15m: rsi15mTimeout,
+                m1Rsi: ctx.m1Rsi,
+              });
+              this.entryExecutor.onTriggerTimeoutContinue(symbol);
+              return;
+            }
+          }
+        } catch {
+          // Si el fetch falla, fallback a WAITING_M1
+        }
+      } else {
+        // ── CIMA: re-confirma en WAITING_M1_CONFIRMATION si M1 intacto + precio no se fue ──
+        try {
+          const candles15mTimeout = await this.fetcher.symKlines(
+            symbol,
+            '15m',
+            20,
+          );
+          if (candles15mTimeout.length >= 2) {
+            const closes15mTimeout = candles15mTimeout
+              .slice(0, -1)
+              .map((c) => c.c);
+            const rsi15mTimeout = calcRsi(closes15mTimeout);
+            // Precio de la última vela cerrada (la que acaba de cerrar al expirar el Trigger)
+            const currentPrice =
+              candles15mTimeout[candles15mTimeout.length - 2].c;
+
+            const m1Intact =
+              ctx.signal.direction === 'SHORT'
+                ? rsi15mTimeout <= ctx.m1Rsi
+                : rsi15mTimeout >= ctx.m1Rsi;
+
+            // Gate precio: si el precio ya viajó más de slDistAbs desde el pico M1,
+            // la ventana de entrada se consumió (precio llegó o pasó el TP teórico).
+            // No tiene sentido re-confirmar — el RR del nuevo trade sería negativo.
+            const pricePastTp =
+              ctx.signal.direction === 'SHORT'
+                ? currentPrice < ctx.m1Price - ctx.slDistAbs
+                : currentPrice > ctx.m1Price + ctx.slDistAbs;
+
+            if (m1Intact && !pricePastTp) {
+              logTriggerReturn({
+                symbol,
+                direction: ctx.signal.direction,
+                reason: 'CIMA_TIMEOUT_CONTINUE',
+                rsi15m: rsi15mTimeout,
+                m1Rsi: ctx.m1Rsi,
+              });
+              this.entryExecutor.onCimaTriggerTimeoutContinue(symbol);
+              return;
+            }
+          }
+        } catch {
+          // Si el fetch falla, fallback a WAITING_M1
+        }
+      }
+
       logTriggerReturn({
         symbol,
         direction: ctx.signal.direction,
         reason: 'TIMEOUT',
-        ttlLeft,
+        ttlLeft: 0,
       });
-      clearInterval(trigger.handle);
-      this.active.delete(symbol);
       this.entryExecutor.onTriggerTimeout(symbol);
       return;
     }
@@ -532,6 +628,8 @@ export class IcMatrixTriggerService {
       `[TRIGGER_1M] ${symbol}: ENTRADA ${ctx.signal.direction} @ $${entryPrice} | triggerScore=${triggerScore} lupaScore=${ctx.lupaScore} SL=${slPct.toFixed(2)}% TP=${tpPct.toFixed(2)}%`,
     );
 
+    const triggerCapitalMultiplier = triggerScore >= 7 ? 1.0 : 0.75;
+
     const entry: EntryReadySignal = {
       tradeId: this.entryExecutor.getTradeId(symbol),
       symbol,
@@ -544,6 +642,12 @@ export class IcMatrixTriggerService {
       triggerScore,
       triggerScoreA,
       triggerScoreB,
+      triggerCapitalMultiplier,
+      lupaMechanism: ctx.lupaMechanism,
+      lupaCapitalRatio: ctx.lupaCapitalRatio,
+      m1Rsi: ctx.m1Rsi,
+      m1Ts: ctx.m1Ts,
+      anchorFired: ctx.anchorFired,
       ic4h: ctx.signal.lookup.ic4h,
       icir: ctx.signal.lookup.icir,
       n: ctx.signal.lookup.n,
@@ -607,7 +711,10 @@ export class IcMatrixTriggerService {
  *   ≥10  → pts 3  (señal fuerte: HIGH conviction)
  *   7-9  → pts 2  (señal válida: MEDIUM conviction, mínimo para que Trigger esté activo)
  */
-function calcBlockA(lupaScore: number, lupaCapitalRatio: number): number {
+export function calcBlockA(
+  lupaScore: number,
+  lupaCapitalRatio: number,
+): number {
   let pts = 0;
 
   if (lupaScore >= 12) pts = 4;
@@ -625,7 +732,7 @@ function calcBlockA(lupaScore: number, lupaCapitalRatio: number): number {
  * Cada eje es independiente. Con 3/4 o 4/4 → timing preciso.
  * Rango: 0-4 pts.
  */
-function calcBlockB(
+export function calcBlockB(
   direction: 'SHORT' | 'LONG',
   rsi1m: number,
   prevRsi1m: number,
@@ -664,4 +771,34 @@ function calcBlockB(
   if (rsiInZone && rsiMoving) pts += 1;
 
   return pts;
+}
+
+/**
+ * Gate puro para CIMA_TIMEOUT_CONTINUE — función exportada para testing.
+ *
+ * Cuando el Trigger CIMA expira (TIMEOUT), decide si:
+ *   → CIMA_TIMEOUT_CONTINUE: volver a WAITING_M1_CONFIRMATION (M1 vigente)
+ *   → TIMEOUT normal: reset a WAITING_M1
+ *
+ * Condiciones para CONTINUE:
+ *   1. m1Intact: RSI 15m actual ≤ m1Rsi (SHORT) — M1 no fue superado
+ *   2. !pricePastTp: precio actual no viajó más de slDistAbs desde m1Price
+ *      (si ya llegó al TP teórico, el RR del re-entry sería negativo)
+ */
+export function checkCimaTriggerTimeoutContinue(
+  direction: 'SHORT' | 'LONG',
+  rsi15m: number,
+  m1Rsi: number,
+  currentPrice: number,
+  m1Price: number,
+  slDistAbs: number,
+): boolean {
+  const m1Intact = direction === 'SHORT' ? rsi15m <= m1Rsi : rsi15m >= m1Rsi;
+
+  const pricePastTp =
+    direction === 'SHORT'
+      ? currentPrice < m1Price - slDistAbs
+      : currentPrice > m1Price + slDistAbs;
+
+  return m1Intact && !pricePastTp;
 }
