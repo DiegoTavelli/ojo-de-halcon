@@ -32,6 +32,12 @@ export interface LupaM1AInput {
   macdHistSlope1h?: number;
   barsSinceFlip4h?: number;
   rsi1h?:           number;
+  /**
+   * Volumen de la vela M1 / promedio volumen últimas 20 velas.
+   * Valentini h69: volumen BAJO en pico = compradores sin respaldo = techo real.
+   *   < 0.5x → +2 | < 0.8x → +1 | > 1.8x → -1 | > 3.0x → -2
+   */
+  volumeRatio?:     number;
 }
 
 export interface LupaM1AResult {
@@ -48,6 +54,7 @@ export interface LupaM1AResult {
     rsi4hScore:      number;
     macdComboA:      number;
     peakFlipPenalty: number;
+    volumeScore:     number;
   };
 }
 
@@ -76,8 +83,17 @@ export function evaluateLupaM1A(input: LupaM1AInput): LupaM1AResult {
                         macdHistSlope4h < 0 && macdHistSlope1h < 0) ? 1 : 0;
   const peakFlipPenalty = (barsSinceFlip4h != null && peakCount >= 4 && barsSinceFlip4h > 8) ? -1 : 0;
 
+  // volumeScore: pico en silencio = techo real (h69 validado 49 símbolos)
+  const vr = input.volumeRatio;
+  const volumeScore = vr == null ? 0
+    : vr < 0.5  ? 2
+    : vr < 0.8  ? 1
+    : vr > 3.0  ? -2
+    : vr > 1.8  ? -1
+    : 0;
+
   const score = rsiScore + peakScore + timingScore + slopeScore + wickScore +
-                rsi4hScore + macdComboA + peakFlipPenalty;
+                rsi4hScore + macdComboA + peakFlipPenalty + volumeScore;
 
   const hasV3 = wickRatio != null || rsiSlope3 != null || rsi4hDirectional != null;
   const rsi1hLow = input.rsi1h != null
@@ -91,6 +107,6 @@ export function evaluateLupaM1A(input: LupaM1AInput): LupaM1AResult {
     conviction:   score >= 10 ? 'HIGH' : score >= threshold ? 'MEDIUM' : 'LOW',
     enterOnM1:    score >= threshold,
     breakdown: { rsiScore, peakScore, timingScore, slopeScore, wickScore,
-                 rsi4hScore, macdComboA, peakFlipPenalty },
+                 rsi4hScore, macdComboA, peakFlipPenalty, volumeScore },
   };
 }

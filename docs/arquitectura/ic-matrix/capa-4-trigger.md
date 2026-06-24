@@ -1,37 +1,40 @@
 # Capa 4 — IcMatrixTriggerService (Motor 1m)
 
-> Mesa de trabajo: 2026-06-05. Diseño finalizado. Implementación pendiente.
+> Diseño: 2026-06-05. En producción desde 2026-06. Última actualización: 2026-06-20.
 
 ---
 
 ## Propósito
 
-El Trigger es el motor de precisión de entrada del IC Matrix. Recibe de la Capa 3 (Lupa)
-la aprobación del pico M1 y su score de calidad, luego opera a granularidad de 1 minuto
-para encontrar el momento exacto de entrada dentro de la ventana de ese pico.
+Motor de precisión de entrada a 1 minuto. Recibe de FailureSwingEntryService (Capa 2/3)
+el contexto del pico M1 aprobado por Lupa y opera tick a tick para encontrar el momento
+exacto de entrada dentro de la ventana de esa vela 15m.
 
 **Lo que el Trigger NO hace:**
-- No monitorea capas superiores — la invalidación le llega en cascada desde arriba
-- No ejecuta órdenes — reporta a su padre (`EntryExecutorService → IcMatrixExecutorService`)
-- No abre ventanas ni evalúa contexto 4h/1h — eso es trabajo de Capas 0-1
+- No monitorea capas superiores — la invalidación le llega en cascada
+- No ejecuta órdenes — reporta a `EntryExecutorService → IcMatrixExecutorService`
+- No evalúa contexto 4h/1h — eso es Capas 0-1
 
 ---
 
-## Posición en la jerarquía
+## Contexto que recibe del padre
 
-```
-IcMatrixService (4h)
-  └── EntryExecutorService (orquestador de ventanas)
-        └── FailureSwingEntryService (15m — Capa 2)
-              ├── IcMatrixLupaService (15m — Capa 3)
-              └── IcMatrixTriggerService (1m — Capa 4)   ← este servicio
+```typescript
+interface TriggerContext {
+  signal: IcSignal;
+  m1Rsi: number;        // RSI del pico M1
+  m1High: number;       // HIGH (SHORT) o LOW (LONG) de la vela M1 — SL estructural
+  m1Price: number;      // Precio de cierre de la vela M1
+  m1Ts: number;         // Timestamp (ms) de la vela M1 — anchor para gates históricos
+  lupaScore: number;    // Score Lupa (4-8)
+  lupaCapitalRatio: number;
+  slDistAbs: number;    // SL pre-calculado con ATR 4h
+  invalidationLevel?: number; // Solo en path WATCHING_FRESH_DROP (M1A)
+}
 ```
 
-**Analogía institucional:**
-- 4h: analista senior que define la dirección
-- 1h: analista de contexto que confirma la tesis
-- 15m: operador pre-entrada que detecta el setup
-- 1m: operador de sala que encuentra el tick exacto
+`m1Ts` es el campo clave para los gates estructurales: todos los checks históricos
+arrancan desde ese timestamp, no desde el inicio del Trigger.
 
 ---
 
@@ -39,209 +42,167 @@ IcMatrixService (4h)
 
 ### Activación
 
-`FailureSwingEntryService` activa el Trigger cuando Lupa retorna `enterOnM1: true`
-(score ≥ 4). En ese momento, el estado de M1 ya fue validado:
+Lanzado por `FailureSwingEntryService` desde dos paths:
 
-```typescript
-// FailureSwingEntryService — al detectar M1 con score ≥ 4
-if (lupa.enterOnM1) {
-  this.trigger.startTracking({
-    signal,
-    m1Rsi,
-    m1High,
-    lupaScore,
-    lupaCapitalRatio,
-    activatedAt: Date.now(),
-  });
-  return; // FailureSwingEntryService delega completamente al Trigger
-}
-// score < 4 → continúa a WAITING_PULLBACK para ruta M2
-```
+- **M1A** (WATCHING_FRESH_DROP): cuando freshDrop ≥ 5pp en la vela abierta
+- **CIMA** (WAITING_M1_CONFIRMATION): al confirmar que RSI sigue declinando
 
-### Tiempo de vida — timeout dinámico
+### Tiempo de vida
 
-El Trigger hereda el tiempo restante de la vela 15m en la que fue activado:
-
-```typescript
-const remainingMs = Math.max(60_000, Math.ceil(now / 900_000) * 900_000 - now);
-```
-
-- Activado en minuto 7 de la vela → 8 minutos de vida
-- Activado en minuto 12 → 3 minutos
-- Activado en minuto 14 → floor de 60s (1 ciclo, luego timeout)
-
-**Por qué esto es correcto:** el Trigger trabaja sobre el contexto de un pico M1 específico.
-Cuando esa vela 15m cierra, el contexto RSI/OB/CLV es nuevo. Si el Trigger no encontró
-entrada, devuelve el control a `FailureSwingEntryService` que continúa buscando M2.
+Tiempo restante hasta el cierre de la vela 15m en curso. Floor de 60s para evitar
+activaciones simbólicas. Al cerrar la vela → TIMEOUT → devuelve control a FailureSwing.
 
 ### Desactivación
 
-El Trigger se detiene por dos vías:
+**Desde arriba (cascada):** `EntryExecutorService.invalidate()` → `stopTracking(symbol)`
 
-**A) Cascada desde arriba (invalidación estructural):**
-`EntryExecutorService.invalidate()` → llama `trigger.stopTracking(symbol)`.
-Causas: `S1_FLIP`, `OPPOSITE_SIGNAL`, ventana expirada.
+**Desde adentro (auto):** uno de los gates de validación, o score ≥ 5 → entrada.
 
-**B) Auto-desactivación (desde adentro):**
-1. **Score ≥ umbral** → reporta entrada a `EntryExecutorService.onEntryFound()`
-2. **M1 invalidado** → RSI 15m actual > m1Rsi + 2pts → momentum cancelado → devuelve control a FailureSwing
-3. **Timeout** → vela 15m cerró sin encontrar entrada → devuelve control a FailureSwing
+---
+
+## Gates de validación — orden de ejecución
+
+Cada tick evalúa los gates en este orden. El primero que dispara termina el tick.
+
+### 1. TIMEOUT
+Vela 15m cerró. Devuelve control a FailureSwing → WAITING_M1.
+
+### 2. FRESH_RECOVERED (solo M1A)
+RSI fresco (vela 15m abierta) subió sobre `invalidationLevel` (peakRsi - 4.5).
+→ Devuelve control a WATCHING_FRESH_DROP (no WAITING_M1 — el pico M1 sigue vigente).
+
+### 3. M1_INVALIDATED (RSI duro)
+RSI 15m cerrado > m1Rsi + 1 (SHORT) / < m1Rsi - 1 (LONG).
+El momentum del pico original se anuló. → WAITING_M1 (reset completo).
+
+### 4. PRICE_BREACH_M1H — gate estructural de precio
+
+Detecta si el precio tocó el nivel estructural del pico M1 (m1High) en cualquier
+vela cerrada desde m1Ts. Un único wick en una vela no dispara — evita falsos positivos.
+
+**Criterio de breach:**
+```
+CLOSE >= m1High en ≥ 1 vela cerrada desde m1Ts   → breach definitivo
+HIGH  >= m1High en ≥ 2 velas cerradas desde m1Ts  → breach sostenido
+HIGH  >= m1High en la vela abierta actual          → breach en curso
+```
+
+Si cualquiera se cumple → **Option B**: soft reset con barrera RSI.
+
+**Caso validado (2026-06-20 — SEIUSDT):**
+- M1 pico a las 04:00 UTC, m1High = 0.05430
+- Velas 05:00-05:15 y 05:15-05:30 ambas con HIGH > 0.05430
+- Gate hubiera disparado antes de la entrada a las 05:34 → trade vetado ✓
+
+### 5. CHOCH_INVALIDATION — gate estructural SMC
+
+Corre `calcSmc(closedCandles15m, 50, 5)` sobre las velas cerradas y verifica si
+el último CHoCH detectado es contrario a la dirección del trade y ocurrió después de m1Ts.
+
+```typescript
+const smc = calcSmc(closedCandles15m, 50, 5);
+const chochInvalidation =
+  smc.lastChoch !== null &&
+  smc.lastChoch.time >= ctx.m1Ts &&
+  (direction === 'SHORT'
+    ? smc.lastChoch.bias === 'BULLISH'
+    : smc.lastChoch.bias === 'BEARISH');
+```
+
+Un CHoCH BULLISH para SHORT significa que la estructura interna 15m cambió de carácter
+y el precio rompió un swing high relevante — la tesis bajista está estructuralmente rota.
+
+Si dispara → **Option B**: soft reset con barrera RSI. Log: `CHOCH_INVALIDATION`.
+
+**Caso validado (2026-06-20 — RUNEUSDT):**
+- M1 pico SHORT, señal 05:00 UTC
+- Vela 05:00-05:15 cerró a 0.3954, rompiendo internal pivot high 0.3928
+- SMC detectó CHoCH BULLISH @ 05:00 UTC, posterior a m1Ts ✓
+- Gate hubiera vetado antes de la entrada a las 05:35 ✓
+
+### 6. BTC Momentum Gate (solo SHORT)
+Si BTC está en impulso alcista sostenido → bloquea el tick (no veta, espera).
+
+---
+
+## Option B — Soft reset con barrera RSI
+
+Cuando PRICE_BREACH_M1H o CHOCH_INVALIDATION disparan, el sistema NO mata la ventana.
+En cambio hace un soft reset que exige mayor convicción en el próximo setup:
+
+```
+onTriggerPriceBreach(symbol, m1Rsi)
+  → EntryExecutor.onTriggerPriceBreach
+  → FailureSwing.resumeFromWithBarrier('WAITING_M1', barrierRsi = m1Rsi)
+      → state.lastEvaluatedPeakRsi = m1Rsi   ← barrera
+      → resumeFrom('WAITING_M1')              ← reset completo (m1Ts=0, m1High=0...)
+```
+
+**Efecto:** el próximo M1A o CIMA debe tener RSI más extremo que el pico fallido.
+Si el mercado genuinamente distribuye → RSI sube más → nueva señal más fuerte → entrada.
+Si el mercado invierte → RSI nunca supera la barrera → no entra nunca. ✓
 
 ---
 
 ## Scoring 1m
 
-El score total combina dos bloques:
+Score total = Bloque A (estático, herencia Lupa) + Bloque B (dinámico, microestructura).
 
-### Bloque A — Contexto Lupa (herencia de Capa 3, estático)
+### Bloque A — herencia Lupa
 
-| Condición | Puntos |
+| Lupa score | Puntos |
 |---|---|
-| Lupa score 4-5 | +2 |
-| Lupa score 6-7 | +3 |
-| Lupa score 8 | +4 |
-| capitalRatio = 1.0 (STRONG) | +1 adicional |
+| 4-5 | +2 |
+| 6-7 | +3 |
+| 8   | +4 |
+| capitalRatio = 1.0 | +1 adicional |
 
-**Rango Bloque A: 2-5 pts.** Representa el modelo estadístico validado —
-ninguna microestructura puede compensar si la Lupa no aprobó.
+Rango: 2-5 pts.
 
-### Bloque B — Microestructura 1m (dinámico, actualizado cada minuto)
+### Bloque B — microestructura 1m
 
 | Métrica | Condición | Puntos |
 |---|---|---|
-| OB sostenido | obHistory últimos 5 ticks: promedio ≥ 0.65 (SHORT) | +1 |
-| Volumen | vol 1m actual ≥ 1.2× vol1m_avg últimos 20 ticks | +1 |
-| CLV | (close-low)/(high-low)×2-1 < -0.3 (SHORT: wick superior dominante) | +1 |
-| Momentum declinando | RSI 1m actual < RSI 1m tick anterior (en rango 55-75) | +1 |
+| OB sostenido | obHistory (8 ticks): promedio ≥ 0.65 | +1 |
+| Volumen | vol1m ≥ 1.2× vol20_avg | +1 |
+| CLV | < -0.3 (SHORT) / > +0.3 (LONG) | +1 |
+| Momentum RSI 1m | RSI1m declina en rango 55-75 | +1 |
 
-**Rango Bloque B: 0-4 pts.** Timing preciso — confirma que en ESTE minuto hay presión.
-
-**Score total: 2-9 pts (Bloque A + Bloque B)**
-
-### Umbrales de decisión
-
-| Score | Decisión | Capital |
-|---|---|---|
-| ≥ 7 | Entrada completa | capitalRatio de Lupa × max_capital |
-| 5-6 | Entrada reducida | capitalRatio × 0.75 |
-| 3-4 | Esperar (no abortar) | — |
-| < 3 | No mejora — timeout inminente | — |
+Rango: 0-4 pts. Umbral de entrada: **total ≥ 5**.
 
 ---
 
-## Variables frescas cada tick (1m)
+## Persistencia y trazabilidad
 
-```typescript
-interface TriggerTick {
-  // 1m data
-  rsi1m: number;         // RSI 14p sobre velas 1m
-  obRatio1m: number;     // (ask vol) / (bid vol) — presión de órdenes
-  vol1m: number;         // volumen de la vela actual
-  vol1mAvg: number;      // promedio 20 velas 1m previas
-  clv: number;           // (close-low)/(high-low)*2-1
+| Dato | Dónde vive |
+|---|---|
+| m1High, m1Ts, m1Rsi | SwingState → pending.json (via getSwingState) |
+| Trigger activo (scores, rsi1m) | trigger-state.json (snapshot cada 5s) |
+| PRICE_BREACH_M1H | pm2 logs (logTriggerReturn) |
+| CHOCH_INVALIDATION | pm2 logs con bias + precio + timestamp del CHoCH |
+| Option B (soft reset) | pm2 logs — NO escribe en trade JSON (no es trade cerrado) |
+| Entrada ejecutada | trade JSON diario + matrix-history |
 
-  // 15m data (una lectura cada 15 ticks aprox, refrescada si cerró vela)
-  rsi15m: number;        // para detectar invalidación M1
-
-  // Histórico interno (mantenido en memoria durante el tracking)
-  obHistory: number[];   // últimas 5-8 lecturas de obRatio — detecta pressure vs spike
-}
-```
-
----
-
-## Regla de invalidación M1
-
-Si `rsi15m_actual > m1Rsi + 2pts`:
-- El mercado recuperó el nivel del pico M1 → el pullback no ocurrió
-- El momentum bajista original ya no existe
-- **Acción:** `stopTracking(symbol)` + notificar a `FailureSwingEntryService` que M1 perdió contexto
-- `FailureSwingEntryService` vuelve a `WAITING_M1` para buscar un nuevo pico
-
-No es un "veto" — es que ese M1 ya no tiene validez. Si el mercado forma un M2 nuevo,
-el ciclo completo de Capa 2→4 se repite.
+**Restart del motor:** si el motor reinicia con Trigger activo, el Trigger se pierde
+(es efímero). FailureSwing restaura desde pending.json con el SwingState completo
+(incluye m1Ts) y re-evalúa desde WAITING_M1 o WATCHING_FRESH_DROP según la fase guardada.
 
 ---
 
 ## Flujo completo de un tick
 
 ```
-setInterval (1_000ms):
-  1. Fetch velas 1m (últimas 25) + vela 15m actual
-  2. Calcular rsi1m, obRatio, vol1m, clv
-  3. Actualizar obHistory (pop oldest + push current)
-
-  4. CHECK INVALIDACIÓN:
-     si rsi15m > m1Rsi + 2pts
-       → devolver control a FailureSwingEntryService
-       → return
-
-  5. CALCULAR SCORE:
-     bloqueA = lupaScoreToPoints(lupaScore, capitalRatio)
-     bloqueB = calcMicrostructure(rsi1m, obHistory, vol1m, vol1mAvg, clv)
-     total = bloqueA + bloqueB
-
-  6. DECISIÓN:
-     si total >= 7  → entryExecutor.onEntryFound(entry completa)
-     si total >= 5  → entryExecutor.onEntryFound(entry reducida)
-     si timeout     → devolver control a FailureSwingEntryService
-     else           → esperar próximo tick
+setInterval(1_000ms):
+  1. TIMEOUT check → devuelve control (TIMEOUT)
+  2. Fetch velas 1m (25) + velas 15m (100)
+  3. Calcular rsi1m, clv, obRatio, vol1m
+  4. FRESH_RECOVERED check (si invalidationLevel presente)
+  5. M1_INVALIDATED check (RSI 15m cerrado)
+  6. PRICE_BREACH_M1H check (lookback desde m1Ts)
+  7. CHOCH_INVALIDATION check (SMC desde m1Ts)
+  8. BTC Momentum Gate (solo SHORT)
+  9. Score = BlockA + BlockB
+ 10. Si score ≥ 5 → entrada
+     Si timeout inminente → esperar
+     Else → próximo tick
 ```
-
----
-
-## Integración con el árbol de servicios
-
-```typescript
-// IcMatrixTriggerService — reporta SIN ejecutar
-private notifyEntry(score: number): void {
-  const capitalRatio =
-    score >= 7
-      ? this.ctx.lupaCapitalRatio
-      : this.ctx.lupaCapitalRatio * 0.75;
-
-  const entry: EntryReadySignal = {
-    symbol: this.ctx.signal.symbol,
-    direction: this.ctx.signal.direction,
-    entryPrice: this.lastPrice,
-    capitalRatio,
-    lupaScore: this.ctx.lupaScore,
-    triggerScore: score,
-    mechanism: 'TRIGGER_1M',
-    // ... resto de campos desde ctx.signal.lookup
-  };
-
-  this.entryExecutor.onEntryFound(entry); // el padre ejecuta
-}
-```
-
----
-
-## Garantías arquitectónicas
-
-1. **El Trigger nunca accede a datos de Capa 0/1** — solo recibe el contexto que le pasa Capa 2/3
-2. **El Trigger nunca llama a la API de Binance para órdenes** — solo fetch de klines/ticker
-3. **El Trigger nunca persiste en `matrix-pending.json`** — su estado vive en memoria
-   (si el motor reinicia durante un tracking activo, FailureSwing reactiva desde swingState
-   y vuelve a activar el Trigger si la vela 15m aún no cerró)
-4. **El Trigger no compite con el polling 60s de FailureSwing** — cuando el Trigger está activo,
-   FailureSwing ya no hace `checkSwing()` para ese símbolo (flag `triggerActive: boolean`)
-
----
-
-## Estado de implementación
-
-| Componente | Estado |
-|---|---|
-| Diseño arquitectónico | ✅ Finalizado (2026-06-05) |
-| Validación del timeout dinámico | ✅ Aprobada |
-| `IcMatrixTriggerService` | 🔲 Pendiente de código |
-| Activación desde `FailureSwingEntryService` | 🔲 Pendiente |
-| `stopTracking()` en cascada desde `EntryExecutorService` | 🔲 Pendiente |
-| Backtest de Capa 4 vs Capa 2+3 solo | 🔲 Pendiente (post-producción) |
-
-**Orden de implementación sugerido:**
-1. Crear `IcMatrixTriggerService` con el scoring y el timeout dinámico
-2. Modificar `FailureSwingEntryService` para activarlo cuando `enterOnM1: true`
-3. Agregar `trigger.stopTracking(symbol)` en `EntryExecutorService.invalidate()`
-4. Agregar flag `triggerActive` en `FailureSwingEntryService` para pausar su propio polling

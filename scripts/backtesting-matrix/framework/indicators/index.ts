@@ -157,8 +157,11 @@ export function calcAtrRatio(atrArr: number[], period = 10): number[] {
 }
 
 // ─── Fresh Gate ───────────────────────────────────────────────────────────────
-// Idéntico a freshGateOk en ic-matrix-oos-validation.cjs.
-// Checks que las últimas 2+ velas 1h cerradas tienen S1 OPUESTO a la dirección.
+// Espeja la lógica productiva actual (ic-matrix.service.ts línea 568-581).
+// BLOQUEA la señal si las últimas 2 velas 1h cerradas tienen S1 OPUESTO a la dirección.
+// Para SHORT: bloquea si last=BULL y prev=BULL (transición estructural alcista).
+// Para LONG:  bloquea si last=BEAR y prev=BEAR.
+// Nota: la versión original (pre-2026) requería 2+ opuestas para PERMITIR — era la inversa.
 
 export function freshGateOk(
   ts15m: number,
@@ -167,15 +170,12 @@ export function freshGateOk(
 ): boolean {
   const SLOT_1H = 3600_000;
   const slotNow = Math.floor(ts15m / SLOT_1H) * SLOT_1H;
-  let count = 0;
-  for (let back = 1; back <= 3; back++) {
-    const prev = map1h.get(slotNow - back * SLOT_1H);
-    if (!prev) break;
-    const isOpposite = dir === 'SHORT' ? prev.s1 === 'BULL' : prev.s1 === 'BEAR';
-    if (isOpposite) count++;
-    else break;
-  }
-  return count >= 2;
+  const last = map1h.get(slotNow - SLOT_1H);
+  const prev = map1h.get(slotNow - 2 * SLOT_1H);
+  if (!last || !prev) return true;  // sin datos suficientes → no bloquear
+  const flipTarget = dir === 'SHORT' ? 'BULL' : 'BEAR';
+  if (last.s1 === flipTarget && prev.s1 === flipTarget) return false;  // bloqueado
+  return true;
 }
 
 // ─── H3 check ─────────────────────────────────────────────────────────────────

@@ -4,15 +4,21 @@
  * Construye la configuración de un grid (niveles, límites, capital por nivel)
  * a partir del régimen detectado y los parámetros del símbolo.
  *
- * Las reglas de sizing vienen del backtest sg-08/sg-09:
+ * Las reglas de sizing vienen del backtest sg-20 (K=0.35, validado 2020-2026):
  *   rango total = ATR(14,1D) × atrMult × 0.80
- *   spacing     = spacingPct (2.0%)
+ *   spacing     = clamp(atrPct × ATR_SPACING_K, 1.5%, 6.0%)  ← proporcional al ATR
  *   niveles     = floor(rango/2 / spacing) por lado
  *   qtyPerLevel = (capital × leverage × wel) / levels
  */
 
 import { Injectable, Logger } from '@nestjs/common';
-import { SG_SYMBOL_PARAMS, SG_DEFAULTS } from '../smart-grid.config';
+import {
+  SG_SYMBOL_PARAMS,
+  SG_DEFAULTS,
+  ATR_SPACING_K,
+  ATR_SPACING_MIN,
+  ATR_SPACING_MAX,
+} from '../smart-grid.config';
 import type {
   SgGridConfig,
   SgOrderLevel,
@@ -38,14 +44,19 @@ export class GridBuilderService {
       enabled: false,
       capitalUSD: 150,
     };
-    const { spacingPct, atrMult, capitalUSD, leverage, wel } = params;
+    const { atrMult, capitalUSD, leverage, wel } = params;
 
     const halfRange = (atr * atrMult * 0.8) / 2;
     const center = snapshot.price;
-    const upper = center * (1 + halfRange / center);
-    const lower = center * (1 - halfRange / center);
     const upperLimit = center + halfRange;
     const lowerLimit = center - halfRange;
+
+    // Spacing proporcional al ATR (sg-20, K=0.35): símbolo ATR 8% → spacing ~2.8%
+    const atrPct = atr / center;
+    const spacingPct = Math.min(
+      ATR_SPACING_MAX,
+      Math.max(ATR_SPACING_MIN, atrPct * ATR_SPACING_K),
+    );
 
     const numLevels = Math.max(2, Math.floor(halfRange / center / spacingPct));
 

@@ -13,18 +13,21 @@ import type { RawSignal } from './signal-scanner';
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
 export interface SimResult {
-  result: 'TP' | 'SL' | 'OPEN';
-  bars:   number;   // barras hasta resolución (o MAX_BARS si OPEN)
+  result:     'TP' | 'SL' | 'LOCK' | 'OPEN';
+  bars:       number;      // barras hasta resolución (o MAX_BARS si OPEN)
   entryPrice: number;
   slPrice:    number;
   tpPrice:    number;
-  slDistPct:  number;  // % distancia SL desde entry
+  slDistPct:  number;      // % distancia SL desde entry
+  exitPct:    number;      // fracción del TP ganada/perdida (+1.0=TP, -1.0=SL, 0.7=LOCK)
 }
 
 export interface SimulatorConfig {
-  atrMult?: number;   // multiplier sobre ATR_4h para el SL offset (default 0.20)
-  rrRatio?: number;   // R:R ratio — TP = slDist × ratio (default 1.0 = simétrico)
-  maxBars?: number;   // cap de barras para OPEN (default 192 = 48h)
+  atrMult?:            number;  // multiplier sobre ATR_4h para el SL offset (default 0.20)
+  rrRatio?:            number;  // R:R ratio — TP = slDist × ratio (default 1.0 = simétrico)
+  maxBars?:            number;  // cap de barras para OPEN (default 192 = 48h)
+  lockTriggerFrac?:    number;  // fracción del dist que activa lock (default: sin lock)
+  lockFloorFrac?:      number;  // fracción del dist donde queda SL tras lock (default 0.70)
 }
 
 // ─── Simulador ────────────────────────────────────────────────────────────────
@@ -34,32 +37,58 @@ export function simulateTrade(
   bars15m:  Candle[],
   config:   SimulatorConfig = {},
 ): SimResult {
-  const { atrMult = 0.20, rrRatio = 1.0, maxBars = 192 } = config;
+  const { atrMult = 0.20, rrRatio = 1.0, maxBars = 192, lockTriggerFrac, lockFloorFrac = 0.70 } = config;
   const { m1Idx, dir, ctx4h } = signal;
 
   const bar       = bars15m[m1Idx];
-  const entry     = bar.c;                                          // entry = M1 close
-  const m1Extreme = dir === 'SHORT' ? bar.h : bar.l;               // extremo del pico
+  const entry     = bar.c;
+  const m1Extreme = dir === 'SHORT' ? bar.h : bar.l;
   const slDist    = Math.abs(m1Extreme - entry) + ctx4h.atr * atrMult;
 
   if (slDist <= 0) {
-    return { result: 'OPEN', bars: 0, entryPrice: entry, slPrice: entry, tpPrice: entry, slDistPct: 0 };
+    return { result: 'OPEN', bars: 0, entryPrice: entry, slPrice: entry, tpPrice: entry, slDistPct: 0, exitPct: 0 };
   }
 
-  const slPrice = dir === 'SHORT' ? entry + slDist : entry - slDist;
-  const tpPrice = dir === 'SHORT' ? entry - slDist * rrRatio : entry + slDist * rrRatio;
+  const slBase    = dir === 'SHORT' ? entry + slDist : entry - slDist;
+  const tpPrice   = dir === 'SHORT' ? entry - slDist * rrRatio : entry + slDist * rrRatio;
+  const tpDist    = Math.abs(tpPrice - entry);
   const slDistPct = slDist / entry * 100;
+
+  let currentSL = slBase;
+  let lockSent  = false;
 
   for (let k = 1; k <= maxBars && m1Idx + k < bars15m.length; k++) {
     const b = bars15m[m1Idx + k];
+
+    // 1. Verificar SL/TP con el SL actual (ANTES de activar el lock en este bar)
     if (dir === 'SHORT') {
-      if (b.h >= slPrice) return { result: 'SL', bars: k, entryPrice: entry, slPrice, tpPrice, slDistPct };
-      if (b.l <= tpPrice) return { result: 'TP', bars: k, entryPrice: entry, slPrice, tpPrice, slDistPct };
+      if (b.h >= currentSL) {
+        const exitPct = (entry - currentSL) / tpDist;
+        const result  = lockSent && exitPct > 0.05 ? 'LOCK' : 'SL';
+        return { result, bars: k, entryPrice: entry, slPrice: currentSL, tpPrice, slDistPct, exitPct: lockSent && exitPct > 0.05 ? exitPct : -1 };
+      }
+      if (b.l <= tpPrice) return { result: 'TP', bars: k, entryPrice: entry, slPrice: currentSL, tpPrice, slDistPct, exitPct: rrRatio };
     } else {
-      if (b.l <= slPrice) return { result: 'SL', bars: k, entryPrice: entry, slPrice, tpPrice, slDistPct };
-      if (b.h >= tpPrice) return { result: 'TP', bars: k, entryPrice: entry, slPrice, tpPrice, slDistPct };
+      if (b.l <= currentSL) {
+        const exitPct = (currentSL - entry) / tpDist;
+        const result  = lockSent && exitPct > 0.05 ? 'LOCK' : 'SL';
+        return { result, bars: k, entryPrice: entry, slPrice: currentSL, tpPrice, slDistPct, exitPct: lockSent && exitPct > 0.05 ? exitPct : -1 };
+      }
+      if (b.h >= tpPrice) return { result: 'TP', bars: k, entryPrice: entry, slPrice: currentSL, tpPrice, slDistPct, exitPct: rrRatio };
+    }
+
+    // 2. Activar lock al cierre del bar — aplica desde el PRÓXIMO bar
+    if (lockTriggerFrac != null && !lockSent) {
+      const best     = dir === 'SHORT' ? b.l : b.h;
+      const progress = dir === 'SHORT' ? (entry - best) / tpDist : (best - entry) / tpDist;
+      if (progress >= lockTriggerFrac) {
+        const lockSL = dir === 'SHORT' ? entry - tpDist * lockFloorFrac : entry + tpDist * lockFloorFrac;
+        if (dir === 'SHORT' && lockSL < currentSL) currentSL = lockSL;
+        if (dir === 'LONG'  && lockSL > currentSL) currentSL = lockSL;
+        lockSent = true;
+      }
     }
   }
 
-  return { result: 'OPEN', bars: maxBars, entryPrice: entry, slPrice, tpPrice, slDistPct };
+  return { result: 'OPEN', bars: maxBars, entryPrice: entry, slPrice: currentSL, tpPrice, slDistPct, exitPct: 0 };
 }

@@ -176,7 +176,15 @@ export class SmartGridService implements OnModuleInit {
     );
     const isTrendingRegime = regime === 'TRENDING';
 
-    if (!isNeutralRegime && !isTrendingRegime) return 'SKIP';
+    // TRENDING deshabilitado — solo modo NEUTRAL activo (validado sg-20)
+    if (isTrendingRegime) {
+      this.logger.log(
+        `${symbol} TRENDING detectado (${snapshot.trendDir ?? '?'}) — modo NEUTRAL-only activo, se omite`,
+      );
+      return 'SKIP_TRENDING_DISABLED';
+    }
+
+    if (!isNeutralRegime) return 'SKIP';
 
     // Validar que el símbolo tiene contrato USDC-M antes de allocate
     const exists = await this.gridExecutor.symbolExists(symbol);
@@ -185,59 +193,22 @@ export class SmartGridService implements OnModuleInit {
     const allocated = this.capitalPool.allocate(symbol, params.capitalUSD);
     if (!allocated) return 'SKIP_NO_CAPITAL';
 
-    if (isNeutralRegime) {
-      const built = this.gridBuilder.buildNeutral(snapshot, atr);
-      if (!built) {
-        this.capitalPool.release(symbol);
-        return 'BUILD_FAILED';
-      }
-
-      // Set estado provisional — openGrid lo confirma o hace rollback
-      this.gridState.set(symbol, {
-        state: 'NEUTRAL_ACTIVE',
-        config: built.config,
-        levels: built.levels,
-        openedAt: Date.now(),
-      });
-
-      const placed = await this.gridExecutor.openGrid(symbol, built.config, built.levels);
-      if (placed === 0) {
-        this.capitalPool.release(symbol);
-        this.gridState.set(symbol, { state: 'IDLE', config: null, levels: [], openedAt: null });
-        return 'OPEN_FAILED_NO_ORDERS';
-      }
-
-      logGridOpened({
-        symbol,
-        type: 'NEUTRAL',
-        center: built.config.centerPrice,
-        upper: built.config.upperLimit,
-        lower: built.config.lowerLimit,
-        spacing: built.config.spacingPct,
-        levels: built.config.levels,
-        capital: built.config.capitalUSD,
-        leverage: built.config.leverage,
-        regime,
-      });
-      return 'OPENED_NEUTRAL';
-    }
-
-    // TRENDING
-    const builtT = this.gridBuilder.buildTrending(snapshot, atr);
-    if (!builtT) {
+    const built = this.gridBuilder.buildNeutral(snapshot, atr);
+    if (!built) {
       this.capitalPool.release(symbol);
       return 'BUILD_FAILED';
     }
 
+    // Set estado provisional — openGrid lo confirma o hace rollback
     this.gridState.set(symbol, {
-      state: 'TRENDING_ACTIVE',
-      config: builtT.config,
-      levels: builtT.levels,
+      state: 'NEUTRAL_ACTIVE',
+      config: built.config,
+      levels: built.levels,
       openedAt: Date.now(),
     });
 
-    const placedT = await this.gridExecutor.openGrid(symbol, builtT.config, builtT.levels);
-    if (placedT === 0) {
+    const placed = await this.gridExecutor.openGrid(symbol, built.config, built.levels);
+    if (placed === 0) {
       this.capitalPool.release(symbol);
       this.gridState.set(symbol, { state: 'IDLE', config: null, levels: [], openedAt: null });
       return 'OPEN_FAILED_NO_ORDERS';
@@ -245,17 +216,17 @@ export class SmartGridService implements OnModuleInit {
 
     logGridOpened({
       symbol,
-      type: builtT.config.type,
-      center: builtT.config.centerPrice,
-      upper: builtT.config.upperLimit,
-      lower: builtT.config.lowerLimit,
-      spacing: builtT.config.spacingPct,
-      levels: builtT.config.levels,
-      capital: builtT.config.capitalUSD,
-      leverage: builtT.config.leverage,
+      type: 'NEUTRAL',
+      center: built.config.centerPrice,
+      upper: built.config.upperLimit,
+      lower: built.config.lowerLimit,
+      spacing: built.config.spacingPct,
+      levels: built.config.levels,
+      capital: built.config.capitalUSD,
+      leverage: built.config.leverage,
       regime,
     });
-    return `OPENED_${builtT.config.type}`;
+    return 'OPENED_NEUTRAL';
   }
 
   private async handleNeutralActive(

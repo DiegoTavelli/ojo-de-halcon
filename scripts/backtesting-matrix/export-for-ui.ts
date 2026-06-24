@@ -20,13 +20,15 @@ import * as fs   from 'fs';
 import * as path from 'path';
 
 import { fetchCandles }                  from './framework/data/fetcher';
-import { build4hContextMap, build1hContextMap, lookup4h, lookup1h } from './framework/data/context-builder';
+import { build4hContextMap, build1hContextMap } from './framework/data/context-builder';
 import type { BarContext4h }             from './framework/data/context-builder';
-import { scanSignals }                   from './framework/engine/signal-scanner';
-import { simulateTrade }                 from './framework/engine/trade-simulator';
-import { extractFeatures }               from './framework/engine/feature-extractor';
+import { scanSignals, scanCimaSignalsProd } from './framework/engine/signal-scanner';
+import { simulateTrade }                   from './framework/engine/trade-simulator';
+import { extractFeatures }                 from './framework/engine/feature-extractor';
+import { detectCimaProd }                  from './framework/model/detector';
 import { calcWilderRsi, calcBB, calcAtrRatio } from './framework/indicators/index';
-import type { ImpulseState }             from './framework/indicators/index';
+import type { ImpulseState }               from './framework/indicators/index';
+import { calcSmc }                         from './framework/engine/smc-engine';
 
 // ── CLI args ─────────────────────────────────────────────────────────────────
 
@@ -44,33 +46,6 @@ const IS_END = new Date('2024-06-01T00:00:00Z').getTime() + 365 * 86_400_000; //
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 const isLow = (rsi: number, dir: string) => dir === 'SHORT' ? rsi < 55 : rsi > 45;
-
-interface WS { avgGain: number; avgLoss: number; prevClose: number; }
-const wsStep = (s: WS, c: number, p = 14): WS => {
-  const d = c - s.prevClose, g = d > 0 ? d : 0, l = d < 0 ? -d : 0;
-  return { avgGain: (s.avgGain*(p-1)+g)/p, avgLoss: (s.avgLoss*(p-1)+l)/p, prevClose: c };
-};
-const wsRsi = (s: WS) => s.avgLoss === 0 ? 100 : 100 - 100/(1+s.avgGain/s.avgLoss);
-
-function calcLiveRsi1hExport(closes15m: number[], period = 14): number[] {
-  const n = closes15m.length;
-  const out = new Array<number>(n).fill(NaN);
-  const c1h: number[] = [], idx1h: number[] = [];
-  for (let i = 3; i < n; i += 4) { c1h.push(closes15m[i]); idx1h.push(i); }
-  if (c1h.length <= period) return out;
-  let sg = 0, sl = 0;
-  for (let k = 1; k <= period; k++) { const d = c1h[k]-c1h[k-1]; if (d>0) sg+=d; else sl+=-d; }
-  const states: (WS|null)[] = new Array(c1h.length).fill(null);
-  states[period] = { avgGain: sg/period, avgLoss: sl/period, prevClose: c1h[period] };
-  out[idx1h[period]] = wsRsi(states[period]!);
-  for (let k = period+1; k < c1h.length; k++) { states[k] = wsStep(states[k-1]!, c1h[k]); out[idx1h[k]] = wsRsi(states[k]!); }
-  let last: WS|null = null;
-  for (let i = 0; i < n; i++) {
-    if (i%4===3) { const k = Math.floor(i/4); if (states[k]) last = states[k]; }
-    else if (last) out[i] = wsRsi(wsStep(last, closes15m[i]));
-  }
-  return out;
-}
 
 function enterThreshold(score: number, rsi1h: number, dir: string, hasV3: boolean): boolean {
   if (!hasV3) return score >= 4;
@@ -102,21 +77,18 @@ async function main() {
     thresholdShort: 60, thresholdLong: 40,
   });
 
-  // ── Live RSI 1h para Mecanismo B ─────────────────────────────────────────
-  const liveRsi1h = calcLiveRsi1hExport(closes15m);
-
   interface TradeExport {
     id: number;
     isOos: 'IS' | 'OOS';
     direction: 'SHORT' | 'LONG';
-    mechanism: 'A' | 'B';
+    mechanism: 'M1A' | 'CIMA';
     entryTs: number;   // ms
     exitTs: number;
     entryPrice: number;
     tpPrice: number;
     slPrice: number;
     exitPrice: number;
-    result: 'TP' | 'SL';
+    result: 'TP' | 'SL' | 'LOCK';
     bars: number;
     pnlPct: number;
     // consola paso a paso
@@ -146,9 +118,38 @@ async function main() {
   let id = 1;
 
   for (const sig of signals) {
-    if (!sig.c0Ok || !sig.h3Ok || !sig.fgOk) continue;
+    if (!sig.c0Ok) continue;  // H3 y FG removidos — espeja producción actual
 
-    const sim = simulateTrade(sig, bars15m, {});
+    // ── Gate PRICE_BREACH_M1H ──────────────────────────────────────────────
+    // Réplica del gate de producción: si la vela siguiente al M1 ya superó m1High,
+    // el Trigger hubiera detectado el breach antes de entrar → Option B → skip.
+    const m1High = sig.dir === 'SHORT' ? sig.m1Bar.h : sig.m1Bar.l;
+    const nextBar = bars15m[sig.m1Idx + 1];
+    if (nextBar) {
+      const breach = sig.dir === 'SHORT' ? nextBar.h >= m1High : nextBar.l <= m1High;
+      if (breach) continue;
+    }
+
+    // ── Gate CHOCH_INVALIDATION ────────────────────────────────────────────
+    // Corre SMC sobre velas cerradas hasta el M1 (inclusive).
+    // Si el último CHoCH tiene bias contrario a la dirección y ocurrió en el M1 → veto.
+    if (sig.m1Idx >= 50) {
+      const smcCandles = bars15m.slice(0, sig.m1Idx + 1).map((b) => ({
+        time: b.ts,
+        open: b.o, high: b.h, low: b.l, close: b.c,
+      }));
+      const smc = calcSmc(smcCandles, 50, 5);
+      const lastChoch = smc.lastChoch;
+      if (
+        lastChoch !== null &&
+        lastChoch.time >= sig.ts &&
+        (sig.dir === 'SHORT' ? lastChoch.bias === 'BULLISH' : lastChoch.bias === 'BEARISH')
+      ) {
+        continue;
+      }
+    }
+
+    const sim = simulateTrade(sig, bars15m, { lockTriggerFrac: 0.70, lockFloorFrac: 0.60 });
     if (sim.result === 'OPEN') continue;
 
     const features = extractFeatures(sig, bars15m, rsi15m, bb15m, atrRatio4h, s1Arr4h as string[], bars4hTs);
@@ -185,18 +186,20 @@ async function main() {
       id: id++,
       isOos: sig.ts >= IS_END ? 'OOS' : 'IS',
       direction: dir,
-      mechanism: 'A',
+      mechanism: 'M1A',
       entryTs: sig.ts,
       exitTs,
       entryPrice: sim.entryPrice,
       tpPrice:    sim.tpPrice,
       slPrice:    sim.slPrice,
       exitPrice:  sim.result === 'TP' ? sim.tpPrice : sim.slPrice,
-      result:     sim.result as 'TP' | 'SL',
+      result:     sim.result as 'TP' | 'SL' | 'LOCK',
       bars:       sim.bars,
       pnlPct:     sim.result === 'TP'
         ? Math.abs(sim.tpPrice - sim.entryPrice) / sim.entryPrice * 100
-        : -Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100,
+        : sim.result === 'LOCK'
+          ? Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100
+          : -Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100,
       icSignal: {
         s1:             sig.ctx4h.s1,
         ic4h:           sig.ctx4h.macdHist ?? 0,
@@ -219,98 +222,75 @@ async function main() {
     });
   }
 
-  // ── Mecanismo B — señales de pico simultáneo live RSI 1h + RSI 15m ────────
+  // ── CIMA — Cardwell Negative/Positive Reversal ───────────────────────────
+  // Excluye índices ya capturados por M1A para evitar duplicados.
+  const m1aIdxSet = new Set(signals.filter(s => s.c0Ok).map(s => s.m1Idx));
 
-  const baseIdxSet = new Set(signals
-    .filter(s => s.c0Ok && s.fgOk)
-    .map(s => s.m1Idx));
+  const cimaSignals = scanCimaSignalsProd(bars15m, map4h, map1h, { from: FROM, to: TO });
 
-  const THR_1H = 60;
-  const THR_15M = 45;
-  const limit = bars15m.length - 3;
+  for (const sig of cimaSignals) {
+    if (m1aIdxSet.has(sig.m1Idx)) continue;
 
-  for (let i = 41; i < limit; i++) {
-    const ts = bars15m[i].ts;
-    if (ts < FROM || ts > TO) continue;
-    if (baseIdxSet.has(i)) continue;
+    // Drop RSI desde peak CIMA hasta siguiente vela
+    const dropRsi = sig.m1Rsi - (rsi15m[sig.m1Idx + 1] ?? sig.m1Rsi);
+    const cima = detectCimaProd(sig, dropRsi);
+    if (!cima || !cima.fires) continue;
 
-    const rL = liveRsi1h[i], rLp = liveRsi1h[i-1], rLn = liveRsi1h[i+1];
-    if (isNaN(rL) || isNaN(rLp) || isNaN(rLn)) continue;
-    const r = rsi15m[i], rp = rsi15m[i-1], rn = rsi15m[i+1];
-    if (isNaN(r) || isNaN(rp) || isNaN(rn)) continue;
-
-    const peakS = rL >= THR_1H && rL > rLp && rL > rLn && r >= THR_15M && r > rp && r > rn;
-    const peakL = rL <= (100-THR_1H) && rL < rLp && rL < rLn && r <= (100-THR_15M) && r < rp && r < rn;
-    if (!peakS && !peakL) continue;
-
-    const dir: 'SHORT' | 'LONG' = peakS ? 'SHORT' : 'LONG';
-    const ctx4h = lookup4h(ts, map4h);
-    const ctx1h = lookup1h(ts, map1h);
-    if (!ctx4h || !ctx1h) continue;
-    const s1 = ctx4h.s1 as ImpulseState;
-    const c0Ok = dir === 'SHORT' ? (s1 === 'BEAR' || s1 === 'NEUTRAL') : (s1 === 'BULL' || s1 === 'NEUTRAL');
-    if (!c0Ok) continue;
-
-    const hInWindow = Math.floor(((ts / 3_600_000) % 4));
-    let peakCount = 0;
-    for (let j = Math.max(0, i - 40); j < i - 1; j++) {
-      const rv = rsi15m[j];
-      if (isNaN(rv) || isNaN(rsi15m[j-1]) || isNaN(rsi15m[j+1])) continue;
-      if (dir === 'SHORT' && rv >= 55 && rv > rsi15m[j-1] && rv > rsi15m[j+1]) peakCount++;
-      if (dir === 'LONG'  && rv <= 45 && rv < rsi15m[j-1] && rv < rsi15m[j+1]) peakCount++;
+    // Gate PRICE_BREACH_M1H (igual que M1A)
+    const m1High = sig.dir === 'SHORT' ? sig.m1Bar.h : sig.m1Bar.l;
+    const nextBar = bars15m[sig.m1Idx + 1];
+    if (nextBar) {
+      const breach = sig.dir === 'SHORT' ? nextBar.h >= m1High : nextBar.l <= m1High;
+      if (breach) continue;
     }
-    let score = 0;
-    if (dir === 'SHORT') {
-      if (r >= 75) score += 3; else if (r >= 70) score += 2; else if (r >= 65) score += 1;
-    } else {
-      if (r <= 25) score += 3; else if (r <= 30) score += 2; else if (r <= 35) score += 1;
+
+    // Gate CHOCH_INVALIDATION (igual que M1A)
+    if (sig.m1Idx >= 50) {
+      const smcCandles = bars15m.slice(0, sig.m1Idx + 1).map((b) => ({
+        time: b.ts, open: b.o, high: b.h, low: b.l, close: b.c,
+      }));
+      const smc = calcSmc(smcCandles, 50, 5);
+      const lastChoch = smc.lastChoch;
+      if (
+        lastChoch !== null &&
+        lastChoch.time >= sig.ts &&
+        (sig.dir === 'SHORT' ? lastChoch.bias === 'BULLISH' : lastChoch.bias === 'BEARISH')
+      ) continue;
     }
-    if (peakCount >= 3) score += 2; else if (peakCount >= 2) score += 1;
-    if (hInWindow <= 1) score += 1;
-    const synSig = {
-      ts, dir, m1Idx: i, m1Bar: bars15m[i], m1Rsi: r,
-      ctx4h, ctx1h,
-      c0Ok: true, h3Ok: hInWindow < 3, fgOk: true,
-      hInWindow, peakCount, score,
-      rsiStrong: dir === 'SHORT' ? r >= 65 : r <= 35,
-    } as any;
 
-    const ft = extractFeatures(synSig, bars15m, rsi15m, bb15m, atrRatio4h, s1Arr4h as string[], bars4hTs);
-    if (!ft) continue;
-    const v3 = ft.lupaScoreV3;
-    if (v3 < (isLow(rL, dir) ? 5 : 7)) continue;
-
-    const sim = simulateTrade(synSig, bars15m, {});
+    const sim = simulateTrade(sig, bars15m, { lockTriggerFrac: 0.70, lockFloorFrac: 0.60 });
     if (sim.result === 'OPEN') continue;
 
-    const entryIdx = i;
+    const entryIdx = bars15m.findIndex(b => b.ts >= sig.ts);
     const exitIdx  = Math.min(entryIdx + sim.bars, bars15m.length - 1);
-    const exitTs   = bars15m[exitIdx]?.ts ?? ts + sim.bars * 15 * 60_000;
+    const exitTs   = bars15m[exitIdx]?.ts ?? sig.ts + sim.bars * 15 * 60_000;
 
     trades.push({
       id: id++,
-      isOos: ts >= IS_END ? 'OOS' : 'IS',
-      direction: dir,
-      mechanism: 'B',
-      entryTs: ts,
+      isOos: sig.ts >= IS_END ? 'OOS' : 'IS',
+      direction: sig.dir,
+      mechanism: 'CIMA',
+      entryTs: sig.ts,
       exitTs,
       entryPrice: sim.entryPrice,
       tpPrice:    sim.tpPrice,
       slPrice:    sim.slPrice,
       exitPrice:  sim.result === 'TP' ? sim.tpPrice : sim.slPrice,
-      result:     sim.result as 'TP' | 'SL',
+      result:     sim.result as 'TP' | 'SL' | 'LOCK',
       bars:       sim.bars,
       pnlPct:     sim.result === 'TP'
         ? Math.abs(sim.tpPrice - sim.entryPrice) / sim.entryPrice * 100
-        : -Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100,
-      icSignal: { s1: ctx4h.s1, ic4h: 0, icir: 0, n: 0, rsi1hAtSignal: rL, capital: 0 },
+        : sim.result === 'LOCK'
+          ? Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100
+          : -Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100,
+      icSignal: { s1: sig.ctx4h.s1, ic4h: 0, icir: 0, n: 0, rsi1hAtSignal: sig.ctx1h.rsi, capital: 0 },
       lupa: {
-        score: v3, threshold: isLow(rL, dir) ? 5 : 7, boosted: false, rsi1h: rL,
+        score: cima.score, threshold: 0, boosted: false, rsi1h: sig.ctx1h.rsi,
         rsiScore: 0, peakScore: 0, timingScore: 0,
         slopeScore: 0, wickScore: 0, rsi4hScore: 0,
         macdComboA: 0, peakFlipPenalty: 0,
       },
-      failureSwing: { m1Rsi: r, m1Price: sim.entryPrice, m1Ts: ts },
+      failureSwing: { m1Rsi: sig.m1Rsi, m1Price: sim.entryPrice, m1Ts: sig.ts },
     });
   }
 
@@ -346,9 +326,11 @@ async function main() {
   fs.writeFileSync(tradesPath,  JSON.stringify(output, null, 2));
   fs.writeFileSync(candlesPath, csvLines.join('\n'));
 
-  const wins = trades.filter(t => t.result === 'TP').length;
-  const wr   = trades.length ? (wins / trades.length * 100).toFixed(1) : '0';
-  console.log(`  ✅ ${SYMBOL}: ${trades.length} trades | WR=${wr}% | IS_END=${new Date(IS_END).toISOString().slice(0,10)}`);
+  const nTP   = trades.filter(t => t.result === 'TP').length;
+  const nLOCK = trades.filter(t => t.result === 'LOCK').length;
+  const nSL   = trades.filter(t => t.result === 'SL').length;
+  const wr    = trades.length ? ((nTP + nLOCK) / trades.length * 100).toFixed(1) : '0';
+  console.log(`  ✅ ${SYMBOL}: ${trades.length} trades | WR=${wr}% (TP=${nTP} LOCK=${nLOCK} SL=${nSL}) | IS_END=${new Date(IS_END).toISOString().slice(0,10)}`);
   console.log(`  → ${tradesPath}`);
   console.log(`  → ${candlesPath}\n`);
 }

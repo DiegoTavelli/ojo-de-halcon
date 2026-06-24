@@ -23,6 +23,7 @@ import { BtcMomentumService } from '../../btc-momentum/btc-momentum.service';
 import { EntryExecutorService } from '../entry-executor/entry-executor.service';
 import { logMechanismTick } from '../ic-matrix.logger';
 import { logTriggerScoring, logTriggerReturn } from '../ic-matrix-user-logger';
+import { calcSmc } from '../../smc/smc-engine';
 import type {
   EntryReadySignal,
   IcEntryMechanism,
@@ -44,6 +45,8 @@ export interface TriggerContext {
   m1High: number;
   /** Precio de cierre de la vela M1 */
   m1Price: number;
+  /** Timestamp (ms) de la vela M1 — anchor para lookback de price breach en velas cerradas */
+  m1Ts: number;
   /** Score Lupa (4-8) */
   lupaScore: number;
   /** Capital ratio decidido por Lupa (0.5 / 0.75 / 1.0) */
@@ -284,6 +287,88 @@ export class IcMatrixTriggerService {
         this.active.delete(symbol);
         this.entryExecutor.onTriggerM1Invalidated(symbol);
         return;
+      }
+
+      // Gate precio vs m1High — Option B: lookback histórico desde m1Ts.
+      // Chequea velas CERRADAS desde el momento del pico M1 + vela abierta actual.
+      // Criterio: CLOSE sobre m1High en ≥1 vela cerrada (breach definitivo)
+      //        O  HIGH sobre m1High en ≥2 velas cerradas (breach sostenido)
+      //        O  HIGH sobre m1High en la vela abierta actual (breach en curso)
+      // Un único wick en una sola vela cerrada no dispara — evita falsos positivos.
+      const openCandle15m = candles15m[candles15m.length - 1];
+      const closedSinceM1 =
+        ctx.m1Ts > 0
+          ? candles15m.slice(0, -1).filter((c) => c.ts * 1000 >= ctx.m1Ts)
+          : [];
+      const { direction } = ctx.signal;
+      const closeBreaches = closedSinceM1.filter((c) =>
+        direction === 'SHORT' ? c.c >= ctx.m1High : c.c <= ctx.m1High,
+      );
+      const highBreaches = closedSinceM1.filter((c) =>
+        direction === 'SHORT' ? c.h >= ctx.m1High : c.l <= ctx.m1High,
+      );
+      const openBreaching =
+        ctx.m1High !== 0 &&
+        (direction === 'SHORT'
+          ? openCandle15m.h >= ctx.m1High
+          : openCandle15m.l <= ctx.m1High);
+
+      const priceBreach15m =
+        ctx.m1High !== 0 &&
+        (openBreaching ||
+          closeBreaches.length >= 1 ||
+          highBreaches.length >= 2);
+
+      if (priceBreach15m) {
+        logTriggerReturn({
+          symbol,
+          direction: ctx.signal.direction,
+          reason: 'PRICE_BREACH_M1H',
+          m1Rsi: ctx.m1Rsi,
+        });
+        clearInterval(trigger.handle);
+        this.active.delete(symbol);
+        this.clearTriggerStateFile(symbol);
+        this.entryExecutor.onTriggerPriceBreach(symbol, ctx.m1Rsi);
+        return;
+      }
+
+      // ── Gate CHoCH estructural — SMC interno 15m ──────────────────────────────
+      // Si desde el pico M1 se registró un CHoCH en dirección contraria al trade
+      // (BULLISH para SHORT, BEARISH para LONG), la estructura cambió de carácter.
+      // Solo velas cerradas (slice 0,-1) y solo CHoCH posteriores a m1Ts.
+      if (ctx.m1Ts > 0) {
+        const smcCandles = candles15m.slice(0, -1).map((c) => ({
+          time: c.ts * 1000,
+          open: c.o,
+          high: c.h,
+          low: c.l,
+          close: c.c,
+        }));
+        const smc = calcSmc(smcCandles, 50, 5);
+        const lastChoch = smc.lastChoch;
+        const chochInvalidation =
+          lastChoch !== null &&
+          lastChoch.time >= ctx.m1Ts &&
+          (direction === 'SHORT'
+            ? lastChoch.bias === 'BULLISH'
+            : lastChoch.bias === 'BEARISH');
+
+        if (chochInvalidation) {
+          const chochTs = new Date(lastChoch.time).toISOString();
+          logTriggerReturn({
+            symbol,
+            direction: ctx.signal.direction,
+            reason: 'CHOCH_INVALIDATION',
+            m1Rsi: ctx.m1Rsi,
+            chochDetail: `CHoCH ${lastChoch.bias} @ ${lastChoch.price.toFixed(5)} (${chochTs}) — estructura 15m giró contra el ${direction}.`,
+          });
+          clearInterval(trigger.handle);
+          this.active.delete(symbol);
+          this.clearTriggerStateFile(symbol);
+          this.entryExecutor.onTriggerPriceBreach(symbol, ctx.m1Rsi);
+          return;
+        }
       }
 
       // ── Score ─────────────────────────────────────────────────────────────────

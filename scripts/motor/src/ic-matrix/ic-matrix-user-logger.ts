@@ -390,26 +390,41 @@ export function logTriggerScoring(params: {
 export function logTriggerReturn(params: {
   symbol: string;
   direction: 'SHORT' | 'LONG';
-  reason: 'TIMEOUT' | 'M1_INVALIDATED' | 'FRESH_RECOVERED';
+  reason:
+    | 'TIMEOUT'
+    | 'M1_INVALIDATED'
+    | 'FRESH_RECOVERED'
+    | 'PRICE_BREACH_M1H'
+    | 'CHOCH_INVALIDATION';
   rsi15m?: number;
   m1Rsi?: number;
   ttlLeft?: number;
+  chochDetail?: string;
 }): void {
-  const { symbol, direction, reason, rsi15m, m1Rsi, ttlLeft } = params;
+  const { symbol, direction, reason, rsi15m, m1Rsi, ttlLeft, chochDetail } =
+    params;
 
   const detail =
     reason === 'TIMEOUT'
       ? `Vela 15m cerró (TTL=${ttlLeft ?? 0}s). Sin setup de calidad — devolviendo control.`
       : reason === 'FRESH_RECOVERED'
         ? `RSI fresco=${rsi15m?.toFixed(1)} recuperó sobre nivel=${m1Rsi?.toFixed(1)} → volviendo a WATCHING_FRESH_DROP.`
-        : `RSI 15m=${rsi15m?.toFixed(1)} superó M1=${m1Rsi?.toFixed(1)}+2pts → pico invalidado.`;
+        : reason === 'PRICE_BREACH_M1H'
+          ? `Precio tocó m1High estructural — tesis del ${direction} rota antes de entrar.`
+          : reason === 'CHOCH_INVALIDATION'
+            ? (chochDetail ?? `CHoCH estructural detectado — estructura giró contra el ${direction}.`)
+            : `RSI 15m=${rsi15m?.toFixed(1)} superó M1=${m1Rsi?.toFixed(1)}+2pts → pico invalidado.`;
 
   const reasonLabel =
     reason === 'TIMEOUT'
       ? 'Timeout 15m'
       : reason === 'FRESH_RECOVERED'
         ? 'RSI fresco recuperó (WATCHING_FRESH_DROP)'
-        : 'M1 invalidado (RSI 15m volvió)';
+        : reason === 'PRICE_BREACH_M1H'
+          ? 'Precio tocó m1High — invalidación estructural'
+          : reason === 'CHOCH_INVALIDATION'
+            ? 'CHoCH estructural — estructura giró (Option B)'
+            : 'M1 invalidado (RSI 15m volvió)';
 
   box(YELLOW, '↩', `TRIGGER 1m → FailureSwing — ${symbol} ${direction}`, [
     `Razón   : ${reasonLabel}`,

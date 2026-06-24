@@ -14,14 +14,11 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { FetcherService } from '../fetcher/fetcher.service';
+import { NotifyService } from '../notify/notify.service';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
 import { IC_TABLES, IC_THRESHOLDS } from './ic-matrix.config';
 import { logSignalDetected } from './ic-matrix.logger';
-import {
-  logFreshGateBlocked,
-  logScanMatrix,
-  type ScanSymbolResult,
-} from './ic-matrix-user-logger';
+import { logScanMatrix, type ScanSymbolResult } from './ic-matrix-user-logger';
 import type {
   IcContext,
   IcImpulse,
@@ -222,6 +219,12 @@ export class IcMatrixService implements OnModuleInit {
   /** Cron interno: cada cierre de vela 1h (Scanner A) */
   private cronHandle: ReturnType<typeof setInterval> | null = null;
 
+  /** S1 4h por símbolo — actualizado en cada scan horario, usado por pre-alertas */
+  private readonly lastS1 = new Map<string, IcImpulse>();
+
+  /** Cooldown pre-alertas: no re-alertar el mismo símbolo en 3h */
+  private readonly preAlertCooldown = new Map<string, number>();
+
   private readonly paramsPath = resolve(
     __dirname,
     '../../../../scripts/motor/data/matrix-params.json',
@@ -243,6 +246,7 @@ export class IcMatrixService implements OnModuleInit {
   constructor(
     private readonly fetcher: FetcherService,
     private readonly entryExecutor: EntryExecutorService,
+    private readonly notify: NotifyService,
   ) {}
 
   onModuleInit() {
@@ -253,6 +257,8 @@ export class IcMatrixService implements OnModuleInit {
     void this.runScan();
     // Ciclo regular en cada cierre de vela 1h (Scanner A)
     this.scheduleNextScan();
+    // Pre-alertas cada cierre de vela 15m (solo notificación, no entrada)
+    this.schedulePreAlertScan();
   }
 
   /**
@@ -271,6 +277,85 @@ export class IcMatrixService implements OnModuleInit {
         .then(() => this.scheduleNextScan())
         .catch((e: Error) => this.logger.error(`Scan error: ${e.message}`));
     }, delay);
+  }
+
+  /**
+   * Programa el próximo scan de pre-alertas al cierre de la siguiente vela 15m.
+   */
+  private schedulePreAlertScan() {
+    const now = Date.now();
+    const next15m = Math.ceil(now / 900_000) * 900_000;
+    const delay = next15m - now + 15_000; // +15s margen
+    setTimeout(() => {
+      this.runPreAlertScan().catch((e: Error) =>
+        this.logger.error(`PreAlert error: ${e.message}`),
+      );
+      this.schedulePreAlertScan();
+    }, delay);
+  }
+
+  /**
+   * Scan de pre-alertas — corre en cada cierre de vela 15m.
+   * Fetchea 1h y 4h frescos por símbolo, usando la vela 1h EN FORMACIÓN (length-1)
+   * para detectar condiciones madurando antes de que cierre la vela horaria.
+   * Emite alerta Telegram con cooldown 3h por símbolo. No entra en ninguna operación.
+   */
+  private async runPreAlertScan(): Promise<void> {
+    const COOLDOWN_MS = 3_600_000; // 1h — alineado con ciclo de scan horario
+    const now = Date.now();
+
+    for (const symbol of this.symbols) {
+      try {
+        // Cooldown rápido antes de cualquier fetch
+        const lastAlert = this.preAlertCooldown.get(symbol) ?? 0;
+        if (now - lastAlert < COOLDOWN_MS) continue;
+
+        // No alertar si ya hay ventana activa
+        const activeWindows = this.entryExecutor.getActiveWindows();
+        if (activeWindows[symbol]) continue;
+
+        // S1 4h del último scan horario — solo cambia en cierre de vela 4h
+        const s1 = this.lastS1.get(symbol);
+        if (!s1) continue;
+
+        // Fetch fresco 1h — incluye vela en formación
+        const candles1h = await this.fetcher.symKlines(symbol, '1h', 60);
+        if (candles1h.length < 20) continue;
+
+        // RSI 1h sobre la vela EN FORMACIÓN (length-1) — dato fresco intrahora
+        const closes1h = candles1h.map((c) => c.c);
+        const rsi1hArr = calcRsi(closes1h);
+        const forming = candles1h.length - 1; // vela 1h actual, aún no cerrada
+        const rsi1h = rsi1hArr[forming];
+        const price = candles1h[forming].c;
+
+        const isShortSetup = s1 === 'BEAR' && rsi1h >= 55 && rsi1h <= 78;
+        const isLongSetup = s1 === 'BULL' && rsi1h >= 22 && rsi1h <= 45;
+        if (!isShortSetup && !isLongSetup) continue;
+
+        // Dirección y progreso dentro de la hora (cuántos minutos lleva la vela 1h)
+        const velaMs = now - candles1h[forming].ts * 1000;
+        const velaMinutes = Math.round(velaMs / 60_000);
+
+        const dir: 'SHORT' | 'LONG' = isShortSetup ? 'SHORT' : 'LONG';
+        const arrow = isShortSetup ? '▲' : '▼';
+
+        const msg =
+          `⚠️ PRE-ALERTA IC Matrix\n` +
+          `${symbol} — ${dir} madurando\n` +
+          `RSI 1h: ${rsi1h.toFixed(1)} ${arrow} (vela ${velaMinutes}m en curso)\n` +
+          `4h: ${s1}\n` +
+          `Precio: $${price}`;
+
+        await this.notify.send(msg);
+        this.preAlertCooldown.set(symbol, now);
+        this.logger.log(
+          `PreAlert enviada — ${symbol} ${dir} RSI1h=${rsi1h.toFixed(1)}`,
+        );
+      } catch {
+        // silencio — no interrumpir otros símbolos
+      }
+    }
   }
 
   /** Estado actual de un símbolo: S1, S2, RSI zone y si está en tabla */
@@ -406,27 +491,8 @@ export class IcMatrixService implements OnModuleInit {
       candlesBtc4h.slice(0, -1) as unknown as Candle[],
     );
 
-    // S1_1h para Fresh Gate retroactivo (misma lógica que P2 más abajo, calculada aquí
-    // para que checkEntry() pueda invalidar ventanas activas antes de evaluar nueva señal)
-    const s1_1h_last: IcImpulse = calcImpulse(
-      candles1h.slice(0, -1) as unknown as Candle[],
-    );
-    const s1_1h_prev: IcImpulse = calcImpulse(
-      candles1h.slice(0, -2) as unknown as Candle[],
-    );
-
-    // ── P0: Invalidación por S1 flip / Fresh Gate — SIEMPRE antes de evaluar nueva señal ──
-    // checkEntry() detecta si S1 4h cambió (S1_FLIP) o si Fresh Gate se activó post-apertura.
-    // Sin esta llamada, ventanas activas sobreviven aunque el régimen se revierta.
-    // Causa directa del incidente 2026-06-04: 6 SHORTs durante reversión BTC.
-    await this.entryExecutor.checkEntry(
-      symbol,
-      s1,
-      rsi1h,
-      price,
-      s1_1h_last,
-      s1_1h_prev,
-    );
+    // S1_FLIP y FRESH_GATE removidos del checkEntry — validado en backtesting OOS.
+    await this.entryExecutor.checkEntry(symbol, s1, rsi1h, price);
 
     // H3 veto removido — OOS backtest (2024-06 → 2026-06) confirmó que las señales
     // en H3 con Lupa v3 ≥7 tienen WR 72-77%, igual o mejor que el universo general.
@@ -476,20 +542,8 @@ export class IcMatrixService implements OnModuleInit {
       )
         continue;
 
-      // Fresh Gate: si 2+ velas 1h consecutivas tienen S1 opuesto → transición estructural
-      // SHORT bloqueado si 2+ BULL seguidas. LONG bloqueado si 2+ BEAR seguidas.
-      // +3.5pp WR global validado en 24 símbolos. 1 sola vela opuesta = pullback Elder → OK.
-      const flipTarget: IcImpulse =
-        entry.direction === 'SHORT' ? 'BULL' : 'BEAR';
-      if (s1_1h_last === flipTarget && s1_1h_prev === flipTarget) {
-        logFreshGateBlocked({
-          symbol,
-          direction: entry.direction,
-          s1Last: s1_1h_last,
-          s1Prev: s1_1h_prev,
-        });
-        continue;
-      }
+      // Fresh Gate removido — backtest OOS (N=7802, 4 símbolos) confirmó que no agrega edge:
+      // WR sin FG = 85.3% vs con FG = 84.8%. Failure Swing + Lupa score discriminan sin necesitarlo.
 
       const maxCapital = this.getMaxCapital(symbol);
       const resolvedCapital =
@@ -512,6 +566,8 @@ export class IcMatrixService implements OnModuleInit {
       signalDirection = entry.direction;
       break; // una señal por símbolo por hora — la más específica que matcheó
     }
+
+    this.lastS1.set(symbol, s1);
 
     return { symbol, s1, s2, signalEmitted, direction: signalDirection };
   }

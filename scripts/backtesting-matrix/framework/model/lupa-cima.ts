@@ -46,6 +46,12 @@ export interface LupaCimaInput {
   wickRatio?:       number;
   macdHistSlope4h?: number;
   macdHistSlope1h?: number;
+  /**
+   * Volumen de la vela CIMA / promedio volumen últimas 20 velas.
+   * Valentini h69: alto volumen en lower high = vendedores agresivos ahí.
+   *   > 1.8x → +2 | > 1.2x → +1
+   */
+  volumeRatioAvg?:  number;
 }
 
 export interface LupaCimaResult {
@@ -56,11 +62,12 @@ export interface LupaCimaResult {
   isCardwell:   boolean;
   lhMagnitude:  number;
   breakdown: {
-    lhScore:    number;
-    rsi1hScore: number;
-    peakPos:    number;
-    wickScore:  number;
-    macdScore:  number;
+    lhScore:     number;
+    rsi1hScore:  number;
+    peakPos:     number;
+    wickScore:   number;
+    macdScore:   number;
+    volumeScore: number;
   };
 }
 
@@ -99,7 +106,11 @@ export function evaluateLupaCima(input: LupaCimaInput): LupaCimaResult {
     macdHistSlope1h !== undefined && macdHistSlope1h < 0
   ) ? 1 : 0;
 
-  const score = lhScore + rsi1hScore + peakPos + wickScore + macdScore;
+  // volumeScore: agresión vendedora en el lower high = señal real (h69 validado)
+  const vr = input.volumeRatioAvg;
+  const volumeScore = vr == null ? 0 : vr > 1.8 ? 2 : vr > 1.2 ? 1 : 0;
+
+  const score = lhScore + rsi1hScore + peakPos + wickScore + macdScore + volumeScore;
 
   const enterOnCima  = score >= 5;
   const capitalRatio: 1.00 | 0.75 | 0.50 =
@@ -109,7 +120,7 @@ export function evaluateLupaCima(input: LupaCimaInput): LupaCimaResult {
   return {
     score, capitalRatio, conviction, enterOnCima,
     isCardwell, lhMagnitude,
-    breakdown: { lhScore, rsi1hScore, peakPos, wickScore, macdScore },
+    breakdown: { lhScore, rsi1hScore, peakPos, wickScore, macdScore, volumeScore },
   };
 }
 

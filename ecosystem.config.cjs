@@ -1,27 +1,12 @@
-// PM2 ecosystem — arrancar todo con: pm2 start ecosystem.config.cjs
-// Para recargar después de cambios:   pm2 reload ecosystem.config.cjs
-// Para ver estado:                    pm2 list
-// Rotación de logs: pm2 install pm2-logrotate  (una sola vez)
-//   pm2 set pm2-logrotate:max_size 20M
-//   pm2 set pm2-logrotate:retain 14
-//   pm2 set pm2-logrotate:dateFormat YYYY-MM-DD
-//   pm2 set pm2-logrotate:rotateInterval '0 0 * * *'
-
-const ROOT = 'd:\\PROGRAMACION\\binance bot\\binance-mcp';
-
 module.exports = {
   apps: [
-    // ── Motor NestJS ──────────────────────────────────────────────────────────
     {
       name: 'motor',
       script: 'scripts/motor/dist/main.js',
-      cwd: ROOT,
-      autorestart: true,
-      watch: false,
-      log_date_format: 'YYYY-MM-DD HH:mm:ss',
-      out_file: 'logs/motor-out.log',
-      error_file: 'logs/motor-error.log',
-      merge_logs: false,
+      cwd: 'd:/PROGRAMACION/binance bot/binance-mcp',
+      env: {
+        NODE_ENV: 'production',
+      },
     },
   ],
 };

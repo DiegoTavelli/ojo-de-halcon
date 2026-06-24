@@ -52,6 +52,7 @@ interface PersistedWindow {
     m1Rsi: number;
     m1Price: number;
     m1High: number;
+    m1Ts?: number;
     pullbackRsi: number;
     pullbackPrice: number;
     lupaScore: number;
@@ -282,29 +283,14 @@ export class EntryExecutorService implements OnModuleInit {
     currentS1: IcImpulse,
     currentRsi1h: number,
     currentPrice: number,
-    s1_1h_last: IcImpulse,
-    s1_1h_prev: IcImpulse,
   ): Promise<void> {
     const window = this.activeWindows.get(symbol);
     if (!window) return;
 
     const { signal } = window;
 
-    // Fresh Gate retroactivo: invalida ventanas abiertas cuando aparece transición estructural 1h
-    const flipTarget: IcImpulse =
-      signal.direction === 'SHORT' ? 'BULL' : 'BEAR';
-    if (s1_1h_last === flipTarget && s1_1h_prev === flipTarget) {
-      this.invalidate(symbol, 'FRESH_GATE');
-      return;
-    }
-
-    if (currentS1 !== window.s1AtSignal) {
-      this.logger.warn(
-        `[${symbol}] S1 FLIP: ${window.s1AtSignal} → ${currentS1}`,
-      );
-      this.invalidate(symbol, 'S1_FLIP');
-      return;
-    }
+    // S1_FLIP y FRESH_GATE removidos: validado en backtesting OOS que el FS 15m
+    // es suficiente criterio de contexto. Vetos post-apertura reducen señales sin mejorar WR.
 
     const now = Date.now();
     // Cap duro: máximo 3 velas 4h (12h) desde la señal original
@@ -407,6 +393,18 @@ export class EntryExecutorService implements OnModuleInit {
       `[${symbol}] Trigger: M1 invalidado (RSI cerrado) → FailureSwing busca nuevo pico`,
     );
     this.failureSwing.resumeFrom(symbol, 'WAITING_M1');
+  }
+
+  /**
+   * Llamado por IcMatrixTriggerService cuando precio tocó m1High estructural (Option B).
+   * Soft reset: vuelve a WAITING_M1 con barrera RSI = m1Rsi del pico que falló.
+   * El próximo M1A/CIMA debe tener RSI más extremo que el nivel incumplido.
+   */
+  onTriggerPriceBreach(symbol: string, m1Rsi: number): void {
+    this.logger.log(
+      `[${symbol}] Trigger: precio tocó m1High → soft reset con barrera RSI=${m1Rsi.toFixed(1)}`,
+    );
+    this.failureSwing.resumeFromWithBarrier(symbol, 'WAITING_M1', m1Rsi);
   }
 
   /** Llamado por IcMatrixTriggerService cuando la vela 15m cerró sin entrada (TIMEOUT) */

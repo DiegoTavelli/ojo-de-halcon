@@ -69,8 +69,7 @@ export interface GridSimResult {
   daysActive:         number;
 }
 
-const FEE_MAKER    = 0.0002;
-const MAX_REDEPLOY = 3;
+const FEE_MAKER = 0.0002;
 
 /**
  * Precio de liquidación del margen aislado LONG.
@@ -102,8 +101,8 @@ let _nextPairId = 0;
 
 function buildLevels(cfg: GridConfig): Level[] {
   const levels: Level[] = [];
-  // qty por orden: capital × leverage dividido en (levels × 2) órdenes simétricas
-  const qty = (cfg.capitalUSD * cfg.leverage) / (cfg.levels * 2);
+  // Misma fórmula que producción: WEL limita exposición máxima, levels = un solo lado
+  const qty = (cfg.capitalUSD * cfg.leverage * cfg.wel) / cfg.levels;
 
   for (let i = 1; i <= cfg.levels; i++) {
     const buyPrice  = cfg.centerPrice * (1 - i * cfg.spacingPct);
@@ -157,11 +156,9 @@ export function simulateGrid(
   let totalExposure = 0;
   const dailyExposures: number[] = [];
   let welBreached   = false;
-  let redeployments = 0;
   let closeReason: GridSimResult['closeReason'] = 'END_OF_DATA';
-  let currentCenter = cfg.centerPrice;
-  let currentUpper  = cfg.upperLimit;
-  let currentLower  = cfg.lowerLimit;
+  const currentUpper  = cfg.upperLimit;
+  const currentLower  = cfg.lowerLimit;
 
   const useDynamicStop = cfg.dynamicStop !== false; // default true
   const stopBuffer     = cfg.dynamicStopBuffer ?? 1.10;
@@ -196,19 +193,8 @@ export function simulateGrid(
     if (exposure > maxExposure) maxExposure = exposure;
     if (exposure > cfg.capitalUSD * cfg.wel) welBreached = true;
 
-    // ── DGT upside ────────────────────────────────────────────────────────────
+    // ── DGT upside — igual que producción: cierre inmediato, re-apertura en dailyScan ──
     if (bar.h > currentUpper) {
-      if (redeployments < MAX_REDEPLOY) {
-        redeployments++;
-        currentCenter = bar.c;
-        const ratioU  = cfg.upperLimit / cfg.centerPrice;
-        const ratioL  = cfg.lowerLimit / cfg.centerPrice;
-        currentUpper  = currentCenter * ratioU;
-        currentLower  = currentCenter * ratioL;
-        levels = buildLevels({ ...cfg, centerPrice: currentCenter, upperLimit: currentUpper, lowerLimit: currentLower });
-        currentStop = 0; // reset stop al re-anclar
-        continue;
-      }
       closeReason = 'DGT_UPSIDE';
       closeDay    = i;
       break;
@@ -253,93 +239,110 @@ export function simulateGrid(
       lv.filledDay = i;
       feesPaid    += lv.qty * FEE_MAKER;
 
-      // ── Cuando se llena un BUY: crear SELL par en BUY × (1+spacing) ─────
-      // Aplica a NEUTRAL, LONG (y SHORT crea BUY par cuando SELL se llena — abajo)
+      // ── Cuando se llena un BUY ───────────────────────────────────────────
       if (lv.side === 'BUY') {
-        const targetSell = lv.price * (1 + cfg.spacingPct);
-        const pairId     = ++_nextPairId;
-        lv.pairId        = pairId;
-
-        // Buscar si ya existe un SELL en ese precio
-        const exists = levels.find(
-          (sl) => sl.side === 'SELL' && Math.abs(sl.price / targetSell - 1) < 0.001 && !sl.filled,
-        );
-        if (!exists) {
-          levels.push({
-            price: targetSell, side: 'SELL', qty: lv.qty,
-            filled: false, filledDay: null, pairId,
-          });
+        if (cfg.type === 'SHORT') {
+          // SHORT: el BUY cierra el SHORT abierto — encontrar el SELL original por pairId
+          const origSell = lv.pairId !== null
+            ? levels.find(sl => sl.side === 'SELL' && sl.filled && sl.pairId === lv.pairId)
+            : undefined;
+          if (origSell && origSell.filledDay !== null) {
+            const profitUSD = lv.qty * cfg.spacingPct - lv.qty * FEE_MAKER * 2;
+            roundTrips.push({
+              buyPrice:  lv.price,
+              sellPrice: origSell.price,
+              qty:       lv.qty,
+              profitUSD,
+              openDay:   origSell.filledDay,
+              closeDay:  i,
+            });
+            balance  += profitUSD;
+            feesPaid += lv.qty * FEE_MAKER;
+            // Reset ambos para nueva oscilación
+            origSell.filled = false; origSell.filledDay = null; origSell.pairId = null;
+            lv.filled       = false; lv.filledDay       = null; lv.pairId       = null;
+          }
         } else {
-          // Reusar el nivel existente como par
-          exists.pairId = pairId;
+          // NEUTRAL / LONG: crear SELL par en BUY × (1+spacing)
+          const targetSell = lv.price * (1 + cfg.spacingPct);
+          const pairId     = ++_nextPairId;
+          lv.pairId        = pairId;
+          const exists = levels.find(
+            (sl) => sl.side === 'SELL' && Math.abs(sl.price / targetSell - 1) < 0.001 && !sl.filled,
+          );
+          if (!exists) {
+            levels.push({
+              price: targetSell, side: 'SELL', qty: lv.qty,
+              filled: false, filledDay: null, pairId,
+            });
+          } else {
+            exists.pairId = pairId;
+          }
         }
       }
 
-      // ── Cuando se llena un SELL: buscar BUY par y registrar round-trip ──
+      // ── Cuando se llena un SELL ───────────────────────────────────────────
       if (lv.side === 'SELL') {
-        // Buscar por pairId primero (más preciso)
-        let matchBuy: Level | undefined;
-
-        if (lv.pairId !== null) {
-          matchBuy = levels.find(
-            (bl) => bl.side === 'BUY' && bl.filled && bl.pairId === lv.pairId,
-          );
-        }
-
-        // Fallback: buscar por precio
-        if (!matchBuy) {
-          const expectedBuyPrice = lv.price / (1 + cfg.spacingPct);
-          matchBuy = levels.find(
-            (bl) =>
-              bl.side === 'BUY' &&
-              bl.filled &&
-              bl.filledDay !== null &&
-              Math.abs(bl.price / expectedBuyPrice - 1) < 0.005,
-          );
-        }
-
-        if (matchBuy && matchBuy.filledDay !== null) {
-          const profitUSD = lv.qty * cfg.spacingPct - lv.qty * FEE_MAKER * 2;
-          roundTrips.push({
-            buyPrice:  matchBuy.price,
-            sellPrice: lv.price,
-            qty:       lv.qty,
-            profitUSD,
-            openDay:   matchBuy.filledDay,
-            closeDay:  i,
-          });
-          balance += profitUSD;
-
-          // Reset para nueva oscilación
-          matchBuy.filled    = false;
-          matchBuy.filledDay = null;
-          matchBuy.pairId    = null;
-          lv.filled          = false;
-          lv.filledDay       = null;
-          lv.pairId          = null;
-        }
-      }
-
-      // ── SHORT: cuando se llena un SELL inicial (arriba del centro), crear BUY par ──
-      if (lv.side === 'SELL' && cfg.type === 'SHORT' && lv.pairId === null) {
-        const targetBuy = lv.price * (1 - cfg.spacingPct);
-        const pairId    = ++_nextPairId;
-        lv.pairId       = pairId;
-        const exists    = levels.find(
-          (bl) => bl.side === 'BUY' && Math.abs(bl.price / targetBuy - 1) < 0.001 && !bl.filled,
-        );
-        if (!exists) {
-          levels.push({
-            price: targetBuy, side: 'BUY', qty: lv.qty,
-            filled: false, filledDay: null, pairId,
-          });
+        if (cfg.type === 'SHORT') {
+          // SHORT: SELL inicial sin pairId → abrir SHORT, crear BUY par
+          if (lv.pairId === null) {
+            const targetBuy = lv.price * (1 - cfg.spacingPct);
+            const pairId    = ++_nextPairId;
+            lv.pairId       = pairId;
+            const exists    = levels.find(
+              (bl) => bl.side === 'BUY' && Math.abs(bl.price / targetBuy - 1) < 0.001 && !bl.filled,
+            );
+            if (!exists) {
+              levels.push({
+                price: targetBuy, side: 'BUY', qty: lv.qty,
+                filled: false, filledDay: null, pairId,
+              });
+            }
+          }
+          // Si ya tiene pairId: el BUY maneja el cierre — no hacer nada aquí
+        } else {
+          // NEUTRAL / LONG: buscar BUY par y registrar round-trip
+          let matchBuy: Level | undefined;
+          if (lv.pairId !== null) {
+            matchBuy = levels.find(
+              (bl) => bl.side === 'BUY' && bl.filled && bl.pairId === lv.pairId,
+            );
+          }
+          if (!matchBuy) {
+            const expectedBuyPrice = lv.price / (1 + cfg.spacingPct);
+            matchBuy = levels.find(
+              (bl) =>
+                bl.side === 'BUY' &&
+                bl.filled &&
+                bl.filledDay !== null &&
+                Math.abs(bl.price / expectedBuyPrice - 1) < 0.005,
+            );
+          }
+          if (matchBuy && matchBuy.filledDay !== null) {
+            const profitUSD = lv.qty * cfg.spacingPct - lv.qty * FEE_MAKER * 2;
+            roundTrips.push({
+              buyPrice:  matchBuy.price,
+              sellPrice: lv.price,
+              qty:       lv.qty,
+              profitUSD,
+              openDay:   matchBuy.filledDay,
+              closeDay:  i,
+            });
+            balance += profitUSD;
+            matchBuy.filled    = false;
+            matchBuy.filledDay = null;
+            matchBuy.pairId    = null;
+            lv.filled          = false;
+            lv.filledDay       = null;
+            lv.pairId          = null;
+          }
         }
       }
     }
   }
 
   const lastBar      = candles[closeDay] ?? candles[candles.length - 1];
-  const inventoryPnl = calcInventoryPnl(levels, lastBar.c, currentCenter);
+  const inventoryPnl = calcInventoryPnl(levels, lastBar.c, cfg.centerPrice);
   const totalPnl     = (balance - cfg.capitalUSD) + inventoryPnl - fundingCost;
 
   return {
@@ -348,7 +351,7 @@ export function simulateGrid(
     closeDay,
     closeReason,
     roundTrips,
-    redeployments,
+    redeployments:      0,
     inventoryPnlFinal:  inventoryPnl,
     fundingCost,
     feesPaid,

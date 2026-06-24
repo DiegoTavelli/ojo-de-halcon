@@ -20,6 +20,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ExecutorService } from '../../executor/executor.service';
+import { IcMatrixGuardService } from '../guard/ic-matrix-guard.service';
 import type { EntryReadySignal } from '../ic-matrix.types';
 import {
   logEntryExecuted,
@@ -41,6 +42,10 @@ interface MatrixParams {
     long_enabled: boolean;
     max_concurrent: number;
     leverage: number;
+    /** Fracción del dist entry→TP que activa el lock. Default: 0.80 */
+    lock_trigger_dist_frac?: number;
+    /** Fracción del dist entry→TP donde queda el SL tras el lock. Default: 0.70 */
+    lock_floor_dist_frac?: number;
   };
   symbols: Record<string, MatrixSymbolParams>;
 }
@@ -150,7 +155,10 @@ function todayTradesPath(): string {
 export class IcMatrixExecutorService {
   private readonly logger = new Logger(IcMatrixExecutorService.name);
 
-  constructor(private readonly executor: ExecutorService) {}
+  constructor(
+    private readonly executor: ExecutorService,
+    private readonly guard: IcMatrixGuardService,
+  ) {}
 
   // ─── API pública ───────────────────────────────────────────────────────────
 
@@ -297,6 +305,25 @@ export class IcMatrixExecutorService {
       };
       this.writePosition(symbol, position);
 
+      // 5c. Activar guard de profit-lock (T80→L70 proporcional al ATR)
+      this.guard.start({
+        symbol,
+        side: direction,
+        entry: entryPrice,
+        tp: result.tpPrice,
+        sl: result.slPrice,
+        qty: result.fill.qty,
+        slAlgoId: result.slAlgoId,
+        tpAlgoId: result.tpAlgoId,
+        leverage,
+        tradeId: signal.tradeId,
+        lockTriggerDistFrac: params.global.lock_trigger_dist_frac ?? 0.8,
+        lockFloorDistFrac: params.global.lock_floor_dist_frac ?? 0.7,
+        onSlMoved: (newSlPrice, newSlAlgoId) => {
+          this.updatePositionSl(symbol, newSlPrice, newSlAlgoId);
+        },
+      });
+
       // 5b. Crear trade abierto en trades/YYYY-MM-DD.json (cierre pendiente)
       const trade: IcMatrixTradeRecord = {
         _schema: 'matrix_trade_v1',
@@ -427,6 +454,21 @@ export class IcMatrixExecutorService {
 
   getOpenPositions(): Record<string, IcMatrixPosition> {
     return this.readPositions();
+  }
+
+  /** Actualiza sl_price y sl_algo_id en active.json cuando el guard mueve el SL al lock.
+   *  Necesario para que el reconciler clasifique el outcome correctamente. */
+  updatePositionSl(
+    symbol: string,
+    newSlPrice: number,
+    newSlAlgoId: number,
+  ): void {
+    const positions = this.readPositions();
+    const pos = positions[symbol];
+    if (!pos) return;
+    pos.sl_price = newSlPrice;
+    pos.sl_algo_id = newSlAlgoId;
+    fs.writeFileSync(POSITIONS_PATH, JSON.stringify(positions, null, 2));
   }
 
   /** Actualiza pnl_usd en active.json sin modificar ningún otro campo. */
