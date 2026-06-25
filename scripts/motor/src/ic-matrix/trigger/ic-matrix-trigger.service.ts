@@ -72,6 +72,8 @@ export interface TriggerContext {
   lupaMechanism?: 'A' | 'CIMA';
   /** true = el M1 fue detectado via dropAnchor acumulado (no fue drop directo ≥5pp) */
   anchorFired?: boolean;
+  /** # picos RSI previos en las últimas 20 velas al momento del M1 */
+  m1PeakCount?: number;
 }
 
 // ─── Estado interno ───────────────────────────────────────────────────────────
@@ -648,6 +650,7 @@ export class IcMatrixTriggerService {
       m1Rsi: ctx.m1Rsi,
       m1Ts: ctx.m1Ts,
       anchorFired: ctx.anchorFired,
+      m1PeakCount: ctx.m1PeakCount,
       ic4h: ctx.signal.lookup.ic4h,
       icir: ctx.signal.lookup.icir,
       n: ctx.signal.lookup.n,

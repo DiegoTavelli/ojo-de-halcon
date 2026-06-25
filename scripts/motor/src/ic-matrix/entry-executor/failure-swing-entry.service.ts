@@ -80,6 +80,8 @@ interface SwingState {
   m1Mechanism?: 'A' | 'CIMA';
   /** true = el M1 fue detectado via dropAnchor acumulado, no drop directo */
   anchorFired?: boolean;
+  /** # picos RSI previos en las últimas 20 velas — capturado en el M1 */
+  m1PeakCount?: number;
   /** Timestamp (ms) de la vela M1 (peakBar) — anchor para lookback de price breach en Trigger */
   m1Ts: number;
   /**
@@ -915,6 +917,7 @@ export class FailureSwingEntryService {
         state.lupaCapitalRatio = lupaResult.capitalRatio as number;
         state.m1Mechanism = m1Mechanism;
         state.anchorFired = anchorFired;
+        state.m1PeakCount = peakCount;
         state.m1RsiWindow = rsiArr
           .slice(-20)
           .map((v) => Math.round(v * 100) / 100);
@@ -1110,6 +1113,7 @@ export class FailureSwingEntryService {
             invalidationLevel: state.invalidationLevel,
             lupaMechanism: state.m1Mechanism,
             anchorFired: state.anchorFired,
+            m1PeakCount: state.m1PeakCount,
           });
         }
         return;
@@ -1174,6 +1178,7 @@ export class FailureSwingEntryService {
           slDistAbs,
           lupaMechanism: state.m1Mechanism,
           anchorFired: state.anchorFired,
+          m1PeakCount: state.m1PeakCount,
         });
         return;
       }

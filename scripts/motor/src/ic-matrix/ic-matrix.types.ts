@@ -177,6 +177,8 @@ export interface EntryReadySignal {
   m1Ts?: number;
   /** true = pico detectado via dropAnchor acumulado, no drop directo */
   anchorFired?: boolean;
+  /** # picos RSI previos en las últimas 20 velas al momento del M1 */
+  m1PeakCount?: number;
   /** Contexto original de la señal IC */
   icContext: IcContext;
   /** Timestamp de la señal original */

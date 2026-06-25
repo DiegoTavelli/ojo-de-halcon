@@ -109,6 +109,7 @@ export interface IcMatrixTradeRecord {
   // Contexto del pico M1
   m1_rsi: number | null;
   m1_ts: string | null;
+  m1_peak_count: number | null;
   rsi1h_at_entry: number | null;
   anchor_fired: boolean | null;
   // Ejecución
@@ -360,6 +361,7 @@ export class IcMatrixExecutorService {
         trigger_capital_multiplier: signal.triggerCapitalMultiplier ?? null,
         m1_rsi: signal.m1Rsi ?? null,
         m1_ts: signal.m1Ts != null ? new Date(signal.m1Ts).toISOString() : null,
+        m1_peak_count: signal.m1PeakCount ?? null,
         rsi1h_at_entry: signal.icContext.rsi1h ?? null,
         anchor_fired: signal.anchorFired ?? null,
         entry_price: entryPrice,
