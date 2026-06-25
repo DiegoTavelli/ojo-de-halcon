@@ -1,19 +1,27 @@
 /**
  * framework/engine/signal-scanner.ts
  *
- * Itera velas 15m y detecta señales M1 (pico local RSI).
- * Calcula TODOS los flags de filtro pero no veta por defecto —
- * el template decide qué capas aplicar.
+ * Scanner unificado M1A + CIMA — replica producción al 100%.
  *
- * Una señal = una vela 15m donde RSI es un máximo/mínimo local
- * que supera el threshold. Todas las señales de un período se devuelven
- * con sus flags para que el template las filtre según la config.
+ * scanSignals(): loop único con 4 rutas de detección por tick, igual a checkSwing():
+ *   1. M1A VAV  — peak ≥60, drop ≥5pp en 1 vela
+ *   2. CIMA VAV — peak [48,62), S1 stale BEAR/BULL, drop ≥5pp en 1 vela (!isM1A)
+ *   3. M1A Anchor — evalDropAnchor dispara zone=M1A (acumulado en ≤2 velas)
+ *   4. CIMA Anchor — evalDropAnchor dispara zone=CIMA (misma función, mismo anchor)
+ *
+ * S1 stale para CIMA: se captura cuando RSI 15m entra en zona [48,62) / (38,52],
+ * igual que el IC Matrix scanner de producción captura S1 4h al emitir la señal.
+ *
+ * scanCimaSignalsProd(): se mantiene para tests que lo usen directamente.
+ * Para producción replicada usar scanSignals().
  */
 
 import type { Candle, ImpulseState } from '../indicators/index';
 import { calcWilderRsi, freshGateOk, hourIn4hWindow } from '../indicators/index';
 import type { BarContext4h, BarContext1h } from '../data/context-builder';
 import { lookup4h, lookup1h } from '../data/context-builder';
+import { evalDropAnchor } from './drop-anchor';
+import type { DropAnchorState } from './drop-anchor';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -39,8 +47,18 @@ export interface RawSignal {
   hInWindow:  number;     // 0-3
 
   // Score Lupa (calculado aquí para no duplicar en cada consumidor)
-  peakCount: number;      // picos RSI ≥55 en las últimas 20 velas 15m (igual a producción)
-  score:     number;      // 0-8: rsiHeight + peakCount + hInWindow≤1
+  peakCount:   number;      // picos RSI ≥55 en las últimas 20 velas 15m (igual a producción)
+  score:       number;      // 0-8: rsiHeight + peakCount + hInWindow≤1
+  /** true = señal detectada via dropAnchor acumulado, no drop directo ≥5pp en una vela */
+  anchorFired: boolean;
+  /** Mecanismo que detectó el pico: M1A (≥60) o CIMA (zona media [48,62)) */
+  mechanism:   'M1A' | 'CIMA';
+  /**
+   * Drop efectivo en pp desde el pico hasta la vela confirmatoria.
+   * Solo presente en señales CIMA — se pasa a LupaCima en el export.
+   * M1A lo omite (usa lupaScoreV3 vía extractFeatures).
+   */
+  effectiveDrop?: number;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -111,48 +129,202 @@ export function scanSignals(
   const rsi15m    = calcWilderRsi(closes15m);
   const signals: RawSignal[] = [];
 
-  // Margen de seguridad: no operar en las últimas MAX_BARS velas (para simulación)
   const MAX_BARS = 192;
-  const limit = bars15m.length - MAX_BARS - 2;
+  const limit    = bars15m.length - MAX_BARS - 2;
+
+  // ── Estado del anchor — uno por dirección, compartido entre M1A y CIMA ───────
+  // Idéntico a SwingState.dropAnchor de producción.
+  let anchorShort: DropAnchorState | undefined;
+  let anchorLong:  DropAnchorState | undefined;
+
+  // ── S1 stale para CIMA — capturado cuando RSI entra en zona CIMA ─────────────
+  // En producción = state.signal.context.s1 (S1 del momento en que IC Matrix emitió señal).
+  // En el scanner = S1 capturado cuando RSI 15m cruza hacia [48,62) / (38,52].
+  // Se resetea cuando la ventana CIMA expira (24 velas = 6h).
+  let cimaStaleS1Short: string | undefined;
+  let cimaStaleS1Long:  string | undefined;
+  let cimaWindowEndShort = 0;  // índice hasta el que vale la ventana CIMA SHORT
+  let cimaWindowEndLong  = 0;
+
+  const CIMA_WINDOW_BARS = 24; // 6h en 15m — igual que scanCimaSignalsProd
 
   for (let i = SCANNER_WARMUP + 1; i < limit; i++) {
-    const ts    = bars15m[i].ts;
-    if (from !== undefined && ts < from) continue;
-    if (to   !== undefined && ts > to)   continue;
+    const ts        = bars15m[i].ts;
+    const rNow      = rsi15m[i];
+    const rPrev     = rsi15m[i - 1];
+    const rPrevPrev = rsi15m[i - 2];
+    if (isNaN(rNow) || isNaN(rPrev) || isNaN(rPrevPrev)) continue;
 
-    const rNow  = rsi15m[i];
-    const rPrev = rsi15m[i - 1];
-    const rNext = rsi15m[i + 1];
-    if (isNaN(rNow) || isNaN(rPrev) || isNaN(rNext)) continue;
+    // ── Paso 0: detectar entrada a zona CIMA y capturar S1 stale ─────────────
+    // SHORT: RSI pasa de <48 a ≥48 (igual que scanCimaSignalsProd step 1)
+    // LONG:  RSI pasa de >52 a ≤52
+    // Solo abre ventana nueva si no hay una activa para esa dirección.
+    const ctx4hNow = lookup4h(ts, map4h);
+    if (ctx4hNow) {
+      if (rPrev < 48 && rNow >= 48 && rNow < 62 && i >= cimaWindowEndShort) {
+        if (ctx4hNow.s1 === 'BEAR') {
+          cimaStaleS1Short  = ctx4hNow.s1;
+          cimaWindowEndShort = i + CIMA_WINDOW_BARS;
+        }
+      }
+      if (rPrev > 52 && rNow <= 52 && rNow > 38 && i >= cimaWindowEndLong) {
+        if (ctx4hNow.s1 === 'BULL') {
+          cimaStaleS1Long  = ctx4hNow.s1;
+          cimaWindowEndLong = i + CIMA_WINDOW_BARS;
+        }
+      }
+    }
 
-    const isM1Short = rNow >= thresholdShort && rNow > rPrev && rNow > rNext;
-    const isM1Long  = rNow <= thresholdLong  && rNow < rPrev && rNow < rNext;
-    if (!isM1Short && !isM1Long) continue;
+    for (const dir of ['SHORT', 'LONG'] as const) {
+      const cimaStaleS1   = dir === 'SHORT' ? cimaStaleS1Short  : cimaStaleS1Long;
+      const cimaWindowEnd = dir === 'SHORT' ? cimaWindowEndShort : cimaWindowEndLong;
+      const cimaWindowActive = cimaStaleS1 !== undefined && i < cimaWindowEnd;
 
-    const dir: 'SHORT' | 'LONG' = isM1Short ? 'SHORT' : 'LONG';
+      // ── VAV M1A: peak ≥60 + local max + drop ≥5pp ─────────────────────────
+      // Igual a checkM1A() de producción.
+      const isM1A =
+        dir === 'SHORT'
+          ? rPrev >= thresholdShort && rPrev > rPrevPrev && rPrev > rNow && (rPrev - rNow) >= 5
+          : rPrev <= thresholdLong  && rPrev < rPrevPrev && rPrev < rNow && (rNow - rPrev) >= 5;
 
-    const ctx4h = lookup4h(ts, map4h);
-    const ctx1h = lookup1h(ts, map1h);
-    if (!ctx4h || !ctx1h) continue;
+      if (isM1A) {
+        // VAV detectó M1A → limpiar anchor (igual a producción: if (isM1A || isCima) dropAnchor=undefined)
+        if (dir === 'SHORT') anchorShort = undefined;
+        else                  anchorLong  = undefined;
 
-    const hInWindow  = hourIn4hWindow(ts);
-    const c0Ok       = dir === 'SHORT'
-      ? (ctx4h.s1 === 'BEAR' || ctx4h.s1 === 'NEUTRAL')
-      : (ctx4h.s1 === 'BULL' || ctx4h.s1 === 'NEUTRAL');
-    const h3Ok       = true;  // H3 veto removido en producción — igual que ic-matrix.service.ts
-    const rsiStrong  = dir === 'SHORT' ? rNow >= 65 : rNow <= 35;
-    const fgOk       = freshGateOk(ts, map1h, dir);  // bloquea si 2h 1h opuestas consecutivas
-    const peakCount  = computePeakCount(rsi15m, i, dir);
-    const score      = computeScore(rNow, peakCount, hInWindow, dir);
+        if (from !== undefined && ts < from) continue;
+        if (to   !== undefined && ts > to)   continue;
 
-    signals.push({
-      ts, dir, m1Idx: i,
-      m1Bar: bars15m[i],
-      m1Rsi: rNow,
-      ctx4h, ctx1h,
-      c0Ok, h3Ok, rsiStrong, fgOk, hInWindow,
-      peakCount, score,
-    });
+        const peakIdx = i - 1;
+        const peakTs  = bars15m[peakIdx].ts;
+        const ctx4h   = lookup4h(peakTs, map4h);
+        const ctx1h   = lookup1h(peakTs, map1h);
+        if (!ctx4h || !ctx1h) continue;
+
+        const hInWindow = hourIn4hWindow(peakTs);
+        const peakCount = computePeakCount(rsi15m, peakIdx, dir);
+
+        signals.push({
+          ts: peakTs, dir, m1Idx: peakIdx,
+          m1Bar:    bars15m[peakIdx],
+          m1Rsi:    rPrev,
+          ctx4h, ctx1h,
+          c0Ok:      dir === 'SHORT' ? (ctx4h.s1 === 'BEAR' || ctx4h.s1 === 'NEUTRAL') : (ctx4h.s1 === 'BULL' || ctx4h.s1 === 'NEUTRAL'),
+          h3Ok:      true,
+          rsiStrong: dir === 'SHORT' ? rPrev >= 65 : rPrev <= 35,
+          fgOk:      freshGateOk(peakTs, map1h, dir),
+          hInWindow,
+          peakCount,
+          score:       computeScore(rPrev, peakCount, hInWindow, dir),
+          anchorFired: false,
+          mechanism:   'M1A',
+        });
+        continue;
+      }
+
+      // ── VAV CIMA: peak [48,62), S1 stale alineado, drop ≥5pp, !isM1A ──────
+      // Igual a isCima en producción: !isM1A && inZone && cimaS1Gate && cimaDrop≥5
+      const inCimaZone =
+        dir === 'SHORT' ? (rPrev >= 48 && rPrev < 62) : (rPrev > 38 && rPrev <= 52);
+      const cimaDrop =
+        dir === 'SHORT' ? rPrev - rNow : rNow - rPrev;
+      const isCimaLocalPeak =
+        dir === 'SHORT' ? (rPrev > rPrevPrev && rPrev > rNow) : (rPrev < rPrevPrev && rPrev < rNow);
+      const isCima =
+        cimaWindowActive &&
+        isCimaLocalPeak &&
+        inCimaZone &&
+        cimaDrop >= 5;
+
+      if (isCima) {
+        if (dir === 'SHORT') anchorShort = undefined;
+        else                  anchorLong  = undefined;
+
+        if (from !== undefined && ts < from) continue;
+        if (to   !== undefined && ts > to)   continue;
+
+        const peakIdx = i - 1;
+        const peakTs  = bars15m[peakIdx].ts;
+        // ctx4h usa el S1 stale (capturado en zone entry) — igual a producción
+        const ctx4hStale = lookup4h(peakTs, map4h);
+        const ctx1h      = lookup1h(peakTs, map1h);
+        if (!ctx4hStale || !ctx1h) continue;
+
+        const hInWindow = hourIn4hWindow(peakTs);
+        const peakCount = computePeakCount(rsi15m, peakIdx, dir);
+
+        signals.push({
+          ts: peakTs, dir, m1Idx: peakIdx,
+          m1Bar:    bars15m[peakIdx],
+          m1Rsi:    rPrev,
+          ctx4h:    ctx4hStale,
+          ctx1h,
+          c0Ok:      true,   // ya filtrado por cimaStaleS1 === BEAR/BULL al abrir ventana
+          h3Ok:      true,
+          rsiStrong: false,
+          fgOk:      freshGateOk(peakTs, map1h, dir),
+          hInWindow,
+          peakCount,
+          score:        computeScore(rPrev, peakCount, hInWindow, dir),
+          anchorFired:  false,
+          mechanism:    'CIMA',
+          effectiveDrop: cimaDrop,
+        });
+        continue;
+      }
+
+      // ── Anchor (M1A o CIMA): drop acumulado en ≤2 velas adicionales ─────────
+      // Solo cuando ni VAV M1A ni VAV CIMA detectaron — igual a producción.
+      // cimaS1Gate para el anchor = S1 stale de la ventana CIMA activa.
+      const anchor        = dir === 'SHORT' ? anchorShort : anchorLong;
+      const cimaS1Gate    = cimaWindowActive;
+      const prevPeakBarIdx = anchor?.peakBarIndex ?? (i - 2);
+
+      const { nextAnchor, effect } = evalDropAnchor(
+        rPrevPrev, rPrev, rNow, dir, cimaS1Gate, anchor,
+      );
+
+      // Parchear peakBarIndex: evalDropAnchor lo crea en -1, el pico real es i-1
+      if (nextAnchor && nextAnchor.peakBarIndex < 0) {
+        nextAnchor.peakBarIndex = i - 1;
+      }
+
+      if (dir === 'SHORT') anchorShort = nextAnchor;
+      else                  anchorLong  = nextAnchor;
+
+      if (effect.type !== 'FIRED') continue;
+      if (from !== undefined && ts < from) continue;
+      if (to   !== undefined && ts > to)   continue;
+
+      const peakIdx = prevPeakBarIdx >= 0 ? prevPeakBarIdx : i - 2;
+      const peakTs  = bars15m[peakIdx]?.ts ?? ts;
+      const ctx4h   = lookup4h(peakTs, map4h);
+      const ctx1h   = lookup1h(peakTs, map1h);
+      if (!ctx4h || !ctx1h) continue;
+
+      const mechanism: 'M1A' | 'CIMA' = effect.zone === 'CIMA' ? 'CIMA' : 'M1A';
+      const hInWindow = hourIn4hWindow(peakTs);
+      const peakCount = computePeakCount(rsi15m, peakIdx, dir);
+
+      signals.push({
+        ts: peakTs, dir, m1Idx: peakIdx,
+        m1Bar:    bars15m[peakIdx],
+        m1Rsi:    effect.effectivePeakRsi,
+        ctx4h, ctx1h,
+        c0Ok:      mechanism === 'CIMA'
+          ? true  // S1 stale ya validado al crear el anchor
+          : (dir === 'SHORT' ? (ctx4h.s1 === 'BEAR' || ctx4h.s1 === 'NEUTRAL') : (ctx4h.s1 === 'BULL' || ctx4h.s1 === 'NEUTRAL')),
+        h3Ok:      true,
+        rsiStrong: dir === 'SHORT' ? effect.effectivePeakRsi >= 65 : effect.effectivePeakRsi <= 35,
+        fgOk:      freshGateOk(peakTs, map1h, dir),
+        hInWindow,
+        peakCount,
+        score:         computeScore(effect.effectivePeakRsi, peakCount, hInWindow, dir),
+        anchorFired:   true,
+        mechanism,
+        effectiveDrop: mechanism === 'CIMA' ? effect.effectiveDrop : undefined,
+      });
+    }
   }
 
   return signals;
@@ -265,6 +437,8 @@ export function scanCimaSignalsProd(
           fgOk,
           hInWindow,
           peakCount, score,
+          anchorFired: false,
+          mechanism:   'CIMA',
         });
       }
     }
