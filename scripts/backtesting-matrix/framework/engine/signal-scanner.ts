@@ -111,6 +111,8 @@ export interface ScannerOptions {
   /** Solo emitir señales dentro de este rango de tiempo */
   from?: number;
   to?: number;
+  /** Velas máximas de espera para el drop anchor (default 2 = producción) */
+  anchorCap?: number;
 }
 
 /**
@@ -124,7 +126,7 @@ export function scanSignals(
   map1h:    Map<number, BarContext1h>,
   opts:     ScannerOptions = {},
 ): RawSignal[] {
-  const { thresholdShort = 60, thresholdLong = 40, from, to } = opts;
+  const { thresholdShort = 60, thresholdLong = 40, from, to, anchorCap = 2 } = opts;
   const closes15m = bars15m.map((b) => b.c);
   const rsi15m    = calcWilderRsi(closes15m);
   const signals: RawSignal[] = [];
@@ -281,7 +283,7 @@ export function scanSignals(
       const prevPeakBarIdx = anchor?.peakBarIndex ?? (i - 2);
 
       const { nextAnchor, effect } = evalDropAnchor(
-        rPrevPrev, rPrev, rNow, dir, cimaS1Gate, anchor,
+        rPrevPrev, rPrev, rNow, dir, cimaS1Gate, anchor, anchorCap,
       );
 
       // Parchear peakBarIndex: evalDropAnchor lo crea en -1, el pico real es i-1
