@@ -1,192 +1,167 @@
 # 07 — Aplicación al IC Matrix
 
-## El problema que queremos resolver
+## Contexto
 
-El IC Matrix detecta picos RSI y entra. El sistema es robusto globalmente
-(WR 88%+ OOS) pero tiene un punto ciego: no distingue **qué forma tenía el RSI**
-antes del pico. Un recovery bounce desde oversold tiene la misma firma puntual
-que una distribución genuina.
+El IC Matrix detecta picos RSI y entra SHORT/LONG. El sistema es robusto (WR ~88% OOS)
+pero tiene un punto ciego: no distingue la **forma** del RSI antes del pico.
 
-Los módulos 01-06 proveen las herramientas. Este documento las integra.
+Este documento registra los hallazgos del backtesting de shape recognition sobre
+16 símbolos, 2024-06-01 → hoy. Los datos desmintieron varias hipótesis iniciales.
 
 ---
 
-## Capa de contexto RSI — nuevo componente
+## Infraestructura construida
 
-Propuesta: agregar un módulo `rsi-shape-context` que corre en paralelo al
-scanner actual y produce un objeto de contexto por señal:
+El módulo `framework/indicators/rsi-shape/` computa `RsiShapeContext` por señal:
+
+```
+zigzag.ts       → pivotes PEAK/VALLEY (minReversal=4pp, minBars=3)
+trajectory.ts   → FROM_ABOVE / FROM_BELOW / NEUTRAL (lookback 25 barras)
+velocity.ts     → approachVelocity, dropVelocity (regresión lineal n=3)
+sequence.ts     → tokens HP/LP/HV/LV, patternMatch
+shape-classifier.ts → M_TOP, W_BOTTOM, V_BOTTOM, FAILURE_SWING, DESCENDING_PEAKS, ASCENDING_VALLEYS
+context.ts      → RsiShapeContext completo: neckline (V1), prevPeakRsi, etc.
+```
+
+**Neckline (V1):** mínimo RSI entre el pico previo y el pico actual.
+Según Wilder, la entrada correcta es cuando RSI rompe V1 — no un umbral fijo de 5pp.
+Disponible en `rsiShape.neckline` y `rsiShape.necklineDistance`.
+
+El shape **NO está integrado en el scanner** (sería O(n²)).
+Se computa en los tests después de filtrar por Lupa, pasando el RSI 15m pre-calculado:
 
 ```typescript
-interface RsiShapeContext {
-  // Trayectoria
-  trajectory: 'FROM_ABOVE' | 'FROM_BELOW' | 'NEUTRAL';
-  trajectoryConfidence: 'HIGH' | 'MEDIUM' | 'LOW';
-  barsSinceExtremeZone: number;    // cuántas velas desde que salió de >65 o <35
-
-  // Forma
-  shape: ShapeType;                // M_TOP, W_BOTTOM, V_BOTTOM, etc.
-  pivotSequence: PivotToken[];     // últimos 4 tokens: ['HP','LP','LV',...]
-
-  // Velocidad
-  approachVelocity: number;        // velocidad llegando al pico (neg = bajando)
-  dropVelocity: number;            // velocidad después del pico (neg = bajando)
-  isRisingApproach: boolean;       // llegó subiendo rápido (sospechoso para SHORT)
-
-  // Divergencia (si precio disponible)
-  hasBearishDivergence?: boolean;
-  hasBullishDivergence?: boolean;
-}
+const closes15m = b15m.map(c => c.c);          // campo correcto: c.c no c.close
+const rsi15m    = calcWilderRsi(closes15m, 14);
+const sh = computeRsiShapeContext(rsi15m, sig.m1Idx);
 ```
 
 ---
 
-## Ajuste de score Lupa según contexto de forma
+## Hallazgos — shape-matrix.ts (2026-06-26)
 
-El contexto RSI no reemplaza el score Lupa actual — lo **modifica**.
-Se propone una escala de ajuste:
+**16 símbolos · n=17.515 M1A · n=10.851 CIMA · OOS 2024-06-01 → hoy**
 
-```typescript
-function applyRsiShapeAdjustment(
-  baseScore: number,
-  ctx: RsiShapeContext,
-  direction: 'SHORT' | 'LONG',
-): { adjustedScore: number; adjustments: string[] } {
+### M1A (baseline WR 83.0%)
 
-  let delta = 0;
-  const adjustments: string[] = [];
+| Variable | Valor | WR | Delta |
+|---|---|---|---|
+| Trajectory | FROM_ABOVE | 84.5% | +1.5pp |
+| Trajectory | FROM_BELOW | 82.1% | −0.9pp |
+| Shape | W_BOTTOM | 84.7% | +1.7pp |
+| Shape | FAILURE_SWING | 81.7% | **−1.3pp** |
+| Shape | ASCENDING_VALLEYS | 82.2% | −0.8pp |
+| Last token | HV | 84.8% | +1.8pp |
+| Last token | LP | 81.7% | **−1.3pp** |
+| isRisingApproach | true | 84.8% | **+1.8pp** |
+| isRisingApproach | false | 81.5% | −1.5pp |
+| Approach velocity | cayendo rápido (<−1.5) | 80.9% | **−2.1pp** |
+| Approach velocity | subiendo lento (0→1.5) | 84.9% | +2.0pp |
+| Neckline distance | <3pp | 81.1% | **−1.8pp** |
+| Neckline distance | 3-6pp | 85.2% | +2.2pp |
 
-  // ─── Trayectoria ───
-  if (direction === 'SHORT') {
-    if (ctx.trajectory === 'FROM_ABOVE' && ctx.trajectoryConfidence === 'HIGH') {
-      delta += 1;
-      adjustments.push('+1 trajectory FROM_ABOVE (HIGH)');
-    }
-    if (ctx.trajectory === 'FROM_BELOW' && ctx.trajectoryConfidence === 'HIGH') {
-      delta -= 2;
-      adjustments.push('-2 trajectory FROM_BELOW (recovery bounce)');
-    }
-    if (ctx.trajectory === 'FROM_BELOW' && ctx.trajectoryConfidence === 'MEDIUM') {
-      delta -= 1;
-      adjustments.push('-1 trajectory FROM_BELOW (MEDIUM confidence)');
-    }
-  }
+**Mejores combos M1A (n≥20):**
 
-  // ─── Forma ───
-  if (direction === 'SHORT') {
-    if (ctx.shape === 'M_TOP' || ctx.shape === 'DESCENDING_PEAKS') {
-      delta += 1;
-      adjustments.push(`+1 shape ${ctx.shape}`);
-    }
-    if (ctx.shape === 'V_BOTTOM' || ctx.shape === 'W_BOTTOM' || ctx.shape === 'ASCENDING_VALLEYS') {
-      delta -= 2;
-      adjustments.push(`-2 shape ${ctx.shape} (adverso para SHORT)`);
-    }
-  }
+| Combo | WR | Delta | n |
+|---|---|---|---|
+| FROM_ABOVE × FAILURE_SWING | 87.9% | +4.9pp | 420 |
+| FROM_BELOW × W_BOTTOM | 86.2% | +3.2pp | 484 |
+| FROM_BELOW × DESCENDING_PEAKS | 85.5% | +2.5pp | 524 |
+| FROM_BELOW × ASCENDING_VALLEYS | 80.3% | −2.7pp | 452 |
+| FROM_BELOW × FAILURE_SWING | 81.1% | −1.9pp | 2967 |
 
-  // ─── Velocidad de aproximación ───
-  if (direction === 'SHORT' && ctx.isRisingApproach) {
-    delta -= 1;
-    adjustments.push('-1 RSI llegó subiendo rápido (recovery signature)');
-  }
-  if (direction === 'SHORT' && ctx.approachVelocity < -1.0) {
-    delta += 1;
-    adjustments.push('+1 RSI llegó cayendo rápido (distribución)');
-  }
+### CIMA (baseline WR 95.9%)
 
-  // ─── Divergencia ───
-  if (direction === 'SHORT' && ctx.hasBearishDivergence) {
-    delta += 2;
-    adjustments.push('+2 divergencia bearish precio/RSI');
-  }
-  if (direction === 'SHORT' && ctx.hasBullishDivergence) {
-    delta -= 1;
-    adjustments.push('-1 divergencia bullish activa (contexto adverso)');
-  }
+| Variable | Valor | WR | Delta |
+|---|---|---|---|
+| Trajectory | FROM_BELOW | 96.5% | +0.6pp |
+| Trajectory | NEUTRAL | 95.4% | −0.5pp |
+| Shape | V_BOTTOM | 98.4% | **+2.5pp** |
+| Shape | W_BOTTOM | 96.3% | +0.5pp |
+| Shape | M_TOP | 95.2% | −0.7pp |
+| Last token | HV | 96.4% | +0.5pp |
+| Last token | LP | 95.4% | −0.5pp |
 
-  // ─── Secuencia de tokens ───
-  const seq = ctx.pivotSequence.slice(-2).join(',');
-  if (direction === 'SHORT') {
-    if (['LP,LV', 'LP,LP', 'HP,LP'].includes(seq)) {
-      delta += 1;
-      adjustments.push(`+1 pivot sequence bearish: [${seq}]`);
-    }
-    if (['HV,HP', 'LV,HV', 'HV'].includes(seq)) {
-      delta -= 1;
-      adjustments.push(`-1 pivot sequence bullish: [${seq}]`);
-    }
-  }
+Las demás variables (approach velocity, neckline, prevPeakBarsAgo) tienen deltas <1pp en CIMA.
 
-  return {
-    adjustedScore: Math.max(0, baseScore + delta),
-    adjustments,
-  };
-}
-```
+**Combos CIMA relevantes:**
+
+| Combo | WR | Delta | n |
+|---|---|---|---|
+| FROM_BELOW × V_BOTTOM | **100.0%** | +4.1pp | 59 |
+| FROM_BELOW × M_TOP | 98.9% | +3.0pp | 175 |
+| FROM_BELOW × FAILURE_SWING | 97.7% | +1.9pp | 221 |
+| NEUTRAL × DESCENDING_PEAKS | **91.7%** | **−4.1pp** | 266 |
+| FROM_ABOVE × M_TOP | 94.1% | −1.7pp | 427 |
+| NEUTRAL × W_BOTTOM | 96.7% | +0.8pp | 909 |
 
 ---
 
-## Caso ENAUSDT 2026-06-25 — Simulación retrospectiva
+## Hipótesis iniciales que el data desmintió
 
-Si el módulo `rsi-shape-context` hubiera estado activo:
+Estas ideas surgieron del caso ENAUSDT (2026-06-25) y se suponían verdaderas
+antes del backtest. El data dice lo contrario:
 
-```
-Pico RSI: 51.2
-Contexto detectado:
-  trajectory: FROM_BELOW (HIGH confidence)
-    → RSI cruzó desde <35 hace 3 velas, barsAgo=3
-  shape: V_BOTTOM (valley en 45, recovery inmediata a 51)
-  isRisingApproach: true (velocity +1.8 pts/vela en los 3 bars antes del pico)
-  pivotSequence: [LV, HV] → bullish pattern
-  hasBearishDivergence: false
-  hasBullishDivergence: true (precio hizo HH mientras RSI hacía LH desde el flush)
+| Hipótesis | Realidad |
+|---|---|
+| FROM_BELOW es trampa en CIMA → veto | FROM_BELOW en CIMA es **+0.6pp** (mejor trajectory) |
+| V_BOTTOM en CIMA → veto | V_BOTTOM en CIMA es **+2.5pp** (mejor shape) |
+| isRisingApproach → −1 en M1A | isRisingApproach = true es **+1.8pp** en M1A |
+| FAILURE_SWING → +1 en M1A | FAILURE_SWING es **−1.3pp** (peor shape) |
+| LP token → señal bearish fuerte en M1A | LP en M1A es **−1.3pp** |
 
-Score base CIMA (Lupa V2): 2 (rsi1h ok, drop ok)
-Ajustes:
-  -2  trajectory FROM_BELOW (HIGH)
-  -2  shape V_BOTTOM
-  -1  RSI llegó subiendo rápido
-  -1  pivot sequence bullish [LV, HV]
-  -1  divergencia bullish
-
-Score ajustado: 2 - 7 = -5 → VETO (score < 0)
-```
-
-La señal habría sido vetada antes de ejecutar.
+El caso ENAUSDT fue un SL por timing del trigger 1m, no por mala forma RSI.
+La forma del RSI y el timing del trigger son problemas separados.
 
 ---
 
-## Prioridad de implementación
+## Plan de integración — orden correcto
 
-### Fase 1 — Validar hipótesis (1 test, 1 semana)
-Agregar `rsiShapeContext` al extractor del framework de backtesting.
-Correr el sweep de CIMA signals OOS separando por:
-- `trajectory === 'FROM_BELOW'` vs `'FROM_ABOVE'`
-- `shape === 'V_BOTTOM'` vs resto
+El user estableció el orden de trabajo:
 
-Si WR de `FROM_BELOW` < 85% y `FROM_ABOVE` > 95% → hipótesis confirmada.
+### Paso 1 — Revalidar score Lupa M1A (pendiente)
+El score actual (V3, −1 a 13 pts, threshold 7 o 5 con boost) fue validado en IS/OOS
+sin considerar shape context. Antes de agregar shape como variable, revalidar que:
+- Las variables existentes siguen discriminando WR en la ventana OOS actual
+- El threshold sigue siendo óptimo
+- No hay degradación desde la validación original
 
-### Fase 2 — Implementar en producción (1 día)
-Si Fase 1 confirma, agregar el módulo al `ic-matrix.service.ts` como
-capa adicional antes del Trigger 1m. No reemplaza nada — solo ajusta
-el score Lupa y puede veto si score < 2.
+Test a crear: `tests/lupa-m1a-revalidacion.ts` — sweep de cada variable del score
+actual por separado, igual que shape-matrix pero para las variables de Lupa.
 
-### Fase 3 — Divergencia (2-3 días)
-Agregar tracking paralelo de pivotes precio + RSI para detectar divergencia.
-Es el ajuste de mayor calidad (+2 score cuando confirmado) pero requiere
-más datos.
+### Paso 2 — Revalidar score Lupa CIMA V2 (pendiente)
+Ídem para CIMA: drop1, ascentSlope3, rsi1hScore. Validar que cada variable
+sigue siendo predictiva con la data OOS extendida (desde h58 a hoy).
+
+Test a crear: `tests/lupa-cima-revalidacion.ts`
+
+### Paso 3 — Incorporar shape al score (después de pasos 1 y 2)
+Solo si los scores base siguen sólidos. Los candidatos a integrar basados en data:
+
+**M1A:**
+- `−1 si necklineDistance < 3pp` (−1.8pp, n=8.217) — mayor impacto por volumen
+- `−1 si approach velocity < −1.5` (−2.1pp, n=6.635)
+- `+1 si FROM_ABOVE × FAILURE_SWING` (+4.9pp, n=420) — boost del mejor combo
+
+**CIMA:**
+- `−1 si NEUTRAL × DESCENDING_PEAKS` (−4.1pp, n=266) — único veto claro
+
+### Paso 4 — Trigger 1m con shape context (después de paso 3)
+El caso ENAUSDT mostró que el problema real fue el timing del trigger 1m
+(entró demasiado tarde, en el techo del rebote). Potencial mejora:
+usar shape context para ajustar la ventana del trigger o el precio de entrada,
+no como filtro de veto. Diseño separado.
 
 ---
 
-## Lo que NO hacer
+## Reglas de implementación
 
-1. **No parchear con umbrales fijos** — el `cima-origin-gate.ts` demostró
-   que `min(RSI_last_N_bars) < threshold` no discrimina. La trayectoria
-   con state machine es más precisa.
+1. **No modificar nada sin el test de revalidación previo** — el score base es correcto
+   hasta que se pruebe lo contrario.
 
-2. **No sobreajustar** — si la Fase 1 muestra diferencia pequeña (<3pp WR),
-   no implementar. El sistema actual con 88%+ WR es sólido. Solo implementar
-   si el delta es estadísticamente significativo.
+2. **Una variable a la vez** — agregar, medir delta OOS, confirmar, luego siguiente.
 
-3. **No agregar todos los módulos a la vez** — trayectoria primero,
-   validación de backtest, luego forma y velocidad, nueva validación.
-   Iteración: una variable a la vez.
+3. **Threshold mínimo para integrar: ±1.5pp en n≥500** — debajo de eso es ruido.
+
+4. **Shape context se computa fuera del scanner** — pasando `rsi15m` y `sig.m1Idx`
+   directamente. No meterlo en `scanSignals()` (O(n²) por señal).

@@ -32,6 +32,21 @@
  *   Nota: los gates A y B son alternativos (OR) — no ambos requeridos.
  *   Si drop1 ≥ 5pp OR ascentSlope3 ≥ 1.5 → pico nítido → entrar.
  *   Validado h58: 49/49 símbolos mejoran, IS/OOS estable.
+ *
+ * TODO(shape-integration): shape-matrix.ts validado (2026-06-26, 16 símbolos, n=10851).
+ * Candidatos a integrar — SOLO después de revalidar este score base (tests/lupa-cima-revalidacion.ts):
+ *   −1 si NEUTRAL × DESCENDING_PEAKS              (−4.1pp, n=266) — único veto claro
+ *
+ * Hipótesis DESCARTADAS por data (no implementar):
+ *   VETO FROM_BELOW + V_BOTTOM → es 100% WR (mejor combo de toda la matriz)
+ *   FROM_BELOW es trampa → es +0.6pp (mejor trajectory en CIMA)
+ *   V_BOTTOM adverso → es +2.5pp (mejor shape en CIMA)
+ *   isRisingApproach penalidad → <0.5pp delta, no accionable
+ *   Neckline distance → <1pp delta en CIMA, no integrar
+ *
+ * Interpretación ENAUSDT 2026-06-25: el problema fue timing del trigger 1m,
+ * no la forma del RSI. Ese trade tiene WR estadístico bueno — fue outlier de timing.
+ *   Ref: docs/arquitectura/rsi/shape-recognition/07-aplicacion-ic-matrix.md
  */
 
 // ══════════════════════════════════════════════════════════

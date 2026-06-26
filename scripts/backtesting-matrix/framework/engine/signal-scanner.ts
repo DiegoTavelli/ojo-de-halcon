@@ -18,7 +18,6 @@
 
 import type { Candle, ImpulseState } from '../indicators/index';
 import { calcWilderRsi, freshGateOk, hourIn4hWindow } from '../indicators/index';
-import { computeRsiShapeContext } from '../indicators/rsi-shape';
 import type { BarContext4h, BarContext1h } from '../data/context-builder';
 import { lookup4h, lookup1h } from '../data/context-builder';
 import { evalDropAnchor } from './drop-anchor';
@@ -336,12 +335,6 @@ export function scanSignals(
         effectiveDrop: mechanism === 'CIMA' ? effect.effectiveDrop : undefined,
       });
     }
-  }
-
-  // ── RSI Shape context — post-processing ───────────────────────────────────
-  // m1Idx ES el bar del pico RSI en todos los mecanismos (M1A, CIMA, Anchor).
-  for (const sig of signals) {
-    sig.rsiShape = computeRsiShapeContext(rsi15m, sig.m1Idx);
   }
 
   return signals;
