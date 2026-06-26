@@ -18,6 +18,7 @@
 
 import type { Candle, ImpulseState } from '../indicators/index';
 import { calcWilderRsi, freshGateOk, hourIn4hWindow } from '../indicators/index';
+import { computeRsiShapeContext } from '../indicators/rsi-shape';
 import type { BarContext4h, BarContext1h } from '../data/context-builder';
 import { lookup4h, lookup1h } from '../data/context-builder';
 import { evalDropAnchor } from './drop-anchor';
@@ -59,6 +60,14 @@ export interface RawSignal {
    * M1A lo omite (usa lupaScoreV3 vía extractFeatures).
    */
   effectiveDrop?: number;
+
+  /**
+   * Contexto de forma RSI en el momento del pico detectado.
+   * Computed automáticamente por scanSignals — disponible en todos los tests.
+   * Incluye: trayectoria (FROM_ABOVE/FROM_BELOW), forma (M_TOP/V_BOTTOM/etc.),
+   * velocidad de aproximación, secuencia de tokens HP/LP/HV/LV.
+   */
+  rsiShape?: import('../indicators/rsi-shape').RsiShapeContext;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -329,6 +338,12 @@ export function scanSignals(
     }
   }
 
+  // ── RSI Shape context — post-processing ───────────────────────────────────
+  // m1Idx ES el bar del pico RSI en todos los mecanismos (M1A, CIMA, Anchor).
+  for (const sig of signals) {
+    sig.rsiShape = computeRsiShapeContext(rsi15m, sig.m1Idx);
+  }
+
   return signals;
 }
 
@@ -446,5 +461,8 @@ export function scanCimaSignalsProd(
     }
   }
 
+  // ── RSI Shape context — post-processing ───────────────────────────────────
+  // Se calcula DESPUÉS del scan para no tocar la lógica de detección.
+  // peakBar = m1Idx - 1: el pico RSI ocurre una vela antes de la confirmatoria M1.
   return signals;
 }
