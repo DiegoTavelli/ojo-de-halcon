@@ -185,3 +185,83 @@ export function hourIn4hWindow(ts: number): number {
   const floor4h = Math.floor(ts / SLOT_4H) * SLOT_4H;
   return Math.floor((ts - floor4h) / 3_600_000);
 }
+
+// ─── Choppiness Index (period 14) ─────────────────────────────────────────────
+// CI = 100 × log10(ΣTR_n / (HH_n - LL_n)) / log10(n)
+// Rango teórico: 0–100. Bandas Fibonacci: <38.2 trending, >61.8 choppy.
+// Interpretación opuesta por mecanismo:
+//   APEX  (ex-M1A): señales mejores con CI alto (chop → reversión más limpia)
+//   ZONE  (ex-CIMA): señales mejores con CI bajo (tendencia → continuación válida)
+
+export function calcChoppiness(candles: Candle[], period = 14): number[] {
+  const n  = candles.length;
+  const ci = new Array<number>(n).fill(NaN);
+  if (n < period + 1) return ci;
+
+  // True Range para cada barra
+  const tr = new Array<number>(n).fill(0);
+  for (let i = 1; i < n; i++) {
+    const c = candles[i], p = candles[i - 1];
+    tr[i] = Math.max(c.h - c.l, Math.abs(c.h - p.c), Math.abs(c.l - p.c));
+  }
+
+  const logN = Math.log10(period);
+  for (let i = period; i < n; i++) {
+    const slice = candles.slice(i - period + 1, i + 1);
+    const hh    = Math.max(...slice.map(c => c.h));
+    const ll    = Math.min(...slice.map(c => c.l));
+    const rng   = hh - ll;
+    if (rng <= 0) continue;
+    const sumTr = tr.slice(i - period + 1, i + 1).reduce((a, b) => a + b, 0);
+    ci[i] = 100 * Math.log10(sumTr / rng) / logN;
+  }
+  return ci;
+}
+
+// ─── ADX (Wilder, period 14) ──────────────────────────────────────────────────
+// Average Directional Index — mide fuerza de tendencia (no dirección).
+// <20 débil/chop, 20-30 tendencia moderada, ≥30 tendencia fuerte.
+// Nota: en las matrices de SOL no discrimina WR. Se incluye para completitud.
+
+export function calcAdx(candles: Candle[], period = 14): number[] {
+  const n   = candles.length;
+  const adx = new Array<number>(n).fill(NaN);
+  if (n < period * 2) return adx;
+
+  const tr  = new Array<number>(n).fill(0);
+  const pdm = new Array<number>(n).fill(0);
+  const ndm = new Array<number>(n).fill(0);
+
+  for (let i = 1; i < n; i++) {
+    const c = candles[i], p = candles[i - 1];
+    tr[i]  = Math.max(c.h - c.l, Math.abs(c.h - p.c), Math.abs(c.l - p.c));
+    const up   = c.h - p.h;
+    const down = p.l - c.l;
+    pdm[i] = (up > down && up > 0) ? up : 0;
+    ndm[i] = (down > up && down > 0) ? down : 0;
+  }
+
+  let tr14 = tr.slice(1, period + 1).reduce((a, b) => a + b, 0);
+  let pd14 = pdm.slice(1, period + 1).reduce((a, b) => a + b, 0);
+  let nd14 = ndm.slice(1, period + 1).reduce((a, b) => a + b, 0);
+
+  const dxArr: number[] = [];
+  for (let i = period + 1; i < n; i++) {
+    tr14 = tr14 - tr14 / period + tr[i];
+    pd14 = pd14 - pd14 / period + pdm[i];
+    nd14 = nd14 - nd14 / period + ndm[i];
+    const diP = tr14 > 0 ? 100 * pd14 / tr14 : 0;
+    const diN = tr14 > 0 ? 100 * nd14 / tr14 : 0;
+    const sum = diP + diN;
+    dxArr.push(sum > 0 ? 100 * Math.abs(diP - diN) / sum : 0);
+  }
+
+  const offset = period + 1;
+  let adxVal = dxArr.slice(0, period).reduce((a, b) => a + b, 0) / period;
+  adx[offset + period - 1] = adxVal;
+  for (let i = period; i < dxArr.length; i++) {
+    adxVal = (adxVal * (period - 1) + dxArr[i]) / period;
+    adx[offset + i] = adxVal;
+  }
+  return adx;
+}
