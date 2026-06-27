@@ -145,8 +145,11 @@ S2 no es un gate binario. Es contexto que modifica la interpretación de S3.
 
 | Nombre   | Descripción                                                      | Estado   |
 |----------|------------------------------------------------------------------|----------|
-| CASCADE  | 1h muestra picos RSI decrecientes + CI trending → entrar en cada rebote 15m | Pendiente |
-| CARDWELL | Divergencia precio/RSI cross-timeframe (precio high mayor, RSI 15m lower high) | Pendiente |
+| APEX-DOUBLE | Neckline Wilder real: dos picos + V1 break. Más confirmado que APEX-SINGLE. | 🔬 Diseñado, pendiente backtest |
+| CASCADE  | shape1h DESCENDING_PEAKS activo → cada pico 15m ≥48 es entrada. SL desde último high 1h. | 📐 Diseñado |
+| CARDWELL | Precio new high + RSI lower high → divergencia precio/RSI cross-timeframe | 📐 Diseñado |
+
+→ **Ver diseño completo con parámetros a backtestear:** `arquitectura-mecanismos-v2.md`
 
 ---
 
