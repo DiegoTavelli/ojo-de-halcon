@@ -129,16 +129,27 @@ async function main() {
     const sigs = scanSignals(b15m, map4h, map1h, { from: FROM, to: TO })
       .filter(s => s.mechanism === 'M1A');
 
+    // Precomputar shape 15m
+    const closes15mArr = b15m.map((c: Candle) => c.c);
+    const rsi15mArr    = calcWilderRsi(closes15mArr, 14);
+    const shapeIdx15m  = buildShapeIndex(rsi15mArr, {
+      zigzagMinReversal: 4.0,
+      zigzagMinBars:     3,
+      overboughtThresh:  65,
+      oversoldThresh:    35,
+      trajectoryLookback: 25,
+    });
+
     for (const sig of sigs) {
       const { result } = simulateTrade(sig, b15m);
       addR(allM1a, result);
 
-      // Baseline productivo: lupaV3 ≥ 7
-      if (sig.score >= 7) addR(baselineProd, result);
-
-      // Score V2
+      // Score V2 (incluye lupaV3 como base)
       const ft = extractFeatures(sig, b15m, rsi15m, bb15m, atr4hArr, s1Arr4h, bars4hTs);
       if (!ft) continue;
+
+      // Baseline productivo: lupaV3 ≥ 7
+      if (ft.lupaScoreV3 >= 7) addR(baselineProd, result);
 
       const ctx1h   = sig.ctx1h as any;
       const rsi1h   = ctx1h?.rsi  ?? 50;
