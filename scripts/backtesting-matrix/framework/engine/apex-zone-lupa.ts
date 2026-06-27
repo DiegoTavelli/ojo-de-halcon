@@ -180,6 +180,9 @@ export function computeZoneLupa(
   if (shapeCtx.shape1h === 'W_BOTTOM')          shape1hMod = +1;  // 1h consolidando → buena zona
   if (shapeCtx.shape1h === 'ASCENDING_VALLEYS') shape1hMod = -1;  // 1h bullish → en contra
   if (shapeCtx.shape1h === 'V_BOTTOM')          shape1hMod = -1;  // 1h en recuperación fuerte
+  // V2: failure swing en 1h = agotamiento real; descending peaks = distribución activa
+  if (shapeCtx.shape1h === 'FAILURE_SWING')     shape1hMod = +1;
+  if (shapeCtx.shape1h === 'DESCENDING_PEAKS')  shape1hMod = -1;
   score += shape1hMod;
   if (shape1hMod) parts.push(`shape1h(${shapeCtx.shape1h})=${shape1hMod}`);
 

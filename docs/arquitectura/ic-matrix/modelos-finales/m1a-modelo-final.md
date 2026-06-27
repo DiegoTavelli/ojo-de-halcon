@@ -152,12 +152,37 @@ sin tocar ningún otro parámetro.
 
 ---
 
-## Qué explorar a continuación
+## Análisis por símbolo — hallazgos (2026-06-27)
 
-- **Shape 15m sobre ANCHOR:** ¿los picos ANCHOR con forma W_BOTTOM_15m o V_BOTTOM_15m tienen peor WR?
-- **Dirección SHORT vs LONG:** ¿el ANCHOR discrimina igual en ambas direcciones?
-- **Símbolo por símbolo:** ¿hay símbolos donde el VAV funciona mejor que el ANCHOR? (outliers)
-- **Tamaño del drop acumulado:** ¿drops mayores a 7pp en 2 velas vs drops de 5-7pp?
+Test: 16 símbolos × SHORT/LONG × ANCHOR/VAV. Resultados clave:
+
+**No hay outliers — ANCHOR supera VAV en los 16 símbolos sin excepción.**
+La ventaja es +18 a +26pp uniforme. No vale la pena configuración por símbolo.
+
+**Dispersión SHORT ANCHOR entre símbolos: 68% - 75%.** Todos dentro del modelo.
+
+```
+Mejores SHORT ANCHOR:   LDOUSDT 74.7%, ARBUSDT 72.6%, ATOMUSDT 72.6%
+Peores SHORT ANCHOR:    SOLUSDT 68.2%, ETHUSDT 69.0%, ADAUSDT 68.6%
+```
+Los más líquidos (SOL, ETH) tienen la base más baja — la profundidad de mercado
+hace que los picos se sostengan con más facilidad antes de ceder.
+
+**Dos símbolos con asimetría SHORT > LONG ≥5pp:**
+```
+XRPUSDT:  SHORT 72.2%  vs  LONG 66.8%  (+5.4pp SHORT mejor)
+ARBUSDT:  SHORT 72.6%  vs  LONG 66.8%  (+5.8pp SHORT mejor)
+```
+No es suficiente para cambiar tiers. Anotado como referencia para sizing futuro
+(posible 0.85× en LONG para estos dos cuando se implemente capitalRatio).
+
+**Decisión:** no se introduce configuración por símbolo. El modelo de tiers es universal.
+
+## Qué explorar si se quiere afinar más
+
+- **Shape 15m sobre ANCHOR:** ¿V_BOTTOM 15m penaliza también en M1A?
+- **Drop acumulado exacto:** ¿5-7pp vs >7pp en el anchor tiene WR distinto?
+- **XRP / ARB LONG:** sizing reducido 0.85× cuando se active capitalRatio por tier
 
 ---
 
