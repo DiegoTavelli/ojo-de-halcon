@@ -21,7 +21,7 @@
  * Validado: 16 símbolos OOS 2024-06-01 → 2026-06, n=36884 ANCHOR
  *
  * ── CIMA ──────────────────────────────────────────────────────────────────────
- * Gate: computeZoneLupa(score) ≥ 3
+ * Gate: computeCimaLupa(score) ≥ 3
  * Tier premium: score ≥ 4  → WR 72%  (capitalRatio 1.0)
  * Tier base:    score = 3  → WR 64%  (capitalRatio 0.70)
  *
@@ -29,8 +29,8 @@
  */
 
 import type { RawSignal } from './signal-scanner';
-import { computeZoneLupa } from './apex-zone-lupa';
-import type { ShapeContext } from './apex-zone-lupa';
+import { computeCimaLupa } from './cima-lupa';
+import type { ShapeContext } from './cima-lupa';
 
 // ── M1A ───────────────────────────────────────────────────────────────────────
 
@@ -94,7 +94,7 @@ export function evaluateCIMA(
   const rsi1h        = (sig.ctx1h as any)?.rsi ?? 50;
   const effectiveDrop = sig.effectiveDrop ?? 0;
 
-  const lupa = computeZoneLupa(rsi1h, effectiveDrop, sig.dir, shapeCtx);
+  const lupa = computeCimaLupa(rsi1h, effectiveDrop, sig.dir, shapeCtx);
 
   const gate = lupa.gate;
   const tier = lupa.score >= 4 ? 'PREMIUM'

@@ -1,5 +1,5 @@
 /**
- * framework/engine/apex-zone-lupa.ts
+ * framework/engine/cima-lupa.ts
  *
  * Score Lupa para CIMA (ZONE) — Score V2 validado OOS 2024-06-01 → 2026-06.
  *
@@ -32,7 +32,7 @@ export interface ShapeContext {
   ci1h:     number;
 }
 
-export interface ZoneLupaResult {
+export interface CimaLupaResult {
   score:     number;
   breakdown: string;
   gate:      boolean;
@@ -41,12 +41,12 @@ export interface ZoneLupaResult {
 
 const ZONE_THRESHOLD = 3;
 
-export function computeZoneLupa(
+export function computeCimaLupa(
   rsi1h:         number,
   effectiveDrop: number,
   dir:           'SHORT' | 'LONG',
   shapeCtx:      ShapeContext,
-): ZoneLupaResult {
+): CimaLupaResult {
 
   const parts: string[] = [];
   let score = 0;

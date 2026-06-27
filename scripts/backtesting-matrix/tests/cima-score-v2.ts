@@ -29,7 +29,7 @@ import { fetchCandles }                         from '../framework/data/fetcher'
 import { build4hContextMap, build1hContextMap } from '../framework/data/context-builder';
 import { scanSignals }                          from '../framework/engine/signal-scanner';
 import { simulateTrade }                        from '../framework/engine/trade-simulator';
-import { computeZoneLupa }                      from '../framework/engine/apex-zone-lupa';
+import { computeCimaLupa }                      from '../framework/engine/cima-lupa';
 import { buildShapeIndex }                      from '../framework/indicators/rsi-shape/precompute';
 import { calcWilderRsi }                        from '../framework/indicators';
 import type { Candle }                          from '../framework/indicators';

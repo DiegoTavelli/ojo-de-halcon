@@ -25,7 +25,7 @@ import { fetchCandles }                         from '../framework/data/fetcher'
 import { build4hContextMap, build1hContextMap } from '../framework/data/context-builder';
 import { scanSignals }                          from '../framework/engine/signal-scanner';
 import { simulateTrade }                        from '../framework/engine/trade-simulator';
-import { computeZoneLupa }                      from '../framework/engine/apex-zone-lupa';
+import { computeCimaLupa }                      from '../framework/engine/cima-lupa';
 import { buildShapeIndex }                      from '../framework/indicators/rsi-shape/precompute';
 import { calcWilderRsi }                        from '../framework/indicators';
 import type { Candle }                          from '../framework/indicators';
@@ -203,7 +203,7 @@ async function main() {
           traj1h:   'NEUTRAL' as const,
           ci1h,
         };
-        const { score } = computeZoneLupa(rsi1h, effectiveDrop, sig.dir, shapeCtx);
+        const { score } = computeCimaLupa(rsi1h, effectiveDrop, sig.dir, shapeCtx);
         const sc = Math.min(score, MAX_ZONE_SCORE);
 
         addR(zoneByScore[sc], result);
