@@ -18,6 +18,19 @@
  * Sizing: score ≥10 → 1.0 | score ≥ threshold → 0.75 | bajo → 0.5
  *
  * Validado h-series (IS 2024-06→2025-06, OOS 2025-06→hoy): WR≈85% con score≥7.
+ *
+ * TODO(shape-integration): shape-matrix.ts validado (2026-06-26, 16 símbolos, n=17515).
+ * Candidatos a integrar — SOLO después de revalidar este score base (tests/lupa-m1a-revalidacion.ts):
+ *   −1 si necklineDistance < 3pp                 (−1.8pp, n=8217)
+ *   −1 si approachVelocity < −1.5                (−2.1pp, n=6635)
+ *   +1 si FROM_ABOVE × FAILURE_SWING             (+4.9pp, n=420)
+ *
+ * Hipótesis DESCARTADAS por data (no implementar):
+ *   isRisingApproach=true NO es penalidad → es +1.8pp (mejor WR)
+ *   FAILURE_SWING como shape positivo → es −1.3pp (peor shape)
+ *   LP token como señal bearish → es −1.3pp
+ *   FROM_BELOW HIGH → −2 → es solo −0.9pp, no justifica penalidad fuerte
+ *   Ref: docs/arquitectura/rsi/shape-recognition/07-aplicacion-ic-matrix.md
  */
 
 export interface LupaM1AInput {

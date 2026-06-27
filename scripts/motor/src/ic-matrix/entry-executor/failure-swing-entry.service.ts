@@ -78,6 +78,10 @@ interface SwingState {
   lastTickPrevRsi?: number;
   /** Mecanismo que detectó M1: A (pico ≥60), CIMA (zona media [48,62)) */
   m1Mechanism?: 'A' | 'CIMA';
+  /** true = el M1 fue detectado via dropAnchor acumulado, no drop directo */
+  anchorFired?: boolean;
+  /** # picos RSI previos en las últimas 20 velas — capturado en el M1 */
+  m1PeakCount?: number;
   /** Timestamp (ms) de la vela M1 (peakBar) — anchor para lookback de price breach en Trigger */
   m1Ts: number;
   /**
@@ -86,6 +90,19 @@ interface SwingState {
    * Índice [-1] = currentRsi, [-2] = prevRsi (pico M1), [-3] = prevPrevRsi.
    */
   m1RsiWindow?: number[];
+  /**
+   * Accumulated drop anchor — cap=2 ticks (30 min).
+   * Se setea cuando se detecta un pico válido (M1A ≥60 o CIMA [48,62)) pero el drop
+   * vela-a-vela aún no llega a 5pp. En el siguiente tick se mide el drop acumulado
+   * desde este anchor. Si supera 5pp → dispara el mecanismo correspondiente.
+   * Se limpia si: RSI supera el peak, cap expira, o el mecanismo dispara.
+   */
+  dropAnchor?: {
+    peakRsi: number; // RSI del pico anclado
+    peakBarIndex: number; // índice en candles[] de la vela del pico (para m1High/m1Price)
+    zone: 'M1A' | 'CIMA';
+    ticksActive: number; // cuántos ticks lleva activo (cap = 2)
+  };
 }
 
 // ─── Helpers de indicadores ───────────────────────────────────────────────────
@@ -241,6 +258,148 @@ function calcAtr14(highs: number[], lows: number[], closes: number[]): number {
     atr = (atr * 13 + tr) / 14;
   }
   return atr;
+}
+
+// ─── Accumulated drop anchor — lógica pura exportada para testing ─────────────
+
+/** Estado del anchor en WAITING_M1 (subset testeable de SwingState.dropAnchor) */
+export interface DropAnchorState {
+  peakRsi: number;
+  peakBarIndex: number;
+  zone: 'M1A' | 'CIMA';
+  ticksActive: number;
+}
+
+/** Resultado de evalDropAnchor — qué hacer con el anchor este tick */
+export type DropAnchorEffect =
+  | { type: 'NONE' }
+  | { type: 'CREATED'; zone: 'M1A' | 'CIMA'; peakRsi: number; drop1: number }
+  | { type: 'INCREMENTED' }
+  | {
+      type: 'FIRED';
+      zone: 'M1A' | 'CIMA';
+      effectivePeakRsi: number;
+      effectiveDrop: number;
+    }
+  | { type: 'INVALIDATED'; reason: 'RSI_EXCEEDED' | 'EXPIRED' | 'S1_FAILED' };
+
+/**
+ * Función pura que implementa la lógica del accumulated drop anchor (cap=2).
+ *
+ * Precondiciones: solo llamar cuando !isVavM1A && !isVavCima (VAV no detectó M1).
+ * El caller es responsable de limpiar el anchor cuando VAV detecta directamente.
+ *
+ * @param prevPrevRsi  RSI de la vela i-2 (velas cerradas)
+ * @param prevRsi      RSI de la vela i-1 (candidato pico)
+ * @param currentRsi   RSI de la vela i (confirmatoria actual)
+ * @param direction    Dirección de la señal
+ * @param cimaS1Gate   true si S1 4h alineado para CIMA (validado al momento de firing)
+ * @param anchor       Estado actual del anchor (undefined = sin anchor)
+ * @param cap          Ticks máximos que el anchor puede esperar (default 2)
+ */
+export function evalDropAnchor(
+  prevPrevRsi: number,
+  prevRsi: number,
+  currentRsi: number,
+  direction: 'SHORT' | 'LONG',
+  cimaS1Gate: boolean,
+  anchor: DropAnchorState | undefined,
+  cap = 2,
+): { nextAnchor: DropAnchorState | undefined; effect: DropAnchorEffect } {
+  const DROP_THRESHOLD = 5;
+
+  // ── Si hay anchor activo: procesar primero ───────────────────────────────────
+  if (anchor) {
+    // RSI superó el peak → el mercado siguió subiendo, anchor inválido
+    const rsiExceeded =
+      direction === 'SHORT'
+        ? currentRsi > anchor.peakRsi
+        : currentRsi < anchor.peakRsi;
+    if (rsiExceeded) {
+      return {
+        nextAnchor: undefined,
+        effect: { type: 'INVALIDATED', reason: 'RSI_EXCEEDED' },
+      };
+    }
+
+    // Cap expirado
+    if (anchor.ticksActive > cap) {
+      return {
+        nextAnchor: undefined,
+        effect: { type: 'INVALIDATED', reason: 'EXPIRED' },
+      };
+    }
+
+    // Drop acumulado desde el anchor
+    const accDrop =
+      direction === 'SHORT'
+        ? anchor.peakRsi - currentRsi
+        : currentRsi - anchor.peakRsi;
+    const rsiDeclining =
+      direction === 'SHORT' ? currentRsi < prevRsi : currentRsi > prevRsi;
+
+    if (accDrop >= DROP_THRESHOLD && rsiDeclining) {
+      if (anchor.zone === 'CIMA' && !cimaS1Gate) {
+        return {
+          nextAnchor: undefined,
+          effect: { type: 'INVALIDATED', reason: 'S1_FAILED' },
+        };
+      }
+      return {
+        nextAnchor: undefined,
+        effect: {
+          type: 'FIRED',
+          zone: anchor.zone,
+          effectivePeakRsi: anchor.peakRsi,
+          effectiveDrop: accDrop,
+        },
+      };
+    }
+
+    // Aún no llega al threshold — esperar
+    return {
+      nextAnchor: { ...anchor, ticksActive: anchor.ticksActive + 1 },
+      effect: { type: 'INCREMENTED' },
+    };
+  }
+
+  // ── Sin anchor: detectar si hay pico válido para crear uno ──────────────────
+  const isLocalPeakM1A =
+    direction === 'SHORT'
+      ? prevRsi >= 60 && prevRsi > prevPrevRsi && prevRsi > currentRsi
+      : prevRsi <= 40 && prevRsi < prevPrevRsi && prevRsi < currentRsi;
+
+  const isLocalPeakCima =
+    direction === 'SHORT'
+      ? prevRsi > prevPrevRsi &&
+        prevRsi > currentRsi &&
+        prevRsi >= 48 &&
+        prevRsi < 62
+      : prevRsi < prevPrevRsi &&
+        prevRsi < currentRsi &&
+        prevRsi > 38 &&
+        prevRsi <= 52;
+
+  const inCimaForAnchor = isLocalPeakCima && cimaS1Gate;
+
+  if (isLocalPeakM1A || inCimaForAnchor) {
+    const zone: 'M1A' | 'CIMA' = isLocalPeakM1A ? 'M1A' : 'CIMA';
+    const drop1 =
+      direction === 'SHORT' ? prevRsi - currentRsi : currentRsi - prevRsi;
+    if (drop1 < DROP_THRESHOLD) {
+      return {
+        nextAnchor: {
+          peakRsi: prevRsi,
+          peakBarIndex: -1,
+          zone,
+          ticksActive: 1,
+        },
+        effect: { type: 'CREATED', zone, peakRsi: prevRsi, drop1 },
+      };
+    }
+  }
+
+  return { nextAnchor: undefined, effect: { type: 'NONE' } };
 }
 
 // ─── Service ─────────────────────────────────────────────────────────────────
@@ -467,8 +626,84 @@ export class FailureSwingEntryService {
           cimaS1Gate &&
           cimaDrop >= 5; // v2: pico redondeado filtrado (h58 — 49/49 símbolos mejoran)
 
-        const isM1 = isM1A || isCima;
-        const m1Mechanism: 'A' | 'CIMA' = isCima ? 'CIMA' : 'A';
+        // ── Accumulated drop anchor — cap=2 ticks (30 min) ───────────────────
+        // Cuando VAV detecta M1A/CIMA directamente → tienen precedencia, limpiar anchor.
+        // Cuando no → delegar a evalDropAnchor (función pura, testeable unitariamente).
+        let isM1A_final = isM1A;
+        let isCima_final = isCima;
+        let anchorPrevRsi = prevRsi;
+        let anchorCimaDrop = cimaDrop;
+        let anchorPeakBarIndex = candles.length - 3;
+
+        if (isM1A || isCima) {
+          state.dropAnchor = undefined;
+        } else {
+          const anchorCimaS1Gate =
+            direction === 'SHORT'
+              ? state.signal.context.s1 === 'BEAR'
+              : state.signal.context.s1 === 'BULL';
+
+          // Guardar peakBarIndex antes de llamar a evalDropAnchor — se necesita si dispara (FIRED)
+          const prevAnchorBarIndex =
+            state.dropAnchor?.peakBarIndex ?? candles.length - 3;
+
+          const { nextAnchor, effect } = evalDropAnchor(
+            prevPrevRsi,
+            prevRsi,
+            currentRsi,
+            direction,
+            anchorCimaS1Gate,
+            state.dropAnchor,
+          );
+
+          state.dropAnchor = nextAnchor
+            ? {
+                ...nextAnchor,
+                peakBarIndex:
+                  nextAnchor.peakBarIndex === -1
+                    ? candles.length - 3
+                    : nextAnchor.peakBarIndex,
+              }
+            : undefined;
+
+          if (effect.type === 'CREATED') {
+            this.logger.log(
+              `[${symbol}] dropAnchor creado: zone=${effect.zone} peakRsi=${effect.peakRsi.toFixed(1)} drop1=${effect.drop1.toFixed(1)}pp (< 5pp, esperando acumulado)`,
+            );
+          } else if (effect.type === 'INVALIDATED') {
+            const reasons: Record<string, string> = {
+              RSI_EXCEEDED: `RSI (${currentRsi.toFixed(1)}) superó peak`,
+              EXPIRED: `cap=2 ticks expirado`,
+              S1_FAILED: `S1 ya no alineado`,
+            };
+            this.logger.log(
+              `[${symbol}] dropAnchor invalidado: ${reasons[effect.reason] ?? effect.reason}`,
+            );
+          } else if (effect.type === 'FIRED') {
+            anchorPrevRsi = effect.effectivePeakRsi;
+            anchorCimaDrop = effect.effectiveDrop;
+            anchorPeakBarIndex = prevAnchorBarIndex;
+            if (effect.zone === 'M1A') {
+              isM1A_final = true;
+            } else {
+              isCima_final = true;
+            }
+            this.logger.log(
+              `[${symbol}] dropAnchor → ${effect.zone} acumulado: peak=${effect.effectivePeakRsi.toFixed(1)} accDrop=${effect.effectiveDrop.toFixed(1)}pp`,
+            );
+          }
+        }
+
+        const isM1 = isM1A_final || isCima_final;
+        const m1Mechanism: 'A' | 'CIMA' = isCima_final ? 'CIMA' : 'A';
+
+        const anchorFired =
+          (isM1A_final && !isM1A) || (isCima_final && !isCima);
+        const effectivePrevRsi = anchorFired ? anchorPrevRsi : prevRsi;
+        const effectiveCimaDrop = anchorFired ? anchorCimaDrop : cimaDrop;
+        const effectivePeakBarIndex = anchorFired
+          ? anchorPeakBarIndex
+          : candles.length - 3;
 
         if (!isM1) {
           // RSI zone exit: si en 2h el RSI nunca llegó a la zona media (50), la
@@ -558,7 +793,9 @@ export class FailureSwingEntryService {
         const lastPeak = state.lastEvaluatedPeakRsi;
         const isSameOrWeakerPeak =
           lastPeak != null &&
-          (direction === 'SHORT' ? prevRsi <= lastPeak : prevRsi >= lastPeak);
+          (direction === 'SHORT'
+            ? effectivePrevRsi <= lastPeak
+            : effectivePrevRsi >= lastPeak);
         if (isSameOrWeakerPeak) {
           state.lastTickRsi = currentRsi;
           state.lastTickPrevRsi = prevRsi;
@@ -571,9 +808,10 @@ export class FailureSwingEntryService {
           return;
         }
 
-        // M1 detectado — el pico real es prevRsi (la vela i-1), no currentRsi (la vela confirmatoria)
+        // M1 detectado — el pico real es effectivePrevRsi, la vela está en effectivePeakBarIndex.
+        // En VAV: effectivePeakBarIndex = candles.length-3 (= prevRsi). En anchor: el índice del peak anclado.
         const peakCount = countRsiPeaks(rsiArr, direction);
-        const peakBar = candles[candles.length - 3]; // vela del pico (i-1)
+        const peakBar = candles[effectivePeakBarIndex];
         const ts = peakBar.ts * 1000;
         const hInWindow = Math.floor(
           (ts - Math.floor(ts / 14_400_000) * 14_400_000) / 3_600_000,
@@ -589,7 +827,9 @@ export class FailureSwingEntryService {
               : (Math.min(m1Bar.o, m1Bar.c) - m1Bar.l) / range
             : 0;
         const rsiSlope3 =
-          rsiArr.length >= 4 ? (prevRsi - rsiArr[last - 3]) / 3 : undefined;
+          rsiArr.length >= 4
+            ? (effectivePrevRsi - rsiArr[last - 3]) / 3
+            : undefined;
 
         // Features que requieren fetch 4h + 1h (paralelo)
         const lupaFeatures = await this.fetchLupaFeatures(symbol);
@@ -598,7 +838,7 @@ export class FailureSwingEntryService {
         const lupaThreshold = 7; // M1A: score≥7
 
         // ── CIMA: Lupa CIMA V2 (zona media [48,62) / (38,52]) ────────────────
-        if (isCima) {
+        if (isCima_final) {
           // Gate RSI 1h slope — validado h39: +7-11pp OOS vs entradas contra tendencia 1h.
           // SHORT requiere slope negativo (RSI 1h bajando en las últimas 4h).
           // LONG  requiere slope positivo (RSI 1h subiendo en las últimas 4h).
@@ -610,7 +850,7 @@ export class FailureSwingEntryService {
               symbol,
               'FAILURE_SWING',
               `CIMA bloqueada — RSI 1h slope en contra (slope=${slope?.toFixed(1)}pp, dir=${direction})`,
-              `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)}`,
+              `RSI=${currentRsi.toFixed(1)} prev=${effectivePrevRsi.toFixed(1)}`,
             );
             state.phase = 'WAITING_M1';
             state.m1WaitTicks = 0;
@@ -622,10 +862,10 @@ export class FailureSwingEntryService {
           const cimaResult = this.lupaCima.evaluate({
             direction,
             rsi1h: state.signal.context.rsi1h,
-            drop1: cimaDrop,
+            drop1: effectiveCimaDrop,
           });
 
-          state.m1Rsi = prevRsi;
+          state.m1Rsi = effectivePrevRsi;
           state.m1Price = peakBar.c;
           state.m1High = direction === 'SHORT' ? peakBar.h : peakBar.l;
           state.m1Ts = peakBar.ts * 1000;
@@ -633,6 +873,7 @@ export class FailureSwingEntryService {
           state.enterOnM1 = cimaResult.enterOnCima;
           state.lupaCapitalRatio = cimaResult.capitalRatio;
           state.m1Mechanism = 'CIMA';
+          state.anchorFired = anchorFired;
           state.m1RsiWindow = rsiArr
             .slice(-20)
             .map((v) => Math.round(v * 100) / 100);
@@ -640,7 +881,7 @@ export class FailureSwingEntryService {
           this.logger.log(
             `[FAILURE_SWING] ${symbol} CIMA V2 score=${cimaResult.score} conviction=${cimaResult.conviction} ` +
               `capitalRatio=${cimaResult.capitalRatio} rsi1h=${state.signal.context.rsi1h.toFixed(1)} ` +
-              `drop1=${cimaDrop.toFixed(1)}pp ` +
+              `drop1=${effectiveCimaDrop.toFixed(1)}pp ` +
               `breakdown: rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score}`,
           );
 
@@ -650,14 +891,14 @@ export class FailureSwingEntryService {
             symbol,
             'FAILURE_SWING',
             `CIMA V2 confirmado (score=${cimaResult.score} conviction=${cimaResult.conviction} capitalRatio=${cimaResult.capitalRatio}) — esperando 1 tick`,
-            `RSI=${currentRsi.toFixed(1)} prev=${prevRsi.toFixed(1)} drop1=${cimaDrop.toFixed(1)}pp`,
+            `RSI=${currentRsi.toFixed(1)} prev=${effectivePrevRsi.toFixed(1)} drop1=${effectiveCimaDrop.toFixed(1)}pp`,
           );
           return;
         }
 
         // ── M1-A: Lupa v3 ────────────────────────────────────────────────────
         const lupaResult = this.lupa.evaluate({
-          rsiPeak: prevRsi,
+          rsiPeak: effectivePrevRsi,
           direction,
           peakCount,
           hInWindow,
@@ -667,7 +908,7 @@ export class FailureSwingEntryService {
           ...lupaFeatures,
         });
 
-        state.m1Rsi = prevRsi;
+        state.m1Rsi = effectivePrevRsi;
         state.m1Price = peakBar.c;
         state.m1High = direction === 'SHORT' ? peakBar.h : peakBar.l;
         state.m1Ts = peakBar.ts * 1000;
@@ -675,6 +916,8 @@ export class FailureSwingEntryService {
         state.enterOnM1 = lupaResult.enterOnM1;
         state.lupaCapitalRatio = lupaResult.capitalRatio as number;
         state.m1Mechanism = m1Mechanism;
+        state.anchorFired = anchorFired;
+        state.m1PeakCount = peakCount;
         state.m1RsiWindow = rsiArr
           .slice(-20)
           .map((v) => Math.round(v * 100) / 100);
@@ -682,7 +925,7 @@ export class FailureSwingEntryService {
         logLupaEvaluation({
           symbol,
           direction,
-          rsiPeak: prevRsi,
+          rsiPeak: effectivePrevRsi,
           peakCount,
           hInWindow,
           rsiSlope3,
@@ -868,6 +1111,9 @@ export class FailureSwingEntryService {
             lupaCapitalRatio: state.lupaCapitalRatio,
             slDistAbs,
             invalidationLevel: state.invalidationLevel,
+            lupaMechanism: state.m1Mechanism,
+            anchorFired: state.anchorFired,
+            m1PeakCount: state.m1PeakCount,
           });
         }
         return;
@@ -930,6 +1176,9 @@ export class FailureSwingEntryService {
           lupaScore: state.lupaScore,
           lupaCapitalRatio: state.lupaCapitalRatio,
           slDistAbs,
+          lupaMechanism: state.m1Mechanism,
+          anchorFired: state.anchorFired,
+          m1PeakCount: state.m1PeakCount,
         });
         return;
       }
@@ -1106,6 +1355,13 @@ export class FailureSwingEntryService {
     // WATCHING_FRESH_DROP: mantiene freshDropPeakRsi e invalidationLevel intactos
     // para poder relanzar el Trigger en la misma vela 15m.
 
+    if (phase === 'WATCHING_FRESH_DROP') {
+      // Al volver a WATCHING_FRESH_DROP desde el Trigger (TIMEOUT_CONTINUE o FRESH_RECOVERED),
+      // limpiar freshDropCandleTs para que la nueva vela 15m sea monitoreada directamente.
+      // freshDropPeakRsi e invalidationLevel se preservan (contienen el contexto del M1 original).
+      state.freshDropCandleTs = undefined;
+    }
+
     state.phase = phase;
 
     const existing = this.activePolls.get(symbol);
@@ -1114,6 +1370,39 @@ export class FailureSwingEntryService {
     this.activePolls.set(symbol, handle);
     this.logger.log(
       `[FAILURE_SWING] ${symbol}: reanudando desde ${phase} (Trigger devolvió control)`,
+    );
+  }
+
+  /**
+   * CIMA — CIMA_TIMEOUT_CONTINUE.
+   * Llamado por EntryExecutorService cuando el Trigger CIMA hace TIMEOUT con M1 intacto
+   * y precio no consumido (ver onCimaTriggerTimeoutContinue).
+   *
+   * Preserva todo el contexto CIMA del SwingState:
+   *   m1Rsi, m1Price, m1High, m1Ts, lupaScore, lupaCapitalRatio, m1Mechanism='CIMA'
+   *
+   * Solo restaura la fase a WAITING_M1_CONFIRMATION y reinicia el poll 60s.
+   * En el próximo tick, checkSwing verá phase=WAITING_M1_CONFIRMATION y ejecutará
+   * la lógica normal: si RSI sigue bajando → re-lanza Trigger; si recuperó → WAITING_M1.
+   *
+   * No toca nada de M1A (freshDropPeakRsi, invalidationLevel, freshDropCandleTs).
+   * No aplica lastEvaluatedPeakRsi — CIMA nunca usa BELOW_THRESHOLD.
+   */
+  resumeFromCimaConfirmation(symbol: string): void {
+    const state = this.swingStates.get(symbol);
+    if (!state) return; // ventana invalidada mientras el Trigger corría
+
+    // Restaurar solo la fase — todo el contexto CIMA se preserva intacto
+    state.phase = 'WAITING_M1_CONFIRMATION';
+
+    const existing = this.activePolls.get(symbol);
+    if (existing) clearInterval(existing);
+    const handle = setInterval(() => void this.checkSwing(symbol), 60_000);
+    this.activePolls.set(symbol, handle);
+
+    this.logger.log(
+      `[FAILURE_SWING] ${symbol}: CIMA timeout-continue → WAITING_M1_CONFIRMATION ` +
+        `(m1Rsi=${state.m1Rsi.toFixed(1)} m1Price=$${state.m1Price} score=${state.lupaScore})`,
     );
   }
 

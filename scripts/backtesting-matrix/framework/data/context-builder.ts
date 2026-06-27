@@ -14,6 +14,8 @@ import {
   calcImpulseArray,
   calcMacd,
   calcAtr,
+  calcChoppiness,
+  calcAdx,
   hourIn4hWindow,
 } from '../indicators/index';
 
@@ -43,6 +45,8 @@ export interface BarContext1h {
   macdSignal:   number;
   macdHist:     number;
   macdHistSlope: number;
+  ci:           number;   // Choppiness Index 14 — <38.2 trending, >61.8 choppy
+  adx:          number;   // ADX Wilder 14 — fuerza de tendencia (no discrimina mucho)
 }
 
 // ─── Build 4h context map ─────────────────────────────────────────────────────
@@ -82,6 +86,8 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
   const rsiArr  = calcWilderRsi(closes);
   const s1Arr   = calcImpulseArray(closes);
   const macd    = calcMacd(closes);
+  const ciArr   = calcChoppiness(candles1h);
+  const adxArr  = calcAdx(candles1h);
 
   const map = new Map<number, BarContext1h>();
   for (let i = 1; i < candles1h.length; i++) {
@@ -97,6 +103,8 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
       macdSignal:   macd.signal[i],
       macdHist:     macd.hist[i],
       macdHistSlope: macd.hist[i] - macd.hist[i - 1],
+      ci:           ciArr[i],
+      adx:          adxArr[i],
     });
   }
   return map;

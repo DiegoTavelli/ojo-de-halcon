@@ -1,24 +1,26 @@
 /**
  * tests/unit/lupa-cima.test.ts
  *
- * Cobertura de IcMatrixLupaCimaService.evaluate() — Lupa CIMA (h37).
+ * Cobertura de IcMatrixLupaCimaService.evaluate() — Lupa CIMA V2 (h58, jun-2026).
  *
- * Score (0-11):
- *   lhScore     SHORT: >15pp→+3, >10pp→+2, >5pp→+1 / LONG: >10pp→+2, >5pp→+1
- *   rsi1hScore  norm≤40→+3, ≤45→+2, ≤50→+1
- *   peakPos     norm<53→+2, <57→+1
- *   wickScore   <0.20→+2, <0.35→+1
- *   macdScore   slope4h<0 AND slope1h<0 → +1
+ * Interfaz actual:
+ *   Input:  { direction, rsi1h, drop1 }
+ *   Output: { score 0-4, capitalRatio, conviction, enterOnCima, breakdown }
  *
- * Thresholds: score≥7→HIGH 100%, score≥6→MEDIUM 75%, score≥5→MEDIUM 50%, <5→no entra
+ * Score (0-4):
+ *   rsi1hScore  rsi1hNorm ≤40→+3, ≤45→+2, ≤50→+1, >50→0
+ *   drop1Score  drop1 ≥8pp → +1
  *
- * Suite:
- *   1. Score por componente — cada factor en aislamiento
- *   2. Asimetría LONG (lhScore cap+2, no +3)
- *   3. Thresholds de entrada y capitalRatio
- *   4. Cardwell gate informativo (isCardwell / lhMagnitude)
- *   5. Escenarios compuestos realistas
- *   6. Edge cases: prev1hExtremeRsi null, wickRatio undefined, MACD parcial
+ * Capital:
+ *   score ≥3 → capitalRatio=1.00  conviction=HIGH
+ *   score = 2 → capitalRatio=0.75  conviction=MEDIUM
+ *   score ≤1 → capitalRatio=0.50  conviction=LOW
+ *
+ * enterOnCima: siempre true (gate duro validado antes de llamar aquí).
+ *
+ * Contexto: V1 descartada porque lhScore (Cardwell) estaba invertido —
+ * WR sin Cardwell 82.7% vs con Cardwell fuerte 68.4%.
+ * peakPos/wickScore sin poder predictivo real (backtesting jun-2026).
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -30,365 +32,283 @@ import type { LupaCimaInput } from '../../src/ic-matrix/lupa/ic-matrix-lupa-cima
 let svc: IcMatrixLupaCimaService;
 beforeEach(() => { svc = new IcMatrixLupaCimaService(); });
 
-/** Input mínimo SHORT válido (score=0 si no se pasan extras) */
-const baseShort = (overrides: Partial<LupaCimaInput> = {}): LupaCimaInput => ({
-  rsiPeak:          55,
-  direction:        'SHORT',
-  prev1hExtremeRsi: null,
-  rsi1h:            55,   // rsi1hNorm=55 → rsi1hScore=0
-  ...overrides,
-});
+const short = (rsi1h: number, drop1: number): LupaCimaInput =>
+  ({ direction: 'SHORT', rsi1h, drop1 });
 
-const baseLong = (overrides: Partial<LupaCimaInput> = {}): LupaCimaInput => ({
-  rsiPeak:          45,
-  direction:        'LONG',
-  prev1hExtremeRsi: null,
-  rsi1h:            45,   // rsi1hNorm=100-45=55 → rsi1hScore=0
-  ...overrides,
-});
+const long = (rsi1h: number, drop1: number): LupaCimaInput =>
+  ({ direction: 'LONG', rsi1h, drop1 });
 
-// ─── 1. Score por componente ──────────────────────────────────────────────────
+// ─── 1. rsi1hScore SHORT ─────────────────────────────────────────────────────
 
-describe('lhScore SHORT', () => {
-  it('+0: sin extremo previo', () => {
-    const r = svc.evaluate(baseShort({ prev1hExtremeRsi: null }));
-    expect(r.breakdown.lhScore).toBe(0);
-    expect(r.isCardwell).toBe(false);
+describe('rsi1hScore SHORT (norm = rsi1h directo)', () => {
+  it('+0: rsi1h=51 → norm=51 >50', () => {
+    const r = svc.evaluate(short(51, 5));
+    expect(r.breakdown.rsi1hScore).toBe(0);
+    expect(r.score).toBe(0);
   });
 
-  it('+0: lhMagnitude ≤ 5pp (prev=57, peak=55 → mag=2)', () => {
-    const r = svc.evaluate(baseShort({ prev1hExtremeRsi: 57, rsiPeak: 55 }));
-    expect(r.breakdown.lhScore).toBe(0);
-    expect(r.lhMagnitude).toBeCloseTo(2);
+  it('+0: rsi1h=50.1 → justo sobre el borde de +1', () => {
+    const r = svc.evaluate(short(50.1, 5));
+    expect(r.breakdown.rsi1hScore).toBe(0);
   });
 
-  it('+1: lhMagnitude >5pp (prev=62, peak=55 → mag=7)', () => {
-    const r = svc.evaluate(baseShort({ prev1hExtremeRsi: 62, rsiPeak: 55 }));
-    expect(r.breakdown.lhScore).toBe(1);
-    expect(r.isCardwell).toBe(true);
+  it('+1: rsi1h=50 exacto (≤50)', () => {
+    const r = svc.evaluate(short(50, 5));
+    expect(r.breakdown.rsi1hScore).toBe(1);
   });
 
-  it('+2: lhMagnitude >10pp (prev=68, peak=55 → mag=13)', () => {
-    const r = svc.evaluate(baseShort({ prev1hExtremeRsi: 68, rsiPeak: 55 }));
-    expect(r.breakdown.lhScore).toBe(2);
+  it('+1: rsi1h=46 → norm=46 en (45,50]', () => {
+    const r = svc.evaluate(short(46, 5));
+    expect(r.breakdown.rsi1hScore).toBe(1);
   });
 
-  it('+3: lhMagnitude >15pp (prev=72, peak=55 → mag=17)', () => {
-    const r = svc.evaluate(baseShort({ prev1hExtremeRsi: 72, rsiPeak: 55 }));
-    expect(r.breakdown.lhScore).toBe(3);
+  it('+2: rsi1h=45 exacto (≤45)', () => {
+    const r = svc.evaluate(short(45, 5));
+    expect(r.breakdown.rsi1hScore).toBe(2);
   });
 
-  it('lhMagnitude negativo (rsiPeak > prev) → lhScore=0, isCardwell=false', () => {
-    const r = svc.evaluate(baseShort({ prev1hExtremeRsi: 50, rsiPeak: 55 }));
-    expect(r.breakdown.lhScore).toBe(0);
-    expect(r.isCardwell).toBe(false);
-    expect(r.lhMagnitude).toBeCloseTo(-5);
-  });
-});
-
-describe('lhScore LONG', () => {
-  it('+0: sin extremo previo', () => {
-    const r = svc.evaluate(baseLong({ prev1hExtremeRsi: null }));
-    expect(r.breakdown.lhScore).toBe(0);
+  it('+2: rsi1h=42 → norm=42 en (40,45]', () => {
+    const r = svc.evaluate(short(42, 5));
+    expect(r.breakdown.rsi1hScore).toBe(2);
   });
 
-  it('+1: lhMagnitude >5pp (trough=38, peak=45 → mag=7)', () => {
-    const r = svc.evaluate(baseLong({ prev1hExtremeRsi: 38, rsiPeak: 45 }));
-    expect(r.breakdown.lhScore).toBe(1);
-    expect(r.isCardwell).toBe(true);
+  it('+3: rsi1h=40 exacto (≤40)', () => {
+    const r = svc.evaluate(short(40, 5));
+    expect(r.breakdown.rsi1hScore).toBe(3);
   });
 
-  it('+2: lhMagnitude >10pp (trough=32, peak=45 → mag=13)', () => {
-    const r = svc.evaluate(baseLong({ prev1hExtremeRsi: 32, rsiPeak: 45 }));
-    expect(r.breakdown.lhScore).toBe(2);
+  it('+3: rsi1h=30 (muy bajista)', () => {
+    const r = svc.evaluate(short(30, 5));
+    expect(r.breakdown.rsi1hScore).toBe(3);
   });
 
-  it('cap +2: lhMagnitude >15pp NO da +3 (asimetría h36)', () => {
-    const r = svc.evaluate(baseLong({ prev1hExtremeRsi: 28, rsiPeak: 45 }));
-    expect(r.breakdown.lhScore).toBe(2);   // cap, nunca 3
+  it('+3: rsi1h=15 (extremo)', () => {
+    const r = svc.evaluate(short(15, 5));
+    expect(r.breakdown.rsi1hScore).toBe(3);
   });
 });
 
-describe('rsi1hScore SHORT', () => {
-  it('+0: rsi1h=51 (norm=51)', () =>
-    expect(svc.evaluate(baseShort({ rsi1h: 51 })).breakdown.rsi1hScore).toBe(0));
+// ─── 2. rsi1hScore LONG ──────────────────────────────────────────────────────
 
-  it('+1: rsi1h=50 exacto (norm=50)', () =>
-    expect(svc.evaluate(baseShort({ rsi1h: 50 })).breakdown.rsi1hScore).toBe(1));
-
-  it('+2: rsi1h=44 (norm=44)', () =>
-    expect(svc.evaluate(baseShort({ rsi1h: 44 })).breakdown.rsi1hScore).toBe(2));
-
-  it('+3: rsi1h=40 exacto (norm=40)', () =>
-    expect(svc.evaluate(baseShort({ rsi1h: 40 })).breakdown.rsi1hScore).toBe(3));
-
-  it('+3: rsi1h=32 (norm=32, muy bajista)', () =>
-    expect(svc.evaluate(baseShort({ rsi1h: 32 })).breakdown.rsi1hScore).toBe(3));
-});
-
-describe('rsi1hScore LONG (normalizado: 100-rsi1h)', () => {
-  it('+0: rsi1h=49 → norm=51', () =>
-    expect(svc.evaluate(baseLong({ rsi1h: 49 })).breakdown.rsi1hScore).toBe(0));
-
-  it('+1: rsi1h=50 → norm=50', () =>
-    expect(svc.evaluate(baseLong({ rsi1h: 50 })).breakdown.rsi1hScore).toBe(1));
-
-  it('+3: rsi1h=60 → norm=40', () =>
-    expect(svc.evaluate(baseLong({ rsi1h: 60 })).breakdown.rsi1hScore).toBe(3));
-});
-
-describe('peakPos SHORT (peakNorm = rsiPeak)', () => {
-  it('+2: rsiPeak=50 → norm=50 <53', () =>
-    expect(svc.evaluate(baseShort({ rsiPeak: 50 })).breakdown.peakPos).toBe(2));
-
-  it('+2: rsiPeak=52.9 → norm=52.9 <53', () =>
-    expect(svc.evaluate(baseShort({ rsiPeak: 52.9 })).breakdown.peakPos).toBe(2));
-
-  it('+1: rsiPeak=54 → norm=54 en [53,57)', () =>
-    expect(svc.evaluate(baseShort({ rsiPeak: 54 })).breakdown.peakPos).toBe(1));
-
-  it('+0: rsiPeak=59 → norm=59 ≥57', () =>
-    expect(svc.evaluate(baseShort({ rsiPeak: 59 })).breakdown.peakPos).toBe(0));
-});
-
-describe('peakPos LONG (peakNorm = 100-rsiPeak)', () => {
-  it('+2: rsiPeak=50 → norm=50 <53', () =>
-    expect(svc.evaluate(baseLong({ rsiPeak: 50 })).breakdown.peakPos).toBe(2));
-
-  it('+1: rsiPeak=45 → norm=55 en [53,57)', () =>
-    expect(svc.evaluate(baseLong({ rsiPeak: 45 })).breakdown.peakPos).toBe(1));
-
-  it('+0: rsiPeak=41 → norm=59 ≥57', () =>
-    expect(svc.evaluate(baseLong({ rsiPeak: 41 })).breakdown.peakPos).toBe(0));
-});
-
-describe('wickScore', () => {
-  it('+0: sin wickRatio (undefined)', () =>
-    expect(svc.evaluate(baseShort({ wickRatio: undefined })).breakdown.wickScore).toBe(0));
-
-  it('+2: wickRatio=0.10 <0.20', () =>
-    expect(svc.evaluate(baseShort({ wickRatio: 0.10 })).breakdown.wickScore).toBe(2));
-
-  it('+2: wickRatio=0.19 (borde inferior)', () =>
-    expect(svc.evaluate(baseShort({ wickRatio: 0.19 })).breakdown.wickScore).toBe(2));
-
-  it('+1: wickRatio=0.20 exacto (borde <0.35)', () =>
-    expect(svc.evaluate(baseShort({ wickRatio: 0.20 })).breakdown.wickScore).toBe(1));
-
-  it('+1: wickRatio=0.30', () =>
-    expect(svc.evaluate(baseShort({ wickRatio: 0.30 })).breakdown.wickScore).toBe(1));
-
-  it('+0: wickRatio=0.35 exacto (fuera de +1)', () =>
-    expect(svc.evaluate(baseShort({ wickRatio: 0.35 })).breakdown.wickScore).toBe(0));
-
-  it('+0: wickRatio=0.80 (mecha muy grande)', () =>
-    expect(svc.evaluate(baseShort({ wickRatio: 0.80 })).breakdown.wickScore).toBe(0));
-});
-
-describe('macdScore', () => {
-  it('+0: ambas undefined', () =>
-    expect(svc.evaluate(baseShort()).breakdown.macdScore).toBe(0));
-
-  it('+0: solo slope4h definida y negativa (falta 1h)', () =>
-    expect(svc.evaluate(baseShort({ macdHistSlope4h: -0.5 })).breakdown.macdScore).toBe(0));
-
-  it('+0: solo slope1h definida y negativa (falta 4h)', () =>
-    expect(svc.evaluate(baseShort({ macdHistSlope1h: -0.3 })).breakdown.macdScore).toBe(0));
-
-  it('+0: slope4h positiva (aunque 1h negativa)', () =>
-    expect(svc.evaluate(baseShort({ macdHistSlope4h: 0.1, macdHistSlope1h: -0.3 })).breakdown.macdScore).toBe(0));
-
-  it('+1: ambas negativas', () =>
-    expect(svc.evaluate(baseShort({ macdHistSlope4h: -0.5, macdHistSlope1h: -0.2 })).breakdown.macdScore).toBe(1));
-
-  it('+1: valores mínimamente negativos', () =>
-    expect(svc.evaluate(baseShort({ macdHistSlope4h: -0.001, macdHistSlope1h: -0.001 })).breakdown.macdScore).toBe(1));
-});
-
-// ─── 2. Asimetría LONG confirmada ────────────────────────────────────────────
-
-describe('Asimetría LONG — cap lhScore +2 validado h36', () => {
-  it('mag=16pp SHORT → lhScore=3 (cap +3)', () => {
-    const r = svc.evaluate(baseShort({ prev1hExtremeRsi: 71, rsiPeak: 55 }));
-    expect(r.breakdown.lhScore).toBe(3);
+describe('rsi1hScore LONG (norm = 100 - rsi1h)', () => {
+  it('+0: rsi1h=49 → norm=51 >50', () => {
+    const r = svc.evaluate(long(49, 5));
+    expect(r.breakdown.rsi1hScore).toBe(0);
   });
 
-  it('mag=16pp LONG → lhScore=2 (cap +2, no +3)', () => {
-    const r = svc.evaluate(baseLong({ prev1hExtremeRsi: 29, rsiPeak: 45 }));
-    expect(r.breakdown.lhScore).toBe(2);
+  it('+1: rsi1h=50 → norm=50 exacto (≤50)', () => {
+    const r = svc.evaluate(long(50, 5));
+    expect(r.breakdown.rsi1hScore).toBe(1);
+  });
+
+  it('+2: rsi1h=55 → norm=45 exacto (≤45)', () => {
+    const r = svc.evaluate(long(55, 5));
+    expect(r.breakdown.rsi1hScore).toBe(2);
+  });
+
+  it('+3: rsi1h=60 → norm=40 exacto (≤40)', () => {
+    const r = svc.evaluate(long(60, 5));
+    expect(r.breakdown.rsi1hScore).toBe(3);
+  });
+
+  it('+3: rsi1h=70 → norm=30 (muy alcista)', () => {
+    const r = svc.evaluate(long(70, 5));
+    expect(r.breakdown.rsi1hScore).toBe(3);
   });
 });
 
-// ─── 3. Thresholds de entrada y capitalRatio ─────────────────────────────────
+// ─── 3. drop1Score ───────────────────────────────────────────────────────────
 
-describe('enterOnCima y capitalRatio', () => {
-  it('score<5 → enterOnCima=false', () => {
-    // Base sin extras: rsi1hNorm=55→0, peakPos 55→+1 = score=1 max sin lh/wick/macd
-    const r = svc.evaluate(baseShort({ rsiPeak: 55, rsi1h: 55 }));
-    expect(r.score).toBeLessThan(5);
-    expect(r.enterOnCima).toBe(false);
+describe('drop1Score — SHORT y LONG simétricos', () => {
+  it('+0: drop1=7.9pp (justo bajo el umbral)', () => {
+    const r = svc.evaluate(short(55, 7.9));
+    expect(r.breakdown.drop1Score).toBe(0);
   });
 
-  it('score=5 → enterOnCima=true, capitalRatio=0.5', () => {
-    // lhScore+2 (mag>10) + rsi1hScore+2 (norm≤45) + peakPos+1 (norm<57) = 5
-    const r = svc.evaluate(baseShort({
-      rsiPeak:          54,  // peakPos norm=54 → +1
-      prev1hExtremeRsi: 66, // lh=12 → +2
-      rsi1h:            44, // norm=44 → +2
-    }));
-    expect(r.score).toBe(5);
-    expect(r.enterOnCima).toBe(true);
+  it('+1: drop1=8pp exacto (≥8)', () => {
+    const r = svc.evaluate(short(55, 8));
+    expect(r.breakdown.drop1Score).toBe(1);
+  });
+
+  it('+1: drop1=12pp (caída fuerte)', () => {
+    const r = svc.evaluate(short(55, 12));
+    expect(r.breakdown.drop1Score).toBe(1);
+  });
+
+  it('+1: drop1=20pp (exhaustion con colapso)', () => {
+    const r = svc.evaluate(short(55, 20));
+    expect(r.breakdown.drop1Score).toBe(1);
+  });
+
+  it('LONG +1: drop1=8pp exacto', () => {
+    const r = svc.evaluate(long(45, 8));
+    expect(r.breakdown.drop1Score).toBe(1);
+  });
+});
+
+// ─── 4. Score total (rsi1hScore + drop1Score) ────────────────────────────────
+
+describe('Score total 0-4', () => {
+  it('score=0: rsi1h neutro + drop pequeño', () => {
+    expect(svc.evaluate(short(55, 5)).score).toBe(0);
+  });
+
+  it('score=1: rsi1h=50 + drop pequeño', () => {
+    expect(svc.evaluate(short(50, 5)).score).toBe(1);
+  });
+
+  it('score=2: rsi1h=45 + drop pequeño', () => {
+    expect(svc.evaluate(short(45, 5)).score).toBe(2);
+  });
+
+  it('score=3: rsi1h=40 + drop pequeño → HIGH sin drop bonus', () => {
+    expect(svc.evaluate(short(40, 5)).score).toBe(3);
+  });
+
+  it('score=3: rsi1h=50 + drop≥8 → MEDIUM con drop bonus', () => {
+    expect(svc.evaluate(short(50, 10)).score).toBe(2); // rsi1h=1 + drop=1 = 2
+  });
+
+  it('score=4: rsi1h muy bajista + drop≥8 (máximo posible)', () => {
+    expect(svc.evaluate(short(35, 10)).score).toBe(4); // rsi1h=3 + drop=1
+  });
+
+  it('score=4 SHORT: rsi1h=30 + drop=15', () => {
+    const r = svc.evaluate(short(30, 15));
+    expect(r.score).toBe(4);
+  });
+
+  it('score=4 LONG: rsi1h=70 (norm=30) + drop=10', () => {
+    expect(svc.evaluate(long(70, 10)).score).toBe(4);
+  });
+});
+
+// ─── 5. capitalRatio y conviction ────────────────────────────────────────────
+
+describe('capitalRatio y conviction', () => {
+  it('score=0 → capitalRatio=0.50, conviction=LOW', () => {
+    const r = svc.evaluate(short(55, 5));
     expect(r.capitalRatio).toBe(0.5);
+    expect(r.conviction).toBe('LOW');
+  });
+
+  it('score=1 → capitalRatio=0.50, conviction=LOW', () => {
+    const r = svc.evaluate(short(50, 5));
+    expect(r.capitalRatio).toBe(0.5);
+    expect(r.conviction).toBe('LOW');
+  });
+
+  it('score=2 → capitalRatio=0.75, conviction=MEDIUM', () => {
+    const r = svc.evaluate(short(45, 5));
+    expect(r.capitalRatio).toBe(0.75);
     expect(r.conviction).toBe('MEDIUM');
   });
 
-  it('score=6 → capitalRatio=0.75', () => {
-    // lhScore+2 + rsi1hScore+3 (≤40) + peakPos+1 = 6
-    const r = svc.evaluate(baseShort({
-      rsiPeak:          54,
-      prev1hExtremeRsi: 66,
-      rsi1h:            40,
-    }));
-    expect(r.score).toBe(6);
-    expect(r.capitalRatio).toBe(0.75);
-  });
-
-  it('score=7 → capitalRatio=1.00, conviction=HIGH', () => {
-    // lhScore+3 (mag>15) + rsi1hScore+3 (≤40) + peakPos+1 = 7
-    const r = svc.evaluate(baseShort({
-      rsiPeak:          54,
-      prev1hExtremeRsi: 72,  // mag=18 → +3
-      rsi1h:            40,
-    }));
-    expect(r.score).toBe(7);
+  it('score=3 → capitalRatio=1.00, conviction=HIGH', () => {
+    const r = svc.evaluate(short(40, 5));
     expect(r.capitalRatio).toBe(1.0);
     expect(r.conviction).toBe('HIGH');
-    expect(r.enterOnCima).toBe(true);
   });
 
-  it('score=11 (máximo posible SHORT)', () => {
-    const r = svc.evaluate(baseShort({
-      rsiPeak:          50,  // peakPos norm=50 <53 → +2
-      prev1hExtremeRsi: 72,  // lhMag=22 → +3
-      rsi1h:            38,  // norm=38 ≤40 → +3
-      wickRatio:        0.10, // +2
-      macdHistSlope4h:  -1.0,
-      macdHistSlope1h:  -0.5, // +1
-    }));
-    expect(r.score).toBe(11);
+  it('score=4 → capitalRatio=1.00, conviction=HIGH', () => {
+    const r = svc.evaluate(short(35, 10));
+    expect(r.capitalRatio).toBe(1.0);
+    expect(r.conviction).toBe('HIGH');
+  });
+});
+
+// ─── 6. enterOnCima — siempre true ───────────────────────────────────────────
+
+describe('enterOnCima siempre true', () => {
+  it('score=0 → enterOnCima=true (gate duro ya validado externamente)', () => {
+    expect(svc.evaluate(short(55, 5)).enterOnCima).toBe(true);
+  });
+
+  it('score=4 → enterOnCima=true', () => {
+    expect(svc.evaluate(short(30, 10)).enterOnCima).toBe(true);
+  });
+
+  it('LONG score=0 → enterOnCima=true', () => {
+    expect(svc.evaluate(long(49, 5)).enterOnCima).toBe(true);
+  });
+});
+
+// ─── 7. Breakdown keys correctos ─────────────────────────────────────────────
+
+describe('Breakdown estructura', () => {
+  it('solo contiene rsi1hScore y drop1Score (no campos V1)', () => {
+    const r = svc.evaluate(short(50, 5));
+    expect(Object.keys(r.breakdown)).toEqual(['rsi1hScore', 'drop1Score']);
+  });
+
+  it('no tiene lhScore, peakPos, wickScore, macdScore, isCardwell, lhMagnitude', () => {
+    const r = svc.evaluate(short(50, 5)) as any;
+    expect(r.breakdown.lhScore).toBeUndefined();
+    expect(r.breakdown.peakPos).toBeUndefined();
+    expect(r.breakdown.wickScore).toBeUndefined();
+    expect(r.breakdown.macdScore).toBeUndefined();
+    expect(r.isCardwell).toBeUndefined();
+    expect(r.lhMagnitude).toBeUndefined();
+  });
+});
+
+// ─── 8. Escenarios realistas de producción ───────────────────────────────────
+
+describe('Escenarios realistas (basados en trades OOS)', () => {
+  it('PEPE 2026-06-24 SHORT: rsi1h≈50 + drop moderado → LOW/MEDIUM', () => {
+    // m1_rsi=51.6, rsi1h en zona neutral ~50
+    const r = svc.evaluate(short(50, 6));
+    expect(r.score).toBeGreaterThanOrEqual(1);
+    expect(r.capitalRatio).toBeLessThanOrEqual(0.75);
+  });
+
+  it('XRP 2026-06-24 SHORT: rsi1h≈48 + drop moderado → MEDIUM', () => {
+    // m1_rsi=53.6, rsi1h ~48
+    const r = svc.evaluate(short(48, 6));
+    expect(r.score).toBe(1);
+    expect(r.capitalRatio).toBe(0.5);
+  });
+
+  it('CIMA fuerte — rsi1h bajista + drop rápido → HIGH', () => {
+    // rsi1h=38 (muy bajista para SHORT), drop=10pp
+    const r = svc.evaluate(short(38, 10));
+    expect(r.score).toBe(4);
+    expect(r.conviction).toBe('HIGH');
     expect(r.capitalRatio).toBe(1.0);
   });
-});
 
-// ─── 4. Cardwell gate informativo ────────────────────────────────────────────
-
-describe('isCardwell / lhMagnitude', () => {
-  it('isCardwell=true cuando hay lower high (SHORT)', () => {
-    const r = svc.evaluate(baseShort({ prev1hExtremeRsi: 62, rsiPeak: 55 }));
-    expect(r.isCardwell).toBe(true);
-    expect(r.lhMagnitude).toBeCloseTo(7);
-  });
-
-  it('isCardwell=false cuando el pico actual supera el anterior (no hay lower high)', () => {
-    const r = svc.evaluate(baseShort({ prev1hExtremeRsi: 50, rsiPeak: 55 }));
-    expect(r.isCardwell).toBe(false);
-  });
-
-  it('isCardwell=false sin extremo previo', () => {
-    const r = svc.evaluate(baseShort({ prev1hExtremeRsi: null }));
-    expect(r.isCardwell).toBe(false);
-    expect(r.lhMagnitude).toBe(0);
-  });
-
-  it('isCardwell=true para LONG (higher low)', () => {
-    const r = svc.evaluate(baseLong({ prev1hExtremeRsi: 35, rsiPeak: 45 }));
-    expect(r.isCardwell).toBe(true);
-    expect(r.lhMagnitude).toBeCloseTo(10);
-  });
-});
-
-// ─── 5. Escenarios compuestos realistas ──────────────────────────────────────
-
-describe('Escenarios realistas', () => {
-  it('SHORT débil — zona alta, sin Cardwell, RSI1h neutro → score bajo', () => {
-    const r = svc.evaluate(baseShort({
-      rsiPeak:          60,  // peakPos norm=60 ≥57 → +0
-      prev1hExtremeRsi: null,
-      rsi1h:            52,  // norm=52 >50 → +0
-      wickRatio:        0.40, // +0
-    }));
+  it('CIMA débil — rsi1h neutro + drop mínimo → siempre entra pero LOW', () => {
+    const r = svc.evaluate(short(58, 5));
     expect(r.score).toBe(0);
-    expect(r.enterOnCima).toBe(false);
-  });
-
-  it('SHORT medio — Cardwell moderado, RSI1h bajista, wick ok → score 5', () => {
-    const r = svc.evaluate(baseShort({
-      rsiPeak:          51,  // peakPos norm=51 <53 → +2
-      prev1hExtremeRsi: 59,  // lh=8 → +1
-      rsi1h:            42,  // norm=42 ≤45 → +2
-      wickRatio:        0.25, // +1
-    }));
-    expect(r.score).toBe(6);
     expect(r.enterOnCima).toBe(true);
-    expect(r.capitalRatio).toBe(0.75);
+    expect(r.capitalRatio).toBe(0.5);
   });
 
-  it('SHORT fuerte — Cardwell alto, RSI1h muy bajista, MACD alineado → score ≥8', () => {
-    const r = svc.evaluate(baseShort({
-      rsiPeak:          50,
-      prev1hExtremeRsi: 70,  // lh=20 → +3
-      rsi1h:            38,  // norm=38 ≤40 → +3
-      wickRatio:        0.12, // +2
-      macdHistSlope4h:  -2.0,
-      macdHistSlope1h:  -0.8, // +1
-    }));
-    expect(r.score).toBe(11);
-    expect(r.conviction).toBe('HIGH');
-  });
-
-  it('LONG fuerte — higher low amplio, RSI1h alcista, zona óptima', () => {
-    const r = svc.evaluate(baseLong({
-      rsiPeak:          50,  // peakPos norm=50 <53 → +2
-      prev1hExtremeRsi: 33,  // lh=17 → +2 (cap LONG)
-      rsi1h:            62,  // norm=38 ≤40 → +3
-      wickRatio:        0.08, // +2
-      macdHistSlope4h:  -0.5, // positivo una vez normalizado — MACD LONG requiere ambas <0
-      macdHistSlope1h:  -0.3, // ambas <0 → +1
-    }));
-    expect(r.score).toBe(10); // 2+2+3+2+1=10
-    expect(r.enterOnCima).toBe(true);
-    expect(r.conviction).toBe('HIGH');
+  it('LONG fuerte — rsi1h=65 (norm=35) + drop=9pp → score=4', () => {
+    const r = svc.evaluate(long(65, 9));
+    expect(r.score).toBe(4);
+    expect(r.breakdown.rsi1hScore).toBe(3);
+    expect(r.breakdown.drop1Score).toBe(1);
   });
 });
 
-// ─── 6. Edge cases ────────────────────────────────────────────────────────────
+// ─── 9. Bordes de precisión flotante ─────────────────────────────────────────
 
-describe('Edge cases', () => {
-  it('wickRatio=0 exacto → +2 (<0.20)', () =>
-    expect(svc.evaluate(baseShort({ wickRatio: 0 })).breakdown.wickScore).toBe(2));
-
-  it('macdHistSlope4h=0 (exactamente cero, no negativo) → macdScore=0', () =>
-    expect(svc.evaluate(baseShort({ macdHistSlope4h: 0, macdHistSlope1h: -1 })).breakdown.macdScore).toBe(0));
-
-  it('prev1hExtremeRsi=null no rompe nada — lhMagnitude=0', () => {
-    const r = svc.evaluate(baseShort({ prev1hExtremeRsi: null }));
-    expect(r.lhMagnitude).toBe(0);
-    expect(r.isCardwell).toBe(false);
+describe('Bordes de precisión', () => {
+  it('rsi1h=40.001 → rsi1hScore=2 (≤45 pero no ≤40)', () => {
+    // 40.001 > 40, cae en el bucket (40,45] → +2
+    expect(svc.evaluate(short(40.001, 5)).breakdown.rsi1hScore).toBe(2);
   });
 
-  it('rsiPeak exacto en borde zona CIMA SHORT (48) → peakPos norm=48 <53 → +2', () =>
-    expect(svc.evaluate(baseShort({ rsiPeak: 48 })).breakdown.peakPos).toBe(2));
+  it('rsi1h=39.999 → rsi1hScore=3 (≤40)', () => {
+    expect(svc.evaluate(short(39.999, 5)).breakdown.rsi1hScore).toBe(3);
+  });
 
-  it('todos los componentes undefined/null → score=0, enterOnCima=false', () => {
-    const r = svc.evaluate(baseShort({
-      prev1hExtremeRsi: null,
-      rsi1h:            55,
-      rsiPeak:          60,
-      wickRatio:        undefined,
-      macdHistSlope4h:  undefined,
-      macdHistSlope1h:  undefined,
-    }));
-    expect(r.score).toBe(0);
-    expect(r.enterOnCima).toBe(false);
+  it('drop1=7.999 → drop1Score=0 (< 8)', () => {
+    expect(svc.evaluate(short(55, 7.999)).breakdown.drop1Score).toBe(0);
+  });
+
+  it('drop1=8.001 → drop1Score=1 (≥8)', () => {
+    expect(svc.evaluate(short(55, 8.001)).breakdown.drop1Score).toBe(1);
   });
 });

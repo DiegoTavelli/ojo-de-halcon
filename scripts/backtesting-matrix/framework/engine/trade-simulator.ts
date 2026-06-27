@@ -40,9 +40,19 @@ export function simulateTrade(
   const { atrMult = 0.20, rrRatio = 1.0, maxBars = 192, lockTriggerFrac, lockFloorFrac = 0.70 } = config;
   const { m1Idx, dir, ctx4h } = signal;
 
-  const bar       = bars15m[m1Idx];
-  const entry     = bar.c;
-  const m1Extreme = dir === 'SHORT' ? bar.h : bar.l;
+  // triggerBar = la vela que confirma la caída de 5pp (m1Idx+1).
+  // Entry = cierre del trigger, SL extreme = extremo del pico (m1Idx).
+  // Esto replica el comportamiento de producción: la orden se coloca cuando
+  // la vela de trigger cierra, con SL al high/low del pico anterior.
+  const triggerIdx = m1Idx + 1;
+  if (triggerIdx >= bars15m.length) {
+    return { result: 'OPEN', bars: 0, entryPrice: 0, slPrice: 0, tpPrice: 0, slDistPct: 0, exitPct: 0 };
+  }
+
+  const peakBar   = bars15m[m1Idx];
+  const entryBar  = bars15m[triggerIdx];
+  const entry     = entryBar.c;
+  const m1Extreme = dir === 'SHORT' ? peakBar.h : peakBar.l;
   const slDist    = Math.abs(m1Extreme - entry) + ctx4h.atr * atrMult;
 
   if (slDist <= 0) {
@@ -57,8 +67,8 @@ export function simulateTrade(
   let currentSL = slBase;
   let lockSent  = false;
 
-  for (let k = 1; k <= maxBars && m1Idx + k < bars15m.length; k++) {
-    const b = bars15m[m1Idx + k];
+  for (let k = 1; k <= maxBars && triggerIdx + k < bars15m.length; k++) {
+    const b = bars15m[triggerIdx + k];
 
     // 1. Verificar SL/TP con el SL actual (ANTES de activar el lock en este bar)
     if (dir === 'SHORT') {

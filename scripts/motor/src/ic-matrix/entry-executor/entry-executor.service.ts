@@ -415,6 +415,36 @@ export class EntryExecutorService implements OnModuleInit {
     this.failureSwing.resumeFrom(symbol, 'WAITING_M1');
   }
 
+  /**
+   * M1A — TIMEOUT_CONTINUE.
+   * Llamado por IcMatrixTriggerService cuando la vela 15m cerró (TIMEOUT) pero el RSI 15m
+   * recién cerrado confirma que el M1A sigue intacto (RSI no recuperó sobre m1Rsi).
+   * Solo aplica a M1A (invalidationLevel presente). Continúa en WATCHING_FRESH_DROP
+   * sobre la nueva vela 15m sin necesidad de re-detectar el pico.
+   */
+  onTriggerTimeoutContinue(symbol: string): void {
+    this.logger.log(
+      `[${symbol}] Trigger M1A: TIMEOUT con M1 intacto → FailureSwing continúa en WATCHING_FRESH_DROP (nueva vela)`,
+    );
+    this.failureSwing.resumeFrom(symbol, 'WATCHING_FRESH_DROP');
+  }
+
+  /**
+   * CIMA — CIMA_TIMEOUT_CONTINUE.
+   * Llamado por IcMatrixTriggerService cuando la vela 15m cerró (TIMEOUT) y:
+   *   1. El RSI 15m cerrado sigue ≤ m1Rsi (SHORT) — pico CIMA intacto.
+   *   2. El precio no viajó más de slDistAbs desde m1Price — ventana de entrada válida.
+   * Vuelve a WAITING_M1_CONFIRMATION con el contexto CIMA preservado (m1Rsi, m1Price,
+   * m1High, lupaScore) para re-lanzar el Trigger en la nueva vela 15m.
+   * Ruta completamente separada de M1A — no usa WATCHING_FRESH_DROP.
+   */
+  onCimaTriggerTimeoutContinue(symbol: string): void {
+    this.logger.log(
+      `[${symbol}] Trigger CIMA: TIMEOUT con M1 intacto + precio vigente → FailureSwing vuelve a WAITING_M1_CONFIRMATION (nueva vela)`,
+    );
+    this.failureSwing.resumeFromCimaConfirmation(symbol);
+  }
+
   /** Llamado por IcMatrixTriggerService cuando RSI fresco recuperó sobre invalidationLevel (suave) */
   onTriggerFreshRecovered(symbol: string): void {
     this.logger.log(
