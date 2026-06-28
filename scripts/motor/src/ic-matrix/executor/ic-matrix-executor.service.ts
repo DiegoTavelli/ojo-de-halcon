@@ -100,12 +100,6 @@ export interface IcMatrixTradeRecord {
   lupa_capital_ratio: number;
   // Capa 2b — Lupa detalle
   lupa_mechanism: 'M1A' | 'CIMA' | null;
-  lupa_capital_ratio_pre_trigger: number | null;
-  // Capa 3 — Trigger (null si mechanism != TRIGGER_1M)
-  trigger_score_a: number | null;
-  trigger_score_b: number | null;
-  trigger_score_total: number | null;
-  trigger_capital_multiplier: number | null;
   // Contexto del pico M1
   m1_rsi: number | null;
   m1_ts: string | null;
@@ -354,11 +348,6 @@ export class IcMatrixExecutorService {
             : signal.lupaMechanism === 'A'
               ? 'M1A'
               : null,
-        lupa_capital_ratio_pre_trigger: signal.lupaCapitalRatio ?? null,
-        trigger_score_a: signal.triggerScoreA ?? null,
-        trigger_score_b: signal.triggerScoreB ?? null,
-        trigger_score_total: signal.triggerScore ?? null,
-        trigger_capital_multiplier: signal.triggerCapitalMultiplier ?? null,
         m1_rsi: signal.m1Rsi ?? null,
         m1_ts: signal.m1Ts != null ? new Date(signal.m1Ts).toISOString() : null,
         m1_peak_count: signal.m1PeakCount ?? null,
@@ -384,6 +373,15 @@ export class IcMatrixExecutorService {
         ts_close: null,
       };
       this.appendTrade(trade);
+
+      // Enriquecer el record ENTERED del history con datos de ejecución reales
+      updateHistory(signal.tradeId, {
+        entry_price: entryPrice,
+        tp_price: result.tpPrice,
+        sl_price: result.slPrice,
+        capital_usd: capitalUsd,
+        leverage,
+      });
 
       logEntryExecuted({
         symbol,
