@@ -1248,6 +1248,11 @@ export class FailureSwingEntryService {
           lupaMechanism: state.m1Mechanism,
           anchorFired: state.anchorFired,
           m1PeakCount: state.m1PeakCount,
+          ...(state.m1Mechanism === 'CIMA' && {
+            cimaPivotRsi:        currentRsi,
+            cimaCancelTolerance: 2.5,
+            cimaEntryBuffer:     0.5,
+          }),
         });
         return;
       }

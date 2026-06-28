@@ -81,6 +81,16 @@ export interface TriggerContext {
   anchorFired?: boolean;
   /** # picos RSI previos en las últimas 20 velas al momento del M1 */
   m1PeakCount?: number;
+  /**
+   * Gate CIMA: RSI al cierre de la vela de confirmación del decline/rise.
+   * Es el pivot desde el que se mide el invalidador y el comprobador de entrada.
+   * Solo presente cuando lupaMechanism === 'CIMA'.
+   */
+  cimaPivotRsi?: number;
+  /** CIMA: pp sobre el pivot que cancela la operación (RSI fresco recuperó). Default 2.5 */
+  cimaCancelTolerance?: number;
+  /** CIMA: pp bajo el pivot que confirman la entrada (RSI fresco continúa en dirección). Default 0.5 */
+  cimaEntryBuffer?: number;
 }
 
 // ─── Estado interno ───────────────────────────────────────────────────────────
@@ -435,6 +445,36 @@ export class IcMatrixTriggerService {
         }
       }
 
+      // ── CIMA_GATE: pivot RSI validado — invalidador (2.5pp) + comprobador (0.5pp) ──
+      if (ctx.lupaMechanism === 'CIMA' && ctx.cimaPivotRsi !== undefined) {
+        const closes15mFresh = candles15m.map((c) => c.c);
+        const freshRsi = calcRsi(closes15mFresh);
+        const cimaResult = checkCimaGate(
+          direction,
+          freshRsi,
+          ctx.cimaPivotRsi,
+          ctx.cimaCancelTolerance,
+          ctx.cimaEntryBuffer,
+        );
+
+        if (cimaResult === 'CANCELLED') {
+          logTriggerReturn({
+            symbol,
+            direction,
+            reason: 'CIMA_RSI_RECOVERED',
+            rsi15m: freshRsi,
+            m1Rsi: ctx.m1Rsi,
+          });
+          clearInterval(trigger.handle);
+          this.active.delete(symbol);
+          this.clearTriggerStateFile(symbol);
+          this.entryExecutor.onTriggerFreshRecovered(symbol);
+          return;
+        }
+
+        if (cimaResult === 'WAIT') return;
+      }
+
       // ── Todas las gates pasaron — entrada directa ────────────────────────────
       const ttlLeft = Math.round((timeoutAt - now) / 1000);
       trigger.tickCount = (trigger.tickCount ?? 0) + 1;
@@ -747,4 +787,37 @@ export function checkCimaTriggerTimeoutContinue(
       : currentPrice > m1Price + slDistAbs;
 
   return m1Intact && !pricePastTp;
+}
+
+/**
+ * Gate CIMA — evaluación pura del pivot RSI.
+ * Retorna 'CANCELLED' | 'WAIT' | 'ENTER'.
+ *
+ * CANCELLED: RSI fresco recuperó sobre pivot + cancelTolerance (SHORT)
+ *            o cayó bajo pivot - cancelTolerance (LONG).
+ * WAIT:      RSI fresco no alcanzó el nivel de entrada (pivot - entryBuffer SHORT).
+ * ENTER:     RSI fresco confirmó dirección — entrada habilitada.
+ *
+ * Exportada como función pura para testing unitario.
+ */
+export function checkCimaGate(
+  direction: 'SHORT' | 'LONG',
+  freshRsi: number,
+  pivotRsi: number,
+  cancelTolerance = 2.5,
+  entryBuffer = 0.5,
+): 'CANCELLED' | 'WAIT' | 'ENTER' {
+  const cancelled =
+    direction === 'SHORT'
+      ? freshRsi > pivotRsi + cancelTolerance
+      : freshRsi < pivotRsi - cancelTolerance;
+
+  if (cancelled) return 'CANCELLED';
+
+  const confirmed =
+    direction === 'SHORT'
+      ? freshRsi <= pivotRsi - entryBuffer
+      : freshRsi >= pivotRsi + entryBuffer;
+
+  return confirmed ? 'ENTER' : 'WAIT';
 }

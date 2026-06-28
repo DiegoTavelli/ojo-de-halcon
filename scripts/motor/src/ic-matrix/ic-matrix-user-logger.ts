@@ -397,7 +397,8 @@ export function logTriggerReturn(params: {
     | 'M1_INVALIDATED'
     | 'FRESH_RECOVERED'
     | 'PRICE_BREACH_M1H'
-    | 'CHOCH_INVALIDATION';
+    | 'CHOCH_INVALIDATION'
+    | 'CIMA_RSI_RECOVERED';
   rsi15m?: number;
   m1Rsi?: number;
   ttlLeft?: number;
