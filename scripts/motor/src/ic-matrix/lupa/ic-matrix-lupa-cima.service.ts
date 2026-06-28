@@ -1,51 +1,56 @@
 /**
  * ic-matrix-lupa-cima.service.ts
  *
- * Lupa CIMA V2 — calidad del patrón en zona media RSI [48,62) / (38,52].
+ * Lupa CIMA V3 — Score con shape 1h (junio 2026, validado OOS 16 símbolos).
  *
- * V2 (h58, junio 2026) — SIN look-ahead bias, validado 49/49 símbolos:
- *   Gate duro: drop1 ≥ 5pp (primera vela cerrada post-pico) — ya garantizado
- *              por el gate de detección en failure-swing-entry.service.ts
+ * Score (0-5):
+ *   rsi1hScore   rsi1hNorm ≤40→+3 | ≤45→+2 | ≤50→+1 | >50→0
+ *   drop1Score   drop1 ≥ 8pp → +1
+ *   shape1hScore W_BOTTOM→+1  FAILURE_SWING→+1
+ *                ASCENDING_VALLEYS→-1  V_BOTTOM→-1  DESCENDING_PEAKS→-1
  *
- *   Score (0-4):
- *     rsi1hScore  rsi1h normalizado ≤40→+3, ≤45→+2, ≤50→+1  (predictor dominante, 22pp diff h57)
- *     drop1Score  drop1 ≥ 8pp → +1  (caída inicial muy fuerte = momentum claro)
+ * Gate: score ≥ 3 — por debajo descarta la señal (no entra).
  *
- *   Capital:
- *     score ≥ 3 → capitalRatio=1.00  conviction=HIGH
- *     score = 2 → capitalRatio=0.75  conviction=MEDIUM
- *     score ≤ 1 → capitalRatio=0.50  conviction=LOW
+ * Capital:
+ *   score ≥ 4 → capitalRatio=1.00  conviction=PREMIUM
+ *   score = 3 → capitalRatio=0.70  conviction=BASE
+ *   score < 3 → capitalRatio=0.00  conviction=DISCARD  enterOnCima=false
  *
- *   enterOnCima: siempre true (el gate duro ya fue validado antes de llamar aquí)
- *
- * V1 (h35→h37) descartada: lhScore (Cardwell) estaba invertido — WR sin Cardwell
- * 82.7% vs con Cardwell fuerte 68.4%. peakPos/wickScore sin poder predictivo real.
+ * Resultados OOS (n=36440 señales CIMA, 16 sym, 2024-06 → 2026-06):
+ *   sin gate:   WR 61.5%
+ *   score ≥ 3:  WR 67.5%  n=17013  (+5.9pp)
+ *   score ≥ 4:  WR 72.0%  n=7547   (+10.4pp)
+ *   score < 3:  WR 56.3%  n=19427  (descartadas)
  */
 
 import { Injectable } from '@nestjs/common';
+import type { ShapeType } from './rsi-shape-classifier';
 
 export interface LupaCimaInput {
   direction: 'SHORT' | 'LONG';
   rsi1h: number;
-  /** drop1 = prevRsi - currentRsi (primera vela cerrada post-pico) */
+  /** drop desde el pico (primera vela cerrada post-pico) — garantizado ≥5pp en detección */
   drop1: number;
+  /** Forma del RSI 1h en el momento del pico (de computeShape1h) */
+  shape1h?: ShapeType;
 }
 
 export interface LupaCimaResult {
   score: number;
-  capitalRatio: 1.0 | 0.75 | 0.5;
-  conviction: 'HIGH' | 'MEDIUM' | 'LOW';
+  capitalRatio: 1.0 | 0.7 | 0.0;
+  conviction: 'PREMIUM' | 'BASE' | 'DISCARD';
   enterOnCima: boolean;
   breakdown: {
     rsi1hScore: number;
     drop1Score: number;
+    shape1hScore: number;
   };
 }
 
 @Injectable()
 export class IcMatrixLupaCimaService {
   evaluate(input: LupaCimaInput): LupaCimaResult {
-    const { direction, rsi1h, drop1 } = input;
+    const { direction, rsi1h, drop1, shape1h = 'UNDEFINED' } = input;
 
     const rsi1hNorm = direction === 'SHORT' ? rsi1h : 100 - rsi1h;
     const rsi1hScore =
@@ -53,19 +58,32 @@ export class IcMatrixLupaCimaService {
 
     const drop1Score = drop1 >= 8 ? 1 : 0;
 
-    const score = rsi1hScore + drop1Score;
+    const shape1hScore =
+      shape1h === 'W_BOTTOM'
+        ? 1
+        : shape1h === 'FAILURE_SWING'
+          ? 1
+          : shape1h === 'ASCENDING_VALLEYS'
+            ? -1
+            : shape1h === 'V_BOTTOM'
+              ? -1
+              : shape1h === 'DESCENDING_PEAKS'
+                ? -1
+                : 0;
 
-    const capitalRatio: 1.0 | 0.75 | 0.5 =
-      score >= 3 ? 1.0 : score >= 2 ? 0.75 : 0.5;
-    const conviction: 'HIGH' | 'MEDIUM' | 'LOW' =
-      score >= 3 ? 'HIGH' : score >= 2 ? 'MEDIUM' : 'LOW';
+    const score = rsi1hScore + drop1Score + shape1hScore;
+
+    const capitalRatio: 1.0 | 0.7 | 0.0 =
+      score >= 4 ? 1.0 : score >= 3 ? 0.7 : 0.0;
+    const conviction: 'PREMIUM' | 'BASE' | 'DISCARD' =
+      score >= 4 ? 'PREMIUM' : score >= 3 ? 'BASE' : 'DISCARD';
 
     return {
       score,
       capitalRatio,
       conviction,
-      enterOnCima: true,
-      breakdown: { rsi1hScore, drop1Score },
+      enterOnCima: score >= 3,
+      breakdown: { rsi1hScore, drop1Score, shape1hScore },
     };
   }
 }

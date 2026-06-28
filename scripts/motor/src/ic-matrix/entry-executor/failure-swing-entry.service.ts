@@ -4,11 +4,13 @@
  * Detecta picos de agotamiento RSI 15m y delega al Trigger 1m cuando la calidad es suficiente.
  *
  * Mecanismos activos:
- *   M1A  — pico RSI ≥60 (SHORT) / ≤40 (LONG), drop≥5pp, Lupa M1A score≥7
- *           score≥7 → WATCHING_FRESH_DROP (vela abierta, puede relanzar Trigger varias veces)
+ *   M1A  — pico RSI ≥60 (SHORT) / ≤40 (LONG), drop≥5pp
+ *           Gate: ANCHOR (drop acumulado ≤2 velas) → tiers 1-4 por rsi1hNorm
+ *           VAV + rsi1hNorm≤40 → VAV_RESCUE (capitalRatio 0.50)
+ *           VAV + rsi1hNorm>40 → DESCARTADO
  *   CIMA — pico RSI [48,62) (SHORT) / (38,52] (LONG), drop≥5pp, S1 4h alineado, slope 1h alineado
- *           Lupa CIMA V2: rsi1hScore (0-3) + drop1Score (0-1) — siempre entra (no BELOW_THRESHOLD)
- *           capitalRatio: score≥3→1.0, score=2→0.75, score≤1→0.50
+ *           Lupa CIMA V3: rsi1hScore + drop1Score + shape1hScore — gate score≥3
+ *           capitalRatio: score≥4→1.0 (PREMIUM), score=3→0.70 (BASE), score<3→descartada
  *
  * Flujo M1A:
  *   WAITING_M1 → WATCHING_FRESH_DROP → Trigger 1m (con invalidationLevel)
@@ -27,12 +29,13 @@ import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor.service';
 import { logMechanismTick } from '../ic-matrix.logger';
-import { logLupaEvaluation, logM2Confirmed } from '../ic-matrix-user-logger';
+import { logM2Confirmed } from '../ic-matrix-user-logger';
 import {
   IcMatrixLupaService,
   countRsiPeaks,
 } from '../lupa/ic-matrix-lupa.service';
 import { IcMatrixLupaCimaService } from '../lupa/ic-matrix-lupa-cima.service';
+import { computeShape1h } from '../lupa/rsi-shape-classifier';
 import { IcMatrixTriggerService } from '../trigger/ic-matrix-trigger.service';
 import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
 import { calcSmc } from '../../smc/smc-engine';
@@ -400,6 +403,54 @@ export function evalDropAnchor(
   }
 
   return { nextAnchor: undefined, effect: { type: 'NONE' } };
+}
+
+// ─── M1A Gate (ANCHOR model) ─────────────────────────────────────────────────
+
+export interface M1AGateResult {
+  gate: boolean;
+  tier: 1 | 2 | 3 | 4 | 'VAV_RESCUE' | 'DISCARD';
+  capitalRatio: number;
+  rsi1hNorm: number;
+}
+
+/**
+ * Gate M1A validado OOS (16 sym, 2024-06 → 2026-06, n=101657 señales):
+ *   ANCHOR (drop ≤2 velas)  → tiers 1-4 por rsi1hNorm → WR 69.7% (+14pp)
+ *   VAV + rsi1hNorm≤40      → VAV_RESCUE               → WR ~60%
+ *   VAV + rsi1hNorm>40      → DISCARD                  → WR 47.8%
+ *
+ * Capital ratio:
+ *   Tier 1 (rsi1hNorm≤45): 1.00 | Tier 2 (≤50): 0.85
+ *   Tier 3 (≤55): 0.80           | Tier 4 (>55): 0.75
+ *   VAV_RESCUE: 0.50
+ */
+export function evaluateM1AGate(
+  anchorFired: boolean,
+  rsi1h: number,
+  direction: 'SHORT' | 'LONG',
+): M1AGateResult {
+  const rsi1hNorm = direction === 'SHORT' ? rsi1h : 100 - rsi1h;
+
+  if (anchorFired) {
+    const tier: 1 | 2 | 3 | 4 =
+      rsi1hNorm <= 45 ? 1 : rsi1hNorm <= 50 ? 2 : rsi1hNorm <= 55 ? 3 : 4;
+    const capitalRatio =
+      rsi1hNorm <= 45
+        ? 1.0
+        : rsi1hNorm <= 50
+          ? 0.85
+          : rsi1hNorm <= 55
+            ? 0.80
+            : 0.75;
+    return { gate: true, tier, capitalRatio, rsi1hNorm };
+  }
+
+  if (rsi1hNorm <= 40) {
+    return { gate: true, tier: 'VAV_RESCUE', capitalRatio: 0.5, rsi1hNorm };
+  }
+
+  return { gate: false, tier: 'DISCARD', capitalRatio: 0, rsi1hNorm };
 }
 
 // ─── Service ─────────────────────────────────────────────────────────────────
@@ -835,9 +886,8 @@ export class FailureSwingEntryService {
         const lupaFeatures = await this.fetchLupaFeatures(symbol);
 
         // ── Evaluar Lupa según mecanismo ─────────────────────────────────────
-        const lupaThreshold = 7; // M1A: score≥7
 
-        // ── CIMA: Lupa CIMA V2 (zona media [48,62) / (38,52]) ────────────────
+        // ── CIMA: Lupa CIMA V3 (zona media [48,62) / (38,52]) ────────────────
         if (isCima_final) {
           // Gate RSI 1h slope — validado h39: +7-11pp OOS vs entradas contra tendencia 1h.
           // SHORT requiere slope negativo (RSI 1h bajando en las últimas 4h).
@@ -858,11 +908,12 @@ export class FailureSwingEntryService {
             return;
           }
 
-          // V2 (h58): solo rsi1h normalizado + drop1 (≥5pp gate ya validado arriba)
+          // V3: rsi1h + drop1 + shape1h (gate duro score≥3 — descarta señales débiles)
           const cimaResult = this.lupaCima.evaluate({
             direction,
             rsi1h: state.signal.context.rsi1h,
             drop1: effectiveCimaDrop,
+            shape1h: lupaFeatures.shape1h as any,
           });
 
           state.m1Rsi = effectivePrevRsi;
@@ -879,42 +930,70 @@ export class FailureSwingEntryService {
             .map((v) => Math.round(v * 100) / 100);
 
           this.logger.log(
-            `[FAILURE_SWING] ${symbol} CIMA V2 score=${cimaResult.score} conviction=${cimaResult.conviction} ` +
+            `[FAILURE_SWING] ${symbol} CIMA V3 score=${cimaResult.score} conviction=${cimaResult.conviction} ` +
               `capitalRatio=${cimaResult.capitalRatio} rsi1h=${state.signal.context.rsi1h.toFixed(1)} ` +
-              `drop1=${effectiveCimaDrop.toFixed(1)}pp ` +
-              `breakdown: rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score}`,
+              `drop1=${effectiveCimaDrop.toFixed(1)}pp shape1h=${lupaFeatures.shape1h ?? 'n/a'} ` +
+              `breakdown: rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score} shape=${cimaResult.breakdown.shape1hScore}`,
           );
 
-          // V2: enterOnCima siempre true — gate duro (drop≥5pp) ya validado en detección
+          if (!cimaResult.enterOnCima) {
+            logMechanismTick(
+              symbol,
+              'FAILURE_SWING',
+              `CIMA V3 DESCARTADA — score=${cimaResult.score} < 3 (shape1h=${lupaFeatures.shape1h ?? 'UNDEFINED'})`,
+              `RSI=${currentRsi.toFixed(1)} drop1=${effectiveCimaDrop.toFixed(1)}pp`,
+            );
+            state.phase = 'WAITING_M1';
+            state.m1WaitTicks = 0;
+            state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
+            return;
+          }
+
           state.phase = 'WAITING_M1_CONFIRMATION';
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `CIMA V2 confirmado (score=${cimaResult.score} conviction=${cimaResult.conviction} capitalRatio=${cimaResult.capitalRatio}) — esperando 1 tick`,
-            `RSI=${currentRsi.toFixed(1)} prev=${effectivePrevRsi.toFixed(1)} drop1=${effectiveCimaDrop.toFixed(1)}pp`,
+            `CIMA V3 confirmada (score=${cimaResult.score} conviction=${cimaResult.conviction} capitalRatio=${cimaResult.capitalRatio}) — esperando 1 tick`,
+            `RSI=${currentRsi.toFixed(1)} prev=${effectivePrevRsi.toFixed(1)} drop1=${effectiveCimaDrop.toFixed(1)}pp shape1h=${lupaFeatures.shape1h ?? 'UNDEFINED'}`,
           );
           return;
         }
 
-        // ── M1-A: Lupa v3 ────────────────────────────────────────────────────
-        const lupaResult = this.lupa.evaluate({
-          rsiPeak: effectivePrevRsi,
-          direction,
-          peakCount,
-          hInWindow,
-          rsiSlope3,
-          wickRatio,
-          rsi1h: state.signal.context.rsi1h,
-          ...lupaFeatures,
-        });
+        // ── M1-A: Gate ANCHOR (validado OOS 16 sym, junio 2026) ─────────────
+        // ANCHOR = drop acumulado ≤2 velas tras el pico → WR 69.7% (+14pp vs VAV)
+        // VAV   = drop en 1 sola vela 15m → WR 47.8% (ruido de liquidez)
+        // VAV rescate: rsi1hNorm ≤ 40 → WR ~60% (capitalRatio 0.50)
+        const rsi1h = state.signal.context.rsi1h;
+        const rsi1hNorm = direction === 'SHORT' ? rsi1h : 100 - rsi1h;
+
+        const m1aGate = anchorFired || rsi1hNorm <= 40;
+        const m1aTierNum = anchorFired
+          ? rsi1hNorm <= 45
+            ? 1
+            : rsi1hNorm <= 50
+              ? 2
+              : rsi1hNorm <= 55
+                ? 3
+                : 4
+          : 0;
+        const m1aTierLabel = anchorFired ? `Tier${m1aTierNum}` : 'VAV_RESCUE';
+        const m1aCapitalRatio = anchorFired
+          ? rsi1hNorm <= 45
+            ? 1.0
+            : rsi1hNorm <= 50
+              ? 0.85
+              : rsi1hNorm <= 55
+                ? 0.80
+                : 0.75
+          : 0.5;
 
         state.m1Rsi = effectivePrevRsi;
         state.m1Price = peakBar.c;
         state.m1High = direction === 'SHORT' ? peakBar.h : peakBar.l;
         state.m1Ts = peakBar.ts * 1000;
-        state.lupaScore = lupaResult.score;
-        state.enterOnM1 = lupaResult.enterOnM1;
-        state.lupaCapitalRatio = lupaResult.capitalRatio as number;
+        state.lupaScore = m1aTierNum;
+        state.enterOnM1 = m1aGate;
+        state.lupaCapitalRatio = m1aCapitalRatio;
         state.m1Mechanism = m1Mechanism;
         state.anchorFired = anchorFired;
         state.m1PeakCount = peakCount;
@@ -922,24 +1001,14 @@ export class FailureSwingEntryService {
           .slice(-20)
           .map((v) => Math.round(v * 100) / 100);
 
-        logLupaEvaluation({
+        logMechanismTick(
           symbol,
-          direction,
-          rsiPeak: effectivePrevRsi,
-          peakCount,
-          hInWindow,
-          rsiSlope3,
-          wickRatio,
-          ...lupaFeatures,
-          breakdown: lupaResult.breakdown,
-          score: lupaResult.score,
-          capitalRatio: lupaResult.capitalRatio,
-          conviction: lupaResult.conviction,
-          enterOnM1: lupaResult.enterOnM1,
-          mechanism: m1Mechanism,
-        });
+          'FAILURE_SWING',
+          `M1A ${anchorFired ? `ANCHOR ${m1aTierLabel} capitalRatio=${m1aCapitalRatio}` : `VAV ${m1aGate ? 'RESCATE capitalRatio=0.50' : 'DESCARTADO'}`} | rsi1hNorm=${rsi1hNorm.toFixed(1)} peak=${effectivePrevRsi.toFixed(1)}`,
+          `RSI=${currentRsi.toFixed(1)} anchor=${anchorFired} peakCount=${peakCount}`,
+        );
 
-        if (lupaResult.enterOnM1) {
+        if (m1aGate) {
           // Gate OB <0.5%: h40 — demand OB muy cerca del entry baja WR OOS de 85% a 72%.
           // Usar candles disponibles (60×15m = 15h); OB tan cerca siempre visible en esa ventana.
           try {
@@ -965,7 +1034,7 @@ export class FailureSwingEntryService {
                 symbol,
                 'FAILURE_SWING',
                 `M1A gate OB — demand OB a ${distPct.toFixed(2)}% del entry (< 0.5%) → WAITING_M1`,
-                `RSI=${currentRsi.toFixed(1)} score=${lupaResult.score}`,
+                `RSI=${currentRsi.toFixed(1)} tier=${m1aTierLabel}`,
               );
               state.phase = 'WAITING_M1';
               state.m1WaitTicks = 0;
@@ -986,13 +1055,13 @@ export class FailureSwingEntryService {
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `M1-A score=${lupaResult.score} → WATCHING_FRESH_DROP | peak=${prevRsi.toFixed(1)} invalidation=${state.invalidationLevel.toFixed(1)}`,
+            `M1-A tier=${m1aTierLabel} → WATCHING_FRESH_DROP | peak=${prevRsi.toFixed(1)} invalidation=${state.invalidationLevel.toFixed(1)}`,
             `RSI_cerrado=${currentRsi.toFixed(1)} drop_cerrado=${(prevRsi - currentRsi).toFixed(1)}pp candleTs=${new Date(state.freshDropCandleTs).toISOString()}`,
           );
           return;
         }
 
-        // score < threshold → BELOW_THRESHOLD — reset y esperar pico más fuerte.
+        // VAV sin rsi1hNorm≤40 → DESCARTADO — reset y esperar pico más fuerte.
         state.lastEvaluatedPeakRsi = prevRsi;
         state.m1Rsi = 0;
         state.m1Price = 0;
@@ -1000,7 +1069,7 @@ export class FailureSwingEntryService {
         logMechanismTick(
           symbol,
           'FAILURE_SWING',
-          `BELOW_THRESHOLD (score=${lupaResult.score} <${lupaThreshold}) — esperando pico > ${prevRsi.toFixed(1)}`,
+          `VAV DESCARTADO — rsi1hNorm=${rsi1hNorm.toFixed(1)} > 40 | esperando pico > ${prevRsi.toFixed(1)}`,
           `RSI=${currentRsi.toFixed(1)} mecanismo=M1-${m1Mechanism}`,
         );
         state.phase = 'WAITING_M1';
@@ -1437,6 +1506,7 @@ export class FailureSwingEntryService {
     barsSinceFlip4h?: number;
     prev1hExtremeRsi?: number | null;
     rsi1hSlope4h?: number;
+    shape1h?: string;
   }> {
     try {
       const [candles4h, candles1h] = await Promise.all([
@@ -1452,6 +1522,8 @@ export class FailureSwingEntryService {
         prev1hExtremeRsi?: number | null;
         /** Slope RSI 1h: valor actual menos valor hace 4h. Negativo = declive (validado h39: +7-11pp OOS para CIMA). */
         rsi1hSlope4h?: number;
+        /** Forma del RSI 1h (ZigZag + shape classifier) — para CIMA Score V3 */
+        shape1h?: string;
       } = {};
 
       if (candles4h.length >= 15) {
@@ -1526,6 +1598,9 @@ export class FailureSwingEntryService {
         if (last1h >= 4) {
           result.rsi1hSlope4h = rsi1hArr[last1h] - rsi1hArr[last1h - 4];
         }
+
+        // Shape RSI 1h — para CIMA Score V3 (shape1h = FAILURE_SWING/W_BOTTOM/etc.)
+        result.shape1h = computeShape1h(rsi1hArr);
       }
 
       return result;
