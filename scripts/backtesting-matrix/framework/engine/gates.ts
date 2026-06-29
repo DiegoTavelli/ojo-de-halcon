@@ -12,8 +12,8 @@
  * Tiers por rsi1hNorm (para capitalRatio — no vetan la entrada):
  *   Tier 1: rsi1hNorm ≤ 45   → WR ~74%   (capitalRatio 1.0)
  *   Tier 2: rsi1hNorm 45-50  → WR ~72%   (capitalRatio 0.85)
- *   Tier 3: rsi1hNorm 50-55  → WR ~69%   (capitalRatio 0.70)
- *   Tier 4: rsi1hNorm > 55   → WR ~69%   (capitalRatio 0.55)
+ *   Tier 3: rsi1hNorm 50-55  → WR ~69%   (capitalRatio 0.80)
+ *   Tier 4: rsi1hNorm > 55   → WR ~69%   (capitalRatio 0.75)
  *
  * VAV rescate: anchorFired === false && rsi1hNorm ≤ 40  → WR ~60%  (capitalRatio 0.50)
  * VAV resto:   descartar
@@ -73,8 +73,8 @@ export function evaluateM1A(sig: RawSignal): M1AGateResult {
 export const M1A_CAPITAL_RATIO: Record<M1ATier, number> = {
   1:          1.00,
   2:          0.85,
-  3:          0.70,
-  4:          0.55,
+  3:          0.80,
+  4:          0.75,
   VAV_RESCUE: 0.50,
   DISCARD:    0.00,
 };
@@ -97,6 +97,11 @@ export function evaluateCIMA(
   sig:            RawSignal,
   prevPeakRsi1h?: number | null,
 ): CIMAGateResult {
+  // ANCHOR gate — VAV CIMA (drop en 1 vela) descartado: WR≈53% OOS (h80 v2)
+  if (!sig.anchorFired) {
+    return { gate: false, score: 0, breakdown: 'VAV_REJECTED', tier: 'DISCARD' };
+  }
+
   const rsi1h         = (sig.ctx1h as any)?.rsi ?? 50;
   const effectiveDrop = sig.effectiveDrop ?? 0;
 

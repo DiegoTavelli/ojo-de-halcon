@@ -29,7 +29,14 @@ export interface RawSignal {
   // Identidad
   ts:      number;         // timestamp de la vela M1 (15m)
   dir:     'SHORT' | 'LONG';
-  m1Idx:   number;         // índice en el array bars15m
+  m1Idx:   number;         // índice del pico estructural (SL) en bars15m
+  /**
+   * Índice de la vela donde la señal se confirma realmente (causal — sin look-ahead).
+   * VAV: igual a m1Idx+1 (vela del drop directo). ANCHOR: vela donde evalDropAnchor
+   * devuelve FIRED, que puede ser m1Idx+2 o m1Idx+3 (drop acumulado ≤2 velas extra).
+   * trade-simulator debe entrar en el cierre de ESTA vela, no de m1Idx+1.
+   */
+  entryIdx: number;
 
   // Datos de la vela M1
   m1Bar:   Candle;
@@ -215,7 +222,7 @@ export function scanSignals(
         const peakCount = computePeakCount(rsi15m, peakIdx, dir);
 
         signals.push({
-          ts: peakTs, dir, m1Idx: peakIdx,
+          ts: peakTs, dir, m1Idx: peakIdx, entryIdx: i,
           m1Bar:    bars15m[peakIdx],
           m1Rsi:    rPrev,
           ctx4h, ctx1h,
@@ -264,7 +271,7 @@ export function scanSignals(
         const peakCount = computePeakCount(rsi15m, peakIdx, dir);
 
         signals.push({
-          ts: peakTs, dir, m1Idx: peakIdx,
+          ts: peakTs, dir, m1Idx: peakIdx, entryIdx: i,
           m1Bar:    bars15m[peakIdx],
           m1Rsi:    rPrev,
           ctx4h:    ctx4hStale,
@@ -317,7 +324,7 @@ export function scanSignals(
       const peakCount = computePeakCount(rsi15m, peakIdx, dir);
 
       signals.push({
-        ts: peakTs, dir, m1Idx: peakIdx,
+        ts: peakTs, dir, m1Idx: peakIdx, entryIdx: i,
         m1Bar:    bars15m[peakIdx],
         m1Rsi:    effect.effectivePeakRsi,
         ctx4h, ctx1h,
@@ -436,7 +443,7 @@ export function scanCimaSignalsProd(
         const score     = computeScore(rJ, peakCount, hInWindow, dir);
 
         signals.push({
-          ts, dir, m1Idx: j,
+          ts, dir, m1Idx: j, entryIdx: j,
           m1Bar:     bars15m[j],
           m1Rsi:     rJ,
           ctx4h:     ctx4hStale,   // S1 stale = igual que producción

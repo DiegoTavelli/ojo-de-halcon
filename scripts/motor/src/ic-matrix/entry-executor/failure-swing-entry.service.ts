@@ -925,6 +925,21 @@ export class FailureSwingEntryService {
             return;
           }
 
+          // ANCHOR gate — VAV CIMA (drop en 1 vela) WR≈53% OOS → descartar
+          // Solo ANCHOR (drop acumulado ≤2 velas) pasa → WR≈82% OOS (h80 v2, 3 sym)
+          if (!anchorFired) {
+            logMechanismTick(
+              symbol,
+              'FAILURE_SWING',
+              `CIMA VAV DESCARTADA — anchorFired=false (drop en 1 vela, WR≈53%) peak=${effectivePrevRsi.toFixed(1)} drop=${effectiveCimaDrop.toFixed(1)}pp`,
+              `RSI=${currentRsi.toFixed(1)} — esperando acumulado ANCHOR ≤2 velas`,
+            );
+            state.phase = 'WAITING_M1';
+            state.m1WaitTicks = 0;
+            state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
+            return;
+          }
+
           // V3a: rsi1h(≤45→+2,≤50→+1) + drop1(≥8pp→+1) + lower-high 1h(+1), gate≥4
           const cimaResult = this.lupaCima.evaluate({
             direction,

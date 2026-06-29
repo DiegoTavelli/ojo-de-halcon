@@ -21,14 +21,32 @@ import * as path from 'path';
 
 import { fetchCandles }                  from './framework/data/fetcher';
 import { build4hContextMap, build1hContextMap } from './framework/data/context-builder';
-import type { BarContext4h }             from './framework/data/context-builder';
 import { scanSignals }                      from './framework/engine/signal-scanner';
 import { simulateTrade }                   from './framework/engine/trade-simulator';
-import { extractFeatures }                 from './framework/engine/feature-extractor';
-import { detectCimaProd }                  from './framework/model/detector';
-import { calcWilderRsi, calcBB, calcAtrRatio } from './framework/indicators/index';
-import type { ImpulseState }               from './framework/indicators/index';
+import { evaluateCIMA, evaluateM1A, M1A_CAPITAL_RATIO } from './framework/engine/gates';
+import { calcWilderRsi }                   from './framework/indicators/index';
 import { calcSmc }                         from './framework/engine/smc-engine';
+
+/** Prev local peak/trough en RSI 1h antes del timestamp de señal — usado por evaluateCIMA */
+function findPrevPeakRsi1h(
+  b1h:   { ts: number }[],
+  rsi1h: number[],
+  sigTs: number,
+  dir:   'SHORT' | 'LONG',
+): number | null {
+  let idx = -1;
+  for (let i = 0; i < b1h.length; i++) {
+    if (b1h[i].ts <= sigTs) idx = i; else break;
+  }
+  if (idx < 3) return null;
+  for (let i = idx - 1; i >= 2; i--) {
+    const r = rsi1h[i];
+    if (isNaN(r) || isNaN(rsi1h[i - 1]) || isNaN(rsi1h[i + 1])) continue;
+    if (dir === 'SHORT' && r > rsi1h[i - 1] && r > rsi1h[i + 1]) return r;
+    if (dir === 'LONG'  && r < rsi1h[i - 1] && r < rsi1h[i + 1]) return r;
+  }
+  return null;
+}
 
 // ── CLI args ─────────────────────────────────────────────────────────────────
 
@@ -43,14 +61,6 @@ const CTX    = 60 * 86_400_000;
 // IS/OOS split — primer año IS, resto OOS (igual que los tests)
 const IS_END = new Date('2024-06-01T00:00:00Z').getTime() + 365 * 86_400_000; // 2025-06-01
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-const isLow = (rsi: number, dir: string) => dir === 'SHORT' ? rsi < 55 : rsi > 45;
-
-function enterThreshold(score: number, rsi1h: number, dir: string, hasV3: boolean): boolean {
-  if (!hasV3) return score >= 4;
-  return score >= (isLow(rsi1h, dir) ? 5 : 7);
-}
 
 // ── Main ─────────────────────────────────────────────────────────────────────
 
@@ -64,13 +74,7 @@ async function main() {
   const map4h = build4hContextMap(bars4h);
   const map1h = build1hContextMap(bars1h);
 
-  const closes15m  = bars15m.map(b => b.c);
-  const rsi15m     = calcWilderRsi(closes15m);
-  const bb15m      = calcBB(closes15m);
-  const atr4hArr   = Array.from(map4h.values()).map((c: BarContext4h) => c.atr);
-  const atrRatio4h = calcAtrRatio(atr4hArr);
-  const bars4hTs   = bars4h.map(b => b.ts);
-  const s1Arr4h    = bars4h.map(b => (map4h.get(b.ts)?.s1 ?? 'NEUTRAL') as ImpulseState);
+  const rsi1hArr = calcWilderRsi(bars1h.map(b => b.c), 14);
 
   const signals = scanSignals(bars15m, map4h, map1h, {
     from: FROM, to: TO,
@@ -106,6 +110,8 @@ async function main() {
       rsiScore: number; peakScore: number; timingScore: number;
       slopeScore: number; wickScore: number; rsi4hScore: number;
       macdComboA: number; peakFlipPenalty: number;
+      breakdown?: string; anchorFired?: boolean; tierLabel?: string;
+      capitalRatio?: number; rsi1hNorm?: number;
     };
     failureSwing: {
       m1Rsi: number;
@@ -159,10 +165,10 @@ async function main() {
         : -Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100;
 
     if (sig.mechanism === 'CIMA') {
-      // ── CIMA: LupaCima gate (igual a producción) ─────────────────────────
-      const dropForLupa = sig.effectiveDrop ?? (sig.m1Rsi - (rsi15m[sig.m1Idx + 1] ?? sig.m1Rsi));
-      const cima = detectCimaProd(sig, dropForLupa);
-      if (!cima || !cima.fires) continue;
+      // ── CIMA: gate hermético del core (ANCHOR + Lupa score≥3) ────────────
+      const prevPeak = findPrevPeakRsi1h(bars1h, rsi1hArr, sig.ts, sig.dir);
+      const cimaEval = evaluateCIMA(sig, prevPeak);
+      if (!cimaEval.gate) continue;
 
       trades.push({
         id: id++,
@@ -176,41 +182,25 @@ async function main() {
         bars: sim.bars, pnlPct,
         icSignal: { s1: sig.ctx4h.s1, ic4h: 0, icir: 0, n: 0, rsi1hAtSignal: sig.ctx1h.rsi, capital: 0 },
         lupa: {
-          score: cima.score, threshold: 0, boosted: false, rsi1h: sig.ctx1h.rsi,
+          score: cimaEval.score, threshold: 3, boosted: cimaEval.tier === 'PREMIUM', rsi1h: sig.ctx1h.rsi,
           rsiScore: 0, peakScore: 0, timingScore: 0,
           slopeScore: 0, wickScore: 0, rsi4hScore: 0,
           macdComboA: 0, peakFlipPenalty: 0,
+          breakdown: cimaEval.breakdown,
         },
         failureSwing: { m1Rsi: sig.m1Rsi, m1Price: sim.entryPrice, m1Ts: sig.ts },
       });
       continue;
     }
 
-    // ── M1A: lupaScoreV3 gate (igual a producción) ───────────────────────
-    const features = extractFeatures(sig, bars15m, rsi15m, bb15m, atrRatio4h, s1Arr4h as string[], bars4hTs);
-    if (!features) continue;
+    // ── M1A: gate hermético del core (ANCHOR + VAV_RESCUE) ────────────────
+    const m1aEval = evaluateM1A(sig);
+    if (!m1aEval.gate) continue;
 
-    const v3    = features.lupaScoreV3;
     const rsi1h = sig.ctx1h.rsi;
     const dir   = sig.dir;
-    const hasV3 = features.wickRatio != null || features.rsiSlope3 != null || features.rsi4hDirectional != null;
-
-    if (!enterThreshold(v3, rsi1h, dir, hasV3)) continue;
-
-    const boosted   = v3 < 7 && isLow(rsi1h, dir);
-    const threshold = hasV3 ? (isLow(rsi1h, dir) ? 5 : 7) : 4;
-
-    const lupaRsiScore =
-      dir === 'SHORT'
-        ? features.rsiPeak >= 75 ? 3 : features.rsiPeak >= 70 ? 2 : features.rsiPeak >= 65 ? 1 : 0
-        : features.rsiPeak <= 25 ? 3 : features.rsiPeak <= 30 ? 2 : features.rsiPeak <= 35 ? 1 : 0;
-    const lupaPeakScore = Math.min(sig.peakCount, 2);
-    const lupaTiming    = sig.hInWindow <= 1 ? 1 : 0;
-    const lupaSlope     = features.rsiSlope3 != null ? (features.rsiSlope3 > 4 ? 2 : features.rsiSlope3 > 2 ? 1 : 0) : 0;
-    const lupaWick      = features.wickRatio != null ? (features.wickRatio < 0.20 ? 3 : features.wickRatio < 0.35 ? 1 : 0) : 0;
-    const lupaRsi4h     = features.rsi4hDirectional != null && features.rsi4hDirectional >= 65 ? 1 : 0;
-    const lupaMacd      = features.macdComboA ?? 0;
-    const lupaPenalty   = 0; // incluido en lupaScoreV3 pero no expuesto en SignalFeatures
+    const capitalRatio = M1A_CAPITAL_RATIO[m1aEval.tier];
+    const tierLabel    = m1aEval.tier === 'VAV_RESCUE' ? 'VAV_RESCUE' : `Tier ${m1aEval.tier}`;
 
     trades.push({
       id: id++,
@@ -227,10 +217,11 @@ async function main() {
         icir: 0, n: 0, rsi1hAtSignal: rsi1h, capital: 0,
       },
       lupa: {
-        score: v3, threshold, boosted, rsi1h,
-        rsiScore: lupaRsiScore, peakScore: lupaPeakScore, timingScore: lupaTiming,
-        slopeScore: lupaSlope, wickScore: lupaWick, rsi4hScore: lupaRsi4h,
-        macdComboA: lupaMacd, peakFlipPenalty: lupaPenalty,
+        score: 0, threshold: 0, boosted: m1aEval.tier === 'VAV_RESCUE', rsi1h,
+        rsiScore: 0, peakScore: 0, timingScore: 0,
+        slopeScore: 0, wickScore: 0, rsi4hScore: 0,
+        macdComboA: 0, peakFlipPenalty: 0,
+        anchorFired: m1aEval.anchorFired, tierLabel, capitalRatio, rsi1hNorm: m1aEval.rsi1hNorm,
       },
       failureSwing: { m1Rsi: sig.m1Rsi, m1Price: sim.entryPrice, m1Ts: sig.ts },
     });

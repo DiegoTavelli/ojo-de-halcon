@@ -36,22 +36,31 @@ export function simulateTrade(
   signal:   RawSignal,
   bars15m:  Candle[],
   config:   SimulatorConfig = {},
+  /**
+   * Override de precio de entrada — usado por el causal trigger (1m) cuando
+   * la entrada real ocurrió intra-vela (CIMA: checkCimaGate; M1A: primer tick
+   * limpio). Si se omite, se usa el cierre de bars15m[entryIdx] (aproximación
+   * 15m, válida solo si no hay simulación de Trigger 1m disponible).
+   */
+  entryOverridePrice?: number,
 ): SimResult {
-  const { atrMult = 0.20, rrRatio = 1.0, maxBars = 192, lockTriggerFrac, lockFloorFrac = 0.70 } = config;
-  const { m1Idx, dir, ctx4h } = signal;
+  const { atrMult = 0.05, rrRatio = 1.2, maxBars = 192, lockTriggerFrac, lockFloorFrac = 0.70 } = config;
+  const { m1Idx, entryIdx, dir, ctx4h } = signal;
 
-  // triggerBar = la vela que confirma la caída de 5pp (m1Idx+1).
-  // Entry = cierre del trigger, SL extreme = extremo del pico (m1Idx).
-  // Esto replica el comportamiento de producción: la orden se coloca cuando
-  // la vela de trigger cierra, con SL al high/low del pico anterior.
-  const triggerIdx = m1Idx + 1;
+  // Entry = cierre de la vela donde la señal se confirma realmente (entryIdx).
+  // VAV: entryIdx = m1Idx+1 (drop directo, 1 vela). ANCHOR: entryIdx puede ser
+  // m1Idx+2 o m1Idx+3 (drop acumulado) — usar m1Idx+1 ahí sería look-ahead:
+  // entraría con un precio de una vela anterior a la confirmación real del FIRED.
+  // SL extreme sigue usando el pico estructural (m1Idx) — ese nivel sí es válido
+  // de usar retroactivamente porque es geometría de precio, no una decisión causal.
+  const triggerIdx = entryIdx;
   if (triggerIdx >= bars15m.length) {
     return { result: 'OPEN', bars: 0, entryPrice: 0, slPrice: 0, tpPrice: 0, slDistPct: 0, exitPct: 0 };
   }
 
   const peakBar   = bars15m[m1Idx];
   const entryBar  = bars15m[triggerIdx];
-  const entry     = entryBar.c;
+  const entry     = entryOverridePrice ?? entryBar.c;
   const m1Extreme = dir === 'SHORT' ? peakBar.h : peakBar.l;
   const slDist    = Math.abs(m1Extreme - entry) + ctx4h.atr * atrMult;
 
