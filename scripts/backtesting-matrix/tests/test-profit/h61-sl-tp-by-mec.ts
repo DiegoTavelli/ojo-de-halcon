@@ -85,7 +85,7 @@ async function runSymbol(sym: string) {
   for (const sig of sigs) {
     let isCima = false;
     if (sig.mechanism === 'CIMA') {
-      const ev = evaluateCIMA(sig, (sig as any).shapeCtx ?? { shape: undefined });
+      const ev = evaluateCIMA(sig, null);
       if (!ev.gate) continue;
       isCima = true;
     }

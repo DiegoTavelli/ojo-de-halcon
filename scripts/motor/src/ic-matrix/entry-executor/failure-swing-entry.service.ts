@@ -35,7 +35,7 @@ import {
   countRsiPeaks,
 } from '../lupa/ic-matrix-lupa.service';
 import { IcMatrixLupaCimaService } from '../lupa/ic-matrix-lupa-cima.service';
-import { computeShape1h } from '../lupa/rsi-shape-classifier';
+import { computeShape1h, getPrevPeakRsi1h } from '../lupa/rsi-shape-classifier';
 import { IcMatrixTriggerService } from '../trigger/ic-matrix-trigger.service';
 import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
 import { calcSmc } from '../../smc/smc-engine';
@@ -908,12 +908,12 @@ export class FailureSwingEntryService {
             return;
           }
 
-          // V3: rsi1h + drop1 + shape1h (gate duro score≥3 — descarta señales débiles)
+          // V3a: rsi1h(≤45→+2,≤50→+1) + drop1(≥8pp→+1) + lower-high 1h(+1), gate≥4
           const cimaResult = this.lupaCima.evaluate({
             direction,
             rsi1h: state.signal.context.rsi1h,
             drop1: effectiveCimaDrop,
-            shape1h: lupaFeatures.shape1h as any,
+            prevPeakRsi1h: lupaFeatures.prevPeakRsi1h,
           });
 
           state.m1Rsi = effectivePrevRsi;
@@ -930,17 +930,17 @@ export class FailureSwingEntryService {
             .map((v) => Math.round(v * 100) / 100);
 
           this.logger.log(
-            `[FAILURE_SWING] ${symbol} CIMA V3 score=${cimaResult.score} conviction=${cimaResult.conviction} ` +
+            `[FAILURE_SWING] ${symbol} CIMA V3a score=${cimaResult.score} conviction=${cimaResult.conviction} ` +
               `capitalRatio=${cimaResult.capitalRatio} rsi1h=${state.signal.context.rsi1h.toFixed(1)} ` +
-              `drop1=${effectiveCimaDrop.toFixed(1)}pp shape1h=${lupaFeatures.shape1h ?? 'n/a'} ` +
-              `breakdown: rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score} shape=${cimaResult.breakdown.shape1hScore}`,
+              `drop1=${effectiveCimaDrop.toFixed(1)}pp prevPeak=${lupaFeatures.prevPeakRsi1h?.toFixed(1) ?? 'n/a'} ` +
+              `breakdown: rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score} lh=${cimaResult.breakdown.lhScore}`,
           );
 
           if (!cimaResult.enterOnCima) {
             logMechanismTick(
               symbol,
               'FAILURE_SWING',
-              `CIMA V3 DESCARTADA — score=${cimaResult.score} < 3 (shape1h=${lupaFeatures.shape1h ?? 'UNDEFINED'})`,
+              `CIMA V3a DESCARTADA — score=${cimaResult.score} < 4 (rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score} lh=${cimaResult.breakdown.lhScore})`,
               `RSI=${currentRsi.toFixed(1)} drop1=${effectiveCimaDrop.toFixed(1)}pp`,
             );
             state.phase = 'WAITING_M1';
@@ -953,8 +953,8 @@ export class FailureSwingEntryService {
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `CIMA V3 confirmada (score=${cimaResult.score} conviction=${cimaResult.conviction} capitalRatio=${cimaResult.capitalRatio}) — esperando 1 tick`,
-            `RSI=${currentRsi.toFixed(1)} prev=${effectivePrevRsi.toFixed(1)} drop1=${effectiveCimaDrop.toFixed(1)}pp shape1h=${lupaFeatures.shape1h ?? 'UNDEFINED'}`,
+            `CIMA V3a confirmada (score=${cimaResult.score} conviction=${cimaResult.conviction} capitalRatio=${cimaResult.capitalRatio}) — esperando 1 tick`,
+            `RSI=${currentRsi.toFixed(1)} prev=${effectivePrevRsi.toFixed(1)} drop1=${effectiveCimaDrop.toFixed(1)}pp lh=${cimaResult.breakdown.lhScore} prevPeak=${lupaFeatures.prevPeakRsi1h?.toFixed(1) ?? 'n/a'}`,
           );
           return;
         }
@@ -1512,6 +1512,7 @@ export class FailureSwingEntryService {
     prev1hExtremeRsi?: number | null;
     rsi1hSlope4h?: number;
     shape1h?: string;
+    prevPeakRsi1h?: number | null;
   }> {
     try {
       const [candles4h, candles1h] = await Promise.all([
@@ -1527,8 +1528,10 @@ export class FailureSwingEntryService {
         prev1hExtremeRsi?: number | null;
         /** Slope RSI 1h: valor actual menos valor hace 4h. Negativo = declive (validado h39: +7-11pp OOS para CIMA). */
         rsi1hSlope4h?: number;
-        /** Forma del RSI 1h (ZigZag + shape classifier) — para CIMA Score V3 */
+        /** Forma del RSI 1h (ZigZag + shape classifier) — legacy, no usada en V3a */
         shape1h?: string;
+        /** RSI del pico previo en 1h (zigzag) — lower-high gate CIMA V3a */
+        prevPeakRsi1h?: number | null;
       } = {};
 
       if (candles4h.length >= 15) {
@@ -1604,8 +1607,10 @@ export class FailureSwingEntryService {
           result.rsi1hSlope4h = rsi1hArr[last1h] - rsi1hArr[last1h - 4];
         }
 
-        // Shape RSI 1h — para CIMA Score V3 (shape1h = FAILURE_SWING/W_BOTTOM/etc.)
+        // Shape RSI 1h (legacy, no usada en V3a)
         result.shape1h = computeShape1h(rsi1hArr);
+        // Pico previo RSI 1h para lower-high gate (CIMA Score V3a)
+        result.prevPeakRsi1h = getPrevPeakRsi1h(rsi1hArr);
       }
 
       return result;

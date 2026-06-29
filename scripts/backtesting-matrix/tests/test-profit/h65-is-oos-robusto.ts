@@ -108,7 +108,7 @@ async function runPeriod(
       if (!evaluateM1A(sig).gate) { pr.discM1a++; continue; }
     } else {
       const shapeCtx = sig.rsiShape ?? { shape: undefined };
-      if (!evaluateCIMA(sig, shapeCtx as Parameters<typeof evaluateCIMA>[1]).gate) {
+      if (!evaluateCIMA(sig, null).gate) {
         pr.discCima++;
         continue;
       }

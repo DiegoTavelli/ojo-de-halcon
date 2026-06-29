@@ -165,7 +165,7 @@ async function runSymbol(sym: string) {
   for (const sig of sigs) {
     // Filtro CIMA gate (igual a producción — solo señales que pasarían el gate)
     if (sig.mechanism === 'CIMA') {
-      const ev = evaluateCIMA(sig, (sig as any).shapeCtx ?? { shape: undefined });
+      const ev = evaluateCIMA(sig, null);
       if (!ev.gate) continue;
     }
 

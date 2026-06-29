@@ -1,26 +1,29 @@
 /**
  * ic-matrix-lupa-cima.service.ts
  *
- * Lupa CIMA V3 — Score con shape 1h (junio 2026, validado OOS 16 símbolos).
+ * Lupa CIMA V3a — Score rebalanceado (junio 2026, validado IS/OOS/REC h69).
  *
- * Score (0-5):
- *   rsi1hScore   rsi1hNorm ≤40→+3 | ≤45→+2 | ≤50→+1 | >50→0
+ * Cambios vs V2:
+ *   - RSI capado en +2 (≤45 es el techo — h67: ≤40 performaba PEOR que ≤45)
+ *   - lower-high 1h: +1 si pico actual < pico previo en RSI 1h (h66-h68)
+ *   - shape1h eliminado del score (nunca se activaba en backtesting)
+ *   - Gate subido a ≥4 (h69: IS 75.0% / OOS 73.4% / 2026 69.7% — drift 1.6pp)
+ *
+ * Score (0-4):
+ *   rsi1hScore   rsi1hNorm ≤45→+2 | ≤50→+1 | >50→0   (≤40 ya no bonifica extra)
  *   drop1Score   drop1 ≥ 8pp → +1
- *   shape1hScore W_BOTTOM→+1  FAILURE_SWING→+1
- *                ASCENDING_VALLEYS→-1  V_BOTTOM→-1  DESCENDING_PEAKS→-1
+ *   lhScore      lower-high 1h confirmado → +1 | sin prevPeak → 0
  *
- * Gate: score ≥ 3 — por debajo descarta la señal (no entra).
+ * Gate: score ≥ 4 — por debajo descarta la señal.
  *
  * Capital:
  *   score ≥ 4 → capitalRatio=1.00  conviction=PREMIUM
- *   score = 3 → capitalRatio=0.70  conviction=BASE
- *   score < 3 → capitalRatio=0.00  conviction=DISCARD  enterOnCima=false
+ *   score < 4 → capitalRatio=0.00  conviction=DISCARD  enterOnCima=false
  *
- * Resultados OOS (n=36440 señales CIMA, 16 sym, 2024-06 → 2026-06):
- *   sin gate:   WR 61.5%
- *   score ≥ 3:  WR 67.5%  n=17013  (+5.9pp)
- *   score ≥ 4:  WR 72.0%  n=7547   (+10.4pp)
- *   score < 3:  WR 56.3%  n=19427  (descartadas)
+ * Resultados validados h69 (10 símbolos, IS 2023-H1 2024, OOS H2 2024-2025):
+ *   V2 base gate≥3:  IS 68.5% / OOS 67.8% / 2026 66.2%  drift 0.7pp
+ *   V3a gate≥4:      IS 75.0% / OOS 73.4% / 2026 69.7%  drift 1.6pp ✅
+ *   Δ EV:            +0.144 IS / +0.123 OOS
  */
 
 import { Injectable } from '@nestjs/common';
@@ -31,59 +34,57 @@ export interface LupaCimaInput {
   rsi1h: number;
   /** drop desde el pico (primera vela cerrada post-pico) — garantizado ≥5pp en detección */
   drop1: number;
-  /** Forma del RSI 1h en el momento del pico (de computeShape1h) */
-  shape1h?: ShapeType;
+  /**
+   * RSI del pico previo en 1h (zigzag). Null = no hay pico previo suficiente.
+   * lower-high confirmado (SHORT: prevPeak > rsi1h actual) → +1 punto.
+   */
+  prevPeakRsi1h?: number | null;
 }
 
 export interface LupaCimaResult {
   score: number;
-  capitalRatio: 1.0 | 0.7 | 0.0;
-  conviction: 'PREMIUM' | 'BASE' | 'DISCARD';
+  capitalRatio: 1.0 | 0.0;
+  conviction: 'PREMIUM' | 'DISCARD';
   enterOnCima: boolean;
   breakdown: {
     rsi1hScore: number;
     drop1Score: number;
-    shape1hScore: number;
+    lhScore: number;
   };
 }
 
 @Injectable()
 export class IcMatrixLupaCimaService {
   evaluate(input: LupaCimaInput): LupaCimaResult {
-    const { direction, rsi1h, drop1, shape1h = 'UNDEFINED' } = input;
+    const { direction, rsi1h, drop1, prevPeakRsi1h } = input;
 
+    // RSI capado en +2 — el extremo (≤40) no bonifica extra (h67: ≤40 < ≤45 en WR)
     const rsi1hNorm = direction === 'SHORT' ? rsi1h : 100 - rsi1h;
-    const rsi1hScore =
-      rsi1hNorm <= 40 ? 3 : rsi1hNorm <= 45 ? 2 : rsi1hNorm <= 50 ? 1 : 0;
+    const rsi1hScore = rsi1hNorm <= 45 ? 2 : rsi1hNorm <= 50 ? 1 : 0;
 
     const drop1Score = drop1 >= 8 ? 1 : 0;
 
-    const shape1hScore =
-      shape1h === 'W_BOTTOM'
-        ? 1
-        : shape1h === 'FAILURE_SWING'
-          ? 1
-          : shape1h === 'ASCENDING_VALLEYS'
-            ? -1
-            : shape1h === 'V_BOTTOM'
-              ? -1
-              : shape1h === 'DESCENDING_PEAKS'
-                ? -1
-                : 0;
+    // lower-high: pico actual < pico previo en RSI 1h → agotamiento confirmado
+    let lhScore = 0;
+    if (prevPeakRsi1h != null) {
+      const currentRsi1h = direction === 'SHORT' ? rsi1h : 100 - rsi1h;
+      const prevNorm =
+        direction === 'SHORT' ? prevPeakRsi1h : 100 - prevPeakRsi1h;
+      lhScore = currentRsi1h < prevNorm ? 1 : 0;
+    }
 
-    const score = rsi1hScore + drop1Score + shape1hScore;
+    const score = rsi1hScore + drop1Score + lhScore;
 
-    const capitalRatio: 1.0 | 0.7 | 0.0 =
-      score >= 4 ? 1.0 : score >= 3 ? 0.7 : 0.0;
-    const conviction: 'PREMIUM' | 'BASE' | 'DISCARD' =
-      score >= 4 ? 'PREMIUM' : score >= 3 ? 'BASE' : 'DISCARD';
+    const capitalRatio: 1.0 | 0.0 = score >= 4 ? 1.0 : 0.0;
+    const conviction: 'PREMIUM' | 'DISCARD' =
+      score >= 4 ? 'PREMIUM' : 'DISCARD';
 
     return {
       score,
       capitalRatio,
       conviction,
-      enterOnCima: score >= 3,
-      breakdown: { rsi1hScore, drop1Score, shape1hScore },
+      enterOnCima: score >= 4,
+      breakdown: { rsi1hScore, drop1Score, lhScore },
     };
   }
 }
