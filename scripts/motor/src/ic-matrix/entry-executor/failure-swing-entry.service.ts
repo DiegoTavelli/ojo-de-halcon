@@ -441,7 +441,7 @@ export function evaluateM1AGate(
         : rsi1hNorm <= 50
           ? 0.85
           : rsi1hNorm <= 55
-            ? 0.80
+            ? 0.8
             : 0.75;
     return { gate: true, tier, capitalRatio, rsi1hNorm };
   }
@@ -983,7 +983,7 @@ export class FailureSwingEntryService {
             : rsi1hNorm <= 50
               ? 0.85
               : rsi1hNorm <= 55
-                ? 0.80
+                ? 0.8
                 : 0.75
           : 0.5;
 
@@ -1249,9 +1249,9 @@ export class FailureSwingEntryService {
           anchorFired: state.anchorFired,
           m1PeakCount: state.m1PeakCount,
           ...(state.m1Mechanism === 'CIMA' && {
-            cimaPivotRsi:        currentRsi,
+            cimaPivotRsi: currentRsi,
             cimaCancelTolerance: 2.5,
-            cimaEntryBuffer:     0.5,
+            cimaEntryBuffer: 0.5,
           }),
         });
         return;
@@ -1617,13 +1617,14 @@ export class FailureSwingEntryService {
 
   /**
    * Calcula la distancia absoluta del SL en unidades de precio.
-   * Usa: distancia estructural desde m1High al precio de entrada + buffer ATR 4h × 0.20.
-   * El Trigger convierte esta distancia a % usando el entryPrice real al momento de entrar.
+   * Fórmula: |m1High - refPrice| + ATR_4h × atr_mult (leído de matrix-params).
+   * El IcMatrixExecutorService convierte esta distancia a % usando el fill price real.
    */
-  private async calcSlDistAbs(
+  async calcSlDistAbs(
     symbol: string,
     m1High: number,
     refPrice: number,
+    atrMult: number = 0.2,
   ): Promise<number> {
     const candles4h = await this.fetcher.symKlines(symbol, '4h', 20);
     const atr = calcAtr14(
@@ -1631,10 +1632,12 @@ export class FailureSwingEntryService {
       candles4h.map((c) => c.l),
       candles4h.map((c) => c.c),
     );
-    return m1High !== 0 ? Math.abs(m1High - refPrice) + atr * 0.2 : atr * 0.2;
+    return m1High !== 0
+      ? Math.abs(m1High - refPrice) + atr * atrMult
+      : atr * atrMult;
   }
 
-  /** Calcula SL/TP con ATR 4h y emite la señal de entrada (ruta M2) */
+  /** Emite la señal de entrada (ruta M2 — sin Trigger 1m) con slDistAbs para el executor */
   private async executeEntry(
     symbol: string,
     state: SwingState,
@@ -1644,18 +1647,9 @@ export class FailureSwingEntryService {
 
     const { direction } = state.signal;
 
-    let slPct: number;
-    let tpPct: number;
-
+    let slDistAbs: number;
     try {
-      const slDistAbs = await this.calcSlDistAbs(
-        symbol,
-        state.m1High,
-        entryPrice,
-      );
-      const atrBased = (slDistAbs / entryPrice) * 100;
-      slPct = Math.max(atrBased, 0.5);
-      tpPct = slPct;
+      slDistAbs = await this.calcSlDistAbs(symbol, state.m1High, entryPrice);
     } catch (e: unknown) {
       throw new Error(
         `ATR 4h fetch falló para ${symbol}: ${(e as Error).message}`,
@@ -1667,8 +1661,9 @@ export class FailureSwingEntryService {
       symbol,
       direction,
       entryPrice,
-      sl_pct: slPct,
-      tp_pct: tpPct,
+      slDistAbs,
+      sl_pct: 0,
+      tp_pct: 0,
       capitalRatio: state.lupaCapitalRatio,
       lupaScore: state.lupaScore,
       ic4h: state.signal.lookup.ic4h,

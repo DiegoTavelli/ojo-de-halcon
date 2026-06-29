@@ -7,6 +7,8 @@
     "leverage": 10,
     "lock_trigger_dist_frac": 0.70,
     "lock_floor_dist_frac": 0.60,
+    "atr_mult": 0.05,
+    "rr_ratio": 1.2,
     "_capital_note": "$350/op x 4 max = $1400 deployado. Capital $1958. Daily risk ~$56-112 (≈4 SL típicos). TP rango $33-45 típico.",
     "_lock_note": "T70→L60: cuando precio viaja 70% del dist entry→TP, SL se mueve al 60% del dist. Backtest (modelo prod real, N=3972): +0.061R/trade vs sin lock."
   },

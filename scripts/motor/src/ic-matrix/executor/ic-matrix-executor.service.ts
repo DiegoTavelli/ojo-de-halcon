@@ -46,6 +46,10 @@ interface MatrixParams {
     lock_trigger_dist_frac?: number;
     /** Fracción del dist entry→TP donde queda el SL tras el lock. Default: 0.70 */
     lock_floor_dist_frac?: number;
+    /** Buffer ATR 4h sobre m1High para el SL. Default: 0.20 */
+    atr_mult?: number;
+    /** Ratio R:R — tp_pct = sl_pct × rr_ratio. Default: 1.0 */
+    rr_ratio?: number;
   };
   symbols: Record<string, MatrixSymbolParams>;
 }
@@ -241,14 +245,27 @@ export class IcMatrixExecutorService {
         `[${symbol}] capital: ${signal.capitalRatio * 100}% × $${maxCapital} = $${capitalUsd.toFixed(2)} | leverage: ${leverage}x`,
       );
 
-      // 4. Ejecutar en Binance
+      // 4. Calcular SL/TP centralizados usando slDistAbs y fill price
+      const rrRatio = params.global.rr_ratio ?? 1.0;
+      let slPct = signal.sl_pct;
+      let tpPct = signal.tp_pct;
+      if (signal.slDistAbs && signal.slDistAbs > 0 && signal.entryPrice > 0) {
+        const atrBased = (signal.slDistAbs / signal.entryPrice) * 100;
+        slPct = Math.max(atrBased, 0.5);
+        tpPct = slPct * rrRatio;
+        this.logger.log(
+          `[${symbol}] SL/TP: slDistAbs=${signal.slDistAbs.toFixed(4)} entry=${signal.entryPrice} → SL=${slPct.toFixed(2)}% TP=${tpPct.toFixed(2)}% (RR ${rrRatio})`,
+        );
+      }
+
+      // 5. Ejecutar en Binance
       const result = await this.executor.execute(symbol, {
         type: 'MARKET',
         side: direction,
         capital: capitalUsd,
         leverage,
-        sl_pct: signal.sl_pct,
-        tp_pct: signal.tp_pct,
+        sl_pct: slPct,
+        tp_pct: tpPct,
         monitor_params: {
           ob_high: null,
           ob_low: null,
@@ -301,8 +318,8 @@ export class IcMatrixExecutorService {
         leverage,
         sl_price: result.slPrice,
         tp_price: result.tpPrice,
-        sl_pct: signal.sl_pct,
-        tp_pct: signal.tp_pct,
+        sl_pct: slPct,
+        tp_pct: tpPct,
         sl_algo_id: result.slAlgoId,
         tp_algo_id: result.tpAlgoId,
         ts_open: tsOpen,
@@ -358,8 +375,8 @@ export class IcMatrixExecutorService {
         leverage,
         sl_price: result.slPrice,
         tp_price: result.tpPrice,
-        sl_pct: signal.sl_pct,
-        tp_pct: signal.tp_pct,
+        sl_pct: slPct,
+        tp_pct: tpPct,
         sl_algo_id: result.slAlgoId,
         tp_algo_id: result.tpAlgoId,
         exit_price: null,
