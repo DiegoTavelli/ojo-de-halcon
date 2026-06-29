@@ -1,26 +1,25 @@
 /**
  * tests/unit/lupa-cima.test.ts
  *
- * Cobertura de IcMatrixLupaCimaService.evaluate() — Lupa CIMA V2 (h58, jun-2026).
+ * Cobertura de IcMatrixLupaCimaService.evaluate() — Lupa CIMA V3 (jun-2026).
  *
  * Interfaz actual:
- *   Input:  { direction, rsi1h, drop1 }
- *   Output: { score 0-4, capitalRatio, conviction, enterOnCima, breakdown }
+ *   Input:  { direction, rsi1h, drop1, shape1h? }
+ *   Output: { score, capitalRatio, conviction, enterOnCima, breakdown }
  *
- * Score (0-4):
- *   rsi1hScore  rsi1hNorm ≤40→+3, ≤45→+2, ≤50→+1, >50→0
+ * Score (0-5):
+ *   rsi1hScore  rsi1hNorm ≤40→+3 | ≤45→+2 | ≤50→+1 | >50→0
  *   drop1Score  drop1 ≥8pp → +1
+ *   shape1hScore W_BOTTOM/FAILURE_SWING→+1 | ASCENDING_VALLEYS/V_BOTTOM/DESCENDING_PEAKS→-1
+ *
+ * Gate: score ≥ 3 → enterOnCima=true; score < 3 → enterOnCima=false (DISCARD)
  *
  * Capital:
- *   score ≥3 → capitalRatio=1.00  conviction=HIGH
- *   score = 2 → capitalRatio=0.75  conviction=MEDIUM
- *   score ≤1 → capitalRatio=0.50  conviction=LOW
+ *   score ≥4 → capitalRatio=1.00  conviction=PREMIUM
+ *   score =3 → capitalRatio=0.70  conviction=BASE
+ *   score <3 → capitalRatio=0.00  conviction=DISCARD
  *
- * enterOnCima: siempre true (gate duro validado antes de llamar aquí).
- *
- * Contexto: V1 descartada porque lhScore (Cardwell) estaba invertido —
- * WR sin Cardwell 82.7% vs con Cardwell fuerte 68.4%.
- * peakPos/wickScore sin poder predictivo real (backtesting jun-2026).
+ * Resultados OOS: sin gate WR 61.5% | ≥3 WR 67.5% | ≥4 WR 72.0% | <3 WR 56.3%
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -186,109 +185,173 @@ describe('Score total 0-4', () => {
 // ─── 5. capitalRatio y conviction ────────────────────────────────────────────
 
 describe('capitalRatio y conviction', () => {
-  it('score=0 → capitalRatio=0.50, conviction=LOW', () => {
+  it('score=0 → capitalRatio=0.00, conviction=DISCARD', () => {
     const r = svc.evaluate(short(55, 5));
-    expect(r.capitalRatio).toBe(0.5);
-    expect(r.conviction).toBe('LOW');
+    expect(r.capitalRatio).toBe(0.0);
+    expect(r.conviction).toBe('DISCARD');
   });
 
-  it('score=1 → capitalRatio=0.50, conviction=LOW', () => {
+  it('score=1 → capitalRatio=0.00, conviction=DISCARD', () => {
     const r = svc.evaluate(short(50, 5));
-    expect(r.capitalRatio).toBe(0.5);
-    expect(r.conviction).toBe('LOW');
+    expect(r.capitalRatio).toBe(0.0);
+    expect(r.conviction).toBe('DISCARD');
   });
 
-  it('score=2 → capitalRatio=0.75, conviction=MEDIUM', () => {
+  it('score=2 → capitalRatio=0.00, conviction=DISCARD (por debajo del gate)', () => {
     const r = svc.evaluate(short(45, 5));
-    expect(r.capitalRatio).toBe(0.75);
-    expect(r.conviction).toBe('MEDIUM');
+    expect(r.capitalRatio).toBe(0.0);
+    expect(r.conviction).toBe('DISCARD');
   });
 
-  it('score=3 → capitalRatio=1.00, conviction=HIGH', () => {
+  it('score=3 → capitalRatio=0.70, conviction=BASE', () => {
     const r = svc.evaluate(short(40, 5));
-    expect(r.capitalRatio).toBe(1.0);
-    expect(r.conviction).toBe('HIGH');
+    expect(r.capitalRatio).toBe(0.7);
+    expect(r.conviction).toBe('BASE');
   });
 
-  it('score=4 → capitalRatio=1.00, conviction=HIGH', () => {
+  it('score=4 → capitalRatio=1.00, conviction=PREMIUM', () => {
     const r = svc.evaluate(short(35, 10));
     expect(r.capitalRatio).toBe(1.0);
-    expect(r.conviction).toBe('HIGH');
+    expect(r.conviction).toBe('PREMIUM');
   });
 });
 
-// ─── 6. enterOnCima — siempre true ───────────────────────────────────────────
+// ─── 6. enterOnCima — gate duro score ≥ 3 ───────────────────────────────────
 
-describe('enterOnCima siempre true', () => {
-  it('score=0 → enterOnCima=true (gate duro ya validado externamente)', () => {
-    expect(svc.evaluate(short(55, 5)).enterOnCima).toBe(true);
+describe('enterOnCima gate score ≥ 3', () => {
+  it('score=0 → enterOnCima=false (descartada)', () => {
+    expect(svc.evaluate(short(55, 5)).enterOnCima).toBe(false);
+  });
+
+  it('score=2 → enterOnCima=false (justo bajo el gate)', () => {
+    expect(svc.evaluate(short(45, 5)).enterOnCima).toBe(false);
+  });
+
+  it('score=3 → enterOnCima=true (gate mínimo)', () => {
+    expect(svc.evaluate(short(40, 5)).enterOnCima).toBe(true);
   });
 
   it('score=4 → enterOnCima=true', () => {
     expect(svc.evaluate(short(30, 10)).enterOnCima).toBe(true);
   });
 
-  it('LONG score=0 → enterOnCima=true', () => {
-    expect(svc.evaluate(long(49, 5)).enterOnCima).toBe(true);
+  it('LONG score=0 → enterOnCima=false', () => {
+    expect(svc.evaluate(long(49, 5)).enterOnCima).toBe(false);
   });
 });
 
 // ─── 7. Breakdown keys correctos ─────────────────────────────────────────────
 
 describe('Breakdown estructura', () => {
-  it('solo contiene rsi1hScore y drop1Score (no campos V1)', () => {
+  it('contiene rsi1hScore, drop1Score y shape1hScore (V3)', () => {
     const r = svc.evaluate(short(50, 5));
-    expect(Object.keys(r.breakdown)).toEqual(['rsi1hScore', 'drop1Score']);
+    expect(Object.keys(r.breakdown)).toEqual(['rsi1hScore', 'drop1Score', 'shape1hScore']);
   });
 
-  it('no tiene lhScore, peakPos, wickScore, macdScore, isCardwell, lhMagnitude', () => {
-    const r = svc.evaluate(short(50, 5)) as any;
-    expect(r.breakdown.lhScore).toBeUndefined();
-    expect(r.breakdown.peakPos).toBeUndefined();
-    expect(r.breakdown.wickScore).toBeUndefined();
-    expect(r.breakdown.macdScore).toBeUndefined();
-    expect(r.isCardwell).toBeUndefined();
-    expect(r.lhMagnitude).toBeUndefined();
+  it('shape1hScore=0 cuando shape1h no se pasa (UNDEFINED por defecto)', () => {
+    const r = svc.evaluate(short(50, 5));
+    expect(r.breakdown.shape1hScore).toBe(0);
   });
 });
 
-// ─── 8. Escenarios realistas de producción ───────────────────────────────────
+// ─── 8. shape1h — modificadores ──────────────────────────────────────────────
+
+describe('shape1h modifiers (V3)', () => {
+  it('FAILURE_SWING → +1 (score base 2 → 3, entra)', () => {
+    const r = svc.evaluate({ direction: 'SHORT', rsi1h: 45, drop1: 5, shape1h: 'FAILURE_SWING' });
+    expect(r.breakdown.shape1hScore).toBe(1);
+    expect(r.score).toBe(3);  // rsi1h=2 + drop=0 + shape=1
+    expect(r.enterOnCima).toBe(true);
+  });
+
+  it('W_BOTTOM → +1 (consolida SHORT en zona media)', () => {
+    const r = svc.evaluate({ direction: 'SHORT', rsi1h: 45, drop1: 5, shape1h: 'W_BOTTOM' });
+    expect(r.breakdown.shape1hScore).toBe(1);
+    expect(r.score).toBe(3);
+  });
+
+  it('ASCENDING_VALLEYS → -1 (1h alcista — adverso para SHORT)', () => {
+    const r = svc.evaluate({ direction: 'SHORT', rsi1h: 40, drop1: 5, shape1h: 'ASCENDING_VALLEYS' });
+    expect(r.breakdown.shape1hScore).toBe(-1);
+    expect(r.score).toBe(2);  // rsi1h=3 + drop=0 + shape=-1 = 2 → DISCARD
+    expect(r.enterOnCima).toBe(false);
+  });
+
+  it('V_BOTTOM → -1 (rebote rápido — pico 15m frágil)', () => {
+    const r = svc.evaluate({ direction: 'SHORT', rsi1h: 40, drop1: 5, shape1h: 'V_BOTTOM' });
+    expect(r.breakdown.shape1hScore).toBe(-1);
+    expect(r.score).toBe(2);
+    expect(r.enterOnCima).toBe(false);
+  });
+
+  it('DESCENDING_PEAKS → -1 (distribución activa ya refleja la caída)', () => {
+    const r = svc.evaluate({ direction: 'SHORT', rsi1h: 40, drop1: 5, shape1h: 'DESCENDING_PEAKS' });
+    expect(r.breakdown.shape1hScore).toBe(-1);
+    expect(r.score).toBe(2);
+  });
+
+  it('UNDEFINED → 0 (neutro)', () => {
+    const r = svc.evaluate({ direction: 'SHORT', rsi1h: 40, drop1: 5, shape1h: 'UNDEFINED' });
+    expect(r.breakdown.shape1hScore).toBe(0);
+    expect(r.score).toBe(3);
+  });
+
+  it('M_TOP → 0 (neutro — ya está en score base)', () => {
+    const r = svc.evaluate({ direction: 'SHORT', rsi1h: 40, drop1: 5, shape1h: 'M_TOP' });
+    expect(r.breakdown.shape1hScore).toBe(0);
+    expect(r.score).toBe(3);
+  });
+
+  it('score puede llegar a 5: rsi1h≤40 + drop≥8 + FAILURE_SWING', () => {
+    const r = svc.evaluate({ direction: 'SHORT', rsi1h: 38, drop1: 10, shape1h: 'FAILURE_SWING' });
+    expect(r.score).toBe(5);
+    expect(r.capitalRatio).toBe(1.0);
+    expect(r.conviction).toBe('PREMIUM');
+    expect(r.enterOnCima).toBe(true);
+  });
+});
+
+// ─── 9. Escenarios realistas de producción ───────────────────────────────────
 
 describe('Escenarios realistas (basados en trades OOS)', () => {
-  it('PEPE 2026-06-24 SHORT: rsi1h≈50 + drop moderado → LOW/MEDIUM', () => {
-    // m1_rsi=51.6, rsi1h en zona neutral ~50
-    const r = svc.evaluate(short(50, 6));
-    expect(r.score).toBeGreaterThanOrEqual(1);
-    expect(r.capitalRatio).toBeLessThanOrEqual(0.75);
-  });
-
-  it('XRP 2026-06-24 SHORT: rsi1h≈48 + drop moderado → MEDIUM', () => {
-    // m1_rsi=53.6, rsi1h ~48
+  it('XRP SHORT: rsi1h≈48 + drop moderado → score=1 → DISCARD', () => {
     const r = svc.evaluate(short(48, 6));
     expect(r.score).toBe(1);
-    expect(r.capitalRatio).toBe(0.5);
+    expect(r.conviction).toBe('DISCARD');
+    expect(r.enterOnCima).toBe(false);
+    expect(r.capitalRatio).toBe(0.0);
   });
 
-  it('CIMA fuerte — rsi1h bajista + drop rápido → HIGH', () => {
-    // rsi1h=38 (muy bajista para SHORT), drop=10pp
+  it('CIMA fuerte — rsi1h bajista + drop rápido → PREMIUM', () => {
     const r = svc.evaluate(short(38, 10));
     expect(r.score).toBe(4);
-    expect(r.conviction).toBe('HIGH');
+    expect(r.conviction).toBe('PREMIUM');
     expect(r.capitalRatio).toBe(1.0);
+    expect(r.enterOnCima).toBe(true);
   });
 
-  it('CIMA débil — rsi1h neutro + drop mínimo → siempre entra pero LOW', () => {
+  it('CIMA débil — rsi1h neutro + drop mínimo → DISCARD (no entra)', () => {
     const r = svc.evaluate(short(58, 5));
     expect(r.score).toBe(0);
-    expect(r.enterOnCima).toBe(true);
-    expect(r.capitalRatio).toBe(0.5);
+    expect(r.enterOnCima).toBe(false);
+    expect(r.capitalRatio).toBe(0.0);
+    expect(r.conviction).toBe('DISCARD');
   });
 
-  it('LONG fuerte — rsi1h=65 (norm=35) + drop=9pp → score=4', () => {
+  it('CIMA BASE — rsi1h≤40 sin drop bonus → capitalRatio=0.70', () => {
+    const r = svc.evaluate(short(40, 5));
+    expect(r.score).toBe(3);
+    expect(r.conviction).toBe('BASE');
+    expect(r.capitalRatio).toBe(0.7);
+    expect(r.enterOnCima).toBe(true);
+  });
+
+  it('LONG fuerte — rsi1h=65 (norm=35) + drop=9pp → score=4 PREMIUM', () => {
     const r = svc.evaluate(long(65, 9));
     expect(r.score).toBe(4);
     expect(r.breakdown.rsi1hScore).toBe(3);
     expect(r.breakdown.drop1Score).toBe(1);
+    expect(r.conviction).toBe('PREMIUM');
   });
 });
 

@@ -36,10 +36,12 @@ export interface MatrixHistoryRecord {
   signal: IcSignal;
   // Lupa (si llegó a ese punto)
   lupa_score?: number;
-  lupa_threshold?: number;
-  lupa_boosted?: boolean;
-  lupa_rsi1h?: number;
-  // Entrada (si entró)
+  lupa_mechanism?: 'M1A' | 'CIMA' | null;   // mecanismo que detectó el M1
+  lupa_capital_ratio?: number;               // ratio de capital calculado por Lupa
+  lupa_rsi1h?: number;                       // RSI 1h en el momento del M1
+  m1_rsi?: number;                           // RSI 15m en el pico M1
+  m1_ts?: string;                            // ISO — timestamp del pico M1
+  // Entrada (si entró — enriquecido por ic-matrix-executor tras colocar la orden)
   entry_price?: number;
   tp_price?: number;
   sl_price?: number;
@@ -98,14 +100,24 @@ export function writeHistory(record: MatrixHistoryRecord): void {
  */
 export function updateHistory(
   tradeId: string,
-  patch: {
-    status: 'TP' | 'SL';
-    exit_price: number;
-    outcome: 'TP_HIT' | 'SL_HIT' | 'RECONCILER' | 'MANUAL';
-    pnl_usd: number | null;
-    duration_ms: number;
-    closed_at: string;
-  },
+  patch:
+    | {
+        // Patch de ejecución — llamado tras colocar la orden en el exchange
+        entry_price: number;
+        tp_price: number;
+        sl_price: number;
+        capital_usd: number;
+        leverage: number;
+      }
+    | {
+        // Patch de cierre — llamado al cerrar la posición (TP/SL)
+        status: 'TP' | 'SL';
+        exit_price: number;
+        outcome: 'TP_HIT' | 'SL_HIT' | 'RECONCILER' | 'MANUAL';
+        pnl_usd: number | null;
+        duration_ms: number;
+        closed_at: string;
+      },
 ): void {
   try {
     // Candidatos de fecha: primero la del trade_id, luego hoy y ayer ART.

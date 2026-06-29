@@ -349,7 +349,16 @@ export class EntryExecutorService implements OnModuleInit {
         status: 'ENTERED',
         signal: window.signal,
         lupa_score: entry.lupaScore,
+        lupa_mechanism:
+          entry.lupaMechanism === 'CIMA'
+            ? 'CIMA'
+            : entry.lupaMechanism === 'A'
+              ? 'M1A'
+              : null,
+        lupa_capital_ratio: entry.lupaCapitalRatio ?? entry.capitalRatio,
         lupa_rsi1h: entry.icContext.rsi1h,
+        m1_rsi: entry.m1Rsi ?? undefined,
+        m1_ts: entry.m1Ts ? new Date(entry.m1Ts).toISOString() : undefined,
         opened_at: new Date(window.startedAt).toISOString(),
         sealed_at: now.toISOString(),
       };

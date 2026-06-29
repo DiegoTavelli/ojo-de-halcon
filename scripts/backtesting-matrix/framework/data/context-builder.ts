@@ -47,6 +47,19 @@ export interface BarContext1h {
   macdHistSlope: number;
   ci:           number;   // Choppiness Index 14 — <38.2 trending, >61.8 choppy
   adx:          number;   // ADX Wilder 14 — fuerza de tendencia (no discrimina mucho)
+
+  // shape1h está AUSENTE intencionalmente: requiere una serie histórica de RSI
+  // (últimas 20-60 barras), no el valor de una sola barra. No puede vivir en
+  // un contexto de barra única. En backtesting debe computarse externamente con
+  // computeShape1h(rsi1hArr.slice(idx - 60, idx)) — función pura del motor.
+  //
+  // Cobertura unitaria: scripts/motor/tests/unit/rsi-shape-classifier.test.ts
+  //   → 76 tests cubren todos los patrones (FAILURE_SWING, W_BOTTOM, M_TOP,
+  //     ASCENDING_VALLEYS, V_BOTTOM, DESCENDING_PEAKS, UNDEFINED).
+  //   → ZigZag rules: minReversal=5pp, minBars=2 barras desde extremo.
+  //
+  // drop1 (caída RSI 15m en primera vela post-pico) tampoco está aquí.
+  // En backtesting: b15m[sigIdx + 1].rsi — requiere el array 15m del símbolo.
 }
 
 // ─── Build 4h context map ─────────────────────────────────────────────────────

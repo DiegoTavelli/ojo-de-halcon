@@ -1,15 +1,22 @@
 /**
  * ic-matrix-trigger.service.ts
  *
- * Capa 4 — Motor de precisión de entrada a 1 minuto.
+ * Capa 4 — Timing de entrada a 1 minuto (simplificado post-backtesting jun-2026).
  *
  * Activado por FailureSwingEntryService cuando Lupa aprueba M1 (score ≥ 4).
- * Opera al ritmo de velas de 1 minuto y evalúa microestructura institucional:
- *   - Bloque A: herencia del score Lupa (contexto estadístico validado, ~50% del total)
- *   - Bloque B: microestructura 1m — OB sostenido, volumen, CLV, momentum RSI
+ * Entra al PRIMER tick limpio de c1 (sin PRICE_BREACH, sin invalidación 15m).
+ * Si c1 expira sin entrada → TIMEOUT_CONTINUE / CIMA_TIMEOUT_CONTINUE (c2/c3).
  *
- * Tiempo de vida: tiempo restante de la vela 15m en curso al momento de activación.
- * Cuando expira → devuelve control a FailureSwingEntryService (ruta M2).
+ * Invalidaciones activas:
+ *   - FRESH_RECOVERED     : RSI 15m fresco sube sobre invalidationLevel (M1A)
+ *   - M1_INVALIDATED      : RSI 15m cerrado supera m1Rsi+1
+ *   - PRICE_BREACH_M1H    : precio supera m1High en velas 15m cerradas o vela abierta
+ *   - CHOCH_INVALIDATION  : CHoCH estructural SMC contra el trade
+ *
+ * Backtesting (16 símbolos, ago-oct 2024, n=9.157):
+ *   Block A + Block B removidos — no aportaban WR medible.
+ *   Entrada directa produce WR equivalente al baseline de la señal.
+ *   TIMEOUT_CONTINUE (c2/c3) produce WR 59-60% M1A y 72-73% CIMA.
  *
  * Este servicio NUNCA ejecuta órdenes. Reporta al padre (EntryExecutorService).
  * Este servicio NUNCA consulta capas superiores. La invalidación le llega en cascada.
@@ -74,6 +81,16 @@ export interface TriggerContext {
   anchorFired?: boolean;
   /** # picos RSI previos en las últimas 20 velas al momento del M1 */
   m1PeakCount?: number;
+  /**
+   * Gate CIMA: RSI al cierre de la vela de confirmación del decline/rise.
+   * Es el pivot desde el que se mide el invalidador y el comprobador de entrada.
+   * Solo presente cuando lupaMechanism === 'CIMA'.
+   */
+  cimaPivotRsi?: number;
+  /** CIMA: pp sobre el pivot que cancela la operación (RSI fresco recuperó). Default 2.5 */
+  cimaCancelTolerance?: number;
+  /** CIMA: pp bajo el pivot que confirman la entrada (RSI fresco continúa en dirección). Default 0.5 */
+  cimaEntryBuffer?: number;
 }
 
 // ─── Estado interno ───────────────────────────────────────────────────────────
@@ -82,10 +99,6 @@ interface ActiveTrigger {
   ctx: TriggerContext;
   /** Timestamp hasta el cual el Trigger puede operar (cierre de la vela 15m actual) */
   timeoutAt: number;
-  /** Historial OB de los últimos 8 ticks — detecta presión sostenida vs spike */
-  obHistory: number[];
-  /** RSI 1m del tick anterior — para detectar momentum declinando */
-  prevRsi1m: number;
   /** Contador de ticks — para throttle del log visual (cada 30s) */
   tickCount: number;
   handle: ReturnType<typeof setInterval>;
@@ -98,14 +111,16 @@ interface ActiveTrigger {
 export interface TriggerSnapshot {
   direction: 'SHORT' | 'LONG';
   lupaScore: number;
+  rsi15m: number;
+  ttlLeft: number;
+  updatedAt: number;
+  // Legacy — mantenidos por compatibilidad con UI existente
   scoreA: number;
   scoreB: number;
   total: number;
   rsi1m: number;
   obAvg: number;
   clv: number;
-  ttlLeft: number;
-  updatedAt: number;
 }
 
 // ─── RSI Wilder ───────────────────────────────────────────────────────────────
@@ -165,8 +180,6 @@ export class IcMatrixTriggerService {
     this.active.set(ctx.signal.symbol, {
       ctx,
       timeoutAt,
-      obHistory: [],
-      prevRsi1m: 50,
       tickCount: 0,
       handle,
       lastWriteAt: 0,
@@ -188,7 +201,7 @@ export class IcMatrixTriggerService {
     const trigger = this.active.get(symbol);
     if (!trigger) return;
 
-    const { ctx, timeoutAt, obHistory } = trigger;
+    const { ctx, timeoutAt } = trigger;
     const now = Date.now();
 
     // ── Timeout: vela 15m cerró — devolver control a FailureSwing ─────────────
@@ -299,58 +312,30 @@ export class IcMatrixTriggerService {
     }
 
     try {
-      // ── Datos 1m (25 velas: 14 RSI warmup + margen + la en formación) ────────
-      const candles1m = await this.fetcher.symKlines(symbol, '1m', 25);
-      if (candles1m.length < 17) return;
+      // ── Datos 1m: última vela cerrada para precio de entrada ──────────────────
+      const candles1m = await this.fetcher.symKlines(symbol, '1m', 5);
+      if (candles1m.length < 2) return;
+      const last = candles1m[candles1m.length - 2]; // última cerrada
 
-      const closed1m = candles1m.slice(0, -1);
-      const last = closed1m[closed1m.length - 1];
-
-      const closes1m = closed1m.map((c) => c.c);
-      const rsi1m = calcRsi(closes1m);
-
-      // CLV: (close - low) / (high - low) × 2 - 1 → [-1, +1]
-      // SHORT: CLV < -0.3 = cierre cerca del mínimo = wick superior dominante (distribución)
-      // LONG:  CLV > +0.3 = cierre cerca del máximo = wick inferior dominante (acumulación)
-      const spread = last.h - last.l;
-      const clv = spread > 0 ? ((last.c - last.l) / spread) * 2 - 1 : 0;
-
-      // OB proxy via taker buy volume (dato nativo de Binance klines)
-      // SHORT: sell pressure = 1 - takerBuyRatio  (alto → sellers dominantes)
-      // LONG:  buy pressure = takerBuyRatio         (alto → buyers dominantes)
-      const takerBuyRatio = last.vol > 0 ? last.takerBuyVol / last.vol : 0.5;
-      const obRatio =
-        ctx.signal.direction === 'SHORT' ? 1 - takerBuyRatio : takerBuyRatio;
-
-      // Vol 1m: comparar con promedio de las últimas 20 velas cerradas previas
-      const vol20slice = closed1m.slice(-21, -1);
-      const vol1mAvg =
-        vol20slice.length > 0
-          ? vol20slice.reduce((s, c) => s + c.vol, 0) / vol20slice.length
-          : last.vol;
-
-      // Actualizar obHistory (sliding window 8 ticks)
-      obHistory.push(obRatio);
-      if (obHistory.length > 8) obHistory.shift();
-
-      // ── RSI 15m para invalidación M1 (100 velas para Wilder estabilizado) ──
+      // ── RSI 15m — invalidaciones (100 velas para Wilder estabilizado) ─────────
       const candles15m = await this.fetcher.symKlines(symbol, '15m', 100);
       if (candles15m.length < 20) return;
 
-      // Invalidación suave WATCHING_FRESH_DROP: RSI fresco (vela abierta incluida)
-      // Si recupera por encima del invalidationLevel → devolver a WATCHING_FRESH_DROP
+      const { direction } = ctx.signal;
+
+      // ── FRESH_RECOVERED: RSI fresco (vela abierta incluida) sube sobre nivel ──
       if (ctx.invalidationLevel !== undefined) {
-        const closes15mFresh = candles15m.map((c) => c.c); // incluye vela abierta
+        const closes15mFresh = candles15m.map((c) => c.c);
         const rsi15mFresh = calcRsi(closes15mFresh);
         const freshInvalidated =
-          ctx.signal.direction === 'SHORT'
+          direction === 'SHORT'
             ? rsi15mFresh > ctx.invalidationLevel
             : rsi15mFresh < ctx.invalidationLevel;
 
         if (freshInvalidated) {
           logTriggerReturn({
             symbol,
-            direction: ctx.signal.direction,
+            direction,
             reason: 'FRESH_RECOVERED',
             rsi15m: rsi15mFresh,
             m1Rsi: ctx.m1Rsi,
@@ -366,17 +351,16 @@ export class IcMatrixTriggerService {
       const closes15m = candles15m.slice(0, -1).map((c) => c.c);
       const rsi15m = calcRsi(closes15m);
 
-      // ── Invalidación M1 dura ─────────────────────────────────────────────────
-      // Si el RSI 15m cerrado volvió por encima del M1, el momentum se anuló.
+      // ── M1_INVALIDATED: RSI 15m cerrado superó m1Rsi ─────────────────────────
       const m1Invalidated =
-        ctx.signal.direction === 'SHORT'
+        direction === 'SHORT'
           ? rsi15m > ctx.m1Rsi + 1
           : rsi15m < ctx.m1Rsi - 1;
 
       if (m1Invalidated) {
         logTriggerReturn({
           symbol,
-          direction: ctx.signal.direction,
+          direction,
           reason: 'M1_INVALIDATED',
           rsi15m,
           m1Rsi: ctx.m1Rsi,
@@ -387,18 +371,15 @@ export class IcMatrixTriggerService {
         return;
       }
 
-      // Gate precio vs m1High — Option B: lookback histórico desde m1Ts.
-      // Chequea velas CERRADAS desde el momento del pico M1 + vela abierta actual.
-      // Criterio: CLOSE sobre m1High en ≥1 vela cerrada (breach definitivo)
-      //        O  HIGH sobre m1High en ≥2 velas cerradas (breach sostenido)
-      //        O  HIGH sobre m1High en la vela abierta actual (breach en curso)
-      // Un único wick en una sola vela cerrada no dispara — evita falsos positivos.
+      // ── PRICE_BREACH_M1H: precio superó m1High en 15m ────────────────────────
+      // CLOSE en ≥1 vela cerrada (breach definitivo)
+      // HIGH en ≥2 velas cerradas (breach sostenido)
+      // HIGH en vela abierta (breach en curso)
       const openCandle15m = candles15m[candles15m.length - 1];
       const closedSinceM1 =
         ctx.m1Ts > 0
           ? candles15m.slice(0, -1).filter((c) => c.ts * 1000 >= ctx.m1Ts)
           : [];
-      const { direction } = ctx.signal;
       const closeBreaches = closedSinceM1.filter((c) =>
         direction === 'SHORT' ? c.c >= ctx.m1High : c.c <= ctx.m1High,
       );
@@ -413,14 +394,12 @@ export class IcMatrixTriggerService {
 
       const priceBreach15m =
         ctx.m1High !== 0 &&
-        (openBreaching ||
-          closeBreaches.length >= 1 ||
-          highBreaches.length >= 2);
+        (openBreaching || closeBreaches.length >= 1 || highBreaches.length >= 2);
 
       if (priceBreach15m) {
         logTriggerReturn({
           symbol,
-          direction: ctx.signal.direction,
+          direction,
           reason: 'PRICE_BREACH_M1H',
           m1Rsi: ctx.m1Rsi,
         });
@@ -431,10 +410,7 @@ export class IcMatrixTriggerService {
         return;
       }
 
-      // ── Gate CHoCH estructural — SMC interno 15m ──────────────────────────────
-      // Si desde el pico M1 se registró un CHoCH en dirección contraria al trade
-      // (BULLISH para SHORT, BEARISH para LONG), la estructura cambió de carácter.
-      // Solo velas cerradas (slice 0,-1) y solo CHoCH posteriores a m1Ts.
+      // ── CHOCH_INVALIDATION: estructura 15m giró contra el trade ──────────────
       if (ctx.m1Ts > 0) {
         const smcCandles = candles15m.slice(0, -1).map((c) => ({
           time: c.ts * 1000,
@@ -456,7 +432,7 @@ export class IcMatrixTriggerService {
           const chochTs = new Date(lastChoch.time).toISOString();
           logTriggerReturn({
             symbol,
-            direction: ctx.signal.direction,
+            direction,
             reason: 'CHOCH_INVALIDATION',
             m1Rsi: ctx.m1Rsi,
             chochDetail: `CHoCH ${lastChoch.bias} @ ${lastChoch.price.toFixed(5)} (${chochTs}) — estructura 15m giró contra el ${direction}.`,
@@ -469,139 +445,71 @@ export class IcMatrixTriggerService {
         }
       }
 
-      // ── Score ─────────────────────────────────────────────────────────────────
-      const scoreA = calcBlockA(ctx.lupaScore, ctx.lupaCapitalRatio);
-      const scoreB = calcBlockB(
-        ctx.signal.direction,
-        rsi1m,
-        trigger.prevRsi1m,
-        obHistory,
-        last.vol,
-        vol1mAvg,
-        clv,
-      );
-      const total = scoreA + scoreB;
-
-      trigger.prevRsi1m = rsi1m;
-
-      const ttlLeft = Math.round((timeoutAt - now) / 1000);
-
-      // Calcular ejes B para el log detallado
-      const obThreshold = 0.65;
-      const obAvg =
-        obHistory.length >= 3
-          ? obHistory.reduce((s, v) => s + v, 0) / obHistory.length
-          : 0;
-      const obPts = obHistory.length >= 3 && obAvg >= obThreshold ? 1 : 0;
-      const volPts = vol1mAvg > 0 && last.vol >= vol1mAvg * 1.2 ? 1 : 0;
-      const clvConfirms =
-        ctx.signal.direction === 'SHORT' ? clv < -0.3 : clv > 0.3;
-      const clvPts = clvConfirms ? 1 : 0;
-      const rsiInZone =
-        ctx.signal.direction === 'SHORT'
-          ? rsi1m >= 55 && rsi1m <= 75
-          : rsi1m >= 25 && rsi1m <= 45;
-      const rsiMoving =
-        ctx.signal.direction === 'SHORT'
-          ? rsi1m < trigger.prevRsi1m
-          : rsi1m > trigger.prevRsi1m;
-      const rsiPts = rsiInZone && rsiMoving ? 1 : 0;
-
-      // ── Log visual cada 30 ticks (30s) para no saturar — siempre en decisión ──
-      const shouldLog = trigger.tickCount % 30 === 0 || total >= 5;
-      trigger.tickCount = (trigger.tickCount ?? 0) + 1;
-
-      if (shouldLog || total >= 5) {
-        const verdict =
-          total >= 7
-            ? 'ENTER_FULL'
-            : total >= 5
-              ? 'ENTER_REDUCED'
-              : total >= 3
-                ? 'WAIT'
-                : 'DISCARD';
-        logTriggerScoring({
-          symbol,
-          direction: ctx.signal.direction,
-          lupaScore: ctx.lupaScore,
-          scoreA,
-          obAvg,
-          obThreshold,
-          obPts,
-          vol1m: last.vol,
-          vol1mAvg,
-          volPts,
-          clv,
-          clvPts,
-          rsi1m,
-          prevRsi1m: trigger.prevRsi1m,
-          rsiPts,
-          scoreB,
-          total,
-          ttlLeft,
-          verdict,
-        });
-      } else {
-        // Tick silencioso — solo log técnico breve
-        logMechanismTick(
-          symbol,
-          'TRIGGER_1M',
-          `A=${scoreA} B=${scoreB} tot=${total}/9 | RSI1m=${rsi1m.toFixed(1)} OB=${obRatio.toFixed(2)} CLV=${clv.toFixed(2)} TTL=${ttlLeft}s`,
+      // ── CIMA_GATE: pivot RSI validado — invalidador (2.5pp) + comprobador (0.5pp) ──
+      if (ctx.lupaMechanism === 'CIMA' && ctx.cimaPivotRsi !== undefined) {
+        const closes15mFresh = candles15m.map((c) => c.c);
+        const freshRsi = calcRsi(closes15mFresh);
+        const cimaResult = checkCimaGate(
+          direction,
+          freshRsi,
+          ctx.cimaPivotRsi,
+          ctx.cimaCancelTolerance,
+          ctx.cimaEntryBuffer,
         );
+
+        if (cimaResult === 'CANCELLED') {
+          logTriggerReturn({
+            symbol,
+            direction,
+            reason: 'CIMA_RSI_RECOVERED',
+            rsi15m: freshRsi,
+            m1Rsi: ctx.m1Rsi,
+          });
+          clearInterval(trigger.handle);
+          this.active.delete(symbol);
+          this.clearTriggerStateFile(symbol);
+          this.entryExecutor.onTriggerFreshRecovered(symbol);
+          return;
+        }
+
+        if (cimaResult === 'WAIT') return;
       }
 
-      // ── Snapshot en memoria + JSON throttled cada 5s ──────────────────────────
+      // ── Todas las gates pasaron — entrada directa ────────────────────────────
+      const ttlLeft = Math.round((timeoutAt - now) / 1000);
+      trigger.tickCount = (trigger.tickCount ?? 0) + 1;
+
+      logMechanismTick(
+        symbol,
+        'TRIGGER_1M',
+        `ENTERING — RSI15m=${rsi15m.toFixed(1)} m1Rsi=${ctx.m1Rsi} price=${last.c} TTL=${ttlLeft}s`,
+      );
+
+      // Snapshot para UI / API
       trigger.lastSnapshot = {
-        direction: ctx.signal.direction,
+        direction,
         lupaScore: ctx.lupaScore,
-        scoreA,
-        scoreB,
-        total,
-        rsi1m,
-        obAvg,
-        clv,
+        rsi15m,
         ttlLeft,
         updatedAt: now,
+        // Legacy
+        scoreA: 0, scoreB: 0, total: 1, rsi1m: 0, obAvg: 0, clv: 0,
       };
       if (now - trigger.lastWriteAt >= 5_000) {
         trigger.lastWriteAt = now;
         this.writeTriggerState();
       }
 
-      // ── Decisión ──────────────────────────────────────────────────────────────
-      if (total >= 5) {
-        // BTC Momentum Gate — solo para SHORTs: vetar si BTC está en impulso BULL
-        if (await this.btcMomentum.isBtcPushing(ctx.signal.direction)) {
-          const momentum = await this.btcMomentum.analyze();
-          this.logger.warn(
-            `[TRIGGER_1M] ${symbol}: HOLD — BTC momentum en contra (${momentum.reason}) score=${total}`,
-          );
-          return; // esperar próximo tick (1s)
-        }
-
-        if (total >= 7) {
-          this.enter(
-            symbol,
-            trigger,
-            last.c,
-            ctx.lupaCapitalRatio,
-            total,
-            scoreA,
-            scoreB,
-          );
-        } else {
-          this.enter(
-            symbol,
-            trigger,
-            last.c,
-            ctx.lupaCapitalRatio * 0.75,
-            total,
-            scoreA,
-            scoreB,
-          );
-        }
+      // BTC Momentum Gate — vetar si BTC está en impulso contrario
+      if (await this.btcMomentum.isBtcPushing(direction)) {
+        const momentum = await this.btcMomentum.analyze();
+        this.logger.warn(
+          `[TRIGGER_1M] ${symbol}: HOLD — BTC momentum en contra (${momentum.reason})`,
+        );
+        return;
       }
-      // score 3-4: esperar; <3: dejar que expire el timeout
+
+      this.enter(symbol, trigger, last.c, ctx.lupaCapitalRatio);
     } catch (err) {
       this.logger.error(
         `[TRIGGER_1M] ${symbol}: error en tick — ${(err as Error).message}`,
@@ -614,37 +522,30 @@ export class IcMatrixTriggerService {
     trigger: ActiveTrigger,
     entryPrice: number,
     capitalRatio: number,
-    triggerScore: number,
-    triggerScoreA: number,
-    triggerScoreB: number,
   ): void {
     const { ctx } = trigger;
     clearInterval(trigger.handle);
     this.active.delete(symbol);
-
-    const atrBased = (ctx.slDistAbs / entryPrice) * 100;
-    const slPct = Math.max(atrBased, 0.5);
-    const tpPct = slPct;
+    this.clearTriggerStateFile(symbol);
 
     this.logger.log(
-      `[TRIGGER_1M] ${symbol}: ENTRADA ${ctx.signal.direction} @ $${entryPrice} | triggerScore=${triggerScore} lupaScore=${ctx.lupaScore} SL=${slPct.toFixed(2)}% TP=${tpPct.toFixed(2)}%`,
+      `[TRIGGER_1M] ${symbol}: ENTRADA ${ctx.signal.direction} @ $${entryPrice} | lupaScore=${ctx.lupaScore} capital=${capitalRatio} slDistAbs=${ctx.slDistAbs.toFixed(4)}`,
     );
-
-    const triggerCapitalMultiplier = triggerScore >= 7 ? 1.0 : 0.75;
 
     const entry: EntryReadySignal = {
       tradeId: this.entryExecutor.getTradeId(symbol),
       symbol,
       direction: ctx.signal.direction,
       entryPrice,
-      sl_pct: slPct,
-      tp_pct: tpPct,
+      slDistAbs: ctx.slDistAbs,
+      sl_pct: 0,
+      tp_pct: 0,
       capitalRatio,
       lupaScore: ctx.lupaScore,
-      triggerScore,
-      triggerScoreA,
-      triggerScoreB,
-      triggerCapitalMultiplier,
+      triggerScore: 1,
+      triggerScoreA: 0,
+      triggerScoreB: 0,
+      triggerCapitalMultiplier: 1.0,
       lupaMechanism: ctx.lupaMechanism,
       lupaCapitalRatio: ctx.lupaCapitalRatio,
       m1Rsi: ctx.m1Rsi,
@@ -788,6 +689,85 @@ export function calcBlockB(
  *   2. !pricePastTp: precio actual no viajó más de slDistAbs desde m1Price
  *      (si ya llegó al TP teórico, el RR del re-entry sería negativo)
  */
+/**
+ * Gate puro: ¿el precio superó m1High en las velas 15m?
+ * Exportado para testing. Encapsula la misma lógica que corre en tick().
+ *
+ * candles15m: array ordenado ascendente, última entrada = vela abierta en curso.
+ *   ts en segundos (como devuelve FetcherService).
+ *
+ * Breach si cualquiera de:
+ *   - openBreaching  : HIGH vela abierta >= m1High (SHORT) / LOW <= m1High (LONG)
+ *   - closeBreaches  : ≥1 vela cerrada cuyo CLOSE superó m1High
+ *   - highBreaches   : ≥2 velas cerradas cuyo HIGH/LOW alcanzó m1High (breach sostenido)
+ */
+export function checkPriceBreach15m(
+  direction: 'SHORT' | 'LONG',
+  m1High: number,
+  m1Ts: number, // ms
+  candles15m: Array<{ ts: number; o: number; h: number; l: number; c: number }>,
+): boolean {
+  if (m1High === 0) return false;
+  const openCandle = candles15m[candles15m.length - 1];
+  const closedSinceM1 =
+    m1Ts > 0
+      ? candles15m.slice(0, -1).filter((c) => c.ts * 1000 >= m1Ts)
+      : [];
+
+  const closeBreaches = closedSinceM1.filter((c) =>
+    direction === 'SHORT' ? c.c >= m1High : c.c <= m1High,
+  );
+  const highBreaches = closedSinceM1.filter((c) =>
+    direction === 'SHORT' ? c.h >= m1High : c.l <= m1High,
+  );
+  const openBreaching =
+    direction === 'SHORT' ? openCandle.h >= m1High : openCandle.l <= m1High;
+
+  return openBreaching || closeBreaches.length >= 1 || highBreaches.length >= 2;
+}
+
+/**
+ * Gate puro: ¿el RSI 15m cerrado invalidó el M1?
+ * SHORT: rsi15m > m1Rsi + 1  (tolerancia de 1pt para ruido Wilder)
+ * LONG:  rsi15m < m1Rsi - 1
+ */
+export function checkM1Invalidated(
+  direction: 'SHORT' | 'LONG',
+  rsi15m: number,
+  m1Rsi: number,
+): boolean {
+  return direction === 'SHORT' ? rsi15m > m1Rsi + 1 : rsi15m < m1Rsi - 1;
+}
+
+/**
+ * Gate puro: ¿el RSI fresco (vela abierta incluida) recuperó sobre invalidationLevel?
+ * Solo aplica para M1A (invalidationLevel definido).
+ * SHORT: rsi15mFresh > invalidationLevel
+ * LONG:  rsi15mFresh < invalidationLevel
+ */
+export function checkFreshRecovered(
+  direction: 'SHORT' | 'LONG',
+  rsi15mFresh: number,
+  invalidationLevel: number,
+): boolean {
+  return direction === 'SHORT'
+    ? rsi15mFresh > invalidationLevel
+    : rsi15mFresh < invalidationLevel;
+}
+
+/**
+ * Gate puro: ¿el M1 sigue intacto para TIMEOUT_CONTINUE (M1A)?
+ * SHORT: rsi15m <= m1Rsi
+ * LONG:  rsi15m >= m1Rsi
+ */
+export function checkM1IntactForTimeout(
+  direction: 'SHORT' | 'LONG',
+  rsi15m: number,
+  m1Rsi: number,
+): boolean {
+  return direction === 'SHORT' ? rsi15m <= m1Rsi : rsi15m >= m1Rsi;
+}
+
 export function checkCimaTriggerTimeoutContinue(
   direction: 'SHORT' | 'LONG',
   rsi15m: number,
@@ -804,4 +784,37 @@ export function checkCimaTriggerTimeoutContinue(
       : currentPrice > m1Price + slDistAbs;
 
   return m1Intact && !pricePastTp;
+}
+
+/**
+ * Gate CIMA — evaluación pura del pivot RSI.
+ * Retorna 'CANCELLED' | 'WAIT' | 'ENTER'.
+ *
+ * CANCELLED: RSI fresco recuperó sobre pivot + cancelTolerance (SHORT)
+ *            o cayó bajo pivot - cancelTolerance (LONG).
+ * WAIT:      RSI fresco no alcanzó el nivel de entrada (pivot - entryBuffer SHORT).
+ * ENTER:     RSI fresco confirmó dirección — entrada habilitada.
+ *
+ * Exportada como función pura para testing unitario.
+ */
+export function checkCimaGate(
+  direction: 'SHORT' | 'LONG',
+  freshRsi: number,
+  pivotRsi: number,
+  cancelTolerance = 2.5,
+  entryBuffer = 0.5,
+): 'CANCELLED' | 'WAIT' | 'ENTER' {
+  const cancelled =
+    direction === 'SHORT'
+      ? freshRsi > pivotRsi + cancelTolerance
+      : freshRsi < pivotRsi - cancelTolerance;
+
+  if (cancelled) return 'CANCELLED';
+
+  const confirmed =
+    direction === 'SHORT'
+      ? freshRsi <= pivotRsi - entryBuffer
+      : freshRsi >= pivotRsi + entryBuffer;
+
+  return confirmed ? 'ENTER' : 'WAIT';
 }

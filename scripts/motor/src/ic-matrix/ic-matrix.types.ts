@@ -139,9 +139,15 @@ export interface EntryReadySignal {
   symbol: string;
   direction: 'SHORT' | 'LONG';
   entryPrice: number;
-  /** SL como % de distancia desde entryPrice (ATR-based, ≥0) */
+  /**
+   * Distancia absoluta SL en unidades de precio: |m1High - refPrice| + ATR_4h × atr_mult.
+   * El IcMatrixExecutorService la convierte a % usando el fill price real y aplica rr_ratio.
+   * Si está presente (>0), sl_pct y tp_pct son ignorados por el executor.
+   */
+  slDistAbs?: number;
+  /** SL como % de distancia desde entryPrice — calculado por el executor desde slDistAbs */
   sl_pct: number;
-  /** TP como % de distancia desde entryPrice (1:1 R:R = sl_pct) */
+  /** TP como % de distancia desde entryPrice — calculado por el executor desde slDistAbs × rr_ratio */
   tp_pct: number;
   /**
    * Ratio Lupa del capital: 0.5 / 0.75 / 1.0.
