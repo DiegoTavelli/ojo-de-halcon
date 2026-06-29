@@ -19,13 +19,16 @@
  * VAV resto:   descartar
  *
  * ── CIMA V3a ─────────────────────────────────────────────────────────────────
- * Gate: score ≥ 4
+ * Gate: score ≥ 3
  * Score:
  *   rsi1hNorm ≤45 → +2 | ≤50 → +1
  *   drop ≥8pp     → +1
  *   lower-high 1h → +1  (pico actual RSI < pico previo — prevPeakRsi1h)
  *
- * Validado h69: IS 75.0% / OOS 73.4% / 2026 69.7% — drift 1.6pp ✅
+ * Tiers (h70b OOS 16 syms):
+ *   score ≥4 PREMIUM  WR 72.2%  EV 0.588  capitalRatio 1.00
+ *   score =3 BASE     WR 65.5%  EV 0.442  capitalRatio 0.70
+ *   score <3 DISCARD
  */
 
 import type { RawSignal } from './signal-scanner';
@@ -82,7 +85,7 @@ export interface CIMAGateResult {
   gate:      boolean;
   score:     number;
   breakdown: string;
-  tier:      'PREMIUM' | 'DISCARD';
+  tier:      'PREMIUM' | 'BASE' | 'DISCARD';
 }
 
 /**
@@ -94,20 +97,26 @@ export function evaluateCIMA(
   sig:            RawSignal,
   prevPeakRsi1h?: number | null,
 ): CIMAGateResult {
-  const rsi1h        = (sig.ctx1h as any)?.rsi ?? 50;
+  const rsi1h         = (sig.ctx1h as any)?.rsi ?? 50;
   const effectiveDrop = sig.effectiveDrop ?? 0;
 
   const lupa = computeCimaLupa(rsi1h, effectiveDrop, sig.dir, prevPeakRsi1h);
 
+  const tier: CIMAGateResult['tier'] =
+    lupa.score >= 4 ? 'PREMIUM' :
+    lupa.score === 3 ? 'BASE' :
+    'DISCARD';
+
   return {
-    gate:      lupa.gate,
+    gate:      lupa.score >= 3,
     score:     lupa.score,
     breakdown: lupa.breakdown,
-    tier:      lupa.gate ? 'PREMIUM' : 'DISCARD',
+    tier,
   };
 }
 
 export const CIMA_CAPITAL_RATIO: Record<CIMAGateResult['tier'], number> = {
   PREMIUM: 1.00,
+  BASE:    0.70,
   DISCARD: 0.00,
 };

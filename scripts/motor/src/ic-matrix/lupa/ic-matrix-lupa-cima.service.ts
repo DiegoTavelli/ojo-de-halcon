@@ -18,7 +18,8 @@
  *
  * Capital:
  *   score ≥ 4 → capitalRatio=1.00  conviction=PREMIUM
- *   score < 4 → capitalRatio=0.00  conviction=DISCARD  enterOnCima=false
+ *   score = 3 → capitalRatio=0.70  conviction=BASE
+ *   score < 3 → capitalRatio=0.00  conviction=DISCARD  enterOnCima=false
  *
  * Resultados validados h69 (10 símbolos, IS 2023-H1 2024, OOS H2 2024-2025):
  *   V2 base gate≥3:  IS 68.5% / OOS 67.8% / 2026 66.2%  drift 0.7pp
@@ -43,8 +44,8 @@ export interface LupaCimaInput {
 
 export interface LupaCimaResult {
   score: number;
-  capitalRatio: 1.0 | 0.0;
-  conviction: 'PREMIUM' | 'DISCARD';
+  capitalRatio: 1.0 | 0.7 | 0.0;
+  conviction: 'PREMIUM' | 'BASE' | 'DISCARD';
   enterOnCima: boolean;
   breakdown: {
     rsi1hScore: number;
@@ -75,15 +76,16 @@ export class IcMatrixLupaCimaService {
 
     const score = rsi1hScore + drop1Score + lhScore;
 
-    const capitalRatio: 1.0 | 0.0 = score >= 4 ? 1.0 : 0.0;
-    const conviction: 'PREMIUM' | 'DISCARD' =
-      score >= 4 ? 'PREMIUM' : 'DISCARD';
+    const capitalRatio: 1.0 | 0.7 | 0.0 =
+      score >= 4 ? 1.0 : score === 3 ? 0.7 : 0.0;
+    const conviction: 'PREMIUM' | 'BASE' | 'DISCARD' =
+      score >= 4 ? 'PREMIUM' : score === 3 ? 'BASE' : 'DISCARD';
 
     return {
       score,
       capitalRatio,
       conviction,
-      enterOnCima: score >= 4,
+      enterOnCima: score >= 3,
       breakdown: { rsi1hScore, drop1Score, lhScore },
     };
   }

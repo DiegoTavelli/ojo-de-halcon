@@ -25,6 +25,8 @@
  * Capital: M1A sizing ($25/$38/$50), CIMA capitalRatio (0.50/0.75/1.00).
  */
 
+import * as fs from 'fs';
+import * as path from 'path';
 import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor.service';
@@ -238,6 +240,21 @@ function calcBarsSinceFlip(closes4h: number[]): number {
 }
 
 /** ATR Wilder de 14 períodos, devuelve el último valor */
+/**
+ * Lógica pura del cálculo de slDistAbs — exportada para unit testing.
+ * m1High=0 → sin componente estructural, solo buffer ATR.
+ */
+export function computeSlDist(
+  m1High: number,
+  refPrice: number,
+  atr: number,
+  atrMult: number,
+): number {
+  return m1High !== 0
+    ? Math.abs(m1High - refPrice) + atr * atrMult
+    : atr * atrMult;
+}
+
 function calcAtr14(highs: number[], lows: number[], closes: number[]): number {
   const n = closes.length;
   if (n < 15) return (highs[n - 1] - lows[n - 1]) * 1.5;
@@ -1622,24 +1639,30 @@ export class FailureSwingEntryService {
 
   /**
    * Calcula la distancia absoluta del SL en unidades de precio.
-   * Fórmula: |m1High - refPrice| + ATR_4h × atr_mult (leído de matrix-params).
+   * Fórmula: |m1High - refPrice| + ATR_4h × atr_mult (leído de matrix-params.json).
    * El IcMatrixExecutorService convierte esta distancia a % usando el fill price real.
    */
   async calcSlDistAbs(
     symbol: string,
     m1High: number,
     refPrice: number,
-    atrMult: number = 0.2,
   ): Promise<number> {
+    const paramsPath = path.resolve(
+      __dirname,
+      '../../../../../scripts/motor/data/matrix-params.json',
+    );
+    const params = JSON.parse(fs.readFileSync(paramsPath, 'utf-8')) as {
+      global?: { atr_mult?: number };
+    };
+    const atrMult: number = params?.global?.atr_mult ?? 0.2;
+
     const candles4h = await this.fetcher.symKlines(symbol, '4h', 20);
     const atr = calcAtr14(
       candles4h.map((c) => c.h),
       candles4h.map((c) => c.l),
       candles4h.map((c) => c.c),
     );
-    return m1High !== 0
-      ? Math.abs(m1High - refPrice) + atr * atrMult
-      : atr * atrMult;
+    return computeSlDist(m1High, refPrice, atr, atrMult);
   }
 
   /** Emite la señal de entrada (ruta M2 — sin Trigger 1m) con slDistAbs para el executor */

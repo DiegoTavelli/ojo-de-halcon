@@ -8,10 +8,12 @@
  *   drop1Score   drop1 ≥8pp → +1
  *   lhScore      lower-high 1h confirmado → +1  (prevPeakRsi1h != null && pico actual < previo)
  *
- * Gate: score ≥ 4 → enterOnCima=true, conviction=PREMIUM, capitalRatio=1.0
- *       score < 4 → enterOnCima=false, conviction=DISCARD, capitalRatio=0.0
+ * Gate: score ≥ 3 → enterOnCima=true
+ *   score ≥ 4 → PREMIUM  capitalRatio=1.0
+ *   score = 3 → BASE     capitalRatio=0.7
+ *   score < 3 → DISCARD  capitalRatio=0.0
  *
- * Validado: h69 IS 75.0% / OOS 73.4% / 2026 69.7% — drift 1.6pp ✅
+ * Validado h70b OOS 16 syms: PREMIUM WR 72.2% / BASE WR 65.5%
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -180,16 +182,18 @@ describe('Score total (0-4) y gate ≥4', () => {
     expect(r.enterOnCima).toBe(false);
   });
 
-  it('score=3: rsi1h=45 + drop≥8, sin lh', () => {
+  it('score=3: rsi1h=45 + drop≥8, sin lh → BASE, entra', () => {
     const r = svc.evaluate(s(45, 8));
     expect(r.score).toBe(3);
-    expect(r.enterOnCima).toBe(false);
+    expect(r.enterOnCima).toBe(true);
+    expect(r.conviction).toBe('BASE');
   });
 
-  it('score=3: rsi1h=45 + lower-high, sin drop', () => {
+  it('score=3: rsi1h=45 + lower-high, sin drop → BASE, entra', () => {
     const r = svc.evaluate(s(45, 5, 60));
     expect(r.score).toBe(3);
-    expect(r.enterOnCima).toBe(false);
+    expect(r.enterOnCima).toBe(true);
+    expect(r.conviction).toBe('BASE');
   });
 
   it('score=4 (gate): rsi1h=45 + drop≥8 + lower-high → ENTRA', () => {
@@ -200,10 +204,11 @@ describe('Score total (0-4) y gate ≥4', () => {
     expect(r.capitalRatio).toBe(1.0);
   });
 
-  it('score=4 (gate): rsi1h=50 + drop≥8 + lower-high → ENTRA (mínimo RSI)', () => {
+  it('score=3: rsi1h=50 + drop≥8 + lower-high → BASE, entra (mínimo RSI para gate)', () => {
     const r = svc.evaluate(s(50, 8, 60));
-    expect(r.score).toBe(3);   // rsi=1 + drop=1 + lh=1 = 3 → NO entra (gate es 4)
-    expect(r.enterOnCima).toBe(false);
+    expect(r.score).toBe(3);   // rsi=1 + drop=1 + lh=1 = 3 → BASE
+    expect(r.enterOnCima).toBe(true);
+    expect(r.conviction).toBe('BASE');
   });
 
   it('score máximo = 4: rsi1h=30 + drop=15 + lower-high', () => {
@@ -215,26 +220,30 @@ describe('Score total (0-4) y gate ≥4', () => {
 
 // ─── 6. capitalRatio y conviction — solo PREMIUM o DISCARD en V3a ─────────────
 
-describe('capitalRatio y conviction V3a (sin tier BASE)', () => {
-  it('score<4 → capitalRatio=0.0, conviction=DISCARD', () => {
-    [0, 1, 2, 3].forEach(targetScore => {
-      // score=3 = rsi1h=45 (2pts) + drop=8 (1pt) = 3, sin lh
-      const input = targetScore === 0 ? s(55, 5)
-                  : targetScore === 1 ? s(50, 5)
-                  : targetScore === 2 ? s(45, 5)
-                  : s(45, 8);
+describe('capitalRatio y conviction V3a (PREMIUM / BASE / DISCARD)', () => {
+  it('score<3 → capitalRatio=0.0, conviction=DISCARD', () => {
+    [s(55, 5), s(50, 5), s(45, 5)].forEach(input => {
       const r = svc.evaluate(input);
-      expect(r.score).toBe(targetScore);
       expect(r.capitalRatio).toBe(0.0);
       expect(r.conviction).toBe('DISCARD');
+      expect(r.enterOnCima).toBe(false);
     });
   });
 
-  it('score=4 → capitalRatio=1.0, conviction=PREMIUM', () => {
-    const r = svc.evaluate(s(45, 8, 60));
+  it('score=3 → capitalRatio=0.70, conviction=BASE, enterOnCima=true', () => {
+    const r = svc.evaluate(s(45, 8));  // rsi=2 + drop=1 = 3, sin lh
+    expect(r.score).toBe(3);
+    expect(r.capitalRatio).toBe(0.7);
+    expect(r.conviction).toBe('BASE');
+    expect(r.enterOnCima).toBe(true);
+  });
+
+  it('score=4 → capitalRatio=1.0, conviction=PREMIUM, enterOnCima=true', () => {
+    const r = svc.evaluate(s(45, 8, 60));  // rsi=2 + drop=1 + lh=1 = 4
     expect(r.score).toBe(4);
     expect(r.capitalRatio).toBe(1.0);
     expect(r.conviction).toBe('PREMIUM');
+    expect(r.enterOnCima).toBe(true);
   });
 });
 
@@ -271,17 +280,18 @@ describe('Escenarios realistas (V3a producción)', () => {
     expect(r.enterOnCima).toBe(true);
   });
 
-  it('CIMA sin lower-high data: rsi1h=44 + drop=9 → score=3, no entra (gate=4)', () => {
+  it('CIMA sin lower-high data: rsi1h=44 + drop=9 → score=3, entra como BASE', () => {
     const r = svc.evaluate(s(44, 9, null));
     expect(r.score).toBe(3);
-    expect(r.enterOnCima).toBe(false);
+    expect(r.enterOnCima).toBe(true);
+    expect(r.conviction).toBe('BASE');
   });
 
-  it('CIMA borderline: rsi1h=50 + drop=8 + lower-high → score=3, no entra', () => {
-    // rsi1h=50 → rsiScore=1 (≤50 pero no ≤45) + drop=1 + lh=1 = 3 → gate requiere 4
+  it('CIMA borderline: rsi1h=50 + drop=8 + lower-high → score=3, entra como BASE', () => {
+    // rsi=1 + drop=1 + lh=1 = 3 → BASE (gate≥3)
     const r = svc.evaluate(s(50, 8, 70));
     expect(r.score).toBe(3);
-    expect(r.enterOnCima).toBe(false);
+    expect(r.enterOnCima).toBe(true);
   });
 
   it('LONG fuerte: rsi1h=65 (norm=35) + drop=9 + lower-high → score=4 PREMIUM', () => {
