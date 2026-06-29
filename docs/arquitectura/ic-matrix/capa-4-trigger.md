@@ -1,6 +1,7 @@
 # Capa 4 — IcMatrixTriggerService (Motor 1m)
 
-> Diseño: 2026-06-05. En producción desde 2026-06. Última actualización: 2026-06-20.
+> Diseño: 2026-06-05. En producción desde 2026-06. Última actualización: 2026-06-28.
+> Investigación gates: [`trigger-1m/`](trigger-1m/README.md)
 
 ---
 
@@ -29,7 +30,10 @@ interface TriggerContext {
   lupaScore: number;    // Score Lupa (4-8)
   lupaCapitalRatio: number;
   slDistAbs: number;    // SL pre-calculado con ATR 4h
-  invalidationLevel?: number; // Solo en path WATCHING_FRESH_DROP (M1A)
+  invalidationLevel?: number;   // Solo en path WATCHING_FRESH_DROP (M1A) — el pico RSI
+  cimaPivotRsi?: number;        // RSI al cierre de la vela drop (m1Idx+1). Solo CIMA.
+  cimaCancelTolerance?: number; // pp sobre el pivot → CANCELLED. Default 2.5
+  cimaEntryBuffer?: number;     // pp bajo el pivot → ENTER. Default 0.5
 }
 ```
 
@@ -120,7 +124,27 @@ Si dispara → **Option B**: soft reset con barrera RSI. Log: `CHOCH_INVALIDATIO
 - SMC detectó CHoCH BULLISH @ 05:00 UTC, posterior a m1Ts ✓
 - Gate hubiera vetado antes de la entrada a las 05:35 ✓
 
-### 6. BTC Momentum Gate (solo SHORT)
+### 6. CIMA_GATE (solo mecanismo CIMA)
+
+Activo cuando `lupaMechanism === 'CIMA'` y `cimaPivotRsi` está definido.
+Evalúa el RSI fresco contra el pivot (RSI al cierre de la vela drop) con dos umbrales:
+
+```
+pivotRsi = RSI de la vela m1Idx+1 (el drop ≥5pp ya confirmado en 15m cerrado)
+
+CANCELLED: RSI_fresco > pivotRsi + 2.5pp  → señal recuperó sobre el pivot → invalidada
+WAIT:      entre los dos umbrales          → esperar siguiente tick
+ENTER:     RSI_fresco ≤ pivotRsi - 0.5pp  → decline confirmado con buffer
+```
+
+Implementado como `checkCimaGate()` pura exportada desde `ic-matrix-trigger.service.ts`.
+Log al cancelar: `CIMA_RSI_RECOVERED`.
+
+**Validado en 49 símbolos (90 días OOS):** 38✓ / 3~ / 8✗ → 78% de símbolos mejoran.
+Delta WR promedio: **+10.3pp**. Parámetros: cancelTol=2.5pp, entryBuf=0.5pp.
+→ Documentación completa: [`trigger-1m/cima-gate.md`](trigger-1m/cima-gate.md)
+
+### 7. BTC Momentum Gate (solo SHORT)
 Si BTC está en impulso alcista sostenido → bloquea el tick (no veta, espera).
 
 ---
@@ -196,13 +220,14 @@ setInterval(1_000ms):
   1. TIMEOUT check → devuelve control (TIMEOUT)
   2. Fetch velas 1m (25) + velas 15m (100)
   3. Calcular rsi1m, clv, obRatio, vol1m
-  4. FRESH_RECOVERED check (si invalidationLevel presente)
+  4. FRESH_RECOVERED check (si invalidationLevel presente — M1A)
   5. M1_INVALIDATED check (RSI 15m cerrado)
   6. PRICE_BREACH_M1H check (lookback desde m1Ts)
   7. CHOCH_INVALIDATION check (SMC desde m1Ts)
-  8. BTC Momentum Gate (solo SHORT)
-  9. Score = BlockA + BlockB
- 10. Si score ≥ 5 → entrada
+  8. CIMA_GATE check (si lupaMechanism=CIMA y cimaPivotRsi definido)
+  9. BTC Momentum Gate (solo SHORT)
+ 10. Score = BlockA + BlockB
+ 11. Si score ≥ 5 → entrada
      Si timeout inminente → esperar
      Else → próximo tick
 ```
