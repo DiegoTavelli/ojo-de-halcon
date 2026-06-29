@@ -931,6 +931,7 @@ export class FailureSwingEntryService {
             rsi1h: state.signal.context.rsi1h,
             drop1: effectiveCimaDrop,
             prevPeakRsi1h: lupaFeatures.prevPeakRsi1h,
+            dropInATRs: lupaFeatures.dropInATRs,
           });
 
           state.m1Rsi = effectivePrevRsi;
@@ -950,6 +951,7 @@ export class FailureSwingEntryService {
             `[FAILURE_SWING] ${symbol} CIMA V3a score=${cimaResult.score} conviction=${cimaResult.conviction} ` +
               `capitalRatio=${cimaResult.capitalRatio} rsi1h=${state.signal.context.rsi1h.toFixed(1)} ` +
               `drop1=${effectiveCimaDrop.toFixed(1)}pp prevPeak=${lupaFeatures.prevPeakRsi1h?.toFixed(1) ?? 'n/a'} ` +
+              `dropInATRs=${lupaFeatures.dropInATRs?.toFixed(1) ?? 'n/a'} ` +
               `breakdown: rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score} lh=${cimaResult.breakdown.lhScore}`,
           );
 
@@ -957,7 +959,12 @@ export class FailureSwingEntryService {
             logMechanismTick(
               symbol,
               'FAILURE_SWING',
-              `CIMA V3a DESCARTADA — score=${cimaResult.score} < 4 (rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score} lh=${cimaResult.breakdown.lhScore})`,
+              `CIMA V3a DESCARTADA — score=${cimaResult.score} conviction=${cimaResult.conviction}` +
+                (lupaFeatures.dropInATRs != null &&
+                lupaFeatures.dropInATRs > 12 &&
+                cimaResult.score === 3
+                  ? ` ATR_DISCARD dropInATRs=${lupaFeatures.dropInATRs.toFixed(1)}>12`
+                  : ` < 4 (rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score} lh=${cimaResult.breakdown.lhScore})`),
               `RSI=${currentRsi.toFixed(1)} drop1=${effectiveCimaDrop.toFixed(1)}pp`,
             );
             state.phase = 'WAITING_M1';
@@ -1530,10 +1537,13 @@ export class FailureSwingEntryService {
     rsi1hSlope4h?: number;
     shape1h?: string;
     prevPeakRsi1h?: number | null;
+    /** dropInATRs: distancia precio actual → high 30d (168 velas 4h) en unidades ATR4h.
+     *  DISCARD si score=3 y dropInATRs>12 (h76, OOS 16 sym: WR 60.8% → sin edge). */
+    dropInATRs?: number;
   }> {
     try {
       const [candles4h, candles1h] = await Promise.all([
-        this.fetcher.symKlines(symbol, '4h', 40),
+        this.fetcher.symKlines(symbol, '4h', 170), // 170 = 30d (~168) + buffer ATR warmup
         this.fetcher.symKlines(symbol, '1h', 100), // 100 velas = ~4 días, cubre ventana 16h + warmup RSI
       ]);
 
@@ -1549,6 +1559,8 @@ export class FailureSwingEntryService {
         shape1h?: string;
         /** RSI del pico previo en 1h (zigzag) — lower-high gate CIMA V3a */
         prevPeakRsi1h?: number | null;
+        /** Distancia precio→high 30d en unidades ATR 4h — filtro DISCARD score=3 h76 */
+        dropInATRs?: number;
       } = {};
 
       if (candles4h.length >= 15) {
@@ -1564,6 +1576,21 @@ export class FailureSwingEntryService {
           signalDir === 'SHORT' ? rsi4hRaw : 100 - rsi4hRaw;
         result.macdHistSlope4h = hist4h[last4h] - hist4h[last4h - 1];
         result.barsSinceFlip4h = calcBarsSinceFlip(closes4h);
+
+        // dropInATRs: distancia precio→high 30d normalizada por ATR 4h
+        // Ventana 30d = 168 velas 4h. Con 170 velas disponibles hay margen.
+        if (candles4h.length >= 28 && signalDir === 'SHORT') {
+          const win30d = candles4h.slice(-168);
+          const high30d = Math.max(...win30d.map((c) => c.h));
+          const currentPrice = candles4h[last4h].c;
+          const atr4h = calcAtr14(
+            candles4h.map((c) => c.h),
+            candles4h.map((c) => c.l),
+            candles4h.map((c) => c.c),
+          );
+          result.dropInATRs =
+            atr4h > 0 ? Math.abs(currentPrice - high30d) / atr4h : 0;
+        }
       }
 
       if (candles1h.length >= 30) {

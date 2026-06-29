@@ -21,6 +21,10 @@
  *   score = 3 → capitalRatio=0.70  conviction=BASE
  *   score < 3 → capitalRatio=0.00  conviction=DISCARD  enterOnCima=false
  *
+ * DISCARD ATR (h76, jun-2026):
+ *   score = 3 + dropInATRs > 12 → capitalRatio=0.00  conviction=DISCARD
+ *   Validado OOS 16 símbolos: WR 60.8% vs 66.3% sin filtro. EV puro 0.337 — sin edge.
+ *
  * Resultados validados h69 (10 símbolos, IS 2023-H1 2024, OOS H2 2024-2025):
  *   V2 base gate≥3:  IS 68.5% / OOS 67.8% / 2026 66.2%  drift 0.7pp
  *   V3a gate≥4:      IS 75.0% / OOS 73.4% / 2026 69.7%  drift 1.6pp ✅
@@ -40,6 +44,12 @@ export interface LupaCimaInput {
    * lower-high confirmado (SHORT: prevPeak > rsi1h actual) → +1 punto.
    */
   prevPeakRsi1h?: number | null;
+  /**
+   * Distancia precio entry→high(30d) normalizada por ATR 4h.
+   * Si score=3 y dropInATRs>12 → DISCARD (h76: WR 60.8%, EV 0.337 — sin edge).
+   * Opcional: si no se pasa, el filtro ATR no se aplica.
+   */
+  dropInATRs?: number;
 }
 
 export interface LupaCimaResult {
@@ -76,16 +86,20 @@ export class IcMatrixLupaCimaService {
 
     const score = rsi1hScore + drop1Score + lhScore;
 
+    // DISCARD ATR: score=3 muy extendido (>12 ATRs desde high 30d) — sin edge OOS
+    const atrDiscard =
+      score === 3 && input.dropInATRs != null && input.dropInATRs > 12;
+
     const capitalRatio: 1.0 | 0.7 | 0.0 =
-      score >= 4 ? 1.0 : score === 3 ? 0.7 : 0.0;
+      score >= 4 ? 1.0 : score === 3 && !atrDiscard ? 0.7 : 0.0;
     const conviction: 'PREMIUM' | 'BASE' | 'DISCARD' =
-      score >= 4 ? 'PREMIUM' : score === 3 ? 'BASE' : 'DISCARD';
+      score >= 4 ? 'PREMIUM' : score === 3 && !atrDiscard ? 'BASE' : 'DISCARD';
 
     return {
       score,
       capitalRatio,
       conviction,
-      enterOnCima: score >= 3,
+      enterOnCima: score >= 3 && !atrDiscard,
       breakdown: { rsi1hScore, drop1Score, lhScore },
     };
   }
