@@ -217,7 +217,44 @@ para seguir midiendo, no una mejora de performance en sí misma.
 tiene (`WATCHING_FRESH_DROP`), este trabajo era exclusivamente cerrar la
 brecha de fidelidad del framework de backtesting, no cambiar producción.
 
-## 9. Próximos pasos acordados
+## 9. Matriz SL/TP — relación inversa SL↔TP (h95)
+
+Pedido del trader (2026-06-30): probar dos variantes sobre el modelo 1m,
+ambas usando el ATR 4h real de cada señal como base (sin inventar una
+distancia nueva, solo escalando la metodología actual vía `slMultiplier`
+y `decoupleTp` en `SimParams`, `sim-1m.ts`):
+
+- **Variante A** — ensanchar SL y TP por igual (RR=1.2 fijo, mayor distancia absoluta).
+- **Variante B** — TP fijo en la distancia base actual, solo variar el SL (prueba directa de la relación inversa SL↔TP, [Zhang & Zhang, arXiv:1411.5062](https://arxiv.org/abs/1411.5062), citado en sección 4).
+
+`tests/h95-sl-tp-matrix.ts`, SOLUSDT, 2488 señales gate-aprobadas, mismo dataset:
+
+| slMultiplier | Variante A (RR fijo) WR / EV | Variante B (TP fijo) WR / EV |
+|---|---|---|
+| 1.0 (actual) | 52.1% / -0.018% | 52.1% / -0.018% |
+| 1.5 | 51.7% / -0.028% | 53.4% / -0.020% |
+| 2.0 | 51.7% / -0.033% | 55.3% / -0.013% |
+| 3.0 | 51.7% / -0.043% | **59.0% / -0.003%** |
+
+**Variante A confirma h90:** ensanchar todo proporcionalmente empeora — no
+es un problema de escala, es de forma.
+
+**Variante B es el hallazgo nuevo:** WR y EV mejoran **monótonamente** al
+ensanchar solo el SL manteniendo el TP fijo — confirma con datos propios la
+relación inversa de la literatura. En slMultiplier=3.0 el EV llega a -0.003%,
+prácticamente breakeven, sin haber cruzado a positivo todavía.
+
+**Honestidad sobre el límite de esta prueba:** no se sabe si la mejora sigue
+más allá de 3.0x o se aplana — falta extender el barrido (4.0, 5.0, 6.0).
+Además, un SL más ancho implica MAX LOSS proporcionalmente mayor por trade —
+esto tiene implicancia directa en sizing/capital de Pilar 2, no es una
+mejora "gratis" aunque el EV mejore; cualquier propuesta de producción
+deberá mostrar el nuevo MAX LOSS junto con el EV antes de decidir.
+
+**Pendiente, según decida el trader:** extender el barrido de slMultiplier
+más allá de 3.0 para ver si el EV cruza a positivo o se estanca.
+
+## 10. Próximos pasos acordados
 
 1. ~~Portar slope gate (CIMA) y gate OB (M1A) al framework~~ — hecho (sección 3).
 2. ~~Evaluar invalidación de ventana FailureSwing ante flip de régimen 4h/1h~~ — hecho (h89). No se recomienda invalidar por flip de régimen sin más evidencia.
@@ -226,3 +263,177 @@ brecha de fidelidad del framework de backtesting, no cambiar producción.
 5. ~~Barrido cap anchor 2→4~~ — hecho (h92). Sin impacto en WR/EV (52.3-52.6% en los 3 casos) — no es palanca, no se recomienda subir el cap en producción.
 6. ~~Modelar `WATCHING_FRESH_DROP` para M1A en el framework~~ — hecho (h93 validación en vivo + h94 implementación y medición). Cierra el gap de fidelidad pero no mejora WR/EV — confirma que el problema sigue siendo la economía de salida, no la selección de entrada. No se propone tocar producción (ya tiene esta lógica).
 7. **Pendiente real, no resuelto en ninguna de las pruebas de esta sesión:** la asimetría SL/TP/Lock (sección 4) sigue siendo la causa raíz del EV negativo. La literatura sugiere relación inversa SL↔TP (arXiv:1411.5062) — pendiente de testear esa variante específica (TP más bajo cuando el SL estructural es más amplio, no un RR fijo) como próximo paso si se quiere seguir esta línea.
+
+---
+
+## 11. Auditoría de versiones Lupa — qué corre en producción HOY (2026-06-30)
+
+**Origen:** el trader perdió la cuenta de qué versión de score está activa en cada
+mecanismo después de varias iteraciones (V1→V2→V3→V3a). Esta sección es la fuente
+de verdad — todo confirmado con grep sobre el código real, no por inferencia.
+
+### M1A — el score de 13 puntos existe en el código pero NUNCA se ejecuta
+
+| Dato | Detalle |
+|---|---|
+| Dónde está definido | `scripts/motor/src/ic-matrix/lupa/ic-matrix-lupa.service.ts:83-184` — `IcMatrixLupaService.evaluate()`, score −1 a 13 |
+| Se inyecta en el executor | `failure-swing-entry.service.ts:487` (`private readonly lupa: IcMatrixLupaService`) |
+| Se invoca (`this.lupa.evaluate(...)`) | **Nunca.** Grep en todo `scripts/motor/src`: 0 resultados. Código muerto, conectado por DI pero inerte. |
+| Qué decide la entrada M1A en su lugar | `failure-swing-entry.service.ts:1001-1048` — modelo **ANCHOR/tiers**: `anchorFired \|\| rsi1hNorm≤40`, capitalRatio por tier de `rsi1hNorm` |
+| Por qué se reemplazó | **Decisión intencional, no bug.** Commit `2422a59` (27/06/2026, Diego). Validado con 101.657 señales / 16 símbolos: ANCHOR solo = WR 69.7% (+14pp vs VAV). Lupa de 13pts sobre ANCHOR sube WR solo +0.5pp con score≥7 — pierde poder discriminatorio una vez que existe el gate ANCHOR. Detalle completo: `docs/arquitectura/ic-matrix/modelos-finales/m1a-modelo-final.md` |
+| Discrepancias doc vs código encontradas | Doc pide Tier3 `capitalRatio 0.70` → código tiene `0.80`. Doc pide Tier4 `0.55` + "revisar antes de activar" → código tiene `0.75` ya activo, sin checkpoint cumplido. |
+| `engine/gates.ts` (framework) | Replica el modelo ANCHOR/tiers — **alineado con lo que corre en producción hoy**. h90-h95 miden el modelo real y vigente, no una versión vieja. |
+
+### CIMA — el score SÍ está activo, pero es una versión (V3a) no documentada en `modelos-finales/`
+
+| Dato | Detalle |
+|---|---|
+| Dónde está definido | `scripts/motor/src/ic-matrix/lupa/ic-matrix-lupa-cima.service.ts:69-105` — `IcMatrixLupaCimaService.evaluate()`, score 0-4 |
+| Se invoca | `failure-swing-entry.service.ts:944` (`this.lupaCima.evaluate({...})`) — **sí decide** (`enterOnCima` en línea 973) |
+| Componentes V3a (los que corren hoy) | `rsi1hScore` (0-2, capado en ≤45) + `drop1Score` (0-1, drop≥8pp) + `lhScore` (0-1, lower-high RSI 1h vs pico previo). Gate ≥4. |
+| `docs/arquitectura/ic-matrix/modelos-finales/cima-modelo-final.md` describe | Un modelo distinto y más viejo: V1 (producción "actual" al 27/06) y V2 (pendiente), ambos basados en `shape1hMod` (W_BOTTOM/V_BOTTOM/FAILURE_SWING/DESCENDING_PEAKS). **Ninguno de los dos es lo que corre hoy.** |
+| Conclusión | El doc quedó desactualizado el mismo día que se escribió — producción siguió evolucionando CIMA después (commits `53c9348`, `c908fb4`) a V3a (lower-high en vez de shape1h) sin reflejarlo en `modelos-finales/`. No es que produzca peor de lo documentado — corre algo más nuevo, simplemente no documentado ahí. |
+| `engine/cima-lupa.ts` (framework) | "Espejo del motor productivo" — réplica fiel de V3a. **Alineado con producción.** |
+
+### Conclusión general de esta sección
+
+Ninguna prueba de esta sesión (h90-h95) midió un modelo degradado o desactualizado.
+Tanto M1A como CIMA en el framework replican el código que corre hoy en producción.
+El bajo WR/EV medido es real, sobre el sistema vigente — no un artefacto de estar
+testeando código viejo.
+
+**Pendiente de housekeeping (no urgente, no afecta resultados):** limpiar el
+`IcMatrixLupaService` huérfano y actualizar `modelos-finales/cima-modelo-final.md`
+para reflejar V3a real.
+
+---
+
+## 12. Listado de variables M1 — para la matriz correlativa "dejar entrar todo" (h96, en curso)
+
+**Objetivo del trader:** en vez de filtrar por threshold de score, dejar pasar
+**todas** las señales M1A detectadas (sin gate de score, manteniendo la regla de
+una operación a la vez / `busyUntil` igual que hoy), capturar el valor de cada
+variable conocida junto con el resultado real (TP/SL/LOCK), y buscar qué variables
+correlacionan de verdad con el resultado — en vez de confiar en un score compuesto
+que mezcla variables sin haber validado el peso de cada una por separado.
+
+**Buena noticia encontrada:** `framework/engine/feature-extractor.ts` (`extractFeatures()`)
+ya calcula TODAS estas variables de forma *leading* (medibles antes del resultado,
+sin contaminación con lo que pasa durante el trade) y ya está integrado al pipeline
+actual (`engine/`), no es el código viejo desconectado de `framework/model/`.
+No hace falta portar nada — el test h96 puede armarse directo sobre esto.
+
+### Variables disponibles (`SignalFeatures`, `feature-extractor.ts:28-90`)
+
+| Variable | Rango/tipo | Qué mide |
+|---|---|---|
+| `rsiPeak` | número | RSI 15m en la vela del pico M1 |
+| `rsiDwellBars` | entero | velas consecutivas en zona extrema antes de declinar |
+| `rsiSlope3` / `rsiSlope5` | número | velocidad de subida del RSI hacia el pico (3 y 5 velas) |
+| `failureSwingPhase` | 0-4 | fase del Failure Swing de Wilder (motor productivo) |
+| `bearishDivergence` / `rsiDivGap` | bool / número | divergencia RSI-precio (Cardwell) |
+| `distanceToBBPct` | número | distancia del pico a la Bollinger Band 15m |
+| `priceVsMax20` | número | ¿es un nuevo máximo/mínimo estructural de 20 velas? |
+| `rsi4h`, `macdHist4h`, `macdHistSlope4h` | número | contexto 4h en el momento del pico |
+| `atrRatio4h` | número | volatilidad relativa 4h |
+| `barsSinceFlip4h` | entero | qué tan fresco es el régimen S1 4h |
+| `wickRatio` / `bodyBearish` | número / bool | estructura de la vela del pico (rechazo) |
+| `rsi1h`, `macdHist1h`, `macdHistSlope1h` | número | contexto 1h |
+| `volRatioM1` / `volTrend` | número | volumen relativo en el pico |
+| `sessionUTC` | 0/1/2 | sesión Asia/Europa/EEUU |
+| `peakCount` | entero | picos RSI previos en ventana |
+| `rsi4hDirectional` | número | rsi4h normalizado por dirección (>65 siempre favorable) |
+| `wickRsi4hCombo` | 0/1/2 | interacción wick × rsi4h |
+| `macdComboA/B/C` | 0/1 | tres variantes de combo MACD multi-timeframe |
+| `lupaScoreV1/V2/V3` | número | los tres scores históricos completos, para comparar contra el ANCHOR/tiers vigente |
+
+### Plan de ejecución (h96)
+
+1. `scanSignals()` → todas las señales M1A (sin filtrar por `evaluateM1A().gate`).
+2. Por cada una, `extractFeatures()` → vector completo de variables de la tabla.
+3. `runTrigger()` + `walkForward1m()` con SL/TP actual (RR=1.2, ATR=0.05, sin cambios — confirmado con el trader que esto se deja fijo por ahora).
+4. Mecanismo de una operación a la vez (`busyUntil`) se mantiene igual que en h90-h95.
+5. Output: CSV/tabla con una fila por trade — todas las variables + outcome (TP/SL/LOCK) — para correlación posterior.
+6. **Side effect anotado, no resuelto ahora (decisión del trader 2026-06-30):** al dejar entrar señales que hoy el gate descartaría, puede ocupar el `busyUntil` y bloquear una señal de mejor score que habría entrado en su lugar. Pendiente para una iteración futura si se decide remover el "una operación a la vez".
+
+**Próximo paso, en este orden:** correr h96 para M1, documentar resultados acá mismo,
+y recién después repetir el mismo proceso (listado de variables + test ungated) para CIMA.
+
+---
+
+## 13. Resultados h96 — M1A sin gate, ETHUSDT (2026-06-30)
+
+**Corrida real, no estimación.** Test: `tests/test-profit/h96-m1-ungated-feature-matrix.ts`.
+Acotado a 1 símbolo (ETHUSDT) para validar el mecanismo antes de correr el set completo
+de 16 símbolos — corrida completa estimada en ~4-4.5h secuencial (no se lanzó aún,
+decisión del trader 2026-06-30: con N≈4400 de un solo símbolo ya hay volumen suficiente
+para un primer análisis honesto antes de decidir si vale la pena el resto).
+
+**Dataset:** 2024-06-01 → hoy, M1A **sin gate de score/tier**, solo exclusividad
+`busyUntil` (una operación a la vez, igual que producción). SL/TP fijos: rrRatio=1.2,
+atrMult=0.05 (sin cambios).
+
+```
+N=4584  TP=697  SL=2057  LOCK=1622  OPEN=208
+WR (TP+LOCK / cerrados) = 53.0%   (N cerrados = 4376)
+```
+
+Compárese con el WR de producción gateada (ANCHOR/tiers, doc `m1a-modelo-final.md`):
+~69.7% OOS. La caída a 53.0% al sacar el gate confirma que el gate SÍ filtra algo —
+la pregunta de h96 es **qué variable específica** explica esa diferencia.
+
+### Correlación de Pearson por variable vs. resultado (1=TP/LOCK, 0=SL), N=4376 cerrados
+
+| Variable | r (Pearson) |
+|---|---|
+| `rsiSlope5` | 0.022 |
+| `rsiPeak` | 0.022 |
+| `rsiDwellBars` | 0.021 |
+| `sessionUTC` | 0.019 |
+| `rsiSlope3` | 0.018 |
+| `rsi1h` | 0.018 |
+| `bodyBearish` | -0.017 |
+| `barsSinceFlip4h` | 0.015 |
+| `peakCount` | 0.014 |
+| `volTrend` | -0.012 |
+| `macdHist4h` | 0.011 |
+| `lupaScoreV1` | 0.011 |
+| `fgOk` | 0.011 |
+| `failureSwingPhase` | 0.011 |
+| `lupaScoreV3` | 0.009 |
+| `rsi4hDirectional` | 0.008 |
+| `lupaScoreV2` | 0.008 |
+| `wickRatio` | 0.007 |
+| `rsi4h` | 0.006 |
+| (resto de variables) | < 0.006 |
+
+### Lectura honesta de este resultado
+
+**Ninguna variable individual correlaciona de forma significativa con TP vs. SL.**
+El valor más alto (`rsiSlope5` = 0.022) es estadísticamente ruido — para contexto, con
+N=4376 se necesitaría |r| ≳ 0.03 para empezar a hablar de significancia al 95%, y ni
+eso alcanzaría para ser accionable. Esto incluye a `lupaScoreV1/V2/V3` (0.011/0.008/0.009):
+**el score compuesto tampoco correlaciona linealmente con el resultado cuando se mide
+sobre el universo completo sin gate.**
+
+Esto **no contradice** la validación ANCHOR/tiers (WR 69.7% gateado vs 53.0% sin gate) —
+significa que el gate actual no funciona por una variable lineal aislada, sino por algo
+no capturado en esta matriz de correlación lineal simple: puede ser (a) una interacción
+no lineal entre 2+ variables, (b) el propio mecanismo ANCHOR (que filtra estructuralmente
+qué señales se consideran "el pico real", algo categórico y no presente como variable
+continua en esta tabla), o (c) que el efecto esté concentrado en el extremo de la
+distribución (ej. solo el 10% más extremo de `rsi1h` predice algo, pero la correlación
+lineal sobre el rango completo lo diluye — habría que mirar por buckets, como hace
+`lupa-full-matrix.ts`, no solo Pearson global).
+
+**Pendiente, no resuelto en esta sesión:**
+1. Repetir el análisis por buckets (no solo correlación lineal global) para detectar
+   efectos no lineales o concentrados en los extremos.
+2. Correr el resto de los 16 símbolos si el patrón de "sin correlación lineal" se
+   sostiene — para descartar que sea un artefacto de un solo símbolo.
+3. Probar interacciones de 2 variables (ej. `rsiPeak` × `rsi1h`, ya existe `wickRsi4hCombo`
+   como precedente de esto en `feature-extractor.ts`).
+4. Repetir el mismo proceso completo para CIMA.
+
+CSV crudo con las 4584 señales (todas las variables + outcome) en:
+`scripts/backtesting-matrix/tests/test-profit/h96-output/ETHUSDT.csv`.
