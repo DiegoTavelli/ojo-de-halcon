@@ -207,11 +207,18 @@ function evalTimeoutContinue(
  * vela confirmatoria 15m) en adelante, encadenando ventanas TIMEOUT_CONTINUE
  * hasta ENTER, CANCELLED, o TIMEOUT final.
  */
+export interface TickTrace {
+  bar: Candle;
+  windowIdx: number;
+  transition: TickTransition | null;
+}
+
 export function runTrigger(
   sig: RawSignal,
   bars15m: Candle[],
   bars1m: Candle[],
   params: SimParams = DEFAULT_SIM_PARAMS,
+  onTick?: (t: TickTrace) => void,
 ): Sim1mResult {
   const m1High = sig.dir === 'SHORT' ? sig.m1Bar.h : sig.m1Bar.l;
   const ctx: TickContext = {
@@ -229,13 +236,17 @@ export function runTrigger(
 
   while (true) {
     const timeoutAt = windowStart + SLOT_15M;
-    const windowBars1m = bars1m.filter((b) => b.ts > windowStart && b.ts <= timeoutAt);
+    // [windowStart, timeoutAt): windowStart es el ts de apertura de la primera vela 1m
+    // de la ventana (= instante de cierre de la vela 15m anterior). La vela con
+    // ts=timeoutAt es la primera de la SIGUIENTE ventana 15m — excluida.
+    const windowBars1m = bars1m.filter((b) => b.ts >= windowStart && b.ts < timeoutAt);
 
     let transition: TickTransition | null = null;
     let entryBar: Candle | null = null;
 
     for (const bar1m of windowBars1m) {
       const t = evalTick(bar1m, ctx, bars15m);
+      onTick?.({ bar: bar1m, windowIdx: windowsChained, transition: t });
       if (t) {
         transition = t;
         if (t.type === 'ENTER') entryBar = bar1m;
@@ -262,7 +273,7 @@ export function runTrigger(
     windowStart = timeoutAt;
 
     // Salvaguarda: si ya no hay más velas 1m disponibles, detener (datos agotados)
-    if (!bars1m.some((b) => b.ts > windowStart && b.ts <= windowStart + SLOT_15M)) {
+    if (!bars1m.some((b) => b.ts >= windowStart && b.ts < windowStart + SLOT_15M)) {
       return { result: 'TIMEOUT', windowsChained };
     }
   }
@@ -316,6 +327,7 @@ export function walkForward1m(
   tpPrice: number,
   bars1m: Candle[],
   params: SimParams = DEFAULT_SIM_PARAMS,
+  onBar?: (bar: Candle, curSl: number, locked: boolean) => void,
 ): { outcome: 'TP' | 'SL' | 'LOCK' | 'OPEN'; exitTs?: number; exitPrice?: number } {
   const tpDist = Math.abs(tpPrice - fillPrice);
   const lockTriggerDist = tpDist * params.lockTriggerFrac;
@@ -328,6 +340,7 @@ export function walkForward1m(
   const path = bars1m.filter((b) => b.ts > fillTs && b.ts <= capEnd);
 
   for (const bar of path) {
+    onBar?.(bar, curSl, locked);
     if (dir === 'SHORT') {
       if (bar.h >= curSl) return { outcome: locked ? 'LOCK' : 'SL', exitTs: bar.ts, exitPrice: curSl };
       if (bar.l <= tpPrice) return { outcome: 'TP', exitTs: bar.ts, exitPrice: tpPrice };

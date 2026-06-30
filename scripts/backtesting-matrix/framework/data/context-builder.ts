@@ -47,6 +47,7 @@ export interface BarContext1h {
   macdHistSlope: number;
   ci:           number;   // Choppiness Index 14 — <38.2 trending, >61.8 choppy
   adx:          number;   // ADX Wilder 14 — fuerza de tendencia (no discrimina mucho)
+  rsi1hSlope4h: number;   // rsi[i] - rsi[i-4] — gate CIMA h39 (+7-11pp OOS), ver checkCimaGateBSlope en producción
 
   // shape1h está AUSENTE intencionalmente: requiere una serie histórica de RSI
   // (últimas 20-60 barras), no el valor de una sola barra. No puede vivir en
@@ -118,6 +119,7 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
       macdHistSlope: macd.hist[i] - macd.hist[i - 1],
       ci:           ciArr[i],
       adx:          adxArr[i],
+      rsi1hSlope4h: i >= 4 ? rsiArr[i] - rsiArr[i - 4] : NaN,
     });
   }
   return map;

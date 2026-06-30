@@ -1,0 +1,33 @@
+//@version=6
+indicator("MACD Impulse (IC Matrix S1)", "MACD S1", timeframe = "", timeframe_gaps = true)
+
+float  sourceInput  = input.source(close, "Source")
+int    fastLenInput = input.int(12, "Fast length",   1)
+int    slowLenInput = input.int(26, "Slow length",   1)
+int    sigLenInput  = input.int(9,  "Signal length", 1)
+
+float maFast = ta.ema(sourceInput, fastLenInput)
+float maSlow = ta.ema(sourceInput, slowLenInput)
+float macd   = maFast - maSlow
+float signal = ta.ema(macd, sigLenInput)
+float hist   = macd - signal
+float ema13  = ta.ema(sourceInput, 13)
+
+bool bullE = ema13 > ema13[1]
+bool bullH = hist  > hist[1]
+
+string state = bullE and bullH ? "BULL" : not bullE and not bullH ? "BEAR" : "NEUTRAL"
+
+color hColor = hist >= 0 ? (hist > hist[1] ? #26a69a : #b2dfdb) : (hist > hist[1] ? #ffcdd2 : #ff5252)
+
+color bgColor = state == "BULL" ? color.new(color.green, 88) : state == "BEAR" ? color.new(color.red, 88) : color.new(color.gray, 95)
+
+hline(0, "Zero", #787b8680)
+plot(hist,   "Histogram",   hColor,     style = plot.style_columns)
+plot(macd,   "MACD",        color.blue)
+plot(signal, "Signal line", #ff6d00)
+bgcolor(bgColor, title = "Impulse state")
+
+alertcondition(state == "BEAR"    and state[1] != "BEAR",    "S1 → BEAR",    "MACD Impulse cambió a BEAR")
+alertcondition(state == "BULL"    and state[1] != "BULL",    "S1 → BULL",    "MACD Impulse cambió a BULL")
+alertcondition(state == "NEUTRAL" and state[1] != "NEUTRAL", "S1 → NEUTRAL", "MACD Impulse cambió a NEUTRAL")

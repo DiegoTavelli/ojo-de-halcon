@@ -67,6 +67,12 @@ export function evaluateM1A(sig: RawSignal): M1AGateResult {
     tier = 'DISCARD';
   }
 
+  // Gate OB <0.5% — h40: sin este gate el WR OOS baja de 85% a 72%.
+  if (gate && sig.obDistPct !== undefined && sig.obDistPct < 0.5) {
+    gate = false;
+    tier = 'DISCARD';
+  }
+
   return { gate, tier, rsi1hNorm: rsi1hN, anchorFired: isAnchor };
 }
 
@@ -100,6 +106,11 @@ export function evaluateCIMA(
   // ANCHOR gate — VAV CIMA (drop en 1 vela) descartado: WR≈53% OOS (h80 v2)
   if (!sig.anchorFired) {
     return { gate: false, score: 0, breakdown: 'VAV_REJECTED', tier: 'DISCARD' };
+  }
+
+  // Gate slope RSI 1h — h39: +7-11pp OOS vs entradas contra-tendencia 1h.
+  if (sig.cimaSlopeOk === false) {
+    return { gate: false, score: 0, breakdown: 'SLOPE_REJECTED', tier: 'DISCARD' };
   }
 
   const rsi1h         = (sig.ctx1h as any)?.rsi ?? 50;
