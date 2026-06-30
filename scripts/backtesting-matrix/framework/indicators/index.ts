@@ -67,6 +67,7 @@ export function calcImpulseArray(closes: number[]): ImpulseState[] {
 
 export interface MacdData {
   ema13:    number[];
+  ema26:    number[];  // EMA26 — "slow" EMA de Elder, nivel de soporte/resistencia macro
   macdLine: number[];  // EMA12 - EMA26
   signal:   number[];  // EMA9 of macdLine
   hist:     number[];  // macdLine - signal
@@ -79,7 +80,7 @@ export function calcMacd(closes: number[]): MacdData {
   const macdLine = ml12.map((v, i) => v - ml26[i]);
   const signal   = ema(macdLine, 9);
   const hist     = macdLine.map((v, i) => v - signal[i]);
-  return { ema13: e13, macdLine, signal, hist };
+  return { ema13: e13, ema26: ml26, macdLine, signal, hist };
 }
 
 // ─── ATR (Wilder, period 14) ──────────────────────────────────────────────────

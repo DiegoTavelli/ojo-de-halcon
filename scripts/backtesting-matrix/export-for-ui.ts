@@ -27,6 +27,7 @@ import { runTrigger, walkForward1m, DEFAULT_SIM_PARAMS, freshRsi15m, closedClose
 import { evaluateCIMA, evaluateM1A, M1A_CAPITAL_RATIO } from './framework/engine/gates';
 import { calcWilderRsi }                   from './framework/indicators/index';
 import { calcSmc }                         from './framework/engine/smc-engine';
+import { IC_TABLES }                        from '../motor/src/ic-matrix/ic-matrix.config';
 
 /** Prev local peak/trough en RSI 1h antes del timestamp de señal — usado por evaluateCIMA */
 function findPrevPeakRsi1h(
@@ -155,6 +156,7 @@ async function main() {
   const signals = scanSignals(bars15m, map4h, map1h, {
     from: FROM, to: TO,
     thresholdShort: 60, thresholdLong: 40,
+    symbol: SYMBOL, icTables: IC_TABLES as any,
   });
 
   interface TradeExport {
@@ -162,6 +164,8 @@ async function main() {
     isOos: 'IS' | 'OOS';
     direction: 'SHORT' | 'LONG';
     mechanism: 'M1A' | 'CIMA';
+    /** true = hay entrada en IC_TABLES[symbol] con s1+ciRegime+rsiZone que coincide con direction. Replica gate de producción. */
+    icTableGateOk?: boolean;
     entryTs: number;   // ms
     exitTs: number;
     entryPrice: number;
@@ -269,6 +273,7 @@ async function main() {
         isOos:      sig.ts >= IS_END ? 'OOS' : 'IS',
         direction:  sig.dir,
         mechanism:  'CIMA',
+        icTableGateOk: sig.icTableGateOk,
         entryTs, exitTs,
         entryPrice, tpPrice, slPrice, exitPrice,
         result,
@@ -301,6 +306,7 @@ async function main() {
       isOos:      sig.ts >= IS_END ? 'OOS' : 'IS',
       direction:  dir,
       mechanism:  'M1A',
+      icTableGateOk: sig.icTableGateOk,
       entryTs, exitTs,
       entryPrice, tpPrice, slPrice, exitPrice,
       result,
@@ -357,7 +363,13 @@ async function main() {
   const nLOCK = trades.filter(t => t.result === 'LOCK').length;
   const nSL   = trades.filter(t => t.result === 'SL').length;
   const wr    = trades.length ? ((nTP + nLOCK) / trades.length * 100).toFixed(1) : '0';
+  const prodTrades = trades.filter(t => t.icTableGateOk === true);
+  const prodTP   = prodTrades.filter(t => t.result === 'TP').length;
+  const prodLOCK = prodTrades.filter(t => t.result === 'LOCK').length;
+  const prodSL   = prodTrades.filter(t => t.result === 'SL').length;
+  const prodWr   = prodTrades.length ? ((prodTP + prodLOCK) / prodTrades.length * 100).toFixed(1) : '0';
   console.log(`  ✅ ${SYMBOL}: ${trades.length} trades | WR=${wr}% (TP=${nTP} LOCK=${nLOCK} SL=${nSL}) | IS_END=${new Date(IS_END).toISOString().slice(0,10)}`);
+  console.log(`  📋 PROD (icTableGateOk): ${prodTrades.length} trades | WR=${prodWr}% (TP=${prodTP} LOCK=${prodLOCK} SL=${prodSL})`);
   console.log(`  → ${tradesPath}`);
   console.log(`  → ${candlesPath}\n`);
 }
