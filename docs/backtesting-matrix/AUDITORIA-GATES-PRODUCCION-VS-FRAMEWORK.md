@@ -437,3 +437,179 @@ lineal sobre el rango completo lo diluye — habría que mirar por buckets, como
 
 CSV crudo con las 4584 señales (todas las variables + outcome) en:
 `scripts/backtesting-matrix/tests/test-profit/h96-output/ETHUSDT.csv`.
+
+---
+
+## Sección 14 — Direccionalidad implícita y gap IC_TABLES: producción vs. framework
+
+### Pregunta
+
+¿Puede el sistema abrir una ventana LONG y una ventana SHORT en el mismo bloque de 4h?
+En producción la respuesta es **no** — por un motivo arquitectónico, no por un gate explícito.
+
+### Cómo funciona producción
+
+El IC Matrix scanner corre cada hora y emite una señal (`IcSignal`) por símbolo. Cuando la señal
+llega al `FailureSwingEntryService`, este instancia un **estado de seguimiento directional único**
+para ese símbolo: registra la `direction` (`SHORT` o `LONG`) en base al `s1` de la señal y
+a partir de ese momento el estado solo vigila **picos RSI del tipo de esa dirección**:
+
+- SHORT → espera `WAITING_M1` buscando picos RSI ≥60 (M1A) o zona CIMA SHORT
+- LONG  → espera `WAITING_M1` buscando troughs RSI ≤40 (M1A) o zona CIMA LONG
+
+No existe un canal paralelo que vigile la dirección opuesta mientras hay una ventana activa.
+Si `s1` cambia de BEAR a BULL durante esas 4 horas, el estado en memoria sigue siendo SHORT
+hasta que la ventana expire (`windowExpiresAt`) o se ejecute una entrada. No se reinicia ni
+se abre una segunda ventana LONG simultánea.
+
+**Conclusión: el "veto" de dirección opuesta en producción es implícito, no declarado.**
+No hay un campo `isAligned4h` ni un check explícito que diga "ya tengo SHORT activo, rechazo LONG".
+Es simplemente que el estado es una instancia directional que solo procesa señales de su tipo.
+
+### Cómo funciona el framework (delta documentado)
+
+`scanSignals()` en `framework/engine/signal-scanner.ts` corre un **loop único** que en cada tick
+evalúa **ambas direcciones en paralelo**:
+
+```typescript
+for (const dir of ['SHORT', 'LONG'] as const) {
+  // evalúa M1A + CIMA + anchor para cada dir independientemente
+}
+```
+
+Tiene dos anchors separados (`anchorShort` / `anchorLong`) y dos ventanas CIMA independientes
+(`cimaStaleS1Short` / `cimaStaleS1Long`). El `c0Ok` filtra por S1 (`BEAR`→SHORT, `BULL`→LONG,
+`NEUTRAL`→ambos), pero si S1 cambia dentro de una ventana de 4h, el scanner puede emitir señales
+de dirección opuesta en el mismo período.
+
+**Esto es un delta respecto a producción:** el framework puede generar un trade LONG y un trade SHORT
+dentro del mismo bloque de 4h si el S1 4h cambia entre señales. Producción nunca haría eso.
+
+En la práctica el impacto es bajo porque:
+1. `c0Ok` bloquea el `BEAR`→LONG y `BULL`→SHORT en el paso de filtro de cada test
+2. Los tests que aplican el gate `c0Ok` (la mayoría desde h50+) eliminan estas señales mixtas
+3. S1 cambia relativamente poco a la escala intra-4h
+
+Pero el delta existe y debe tenerse en cuenta cuando se interpretan resultados de backtesting
+sin gate `c0Ok` activo.
+
+### Por qué no suele ocurrir en la práctica
+
+Aunque el framework teóricamente puede emitir señales de dirección opuesta en la misma ventana 4h,
+en la práctica es raro porque:
+
+1. **S1 (MACD impulso) es lento.** Requiere que EMA13 cruce EMA26 Y que el histograma cambie de signo.
+   Esto tarda en general varias velas 4h, no se invierte en un bloque de 4h.
+2. **La zona NEUTRAL actúa como buffer.** La transición BEAR → BULL casi siempre pasa por NEUTRAL.
+   Durante NEUTRAL, `c0Ok` es `true` para ambas direcciones (M1A), pero las condiciones de RSI/S2
+   raramente califican para SHORT y LONG al mismo tiempo.
+3. **El caso validado en producción (señales LONG que aparecieron):** correspondió exactamente a este
+   mecanismo — S1 pasó a BULL en un bloque diferente y las ventanas LONG se abrieron correctamente
+   sin colisionar con SHORT activas.
+
+---
+
+### Gap fundamental: el framework no usa IC_TABLES
+
+Este es el gap de alineación más importante entre producción y framework, no documentado hasta ahora.
+
+**Cómo produce producción una señal** (`ic-matrix.service.ts`):
+
+```
+s1  = calcImpulse(candles4h)              → BEAR / BULL / NEUTRAL
+s2  = getCiRegime(ci14_1h, adx14_1h)     → LATERAL / GRIS_CLEAN / GRIS_NOISY /
+                                             PLATEAU_OB / PLATEAU_OS / null
+rsiZone = getRsiZone(rsi1h, idx)          → PLATEAU_OB / PLATEAU_OS / null
+
+keys = [
+  `${s1}+${s2}+${rsiZone}`,   // triple screen (más específico)
+  `${s1}+${rsiZone}`,         // sin régimen
+  `${s2}+${rsiZone}`,         // sin macro
+]
+
+entry = IC_TABLES[symbol].find(e => keys.includes(e.key))
+// Si no hay entry → NO se emite señal
+// Si hay entry → signal.direction = entry.direction
+//             → signal.sl_pct = entry.sl_pct (validado en backtesting histórico)
+//             → signal.leverage = entry.leverage
+```
+
+**Por definición**, production solo abre una ventana LONG para un símbolo si existe en `IC_TABLES[symbol]`
+una entrada con ese combo S1+S2+RSI **y** `direction: 'LONG'`. Para SOL, por ejemplo, LONG solo existe en:
+
+```
+{ key: 'BULL+PLATEAU_OS', direction: 'LONG', ... }
+```
+
+Eso requiere simultáneamente S1=BULL (uptrend 4h) **y** RSI 1h en zona OversoldPlateau (≥3 velas
+consecutivas ≤30). Para que a continuación aparezca un SHORT en la misma ventana 4h se necesitaría
+S1=BEAR y una zona OB — condición estructuralmente imposible al mismo tiempo. Así, la tabla es la
+primera barrera que garantiza coherencia direccional.
+
+**Cómo funciona el framework** (`signal-scanner.ts` + `context-builder.ts`):
+
+```
+c0Ok = (dir === 'SHORT') ? (s1 === 'BEAR' || s1 === 'NEUTRAL')
+                         : (s1 === 'BULL' || s1 === 'NEUTRAL')
+// No hay lookup en IC_TABLES.
+// No hay cálculo de s2 (CI regime).
+// No hay cálculo de rsiZone (PLATEAU_OB / PLATEAU_OS).
+```
+
+El framework conoce `ci` y `adx` en `BarContext1h` (los calcula `context-builder.ts`), pero
+`signal-scanner.ts` no los usa para construir una clave ni filtrar contra IC_TABLES. Solo usa `s1`.
+
+**Consecuencias documentadas:**
+
+| Aspecto | Producción | Framework |
+|---|---|---|
+| Gate de dirección | IC_TABLES key (s1+s2+rsiZone) | solo s1 (`c0Ok`) |
+| SL/TP por señal | entry.sl_pct / tp_pct validados | DEFAULT_SIM_PARAMS globales |
+| Leverage por señal | entry.leverage (5-10x por combo) | DEFAULT_SIM_PARAMS global |
+| Kelly fraction | entry.kelly_fraction (0.5-1.0) | capitalRatio fijo |
+| S2 (CI regime) | LATERAL/GRIS_CLEAN/GRIS_NOISY/PLATEAU | ausente |
+| RSI zone (1h) | PLATEAU_OB/PLATEAU_OS | ausente |
+
+El framework puede detectar señales que producción rechazaría (S1 correcto pero S2+rsiZone sin
+entrada en IC_TABLES), y viceversa puede rechazar (por `c0Ok=false`) señales que producción
+emitiría si S2+rsiZone compensan un S1 NEUTRAL.
+
+### Variable propuesta: `isAligned4h`
+
+Para cuantificar el impacto de dirección opuesta en h96 u otros buckets futuros:
+
+```typescript
+/**
+ * true = el S1 4h en el momento del M1 coincide con la dirección de la señal.
+ * Equivale a lo que producción garantiza siempre (solo abre ventanas alineadas).
+ * false = el S1 viró entre la apertura de la ventana CIMA y el pico M1.
+ * Solo relevante para señales CIMA con S1 stale — M1A siempre tiene c0Ok sincrónico.
+ */
+isAligned4h?: boolean;
+```
+
+**No implementado aún** — pendiente para h97+.
+
+### Propuesta de mejora: `icTableGateOk` en el framework
+
+La alineación perfecta requeriría agregar al scanner la misma lógica de lookup que usa producción:
+computar `s2` (getCiRegime con ci1h+adx1h, ya presentes en `BarContext1h`), computar `rsiZone`
+(PLATEAU_OB/OS desde rsi1h history), construir las claves `s1+s2+rsiZone` y verificar contra
+`IC_TABLES` del símbolo. Eso requeriría:
+
+1. Agregar `ciRegime: IcRegime | null` y `rsiZonePlateau: 'PLATEAU_OB' | 'PLATEAU_OS' | null`
+   a `BarContext1h` en `context-builder.ts`.
+2. Importar `IC_TABLES` en `scanSignals()` y reemplazar `c0Ok` por `icTableGateOk`:
+   ```typescript
+   const keys = [`${s1}+${s2}+${rsiZone}`, `${s1}+${rsiZone}`, `${s2}+${rsiZone}`];
+   const entry = IC_TABLES[symbol]?.find(e => keys.includes(e.key));
+   const icTableGateOk = entry?.direction === dir;
+   ```
+3. Usar `entry.sl_pct` y `entry.tp_pct` en lugar de parámetros globales por señal.
+
+**Esto convertiría el backtesting en una réplica exacta de producción, incluyendo SL/TP y Kelly
+por combinación S1+S2+RSI.** Es trabajo de mediana complejidad pero resolvería de raíz la pregunta
+"¿el backtesting valida lo mismo que producción?"
+
+**Estado actual: pendiente — no bloqueante para los experimentos hXX, pero tener en cuenta
+al interpretar WR del framework como aproximación de producción, no réplica exacta.**

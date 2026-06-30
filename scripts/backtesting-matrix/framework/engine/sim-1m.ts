@@ -113,7 +113,7 @@ interface TickContext {
 }
 
 /** Cierres de velas 15m cerradas desde m1Ts (exclusive) hasta antes del slot de `ts`. */
-function closedClosesUntil(bars15m: Candle[], ts: number): number[] {
+export function closedClosesUntil(bars15m: Candle[], ts: number): number[] {
   const slotOpenTs = Math.floor(ts / SLOT_15M) * SLOT_15M;
   return bars15m.filter((b) => b.ts < slotOpenTs).map((b) => b.c);
 }
