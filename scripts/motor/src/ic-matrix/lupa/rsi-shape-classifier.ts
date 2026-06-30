@@ -110,3 +110,17 @@ export function computeShape1h(rsi1hArr: number[]): ShapeType {
   const pivots = computeZigZagRsi(rsi1hArr, 5.0, 2);
   return classifyShape(pivots, 5);
 }
+
+/**
+ * Retorna el RSI del pico previo en la serie 1h (zigzag, minReversal=4pp).
+ * Null si no hay pivote PEAK anterior suficiente.
+ * Usado en CIMA Score V3a: lower-high → +1 punto.
+ */
+export function getPrevPeakRsi1h(rsi1hArr: number[]): number | null {
+  if (rsi1hArr.length < 10) return null;
+  const pivots = computeZigZagRsi(rsi1hArr, 4.0, 3);
+  // El último pivote es el pico actual; buscamos el anterior PEAK
+  const peaks = pivots.filter(p => p.type === 'PEAK');
+  if (peaks.length < 2) return null;
+  return peaks[peaks.length - 2].rsi;
+}

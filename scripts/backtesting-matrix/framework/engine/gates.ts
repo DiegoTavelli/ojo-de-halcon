@@ -1,9 +1,9 @@
 /**
  * framework/engine/gates.ts
  *
- * Gates del modelo final IC Matrix — 2026-06-27.
+ * Gates del modelo IC Matrix — V3a (junio 2026).
  *
- * Punto único de verdad para los criterios de entrada de M1A y CIMA.
+ * Punto único de verdad para criterios de entrada de M1A y CIMA.
  * Todo test de backtesting debe llamar estas funciones, no reimplementar la lógica.
  *
  * ── M1A ──────────────────────────────────────────────────────────────────────
@@ -12,40 +12,42 @@
  * Tiers por rsi1hNorm (para capitalRatio — no vetan la entrada):
  *   Tier 1: rsi1hNorm ≤ 45   → WR ~74%   (capitalRatio 1.0)
  *   Tier 2: rsi1hNorm 45-50  → WR ~72%   (capitalRatio 0.85)
- *   Tier 3: rsi1hNorm 50-55  → WR ~69%   (capitalRatio 0.70)
- *   Tier 4: rsi1hNorm > 55   → WR ~69%   (capitalRatio 0.55)
+ *   Tier 3: rsi1hNorm 50-55  → WR ~69%   (capitalRatio 0.80)
+ *   Tier 4: rsi1hNorm > 55   → WR ~69%   (capitalRatio 0.75)
  *
  * VAV rescate: anchorFired === false && rsi1hNorm ≤ 40  → WR ~60%  (capitalRatio 0.50)
  * VAV resto:   descartar
  *
- * Validado: 16 símbolos OOS 2024-06-01 → 2026-06, n=36884 ANCHOR
+ * ── CIMA V3a ─────────────────────────────────────────────────────────────────
+ * Gate: score ≥ 3
+ * Score:
+ *   rsi1hNorm ≤45 → +2 | ≤50 → +1
+ *   drop ≥8pp     → +1
+ *   lower-high 1h → +1  (pico actual RSI < pico previo — prevPeakRsi1h)
  *
- * ── CIMA ──────────────────────────────────────────────────────────────────────
- * Gate: computeCimaLupa(score) ≥ 3
- * Tier premium: score ≥ 4  → WR 72%  (capitalRatio 1.0)
- * Tier base:    score = 3  → WR 64%  (capitalRatio 0.70)
- *
- * Validado: n=17013 gate≥3, n=7547 gate≥4
+ * Tiers (h70b OOS 16 syms):
+ *   score ≥4 PREMIUM  WR 72.2%  EV 0.588  capitalRatio 1.00
+ *   score =3 BASE     WR 65.5%  EV 0.442  capitalRatio 0.70
+ *   score <3 DISCARD
  */
 
 import type { RawSignal } from './signal-scanner';
 import { computeCimaLupa } from './cima-lupa';
-import type { ShapeContext } from './cima-lupa';
 
 // ── M1A ───────────────────────────────────────────────────────────────────────
 
 export type M1ATier = 1 | 2 | 3 | 4 | 'VAV_RESCUE' | 'DISCARD';
 
 export interface M1AGateResult {
-  gate:       boolean;       // true = operar
-  tier:       M1ATier;
-  rsi1hNorm:  number;
+  gate:        boolean;
+  tier:        M1ATier;
+  rsi1hNorm:   number;
   anchorFired: boolean;
 }
 
 export function evaluateM1A(sig: RawSignal): M1AGateResult {
-  const rsi1h    = (sig.ctx1h as any)?.rsi ?? 50;
-  const rsi1hN   = sig.dir === 'SHORT' ? rsi1h : 100 - rsi1h;
+  const rsi1h  = (sig.ctx1h as any)?.rsi ?? 50;
+  const rsi1hN = sig.dir === 'SHORT' ? rsi1h : 100 - rsi1h;
   const isAnchor = sig.anchorFired;
 
   let tier: M1ATier;
@@ -65,20 +67,25 @@ export function evaluateM1A(sig: RawSignal): M1AGateResult {
     tier = 'DISCARD';
   }
 
+  // Gate OB <0.5% — h40: sin este gate el WR OOS baja de 85% a 72%.
+  if (gate && sig.obDistPct !== undefined && sig.obDistPct < 0.5) {
+    gate = false;
+    tier = 'DISCARD';
+  }
+
   return { gate, tier, rsi1hNorm: rsi1hN, anchorFired: isAnchor };
 }
 
-// Capital ratio sugerido por tier (para uso futuro en producción)
 export const M1A_CAPITAL_RATIO: Record<M1ATier, number> = {
-  1:           1.00,
-  2:           0.85,
-  3:           0.70,
-  4:           0.55,
-  VAV_RESCUE:  0.50,
-  DISCARD:     0.00,
+  1:          1.00,
+  2:          0.85,
+  3:          0.80,
+  4:          0.75,
+  VAV_RESCUE: 0.50,
+  DISCARD:    0.00,
 };
 
-// ── CIMA ──────────────────────────────────────────────────────────────────────
+// ── CIMA V3a ──────────────────────────────────────────────────────────────────
 
 export interface CIMAGateResult {
   gate:      boolean;
@@ -87,21 +94,41 @@ export interface CIMAGateResult {
   tier:      'PREMIUM' | 'BASE' | 'DISCARD';
 }
 
+/**
+ * @param sig            Señal cruda del scanner
+ * @param prevPeakRsi1h  RSI del pico previo en 1h (de computeRsiShapeContext).
+ *                       Null/undefined = sin datos de lower-high (no suma ni resta).
+ */
 export function evaluateCIMA(
-  sig:       RawSignal,
-  shapeCtx:  ShapeContext,
+  sig:            RawSignal,
+  prevPeakRsi1h?: number | null,
 ): CIMAGateResult {
-  const rsi1h        = (sig.ctx1h as any)?.rsi ?? 50;
+  // ANCHOR gate — VAV CIMA (drop en 1 vela) descartado: WR≈53% OOS (h80 v2)
+  if (!sig.anchorFired) {
+    return { gate: false, score: 0, breakdown: 'VAV_REJECTED', tier: 'DISCARD' };
+  }
+
+  // Gate slope RSI 1h — h39: +7-11pp OOS vs entradas contra-tendencia 1h.
+  if (sig.cimaSlopeOk === false) {
+    return { gate: false, score: 0, breakdown: 'SLOPE_REJECTED', tier: 'DISCARD' };
+  }
+
+  const rsi1h         = (sig.ctx1h as any)?.rsi ?? 50;
   const effectiveDrop = sig.effectiveDrop ?? 0;
 
-  const lupa = computeCimaLupa(rsi1h, effectiveDrop, sig.dir, shapeCtx);
+  const lupa = computeCimaLupa(rsi1h, effectiveDrop, sig.dir, prevPeakRsi1h);
 
-  const gate = lupa.gate;
-  const tier = lupa.score >= 4 ? 'PREMIUM'
-             : lupa.score >= 3 ? 'BASE'
-             : 'DISCARD';
+  const tier: CIMAGateResult['tier'] =
+    lupa.score >= 4 ? 'PREMIUM' :
+    lupa.score === 3 ? 'BASE' :
+    'DISCARD';
 
-  return { gate, score: lupa.score, breakdown: lupa.breakdown, tier };
+  return {
+    gate:      lupa.score >= 3,
+    score:     lupa.score,
+    breakdown: lupa.breakdown,
+    tier,
+  };
 }
 
 export const CIMA_CAPITAL_RATIO: Record<CIMAGateResult['tier'], number> = {

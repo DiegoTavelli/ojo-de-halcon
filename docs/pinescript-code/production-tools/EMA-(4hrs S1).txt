@@ -1,0 +1,12 @@
+//@version=6
+indicator(title="EMA 13 (IC Matrix S1)", shorttitle="EMA13", overlay=true, timeframe="", timeframe_gaps=true)
+
+int   len    = input.int(13, minval=1, title="Length")
+float src    = input.source(close, title="Source")
+int   offset = input.int(title="Offset", defval=0, minval=-500, maxval=500, display = display.none)
+
+float out = ta.ema(src, len)
+
+color emaColor = out > out[1] ? color.green : color.red
+
+plot(out, title="EMA 13", color=emaColor, linewidth=2, offset=offset)

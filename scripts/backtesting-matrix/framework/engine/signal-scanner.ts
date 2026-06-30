@@ -22,6 +22,7 @@ import type { BarContext4h, BarContext1h } from '../data/context-builder';
 import { lookup4h, lookup1h } from '../data/context-builder';
 import { evalDropAnchor } from './drop-anchor';
 import type { DropAnchorState } from './drop-anchor';
+import { calcSmc } from '../../../motor/src/smc/smc-engine';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -29,7 +30,14 @@ export interface RawSignal {
   // Identidad
   ts:      number;         // timestamp de la vela M1 (15m)
   dir:     'SHORT' | 'LONG';
-  m1Idx:   number;         // índice en el array bars15m
+  m1Idx:   number;         // índice del pico estructural (SL) en bars15m
+  /**
+   * Índice de la vela donde la señal se confirma realmente (causal — sin look-ahead).
+   * VAV: igual a m1Idx+1 (vela del drop directo). ANCHOR: vela donde evalDropAnchor
+   * devuelve FIRED, que puede ser m1Idx+2 o m1Idx+3 (drop acumulado ≤2 velas extra).
+   * trade-simulator debe entrar en el cierre de ESTA vela, no de m1Idx+1.
+   */
+  entryIdx: number;
 
   // Datos de la vela M1
   m1Bar:   Candle;
@@ -61,6 +69,21 @@ export interface RawSignal {
   effectiveDrop?: number;
 
   /**
+   * Gate OB <0.5% (M1A) — h40: sin este gate el WR OOS baja de 85% a 72%.
+   * Distancia % al order block (demanda/oferta SMC) más cercano por debajo (SHORT)
+   * o por encima (LONG) del entry, calculado con las 60 velas 15m previas al
+   * tick de confirmación (entryIdx) — igual que producción. undefined = sin OB cercano.
+   * Solo se calcula para mechanism==='M1A' (CIMA no tiene este gate en producción).
+   */
+  obDistPct?: number;
+
+  /**
+   * Gate slope RSI 1h (CIMA) — h39: +7-11pp OOS. true = slope a favor de la
+   * dirección (negativo para SHORT, positivo para LONG). Solo aplica a CIMA.
+   */
+  cimaSlopeOk?: boolean;
+
+  /**
    * Contexto de forma RSI en el momento del pico detectado.
    * Computed automáticamente por scanSignals — disponible en todos los tests.
    * Incluye: trayectoria (FROM_ABOVE/FROM_BELOW), forma (M_TOP/V_BOTTOM/etc.),
@@ -88,6 +111,32 @@ function computePeakCount(rsi15m: number[], m1Idx: number, dir: 'SHORT' | 'LONG'
         r < rsi15m[j - 1] && r < rsi15m[j + 1]) count++;
   }
   return count;
+}
+
+/**
+ * Gate OB <0.5% (M1A) — h40. Replica producción: calcSmc sobre las últimas 60
+ * velas 15m cerradas hasta el tick de confirmación `i` (entryIdx), inclusive.
+ * Devuelve la distancia % al OB relevante más cercano "por debajo" del entry
+ * (demand OB para SHORT, supply/bearish OB para LONG), o undefined si no hay
+ * OB activo en esa dirección.
+ */
+function computeObDistPct(bars15m: Candle[], i: number, dir: 'SHORT' | 'LONG'): number | undefined {
+  const start = Math.max(0, i - 59);
+  const slice = bars15m.slice(start, i + 1);
+  if (slice.length < 10) return undefined;
+  const smcCandles = slice.map((c) => ({ time: c.ts, open: c.o, high: c.h, low: c.l, close: c.c }));
+  const smcResult = calcSmc(smcCandles, 50, 5);
+  const nearOb = dir === 'SHORT' ? smcResult.nearestBullishOB : smcResult.nearestBearishOB;
+  if (!nearOb) return undefined;
+  const isNearBelow = dir === 'SHORT' ? nearOb.distPct > 0 : nearOb.distPct < 0;
+  if (!isNearBelow) return undefined;
+  return Math.abs(nearOb.distPct);
+}
+
+/** Gate slope RSI 1h (CIMA) — h39, +7-11pp OOS. Igual a checkCimaGateBSlope en producción. */
+function checkCimaSlope(slope: number, dir: 'SHORT' | 'LONG'): boolean {
+  if (isNaN(slope)) return true; // sin dato = no bloquea, igual que producción (slope undefined)
+  return dir === 'SHORT' ? slope < 0 : slope > 0;
 }
 
 function computeScore(rsiPeak: number, peakCount: number, hInWin: number, dir: 'SHORT' | 'LONG'): number {
@@ -215,7 +264,7 @@ export function scanSignals(
         const peakCount = computePeakCount(rsi15m, peakIdx, dir);
 
         signals.push({
-          ts: peakTs, dir, m1Idx: peakIdx,
+          ts: peakTs, dir, m1Idx: peakIdx, entryIdx: i,
           m1Bar:    bars15m[peakIdx],
           m1Rsi:    rPrev,
           ctx4h, ctx1h,
@@ -228,6 +277,7 @@ export function scanSignals(
           score:       computeScore(rPrev, peakCount, hInWindow, dir),
           anchorFired: false,
           mechanism:   'M1A',
+          obDistPct:   computeObDistPct(bars15m, i, dir),
         });
         continue;
       }
@@ -264,7 +314,7 @@ export function scanSignals(
         const peakCount = computePeakCount(rsi15m, peakIdx, dir);
 
         signals.push({
-          ts: peakTs, dir, m1Idx: peakIdx,
+          ts: peakTs, dir, m1Idx: peakIdx, entryIdx: i,
           m1Bar:    bars15m[peakIdx],
           m1Rsi:    rPrev,
           ctx4h:    ctx4hStale,
@@ -279,6 +329,12 @@ export function scanSignals(
           anchorFired:  false,
           mechanism:    'CIMA',
           effectiveDrop: cimaDrop,
+          // Slope se evalúa con el 1h vigente en el momento de CONFIRMACIÓN (ts),
+          // no el del pico — así lo hace producción (checkCimaGateBSlope al M1, no al armar la ventana).
+          cimaSlopeOk:  (() => {
+            const ctx1hConfirm = lookup1h(ts, map1h);
+            return ctx1hConfirm ? checkCimaSlope(ctx1hConfirm.rsi1hSlope4h, dir) : true;
+          })(),
         });
         continue;
       }
@@ -317,7 +373,7 @@ export function scanSignals(
       const peakCount = computePeakCount(rsi15m, peakIdx, dir);
 
       signals.push({
-        ts: peakTs, dir, m1Idx: peakIdx,
+        ts: peakTs, dir, m1Idx: peakIdx, entryIdx: i,
         m1Bar:    bars15m[peakIdx],
         m1Rsi:    effect.effectivePeakRsi,
         ctx4h, ctx1h,
@@ -333,6 +389,13 @@ export function scanSignals(
         anchorFired:   true,
         mechanism,
         effectiveDrop: mechanism === 'CIMA' ? effect.effectiveDrop : undefined,
+        obDistPct:     mechanism === 'M1A' ? computeObDistPct(bars15m, i, dir) : undefined,
+        cimaSlopeOk:   mechanism === 'CIMA'
+          ? (() => {
+              const ctx1hConfirm = lookup1h(ts, map1h);
+              return ctx1hConfirm ? checkCimaSlope(ctx1hConfirm.rsi1hSlope4h, dir) : true;
+            })()
+          : undefined,
       });
     }
   }
@@ -436,7 +499,7 @@ export function scanCimaSignalsProd(
         const score     = computeScore(rJ, peakCount, hInWindow, dir);
 
         signals.push({
-          ts, dir, m1Idx: j,
+          ts, dir, m1Idx: j, entryIdx: j,
           m1Bar:     bars15m[j],
           m1Rsi:     rJ,
           ctx4h:     ctx4hStale,   // S1 stale = igual que producción

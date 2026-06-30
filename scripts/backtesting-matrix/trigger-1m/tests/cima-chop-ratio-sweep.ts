@@ -110,7 +110,7 @@ async function runSymbol(sym: string) {
 
   for (const sig of sigs) {
     if (sig.mechanism !== 'CIMA') continue;
-    const ev = evaluateCIMA(sig, (sig as any).shapeCtx ?? { shape: undefined });
+    const ev = evaluateCIMA(sig, null);
     if (!ev.gate) continue;
     totalCima++;
 

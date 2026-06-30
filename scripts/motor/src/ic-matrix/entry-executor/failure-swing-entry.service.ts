@@ -25,6 +25,8 @@
  * Capital: M1A sizing ($25/$38/$50), CIMA capitalRatio (0.50/0.75/1.00).
  */
 
+import * as fs from 'fs';
+import * as path from 'path';
 import { Injectable, Logger, Inject, forwardRef } from '@nestjs/common';
 import { FetcherService } from '../../fetcher/fetcher.service';
 import { EntryExecutorService } from './entry-executor.service';
@@ -35,7 +37,7 @@ import {
   countRsiPeaks,
 } from '../lupa/ic-matrix-lupa.service';
 import { IcMatrixLupaCimaService } from '../lupa/ic-matrix-lupa-cima.service';
-import { computeShape1h } from '../lupa/rsi-shape-classifier';
+import { computeShape1h, getPrevPeakRsi1h } from '../lupa/rsi-shape-classifier';
 import { IcMatrixTriggerService } from '../trigger/ic-matrix-trigger.service';
 import type { EntryReadySignal, IcSignal } from '../ic-matrix.types';
 import { calcSmc } from '../../smc/smc-engine';
@@ -238,6 +240,21 @@ function calcBarsSinceFlip(closes4h: number[]): number {
 }
 
 /** ATR Wilder de 14 períodos, devuelve el último valor */
+/**
+ * Lógica pura del cálculo de slDistAbs — exportada para unit testing.
+ * m1High=0 → sin componente estructural, solo buffer ATR.
+ */
+export function computeSlDist(
+  m1High: number,
+  refPrice: number,
+  atr: number,
+  atrMult: number,
+): number {
+  return m1High !== 0
+    ? Math.abs(m1High - refPrice) + atr * atrMult
+    : atr * atrMult;
+}
+
 function calcAtr14(highs: number[], lows: number[], closes: number[]): number {
   const n = closes.length;
   if (n < 15) return (highs[n - 1] - lows[n - 1]) * 1.5;
@@ -908,12 +925,28 @@ export class FailureSwingEntryService {
             return;
           }
 
-          // V3: rsi1h + drop1 + shape1h (gate duro score≥3 — descarta señales débiles)
+          // ANCHOR gate — VAV CIMA (drop en 1 vela) WR≈53% OOS → descartar
+          // Solo ANCHOR (drop acumulado ≤2 velas) pasa → WR≈82% OOS (h80 v2, 3 sym)
+          if (!anchorFired) {
+            logMechanismTick(
+              symbol,
+              'FAILURE_SWING',
+              `CIMA VAV DESCARTADA — anchorFired=false (drop en 1 vela, WR≈53%) peak=${effectivePrevRsi.toFixed(1)} drop=${effectiveCimaDrop.toFixed(1)}pp`,
+              `RSI=${currentRsi.toFixed(1)} — esperando acumulado ANCHOR ≤2 velas`,
+            );
+            state.phase = 'WAITING_M1';
+            state.m1WaitTicks = 0;
+            state.m1RsiExtreme = direction === 'SHORT' ? 0 : 100;
+            return;
+          }
+
+          // V3a: rsi1h(≤45→+2,≤50→+1) + drop1(≥8pp→+1) + lower-high 1h(+1), gate≥4
           const cimaResult = this.lupaCima.evaluate({
             direction,
             rsi1h: state.signal.context.rsi1h,
             drop1: effectiveCimaDrop,
-            shape1h: lupaFeatures.shape1h as any,
+            prevPeakRsi1h: lupaFeatures.prevPeakRsi1h,
+            dropInATRs: lupaFeatures.dropInATRs,
           });
 
           state.m1Rsi = effectivePrevRsi;
@@ -930,17 +963,23 @@ export class FailureSwingEntryService {
             .map((v) => Math.round(v * 100) / 100);
 
           this.logger.log(
-            `[FAILURE_SWING] ${symbol} CIMA V3 score=${cimaResult.score} conviction=${cimaResult.conviction} ` +
+            `[FAILURE_SWING] ${symbol} CIMA V3a score=${cimaResult.score} conviction=${cimaResult.conviction} ` +
               `capitalRatio=${cimaResult.capitalRatio} rsi1h=${state.signal.context.rsi1h.toFixed(1)} ` +
-              `drop1=${effectiveCimaDrop.toFixed(1)}pp shape1h=${lupaFeatures.shape1h ?? 'n/a'} ` +
-              `breakdown: rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score} shape=${cimaResult.breakdown.shape1hScore}`,
+              `drop1=${effectiveCimaDrop.toFixed(1)}pp prevPeak=${lupaFeatures.prevPeakRsi1h?.toFixed(1) ?? 'n/a'} ` +
+              `dropInATRs=${lupaFeatures.dropInATRs?.toFixed(1) ?? 'n/a'} ` +
+              `breakdown: rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score} lh=${cimaResult.breakdown.lhScore}`,
           );
 
           if (!cimaResult.enterOnCima) {
             logMechanismTick(
               symbol,
               'FAILURE_SWING',
-              `CIMA V3 DESCARTADA — score=${cimaResult.score} < 3 (shape1h=${lupaFeatures.shape1h ?? 'UNDEFINED'})`,
+              `CIMA V3a DESCARTADA — score=${cimaResult.score} conviction=${cimaResult.conviction}` +
+                (lupaFeatures.dropInATRs != null &&
+                lupaFeatures.dropInATRs > 12 &&
+                cimaResult.score === 3
+                  ? ` ATR_DISCARD dropInATRs=${lupaFeatures.dropInATRs.toFixed(1)}>12`
+                  : ` < 4 (rsi1h=${cimaResult.breakdown.rsi1hScore} drop1=${cimaResult.breakdown.drop1Score} lh=${cimaResult.breakdown.lhScore})`),
               `RSI=${currentRsi.toFixed(1)} drop1=${effectiveCimaDrop.toFixed(1)}pp`,
             );
             state.phase = 'WAITING_M1';
@@ -953,8 +992,8 @@ export class FailureSwingEntryService {
           logMechanismTick(
             symbol,
             'FAILURE_SWING',
-            `CIMA V3 confirmada (score=${cimaResult.score} conviction=${cimaResult.conviction} capitalRatio=${cimaResult.capitalRatio}) — esperando 1 tick`,
-            `RSI=${currentRsi.toFixed(1)} prev=${effectivePrevRsi.toFixed(1)} drop1=${effectiveCimaDrop.toFixed(1)}pp shape1h=${lupaFeatures.shape1h ?? 'UNDEFINED'}`,
+            `CIMA V3a confirmada (score=${cimaResult.score} conviction=${cimaResult.conviction} capitalRatio=${cimaResult.capitalRatio}) — esperando 1 tick`,
+            `RSI=${currentRsi.toFixed(1)} prev=${effectivePrevRsi.toFixed(1)} drop1=${effectiveCimaDrop.toFixed(1)}pp lh=${cimaResult.breakdown.lhScore} prevPeak=${lupaFeatures.prevPeakRsi1h?.toFixed(1) ?? 'n/a'}`,
           );
           return;
         }
@@ -1512,10 +1551,14 @@ export class FailureSwingEntryService {
     prev1hExtremeRsi?: number | null;
     rsi1hSlope4h?: number;
     shape1h?: string;
+    prevPeakRsi1h?: number | null;
+    /** dropInATRs: distancia precio actual → high 30d (168 velas 4h) en unidades ATR4h.
+     *  DISCARD si score=3 y dropInATRs>12 (h76, OOS 16 sym: WR 60.8% → sin edge). */
+    dropInATRs?: number;
   }> {
     try {
       const [candles4h, candles1h] = await Promise.all([
-        this.fetcher.symKlines(symbol, '4h', 40),
+        this.fetcher.symKlines(symbol, '4h', 170), // 170 = 30d (~168) + buffer ATR warmup
         this.fetcher.symKlines(symbol, '1h', 100), // 100 velas = ~4 días, cubre ventana 16h + warmup RSI
       ]);
 
@@ -1527,8 +1570,12 @@ export class FailureSwingEntryService {
         prev1hExtremeRsi?: number | null;
         /** Slope RSI 1h: valor actual menos valor hace 4h. Negativo = declive (validado h39: +7-11pp OOS para CIMA). */
         rsi1hSlope4h?: number;
-        /** Forma del RSI 1h (ZigZag + shape classifier) — para CIMA Score V3 */
+        /** Forma del RSI 1h (ZigZag + shape classifier) — legacy, no usada en V3a */
         shape1h?: string;
+        /** RSI del pico previo en 1h (zigzag) — lower-high gate CIMA V3a */
+        prevPeakRsi1h?: number | null;
+        /** Distancia precio→high 30d en unidades ATR 4h — filtro DISCARD score=3 h76 */
+        dropInATRs?: number;
       } = {};
 
       if (candles4h.length >= 15) {
@@ -1544,6 +1591,21 @@ export class FailureSwingEntryService {
           signalDir === 'SHORT' ? rsi4hRaw : 100 - rsi4hRaw;
         result.macdHistSlope4h = hist4h[last4h] - hist4h[last4h - 1];
         result.barsSinceFlip4h = calcBarsSinceFlip(closes4h);
+
+        // dropInATRs: distancia precio→high 30d normalizada por ATR 4h
+        // Ventana 30d = 168 velas 4h. Con 170 velas disponibles hay margen.
+        if (candles4h.length >= 28 && signalDir === 'SHORT') {
+          const win30d = candles4h.slice(-168);
+          const high30d = Math.max(...win30d.map((c) => c.h));
+          const currentPrice = candles4h[last4h].c;
+          const atr4h = calcAtr14(
+            candles4h.map((c) => c.h),
+            candles4h.map((c) => c.l),
+            candles4h.map((c) => c.c),
+          );
+          result.dropInATRs =
+            atr4h > 0 ? Math.abs(currentPrice - high30d) / atr4h : 0;
+        }
       }
 
       if (candles1h.length >= 30) {
@@ -1604,8 +1666,10 @@ export class FailureSwingEntryService {
           result.rsi1hSlope4h = rsi1hArr[last1h] - rsi1hArr[last1h - 4];
         }
 
-        // Shape RSI 1h — para CIMA Score V3 (shape1h = FAILURE_SWING/W_BOTTOM/etc.)
+        // Shape RSI 1h (legacy, no usada en V3a)
         result.shape1h = computeShape1h(rsi1hArr);
+        // Pico previo RSI 1h para lower-high gate (CIMA Score V3a)
+        result.prevPeakRsi1h = getPrevPeakRsi1h(rsi1hArr);
       }
 
       return result;
@@ -1617,24 +1681,30 @@ export class FailureSwingEntryService {
 
   /**
    * Calcula la distancia absoluta del SL en unidades de precio.
-   * Fórmula: |m1High - refPrice| + ATR_4h × atr_mult (leído de matrix-params).
+   * Fórmula: |m1High - refPrice| + ATR_4h × atr_mult (leído de matrix-params.json).
    * El IcMatrixExecutorService convierte esta distancia a % usando el fill price real.
    */
   async calcSlDistAbs(
     symbol: string,
     m1High: number,
     refPrice: number,
-    atrMult: number = 0.2,
   ): Promise<number> {
+    const paramsPath = path.resolve(
+      __dirname,
+      '../../../../../scripts/motor/data/matrix-params.json',
+    );
+    const params = JSON.parse(fs.readFileSync(paramsPath, 'utf-8')) as {
+      global?: { atr_mult?: number };
+    };
+    const atrMult: number = params?.global?.atr_mult ?? 0.2;
+
     const candles4h = await this.fetcher.symKlines(symbol, '4h', 20);
     const atr = calcAtr14(
       candles4h.map((c) => c.h),
       candles4h.map((c) => c.l),
       candles4h.map((c) => c.c),
     );
-    return m1High !== 0
-      ? Math.abs(m1High - refPrice) + atr * atrMult
-      : atr * atrMult;
+    return computeSlDist(m1High, refPrice, atr, atrMult);
   }
 
   /** Emite la señal de entrada (ruta M2 — sin Trigger 1m) con slDistAbs para el executor */

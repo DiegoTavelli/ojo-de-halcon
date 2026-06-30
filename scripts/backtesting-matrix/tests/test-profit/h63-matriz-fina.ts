@@ -91,7 +91,7 @@ async function runSymbol(sym: string) {
       if (!evaluateM1A(sig).gate) continue;
     } else {
       const shapeCtx = sig.rsiShape ?? { shape: undefined };
-      if (!evaluateCIMA(sig, shapeCtx as any).gate) continue;
+      if (!evaluateCIMA(sig, null).gate) continue;
       isCima = true;
     }
 

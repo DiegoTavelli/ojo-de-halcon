@@ -47,6 +47,7 @@ export interface BarContext1h {
   macdHistSlope: number;
   ci:           number;   // Choppiness Index 14 — <38.2 trending, >61.8 choppy
   adx:          number;   // ADX Wilder 14 — fuerza de tendencia (no discrimina mucho)
+  rsi1hSlope4h: number;   // rsi[i] - rsi[i-4] — gate CIMA h39 (+7-11pp OOS), ver checkCimaGateBSlope en producción
 
   // shape1h está AUSENTE intencionalmente: requiere una serie histórica de RSI
   // (últimas 20-60 barras), no el valor de una sola barra. No puede vivir en
@@ -118,6 +119,7 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
       macdHistSlope: macd.hist[i] - macd.hist[i - 1],
       ci:           ciArr[i],
       adx:          adxArr[i],
+      rsi1hSlope4h: i >= 4 ? rsiArr[i] - rsiArr[i - 4] : NaN,
     });
   }
   return map;
@@ -139,11 +141,13 @@ export function lookup4h(
   return map4h.get(prev) ?? map4h.get(slot) ?? null;
 }
 
-/** Devuelve el contexto 1h cuyo slot coincide con ts15m. */
+/** Devuelve el contexto 1h de la última vela 1h CERRADA antes de ts15m. */
 export function lookup1h(
   ts15m: number,
   map1h: Map<number, BarContext1h>,
 ): BarContext1h | null {
   const slot = Math.floor(ts15m / SLOT_1H) * SLOT_1H;
-  return map1h.get(slot) ?? null;
+  // La vela 1h cierra AL FINAL del slot — buscamos la anterior (igual que lookup4h)
+  const prev = slot - SLOT_1H;
+  return map1h.get(prev) ?? null;
 }

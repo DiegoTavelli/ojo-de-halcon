@@ -11,8 +11,8 @@
  * Tiers por rsi1hNorm (norm = rsi1h para SHORT, 100−rsi1h para LONG):
  *   Tier 1 ≤45: capitalRatio=1.0   WR 74.2%  n=1089
  *   Tier 2 ≤50: capitalRatio=0.85  WR 71.5%  n=2750
- *   Tier 3 ≤55: capitalRatio=0.70  WR 69.3%  n=5972
- *   Tier 4 >55: capitalRatio=0.55  WR 69.4%  n=27073
+ *   Tier 3 ≤55: capitalRatio=0.80  WR 69.3%  n=5972
+ *   Tier 4 >55: capitalRatio=0.75  WR 69.4%  n=27073
  *   VAV_RESCUE: capitalRatio=0.50  WR ~60%   n=501
  *
  * Escenarios:
@@ -75,28 +75,28 @@ describe('A) ANCHOR → gate=true, tier 1-4 según rsi1hNorm SHORT', () => {
     const r = anchor(50.1);
     expect(r.gate).toBe(true);
     expect(r.tier).toBe(3);
-    expect(r.capitalRatio).toBe(0.7);
+    expect(r.capitalRatio).toBe(0.8);
   });
 
   it('rsi1h=55 → norm=55 → Tier 3 (≤55 exacto)', () => {
     const r = anchor(55);
     expect(r.gate).toBe(true);
     expect(r.tier).toBe(3);
-    expect(r.capitalRatio).toBe(0.7);
+    expect(r.capitalRatio).toBe(0.8);
   });
 
   it('rsi1h=55.1 → norm=55.1 → Tier 4 (>55)', () => {
     const r = anchor(55.1);
     expect(r.gate).toBe(true);
     expect(r.tier).toBe(4);
-    expect(r.capitalRatio).toBe(0.55);
+    expect(r.capitalRatio).toBe(0.75);
   });
 
   it('rsi1h=70 → norm=70 → Tier 4 (>55)', () => {
     const r = anchor(70);
     expect(r.gate).toBe(true);
     expect(r.tier).toBe(4);
-    expect(r.capitalRatio).toBe(0.55);
+    expect(r.capitalRatio).toBe(0.75);
   });
 });
 
@@ -202,14 +202,14 @@ describe('E) Dirección LONG — rsi1hNorm = 100 − rsi1h', () => {
     const r = anchor(45, 'LONG');
     expect(r.rsi1hNorm).toBe(55);
     expect(r.tier).toBe(3);
-    expect(r.capitalRatio).toBe(0.7);
+    expect(r.capitalRatio).toBe(0.8);
   });
 
   it('LONG rsi1h=30 → norm=70 → Tier 4 (RSI 1h muy bajo, poco espacio)', () => {
     const r = anchor(30, 'LONG');
     expect(r.rsi1hNorm).toBe(70);
     expect(r.tier).toBe(4);
-    expect(r.capitalRatio).toBe(0.55);
+    expect(r.capitalRatio).toBe(0.75);
   });
 
   it('LONG VAV rsi1h=60 → norm=40 → VAV_RESCUE', () => {
@@ -237,10 +237,10 @@ describe('F) Barrido capitalRatio — alineado con datos OOS backtesting', () =>
     { rsi1h: 45,   expectedCap: 1.0,  expectedTier: 1 },
     { rsi1h: 47,   expectedCap: 0.85, expectedTier: 2 }, // WR 71.5%
     { rsi1h: 50,   expectedCap: 0.85, expectedTier: 2 },
-    { rsi1h: 52,   expectedCap: 0.7,  expectedTier: 3 }, // WR 69.3%
-    { rsi1h: 55,   expectedCap: 0.7,  expectedTier: 3 },
-    { rsi1h: 60,   expectedCap: 0.55, expectedTier: 4 }, // WR 69.4%
-    { rsi1h: 70,   expectedCap: 0.55, expectedTier: 4 },
+    { rsi1h: 52,   expectedCap: 0.8,  expectedTier: 3 }, // WR 69.3%
+    { rsi1h: 55,   expectedCap: 0.8,  expectedTier: 3 },
+    { rsi1h: 60,   expectedCap: 0.75, expectedTier: 4 }, // WR 69.4%
+    { rsi1h: 70,   expectedCap: 0.75, expectedTier: 4 },
   ];
 
   it.each(cases)(
@@ -316,7 +316,7 @@ describe('I) Escenarios realistas de producción (señales reales OOS)', () => {
     const r = anchor(62);
     expect(r.gate).toBe(true);
     expect(r.tier).toBe(4);
-    expect(r.capitalRatio).toBe(0.55);
+    expect(r.capitalRatio).toBe(0.75);
   });
 
   it('XRP SHORT ANCHOR rsi1h=42: Tier1 — señal premium', () => {

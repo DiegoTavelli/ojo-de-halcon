@@ -89,7 +89,7 @@ async function runSymbol(sym: string) {
     } else {
       // CIMA — usar sig.rsiShape como ShapeContext
       const shapeCtx = sig.rsiShape ?? { shape: undefined };
-      const cimaGate = evaluateCIMA(sig, shapeCtx as any);
+      const cimaGate = evaluateCIMA(sig, null);
       if (!cimaGate.gate) { discardedCima++; continue; }
       isCima = true;
     }
