@@ -139,11 +139,13 @@ export function lookup4h(
   return map4h.get(prev) ?? map4h.get(slot) ?? null;
 }
 
-/** Devuelve el contexto 1h cuyo slot coincide con ts15m. */
+/** Devuelve el contexto 1h de la última vela 1h CERRADA antes de ts15m. */
 export function lookup1h(
   ts15m: number,
   map1h: Map<number, BarContext1h>,
 ): BarContext1h | null {
   const slot = Math.floor(ts15m / SLOT_1H) * SLOT_1H;
-  return map1h.get(slot) ?? null;
+  // La vela 1h cierra AL FINAL del slot — buscamos la anterior (igual que lookup4h)
+  const prev = slot - SLOT_1H;
+  return map1h.get(prev) ?? null;
 }
