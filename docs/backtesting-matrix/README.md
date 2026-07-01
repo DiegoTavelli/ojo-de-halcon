@@ -1,5 +1,21 @@
 # Backtesting Matrix — Framework de Pruebas IC Matrix
 
+## Fundamento teórico — leer primero
+
+Antes de diseñar un test o interpretar resultados, entender la base intelectual del sistema:
+
+| Documento | Contenido |
+|---|---|
+| [Elder Triple Screen aplicado](../../docs/arquitectura/ic-matrix/teoria/elder-triple-screen-aplicado.md) | S1/S2/S3 en nuestro sistema + gaps identificados |
+| [Clasificador de régimen](../../docs/arquitectura/ic-matrix/teoria/regime-classifier.md) | CI + ADX + Cardwell range rules |
+| [Variables por capa](../../docs/arquitectura/ic-matrix/teoria/variables-por-capa.md) | Lista completa S1/S2/S3 — qué está implementado y qué falta |
+| [Force Index](../../docs/arquitectura/ic-matrix/teoria/indicadores/force-index.md) | S2 Elder real — pendiente de integrar |
+| [Stochastic](../../docs/arquitectura/ic-matrix/teoria/indicadores/stochastic.md) | Alternativa S2 — implementado en framework |
+| [MESA-DE-TRABAJO-2026-06-30](MESA-DE-TRABAJO-2026-06-30.md) | Estado actual, hallazgos, hipótesis pendientes |
+| [AUDITORÍA GATES](AUDITORIA-GATES-PRODUCCION-VS-FRAMEWORK.md) | Delta producción vs framework, sección 14 = IC_TABLES gap |
+
+---
+
 ## Dónde vive todo
 
 ```
@@ -9,7 +25,8 @@ scripts/backtesting-matrix/
 │   │   ├── fetcher.ts           → descarga klines de Binance, con caché local en .cache/
 │   │   └── context-builder.ts   → construye mapas 4h y 1h con S1, RSI, MACD, ATR
 │   ├── indicators/
-│   │   └── index.ts             → calcWilderRsi, calcBB, calcATR, freshGateOk, detectFailureSwing
+│   │   └── index.ts             → calcWilderRsi, calcBB, calcATR, calcForceIndex, calcStochastic,
+│   │                               freshGateOk, detectFailureSwing, calcChoppiness, calcAdx
 │   ├── engine/
 │   │   ├── signal-scanner.ts    → detecta señales M1/L1 con flags de filtro calculados
 │   │   ├── feature-extractor.ts → extrae features LEADING del pico M1 (rsiSlope, wick, vol, etc.)
@@ -144,11 +161,25 @@ Todos estos se calculan en `feature-extractor.ts` y están disponibles en cualqu
 
 ---
 
-## Tests activos — estado al 2026-06-07
+## Tests activos — estado al 2026-06-30
 
 | Test | Pregunta | Estado |
 |---|---|---|
 | `ic-matrix-feature-research.ts` | ¿Qué features predicen el outcome? ¿Lupa v3 supera v1? | Validado OOS |
 | `ic-matrix-lupav3-noh3.ts` | ¿Lupa v3 sin filtro H3 mejora N sin perder WR? | Pendiente resultado |
 | `ic-matrix-exhaustion-m1-55.ts` | ¿RSI 55-59 + velocity/depth → agotamiento válido? | **CERRADO — umbral 60/40 confirmado** |
-| `ic-matrix-btc-context-guard.ts` | ¿Vetar señales con BTC FS contrario tiene edge? | **CERRADO — veto invertido: BTC FS contrario = mejor WR (84.8%), no peor** |
+| `ic-matrix-btc-context-guard.ts` | ¿Vetar señales con BTC FS contrario tiene edge? | **CERRADO — veto invertido** |
+| `test-profit/h97-elder-ema4h-gate.ts` | ¿Precio cerca del EMA 4h (+1%) mejora WR? | CERRADO — +3.4pp OOS SHORT, validado |
+| `test-profit/h98-regime-table-builder.ts` | Capturar todas variables S1/S2/S3 + simular 1m, construir tabla de régimen | **CERRADO — 2.910 trades SOL. LATERAL=-12pp, GRIS_CLEAN=+8pp** |
+| `test-profit/h99-sltp-sweep.ts` | ¿Qué ATR_MULT×RR maximiza EV en los mejores regímenes? | **CERRADO — GRIS_CLEAN+peakCount≥3: EV=0.810 con RR=3.0** |
+| `test-profit/h100-multi-symbol.ts` | ¿Las mejores celdas de régimen se repiten en 5+ símbolos? | 🔲 PRÓXIMO |
+
+## Resultados clave — estado del conocimiento 2026-06-30
+
+Ver documentos detallados:
+- [MESA-DE-TRABAJO-2026-06-30.md](MESA-DE-TRABAJO-2026-06-30.md) — estado completo, hallazgos, decisiones
+- [h98-resultados-solusdt.md](h98-resultados-solusol.md) — tabla de régimen SOL completa
+- [teoria/README.md](../../docs/arquitectura/ic-matrix/teoria/README.md) — fundamento Elder/Cardwell/Wilder
+
+**Combinación óptima identificada (pendiente validación multi-símbolo):**
+`GRIS_CLEAN + peakCount≥3` → WR 66.7% OOS (N=42) | EV=0.81 con RR=3.0
