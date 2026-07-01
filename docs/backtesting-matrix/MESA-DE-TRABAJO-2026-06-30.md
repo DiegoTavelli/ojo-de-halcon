@@ -842,3 +842,173 @@ H100 buscaba si el RÉGIMEN (GRIS_CLEAN etc.) discrimina cross-símbolo → resp
 H101 pregunta si los INDICADORES S2 (TSA, TSI) discriminan cross-símbolo → primera evidencia.
 
 *Documentado 2026-07-01 durante corrida de h101.*
+
+---
+
+## 17. H101 — Resultados y lectura (2026-07-01)
+
+**N total:** 14.471 trades resueltos | **Baseline OOS consolidado:** 41.7% WR | EV=-0.080 (RR=1.2)
+
+### Marginales TSA (Pearson correlation 1H)
+
+| Bucket | N | WR OOS | EV | Δ vs baseline |
+|---|---|---|---|---|
+| `tsa > +0.6` | 1.595 | 44.1% | -0.029 | **+2.4pp** ✅ |
+| `tsa 0 a +0.3` | 417 | 43.4% | -0.045 | +1.7pp ~ |
+| `tsa -0.3 a 0` | 398 | 42.2% | -0.071 | +0.5pp ~ |
+| `tsa < -0.6` | 1.487 | 41.0% | -0.099 | -0.7pp ~ |
+| `tsa 0.3 a 0.6` | 721 | 39.0% | -0.143 | **-2.7pp** ❌ |
+| `tsa -0.6 a -0.3` | 576 | 38.5% | -0.152 | **-3.2pp** ❌ |
+
+### Marginales TSI Blau (13/7/7)
+
+| Bucket | N | WR OOS | EV | Δ vs baseline |
+|---|---|---|---|---|
+| `tsi > +25` (momentum alcista) | 1.028 | **45.2%** | **-0.005** | **+3.5pp** ✅✅ |
+| `tsi 0 a +10` | 575 | 42.4% | -0.066 | +0.7pp ~ |
+| `tsi < -25` (momentum bajista) | 875 | 41.8% | -0.080 | +0.1pp ~ |
+| `tsi -25 a -10` | 1.081 | 39.9% | -0.123 | -1.8pp ❌ |
+| `tsi +10 a +25` | 1.065 | 39.4% | -0.132 | **-2.3pp** ❌ |
+
+### TSI Slope — hallazgo más claro
+
+| Bucket | N | WR OOS | EV | Δ |
+|---|---|---|---|---|
+| **cayendo lento (-5 a -1)** | 729 | **45.3%** | **-0.004** | **+3.6pp** ✅✅ |
+| subiendo fuerte (>+5) | 1.675 | 41.6% | -0.085 | -0.1pp |
+| cayendo fuerte (<-5) | 1.676 | 41.5% | -0.086 | -0.2pp |
+| plano | 385 | 36.9% | -0.189 | **-4.8pp** ❌ |
+
+### TSI Above Signal
+
+WR=41.8% vs 41.6% — diferencia mínima. El cruce TSI/signal no discrimina.
+
+### Conclusión H101
+
+El TSI discrimina más que el TSA, pero **ninguno es gate suficiente solo** (+3.5pp máximo).
+El error sistémico de h98-h101 fue probar variables sobre el baseline desnudo (41% WR),
+no sobre el universo de producción real (65-70% WR con gates de calidad activos).
+
+**Todos los marginales que encontramos son débiles porque el denominador está contaminado
+por señales que producción nunca ejecutaría.** Siguiente paso: ver sección 18.
+
+---
+
+## 18. Diagnóstico desde primer principio — reorientación (2026-07-01)
+
+*Aplicando Einstein: "No podemos resolver problemas usando el mismo tipo de pensamiento que los creó."*
+*Aplicando Feynman: "¿Estamos midiendo lo que creemos que estamos midiendo?"*
+
+### El error de marco que arrastramos h98 → h101
+
+```
+Lo que hicimos:
+  baseline (41% WR, gates: c0Ok + fgOk solamente)
+  → probar variable X → medir Δ marginal de 2-4pp
+  → concluir "X no discrimina suficiente"
+
+Lo correcto:
+  producción filtrada (~65-70% WR, gates: score≥4 + FreshGate + CIMA/M1A)
+  → probar variable X → medir Δ real sobre señales que ejecutaríamos
+```
+
+El primer enfoque busca rescatar señales malas. El segundo mejora señales buenas.
+Son problemas distintos. El primero es el equivocado.
+
+### El segundo error — mezcla de mecanismos
+
+M1A (Failure Swing clásico Wilder) y CIMA (RSI en zona 48-62) tienen perfiles distintos:
+- M1A: reversión desde extremo RSI → SL/TP más ajustado tiene sentido
+- CIMA: entrada más temprana, retroceso en zona neutra → puede necesitar más margen
+
+Nunca separamos los parámetros SL/TP por mecanismo. El sweep h99 usó señales mixtas.
+Los parámetros óptimos para M1A pueden ser subóptimos o dañinos para CIMA.
+
+### La visión completa — lo que venimos construyendo capa por capa
+
+La idea original era correcta: recopilar data de **las tres capas** antes de optimizar.
+- S1 (4h): variables macro — s1, EMA, MACD hist → ya en CSV h98/h101
+- S2 (1h): variables régimen — ciRegime, TSA, TSI, RSI 1h, slopes → ya en CSV h101
+- S3 (15m): variables Lupa — score, peakCount, m1Rsi, anchorFired, obDistPct → ya en CSV h98
+
+**El CSV h101 tiene todo.** El paso que falta no es más variables sino más inteligencia
+sobre cómo combinar lo que ya tenemos — y sobre la base correcta (producción filtrada).
+
+---
+
+## 19. Plan H102 — Matriz completa con producción filtrada (acordado 2026-07-01)
+
+### Objetivo
+
+Encontrar las configuraciones óptimas de **tres capas** (S1 + S2 + S3) para cada mecanismo
+(M1A y CIMA) por separado, usando parámetros SL/TP validados empíricamente por producción.
+
+### Parámetros SL/TP base: ATR_MULT=0.20, RR=1.0
+
+Diego propone este punto intermedio porque en producción con estos parámetros las operaciones:
+- Evitaron stops prematuros (ATR=0.05 era demasiado ajustado)
+- Alcanzaron TP o LOCK con frecuencia
+- RR=1.0 (1 a 1) da break-even a WR=50% — umbral más alcanzable que RR=3.0
+
+**¿Por qué no explorar también RR≥2.0?**
+Se incluirá un mini-sweep de 4 combinaciones ATR_MULT × RR para cada mecanismo,
+pero el análisis marginal principal se hará con ATR=0.20, RR=1.0.
+
+### Metodología
+
+**Paso 1 — Re-simular con nuevos parámetros SL/TP:**
+Los CSVs de h101 tienen el outcome con ATR=0.05/RR=1.2. Necesitamos re-simular
+con ATR=0.20/RR=1.0. Esto requiere volver al código de simulación 1m.
+
+**Paso 2 — Filtro de producción equivalente:**
+Dentro de h102, separar dos subuniversos:
+- **M1A prod:** `mechanism = M1A AND score >= 4`
+- **CIMA prod:** `mechanism = CIMA AND score >= 3` (CIMA gate vigente en producción)
+
+**Paso 3 — Análisis marginal completo sobre CADA subuniverso:**
+
+Para cada variable de las 3 capas:
+```
+S1 (4h): s1, ema4hDistPct, ema4hSlope, macdHist4h, macdHistSlope4h, rsi4h, barsInS1
+S2 (1h): ciRegime, adx1h, rsiZone, rsi1h, rsi1hSlope4h, tsa1h, tsaSlope, tsi1h, tsiSlope
+S3 (15m): score, peakCount, anchorFired, m1Rsi, obDistPct, effectiveDrop
+```
+
+Métrica reportada: **N total / N filtrado / N resuelto | WR | EV = WR×RR-(1-WR) | Δ vs baseline**
+
+**Paso 4 — Top 10 combinaciones 2-variable y 3-variable:**
+Búsqueda exhaustiva de pares y tríos de variables con N≥15 en OOS.
+Ordenado por EV descendente. Separado por mecanismo.
+
+**Paso 5 — Output: tabla de configuración por símbolo**
+Para cada símbolo y mecanismo: cuál es la combinación ganadora con sus parámetros SL/TP.
+Esto es la nueva IC_TABLE construida desde datos reales de backtesting.
+
+### Símbolos
+
+5 símbolos (mismos que h101): SOL, ETH, LINK, AVAX, NEAR.
+Los datos 1m ya están descargados y cacheados — h102 no descarga nada nuevo.
+
+### Pregunta que responde H102
+
+> "¿Cuál es la combinación de variables S1+S2+S3 que maximiza EV para M1A?
+> ¿Y para CIMA? ¿Son las mismas o distintas? ¿Son consistentes en 3+ símbolos?"
+
+### Por qué Lupa V3 no está en el plan inmediato
+
+La búsqueda de h98-h101 siguió la estrategia correcta: recopilar contexto capa por capa
+antes de optimizar el scorer de S3. Si h102 encuentra que las variables de S3 (peakCount,
+score, obDistPct) tienen poder discriminante sobre producción filtrada → eso informa
+qué features incorporar en Lupa V4 (que puede incluir TSA/TSI del 15m también).
+Primero validar qué discrimina. Después codificar en Lupa.
+
+### Archivos involucrados
+
+| Archivo | Rol |
+|---|---|
+| `tests/test-profit/h102-full-matrix.ts` | Script nuevo — re-simula + análisis marginal completo |
+| `.cache/h101-*-trades.csv` | SOLO para referencia — h102 re-simula desde velas cacheadas |
+| `framework/data/context-builder.ts` | Ya tiene todos los campos (TSA/TSI incluidos) |
+| `framework/data/fetcher-1m.ts` | Ya tiene datos 1m cacheados de h101 |
+
+*Plan acordado 2026-07-01. Próximo paso: implementar h102.*
