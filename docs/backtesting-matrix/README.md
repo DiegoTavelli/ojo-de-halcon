@@ -161,7 +161,7 @@ Todos estos se calculan en `feature-extractor.ts` y están disponibles en cualqu
 
 ---
 
-## Tests activos — estado al 2026-06-30
+## Tests activos — estado al 2026-07-01
 
 | Test | Pregunta | Estado |
 |---|---|---|
@@ -172,14 +172,22 @@ Todos estos se calculan en `feature-extractor.ts` y están disponibles en cualqu
 | `test-profit/h97-elder-ema4h-gate.ts` | ¿Precio cerca del EMA 4h (+1%) mejora WR? | CERRADO — +3.4pp OOS SHORT, validado |
 | `test-profit/h98-regime-table-builder.ts` | Capturar todas variables S1/S2/S3 + simular 1m, construir tabla de régimen | **CERRADO — 2.910 trades SOL. LATERAL=-12pp, GRIS_CLEAN=+8pp** |
 | `test-profit/h99-sltp-sweep.ts` | ¿Qué ATR_MULT×RR maximiza EV en los mejores regímenes? | **CERRADO — GRIS_CLEAN+peakCount≥3: EV=0.810 con RR=3.0** |
-| `test-profit/h100-multi-symbol.ts` | ¿Las mejores celdas de régimen se repiten en 5+ símbolos? | 🔲 PRÓXIMO |
+| `test-profit/h100-multi-symbol.ts` | ¿GRIS_CLEAN es universal cross-símbolo? | **CERRADO — 2/5 símbolos. NO UNIVERSAL. Ver sección 13.** |
+| `test-profit/h101-extended-multi-symbol.ts` | ¿TSA (Pearson) + TSI (Blau) discriminan outcome 1H? | 🔲 CORRIENDO — SOL, ETH, LINK, AVAX, NEAR |
 
-## Resultados clave — estado del conocimiento 2026-06-30
+## Resultados clave — estado del conocimiento 2026-07-01
 
 Ver documentos detallados:
-- [MESA-DE-TRABAJO-2026-06-30.md](MESA-DE-TRABAJO-2026-06-30.md) — estado completo, hallazgos, decisiones
-- [h98-resultados-solusdt.md](h98-resultados-solusol.md) — tabla de régimen SOL completa
+- [MESA-DE-TRABAJO-2026-06-30.md](MESA-DE-TRABAJO-2026-06-30.md) — estado completo, hallazgos, decisiones (incluye secciones 13-16)
+- [h98-resultados-solusdt.md](h98-resultados-solusdt.md) — tabla de régimen SOL completa
 - [teoria/README.md](../../docs/arquitectura/ic-matrix/teoria/README.md) — fundamento Elder/Cardwell/Wilder
 
-**Combinación óptima identificada (pendiente validación multi-símbolo):**
-`GRIS_CLEAN + peakCount≥3` → WR 66.7% OOS (N=42) | EV=0.81 con RR=3.0
+**Estado del framework al 2026-07-01:**
+- `framework/indicators/index.ts` — `calcTsa()` y `calcTsiBlau()` implementados
+- `framework/data/context-builder.ts` — `BarContext1h` tiene 6 campos nuevos (tsa, tsaSlope, tsi, tsiSignal, tsiAboveSignal, tsiSlope)
+
+**Hallazgos consolidados:**
+- `GRIS_CLEAN + peakCount≥3` → WR 66.7% OOS en SOL (N=42) | EV=0.81 con RR=3.0 — **NO UNIVERSAL** (2/5 símbolos)
+- Baseline cross-símbolo sin filtro: ~41% WR | EV negativo con RR=1.2 → no operable sin filtros
+- El mejor filtro consistente visto hasta ahora: `s1=BULL + macdHist4h<0` (3/5 símbolos con Δ>+4pp)
+- Régimen CI no es universal → las IC_TABLES por símbolo tenían razón en ser individuales

@@ -693,3 +693,322 @@ El "LATERAL = evitar" también era específico de SOL.
    (wick, velocidad RSI, posición en estructura) para discriminar dentro de cada mecanismo.
 
 → Script: `tests/test-profit/h100-multi-symbol.ts`
+
+---
+
+## 14. Investigación indicadores S2 — alternativas al Force Index (2026-07-01)
+
+Contexto: El Force Index de Elder fue rechazado por razones fundadas en cripto perpetuos:
+el volumen está contaminado por liquidaciones en cascada, wash trading y arbitraje de bots.
+Un spike de volumen en futuros no necesariamente refleja la "fuerza" real del movimiento.
+Diego lo confirmó de experiencia directa en sesiones anteriores.
+
+### Candidatos evaluados como reemplazo S2
+
+**Open Interest Delta (rechazado):**
+Teóricamente útil — OI subiendo = nuevas posiciones, OI bajando = cierres.
+Pero en perpetuos de Binance el OI data requiere un endpoint separado (`/fapi/v1/openInterest`),
+no está embebido en las velas. El framework tendría que hacer un download paralelo por símbolo
+y sintetizarlo por barra 1h. Trabajo de nivel alto — diferido para etapa productiva, no backtesting.
+
+**Funding Rate (posible — investigación en curso):**
+Cada 8h en la mayoría de tokens (algunas meme coins en 4h).
+Negativo = sesgo bajista del mercado (shorts pagan). Positivo = sesgo alcista.
+Disponible en Binance: `/fapi/v1/fundingRate`. El dato se da por timestap, no por vela.
+Para integrarlo como variable S2 se necesitaría el valor en vigencia al momento de la señal.
+Planeado: integrar el funding rate en el próximo CSV (valor puntual, sin "curva" por ahora).
+
+### Indicadores seleccionados — TSA y TSI (PineScript validados por Diego)
+
+Diego trajo dos indicadores desde su entorno PineScript en XRP/USDT (1H y 4H):
+
+**TSA — Trend Strength Analysis (Pearson correlation):**
+```pine
+tsi = ta.correlation(close, bar_index, period)  // period=14
+// Rango: -1 a +1. Muy visual y limpio.
+```
+No usa volumen — correlaciona precio con el índice de barra (el tiempo).
+Rango siempre -1 a +1. +1 = precio sube linealmente en las últimas 14 barras.
+Para S2: valor alto (+0.7) = pullback activo en progreso. `tsaSlope` negativo = pullback cediendo → SHORT inminente.
+
+**TSI — True Strength Index (Blau, double-EMA):**
+```pine
+double_smooth(src, long, short) => ta.ema(ta.ema(src, long), short)
+pc = ta.change(price)
+tsi_value = 100 * (double_smooth(pc, 25, 13) / double_smooth(math.abs(pc), 25, 13))
+signal = ta.ema(tsi_value, 13)
+```
+No usa volumen — doble-suavizado de momentum. Similar a MACD pero normalizado.
+Para S2: cruce de TSI sobre signal = cambio de momentum 1h. `tsiSlope` negativo = momentum cediendo.
+
+Parámetros elegidos para framework: TSI(13, 7, 7) — más reactivo que el default Pine(25,13,13),
+calibrado para timeframe 1H cripto donde los movimientos son más rápidos.
+
+### Concepto de Slope — aprendizaje clave de esta sesión
+
+Diego identificó que capturar solo el valor absoluto del indicador es insuficiente.
+Lo que importa para detectar el timing S2 es la **dirección del cambio** (pendiente).
+
+Ejemplo: TSA = 0.8 subiendo → pullback activo y escalando (no es el momento de entrar).
+TSA = 0.8 cayendo → pullback cediendo → la corrección 1h está agotándose → trigger 15m próximo.
+
+Por eso se capturan slopes de 3 barras 1h para cada indicador nuevo:
+`tsaSlope = tsa[i] - tsa[i-3]` — negativo indica que el pullback está cediendo.
+Ya se hacía con RSI: `rsi1hSlope4h = rsiArr[i] - rsiArr[i-4]` (gate CIMA h39).
+
+### Stochastic RSI — diferido
+
+Candidato natural como S2 oscillador. Decisión: no incorporar hasta validar separadamente
+en formato "investigación antes de implementación" (como se hizo con TSA/TSI).
+No queremos saturar el CSV con variables no validadas.
+
+### Funding rate — diferido la curva, incluir valor puntual
+
+El valor puntual del funding rate al momento de la señal sí se puede integrar.
+Lo que se deja para después: la "curva" (últimos 3-4 períodos de funding) — requiere más trabajo
+de sincronización temporal y no es la prioridad del h101.
+
+---
+
+## 15. Implementación TSA + TSI en el framework (2026-07-01)
+
+### Cambios al framework (BASE — no modificar sin nueva validación)
+
+**`framework/indicators/index.ts`** — EXTENDIDO con dos funciones nuevas:
+
+```typescript
+// Trend Strength Analysis = correlación Pearson(close, bar_index)
+calcTsa(candles: Candle[], period = 14): number[]
+// Rango -1 a +1. Período 14 barras 1h.
+
+// True Strength Index Blau — double EMA de cambios de precio
+interface TsiData { tsi: number[]; signal: number[]; }
+calcTsiBlau(candles: Candle[], long = 13, short = 7, signalPeriod = 7): TsiData
+// Parámetros: (13, 7, 7) para 1H cripto — más reactivo que default Pine (25, 13, 13)
+```
+
+**`framework/data/context-builder.ts`** — EXTENDIDO:
+
+`BarContext1h` ahora incluye 6 campos nuevos:
+```
+tsa              — Pearson correlation, rango -1 a +1
+tsaSlope         — tsa[i] - tsa[i-3] → negativo = pullback cediendo
+tsi              — True Strength Index Blau (13/7/7)
+tsiSignal        — EMA señal del TSI (7 períodos)
+tsiAboveSignal   — boolean: TSI > signal (momentum alcista, tipo cruce MACD)
+tsiSlope         — tsi[i] - tsi[i-3] → negativo = momentum cediendo
+```
+
+También se corrigió un bug latente: `ema13` estaba declarado dos veces en la interfaz.
+
+`build1hContextMap()` computa TSA y TSI para todas las barras y los incluye en el Map.
+Los campos están disponibles en todas las señales vía `sig.ctx1h.tsa`, `sig.ctx1h.tsi`, etc.
+
+### Verificado
+```
+ts-node --transpile-only -e "import { build1hContextMap } from './framework/data/context-builder'; console.log('OK')"
+→ OK
+```
+
+---
+
+## 16. H101 — Extended Multi-Symbol: TSA + TSI (corriendo 2026-07-01)
+
+**Setup:** 5 símbolos — SOL, ETH, LINK, AVAX, NEAR | IS 2024-06 → 2025-06 | OOS 2025-06 → 2026-06
+**Gates:** c0Ok + fgOk (mismo que h98/h100) | ATR=0.05 | RR=1.2 | MAX=24h
+
+**Variables nuevas en el CSV vs h98:**
+```
+tsa1h, tsaSlope, tsi1h, tsiSignal, tsiAbove, tsiSlope
+```
+
+**Output:**
+- CSV individual por símbolo: `.cache/h101-<sym>-trades.csv`
+- Análisis marginal OOS consolidado (5 símbolos) con buckets TSA/TSI/slopes
+- Comparación de discriminación por variable nueva vs baseline
+
+**Preguntas que responde H101:**
+1. ¿El TSA tiene poder discriminante? → Señales con TSA negativo (precio cayendo linealmente) = mejores SHORT?
+2. ¿El slope del TSA identifica el "momento exacto" del retroceso cediendo?
+3. ¿TSI above/below signal agrega información más allá del ciRegime?
+4. ¿Los slopes (momentum decreciente) son predictivos del TP?
+5. ¿Los patrones son consistentes en ≥3/5 símbolos?
+
+**Script:** `tests/test-profit/h101-extended-multi-symbol.ts`
+**Estado:** Corriendo en background — ETH descargando al momento de documentar.
+
+**Nota sobre el scope:** El h101 no reemplaza a h100 — complementa.
+H100 buscaba si el RÉGIMEN (GRIS_CLEAN etc.) discrimina cross-símbolo → respuesta: no universalmente.
+H101 pregunta si los INDICADORES S2 (TSA, TSI) discriminan cross-símbolo → primera evidencia.
+
+*Documentado 2026-07-01 durante corrida de h101.*
+
+---
+
+## 17. H101 — Resultados y lectura (2026-07-01)
+
+**N total:** 14.471 trades resueltos | **Baseline OOS consolidado:** 41.7% WR | EV=-0.080 (RR=1.2)
+
+### Marginales TSA (Pearson correlation 1H)
+
+| Bucket | N | WR OOS | EV | Δ vs baseline |
+|---|---|---|---|---|
+| `tsa > +0.6` | 1.595 | 44.1% | -0.029 | **+2.4pp** ✅ |
+| `tsa 0 a +0.3` | 417 | 43.4% | -0.045 | +1.7pp ~ |
+| `tsa -0.3 a 0` | 398 | 42.2% | -0.071 | +0.5pp ~ |
+| `tsa < -0.6` | 1.487 | 41.0% | -0.099 | -0.7pp ~ |
+| `tsa 0.3 a 0.6` | 721 | 39.0% | -0.143 | **-2.7pp** ❌ |
+| `tsa -0.6 a -0.3` | 576 | 38.5% | -0.152 | **-3.2pp** ❌ |
+
+### Marginales TSI Blau (13/7/7)
+
+| Bucket | N | WR OOS | EV | Δ vs baseline |
+|---|---|---|---|---|
+| `tsi > +25` (momentum alcista) | 1.028 | **45.2%** | **-0.005** | **+3.5pp** ✅✅ |
+| `tsi 0 a +10` | 575 | 42.4% | -0.066 | +0.7pp ~ |
+| `tsi < -25` (momentum bajista) | 875 | 41.8% | -0.080 | +0.1pp ~ |
+| `tsi -25 a -10` | 1.081 | 39.9% | -0.123 | -1.8pp ❌ |
+| `tsi +10 a +25` | 1.065 | 39.4% | -0.132 | **-2.3pp** ❌ |
+
+### TSI Slope — hallazgo más claro
+
+| Bucket | N | WR OOS | EV | Δ |
+|---|---|---|---|---|
+| **cayendo lento (-5 a -1)** | 729 | **45.3%** | **-0.004** | **+3.6pp** ✅✅ |
+| subiendo fuerte (>+5) | 1.675 | 41.6% | -0.085 | -0.1pp |
+| cayendo fuerte (<-5) | 1.676 | 41.5% | -0.086 | -0.2pp |
+| plano | 385 | 36.9% | -0.189 | **-4.8pp** ❌ |
+
+### TSI Above Signal
+
+WR=41.8% vs 41.6% — diferencia mínima. El cruce TSI/signal no discrimina.
+
+### Conclusión H101
+
+El TSI discrimina más que el TSA, pero **ninguno es gate suficiente solo** (+3.5pp máximo).
+El error sistémico de h98-h101 fue probar variables sobre el baseline desnudo (41% WR),
+no sobre el universo de producción real (65-70% WR con gates de calidad activos).
+
+**Todos los marginales que encontramos son débiles porque el denominador está contaminado
+por señales que producción nunca ejecutaría.** Siguiente paso: ver sección 18.
+
+---
+
+## 18. Diagnóstico desde primer principio — reorientación (2026-07-01)
+
+*Aplicando Einstein: "No podemos resolver problemas usando el mismo tipo de pensamiento que los creó."*
+*Aplicando Feynman: "¿Estamos midiendo lo que creemos que estamos midiendo?"*
+
+### El error de marco que arrastramos h98 → h101
+
+```
+Lo que hicimos:
+  baseline (41% WR, gates: c0Ok + fgOk solamente)
+  → probar variable X → medir Δ marginal de 2-4pp
+  → concluir "X no discrimina suficiente"
+
+Lo correcto:
+  producción filtrada (~65-70% WR, gates: score≥4 + FreshGate + CIMA/M1A)
+  → probar variable X → medir Δ real sobre señales que ejecutaríamos
+```
+
+El primer enfoque busca rescatar señales malas. El segundo mejora señales buenas.
+Son problemas distintos. El primero es el equivocado.
+
+### El segundo error — mezcla de mecanismos
+
+M1A (Failure Swing clásico Wilder) y CIMA (RSI en zona 48-62) tienen perfiles distintos:
+- M1A: reversión desde extremo RSI → SL/TP más ajustado tiene sentido
+- CIMA: entrada más temprana, retroceso en zona neutra → puede necesitar más margen
+
+Nunca separamos los parámetros SL/TP por mecanismo. El sweep h99 usó señales mixtas.
+Los parámetros óptimos para M1A pueden ser subóptimos o dañinos para CIMA.
+
+### La visión completa — lo que venimos construyendo capa por capa
+
+La idea original era correcta: recopilar data de **las tres capas** antes de optimizar.
+- S1 (4h): variables macro — s1, EMA, MACD hist → ya en CSV h98/h101
+- S2 (1h): variables régimen — ciRegime, TSA, TSI, RSI 1h, slopes → ya en CSV h101
+- S3 (15m): variables Lupa — score, peakCount, m1Rsi, anchorFired, obDistPct → ya en CSV h98
+
+**El CSV h101 tiene todo.** El paso que falta no es más variables sino más inteligencia
+sobre cómo combinar lo que ya tenemos — y sobre la base correcta (producción filtrada).
+
+---
+
+## 19. Plan H102 — Matriz completa con producción filtrada (acordado 2026-07-01)
+
+### Objetivo
+
+Encontrar las configuraciones óptimas de **tres capas** (S1 + S2 + S3) para cada mecanismo
+(M1A y CIMA) por separado, usando parámetros SL/TP validados empíricamente por producción.
+
+### Parámetros SL/TP base: ATR_MULT=0.20, RR=1.0
+
+Diego propone este punto intermedio porque en producción con estos parámetros las operaciones:
+- Evitaron stops prematuros (ATR=0.05 era demasiado ajustado)
+- Alcanzaron TP o LOCK con frecuencia
+- RR=1.0 (1 a 1) da break-even a WR=50% — umbral más alcanzable que RR=3.0
+
+**¿Por qué no explorar también RR≥2.0?**
+Se incluirá un mini-sweep de 4 combinaciones ATR_MULT × RR para cada mecanismo,
+pero el análisis marginal principal se hará con ATR=0.20, RR=1.0.
+
+### Metodología
+
+**Paso 1 — Re-simular con nuevos parámetros SL/TP:**
+Los CSVs de h101 tienen el outcome con ATR=0.05/RR=1.2. Necesitamos re-simular
+con ATR=0.20/RR=1.0. Esto requiere volver al código de simulación 1m.
+
+**Paso 2 — Filtro de producción equivalente:**
+Dentro de h102, separar dos subuniversos:
+- **M1A prod:** `mechanism = M1A AND score >= 4`
+- **CIMA prod:** `mechanism = CIMA AND score >= 3` (CIMA gate vigente en producción)
+
+**Paso 3 — Análisis marginal completo sobre CADA subuniverso:**
+
+Para cada variable de las 3 capas:
+```
+S1 (4h): s1, ema4hDistPct, ema4hSlope, macdHist4h, macdHistSlope4h, rsi4h, barsInS1
+S2 (1h): ciRegime, adx1h, rsiZone, rsi1h, rsi1hSlope4h, tsa1h, tsaSlope, tsi1h, tsiSlope
+S3 (15m): score, peakCount, anchorFired, m1Rsi, obDistPct, effectiveDrop
+```
+
+Métrica reportada: **N total / N filtrado / N resuelto | WR | EV = WR×RR-(1-WR) | Δ vs baseline**
+
+**Paso 4 — Top 10 combinaciones 2-variable y 3-variable:**
+Búsqueda exhaustiva de pares y tríos de variables con N≥15 en OOS.
+Ordenado por EV descendente. Separado por mecanismo.
+
+**Paso 5 — Output: tabla de configuración por símbolo**
+Para cada símbolo y mecanismo: cuál es la combinación ganadora con sus parámetros SL/TP.
+Esto es la nueva IC_TABLE construida desde datos reales de backtesting.
+
+### Símbolos
+
+5 símbolos (mismos que h101): SOL, ETH, LINK, AVAX, NEAR.
+Los datos 1m ya están descargados y cacheados — h102 no descarga nada nuevo.
+
+### Pregunta que responde H102
+
+> "¿Cuál es la combinación de variables S1+S2+S3 que maximiza EV para M1A?
+> ¿Y para CIMA? ¿Son las mismas o distintas? ¿Son consistentes en 3+ símbolos?"
+
+### Por qué Lupa V3 no está en el plan inmediato
+
+La búsqueda de h98-h101 siguió la estrategia correcta: recopilar contexto capa por capa
+antes de optimizar el scorer de S3. Si h102 encuentra que las variables de S3 (peakCount,
+score, obDistPct) tienen poder discriminante sobre producción filtrada → eso informa
+qué features incorporar en Lupa V4 (que puede incluir TSA/TSI del 15m también).
+Primero validar qué discrimina. Después codificar en Lupa.
+
+### Archivos involucrados
+
+| Archivo | Rol |
+|---|---|
+| `tests/test-profit/h102-full-matrix.ts` | Script nuevo — re-simula + análisis marginal completo |
+| `.cache/h101-*-trades.csv` | SOLO para referencia — h102 re-simula desde velas cacheadas |
+| `framework/data/context-builder.ts` | Ya tiene todos los campos (TSA/TSI incluidos) |
+| `framework/data/fetcher-1m.ts` | Ya tiene datos 1m cacheados de h101 |
+
+*Plan acordado 2026-07-01. Próximo paso: implementar h102.*
