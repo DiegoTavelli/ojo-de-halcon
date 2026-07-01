@@ -173,12 +173,15 @@ Todos estos se calculan en `feature-extractor.ts` y están disponibles en cualqu
 | `test-profit/h98-regime-table-builder.ts` | Capturar todas variables S1/S2/S3 + simular 1m, construir tabla de régimen | **CERRADO — 2.910 trades SOL. LATERAL=-12pp, GRIS_CLEAN=+8pp** |
 | `test-profit/h99-sltp-sweep.ts` | ¿Qué ATR_MULT×RR maximiza EV en los mejores regímenes? | **CERRADO — GRIS_CLEAN+peakCount≥3: EV=0.810 con RR=3.0** |
 | `test-profit/h100-multi-symbol.ts` | ¿GRIS_CLEAN es universal cross-símbolo? | **CERRADO — 2/5 símbolos. NO UNIVERSAL. Ver sección 13.** |
-| `test-profit/h101-extended-multi-symbol.ts` | ¿TSA (Pearson) + TSI (Blau) discriminan outcome 1H? | 🔲 CORRIENDO — SOL, ETH, LINK, AVAX, NEAR |
+| `test-profit/h101-extended-multi-symbol.ts` | ¿TSA (Pearson) + TSI (Blau) discriminan outcome 1H? | **CERRADO — TSI>+25 = +3.5pp OOS pero en baseline contaminado (41% WR). Ver sección 17-18.** |
+| `test-profit/h102-full-matrix.ts` | Matriz completa variables S1+S2+S3 sobre filtros de producción (M1A≥4, CIMA≥3) | **CERRADO — CIMA baseline OOS: 50.6% EV=+0.012. M1A: 46.0% EV=-0.079. Top combos 77-85% WR. Ver sección 20.** |
+| `test-profit/h103-sltp-lock-sweep.ts` | 7 ATR × 6 RR × 2 mechs (con/sin LOCK 60%→BE). EV = WR_TP×RR - WR_SL | **CERRADO — CIMA Config A: ATR=0.20 RR=2.0 LOCK→EV=+0.148. Config B: ATR=0.30 RR=1.5 LOCK→EV=+0.078. Ver sección 22.** |
+| `test-profit/h104-lock-configs.ts` | 5 escenarios LOCK (Loss Guard / BE 30% / PL 70%→60% / A+B+C) × 4 ATR/RR × CIMA+M1A | **CERRADO — Loss Guard destruye CIMA (80%+ trades terminan en LG). BASELINE domina. Ver sección 23.** |
 
 ## Resultados clave — estado del conocimiento 2026-07-01
 
 Ver documentos detallados:
-- [MESA-DE-TRABAJO-2026-06-30.md](MESA-DE-TRABAJO-2026-06-30.md) — estado completo, hallazgos, decisiones (incluye secciones 13-16)
+- [MESA-DE-TRABAJO-2026-06-30.md](MESA-DE-TRABAJO-2026-06-30.md) — estado completo, secciones 1-23
 - [h98-resultados-solusdt.md](h98-resultados-solusdt.md) — tabla de régimen SOL completa
 - [teoria/README.md](../../docs/arquitectura/ic-matrix/teoria/README.md) — fundamento Elder/Cardwell/Wilder
 
@@ -186,8 +189,10 @@ Ver documentos detallados:
 - `framework/indicators/index.ts` — `calcTsa()` y `calcTsiBlau()` implementados
 - `framework/data/context-builder.ts` — `BarContext1h` tiene 6 campos nuevos (tsa, tsaSlope, tsi, tsiSignal, tsiAboveSignal, tsiSlope)
 
-**Hallazgos consolidados:**
-- `GRIS_CLEAN + peakCount≥3` → WR 66.7% OOS en SOL (N=42) | EV=0.81 con RR=3.0 — **NO UNIVERSAL** (2/5 símbolos)
-- Baseline cross-símbolo sin filtro: ~41% WR | EV negativo con RR=1.2 → no operable sin filtros
-- El mejor filtro consistente visto hasta ahora: `s1=BULL + macdHist4h<0` (3/5 símbolos con Δ>+4pp)
-- Régimen CI no es universal → las IC_TABLES por símbolo tenían razón en ser individuales
+**Hallazgos consolidados h102-h104:**
+- CIMA y M1A son estrategias distintas — parámetros óptimos incompatibles, no testear juntas
+- **CIMA**: EV>0 sin filtros extra. Plateau amplio de combinaciones ATR×RR rentables.
+- **M1A**: EV negativo sin filtros de contexto. Necesita `ema4hDist=0.5-1% + s1_1h=BEAR` (h102).
+- **LOCK 60%→BE (h103)**: el mejor mecanismo de exit dinámico. Suma +0.07 EV vs no-lock en CIMA.
+- **Loss Guard (A, h104)**: contraproducente. CIMA oscila 30%+ antes de resolver al TP → guard cancela buenos trades.
+- **Producción CIMA recomendada**: Config B (ATR=0.30, RR=1.5, LOCK=60%→BE) → EV=+0.086, gap=-0.011

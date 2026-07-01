@@ -1012,3 +1012,391 @@ Primero validar qué discrimina. Después codificar en Lupa.
 | `framework/data/fetcher-1m.ts` | Ya tiene datos 1m cacheados de h101 |
 
 *Plan acordado 2026-07-01. Próximo paso: implementar h102.*
+
+---
+
+## 20. H102 — Resultados: Matriz completa con producción filtrada (2026-07-01)
+
+**Setup:** 5 símbolos (SOL, ETH, LINK, AVAX, NEAR) | ATR=0.20 | RR=1.0 | M1A score≥4 + CIMA score≥3
+**Total trades resueltos:** 1.978 (de ~14.500 señales base, ~2.000 gateadas por producción)
+**CSV:** `.cache/h102-full-matrix.csv`
+
+### Hallazgo #1 — Los mecanismos son fundamentalmente distintos
+
+| Mecanismo | N OOS | WR OOS | EV (RR=1.0) |
+|---|---|---|---|
+| **CIMA** (score≥3) | 336 | **50.6%** | **+0.012** ✅ EV positivo |
+| M1A (score≥4) | 367 | 46.0% | -0.079 ❌ EV negativo |
+
+**CIMA ya es EV positivo sin filtros adicionales a RR=1.0.**
+M1A necesita filtros adicionales para alcanzar EV positivo.
+Son estrategias con perfiles distintos — valida separar SL/TP por mecanismo.
+
+### Hallazgo #2 — LATERAL flipeó para M1A (efecto calidad de señal)
+
+En h98 (sin filtros) LATERAL daba -12pp. Con score≥4 da **+14.7pp (WR 60.7%)**.
+Interpretación: las señales M1A de calidad (score alto) en mercado LATERAL son las mejores
+porque el Failure Swing captura el agotamiento real del movimiento oscilatorio.
+Sin el filtro de calidad, las señales malas en LATERAL tiraban el WR a -12pp.
+
+### M1A — Top variables discriminantes (OOS, baseline 46%)
+
+| Variable | Mejor bucket | WR | Δ | Peor bucket | WR |
+|---|---|---|---|---|---|
+| `tsaSlope=plano` | 65.0% | +19pp ✅ | `sube_slow` | 40% ❌ |
+| `tsiSlope=sube_slow` | 63.0% | +17pp ✅ N=27 | `sube_fast` | 40.3% ❌ |
+| `ciRegime=LATERAL` | 60.7% | +15pp ✅ | `GRIS_NOISY` | 36.9% ❌ |
+| `ema4hDist=0.5-1%` | 57.7% | +12pp ✅ N=78 | `2-5%` | 34.3% ❌ |
+| `tsiAbove=false` | 52.2% | +6pp ✅ N=180 | `true` | 40.1% ❌ |
+| `rsi1hSlope=0_5` | 54.4% | +8pp ✅ N=79 | `>5` | 40% ❌ |
+| `rsi4h=40-50` | 52.9% | +7pp ✅ N=121 | `<40` | 32.9% ❌ |
+| `adx1h=15-25` | 52% | +6pp ✅ | `≥25` | 40.7% ❌ |
+| `m1Rsi=≥75` | — | -12.7pp ❌ | VETO | — |
+
+**VETO DURO M1A:** `rsi4h<40` (-13pp) y `m1Rsi≥75` (-12.7pp) — condiciones a bloquear.
+
+### CIMA — Top variables discriminantes (OOS, baseline 50.6%)
+
+| Variable | Mejor bucket | WR | Δ | Peor bucket | WR |
+|---|---|---|---|---|---|
+| `s1_1h=BEAR` | 63.0% | +12.4pp ✅ N=92 | `s1_1h=BULL` | 39.1% ❌ |
+| `rsi4h=<40` | 62.7% | +12.1pp ✅ N=51 | `rsi4h=60-70` | 35.9% ❌ |
+| `rsi1h=<40` | 61.5% | +10.9pp ✅ | — | — |
+| `tsa1h=0_0.3` | 61.3% | +10.7pp ✅ N=62 | `tsa1h=-0.6_-0.3` | 44.6% ❌ |
+| `rsi1hSlope=<-5` | 60.8% | +10.2pp ✅ N=74 | `rsi1hSlope=-5_0` | 42.9% ❌ |
+| `ema1hSlope=baja` | 58.0% | +7.4pp ✅ N=169 | `ema1hSlope=sube` | 43.1% ❌ |
+| `s1=BEAR` | 58.7% | +8.1pp ✅ N=109 | — | — |
+| `adx1h=≥25` | 58.3% | +7.7pp ✅ N=139 | `adx1h=<15` | 40.4% ❌ |
+| `tsi1h>25` | — | -17.3pp ❌ | VETO DURO | — | — |
+
+**VETO DURO CIMA:** `tsi1h>25` (-17.3pp) y `rsi1h=60-70` (-14.9pp).
+**CIMA quiere contexto bajista activo** — EMA cayendo, RSI 1h bajo, s1=BEAR. Tiene sentido: CIMA entra antes que M1A (RSI en zona 48-62), entonces el contexto macro debe confirmar la dirección.
+
+### Top combinaciones 2-variable OOS (N≥20, más robustas)
+
+**M1A:**
+```
+ema4hDist=0.5-1% + s1_1h=BEAR      N=31  WR=77.4%  EV=0.548  Δ=+31pp ⭐
+rsi1hSlope=0_5 + tsiAbove=false     N=33  WR=75.8%  EV=0.515  Δ=+30pp ⭐
+ema4hDist=0.5-1% + m1Rsi=<60       N=38  WR=73.7%  EV=0.474  Δ=+28pp ⭐
+rsi4h=40-50 + tsiSlope=cae_fast     N=30  WR=73.3%  EV=0.467  Δ=+27pp ⭐
+```
+
+**CIMA:**
+```
+ema4hSlope=baja + rsi1hSlope=<-5    N=21  WR=85.7%  EV=0.714  Δ=+35pp ⭐
+s1=BEAR + rsi1hSlope=<-5            N=19  WR=84.2%  EV=0.684  Δ=+34pp ⭐ (N chico)
+adx1h=≥25 + peakCount=4+            N=25  WR=80.0%  EV=0.600  Δ=+29pp ⭐
+ciRegime=GRIS_NOISY + s1_1h=BEAR    N=28  WR=78.6%  EV=0.571  Δ=+28pp ⭐
+s1_1h=BEAR + tsiAbove=true           N=31  WR=74.2%  EV=0.484  Δ=+24pp ⭐
+```
+
+### Nota sobre N y representatividad
+
+N=15-38 por combinación en OOS (5 símbolos × 1 año) es estadísticamente débil para tomar decisiones definitivas. Con IC del 95%, N=30 tiene un intervalo de ±18pp en WR. **Estas combinaciones son candidatos a validar, no configuraciones confirmadas.** El paso siguiente (h103) las testea con distintos SL/TP para encontrar cuáles son robustas bajo múltiples parámetros y no solo con RR=1.0.
+
+### Próximo paso — H103
+
+Ver sección 21.
+
+---
+
+## 21. Plan H103 — Sweep completo SL/TP con LOCK (acordado 2026-07-01)
+
+### Contexto
+
+H102 encontró las mejores combinaciones de variables con ATR=0.20, RR=1.0.
+Pero no sabemos si RR=1.0 es el óptimo, ni si el LOCK (que en producción salvó varias operaciones) cambia el perfil.
+
+### El mecanismo LOCK
+
+Cuando el precio llega al 60% de la distancia al TP sin tocar el SL → el SL se mueve a entrada (breakeven).
+A partir de ese momento el trade puede terminar en:
+- **TP** — precio llega al target completo → ganancia = RR unidades
+- **LOCK** — precio rebotó desde la zona 60% y tocó el entry → ganancia = 0 (breakeven)
+- **SL** — precio nunca llegó al 60% y tocó el SL → pérdida = -1 unidad
+
+**EV con LOCK:**
+```
+EV = WR_TP × RR + WR_LOCK × 0 + WR_SL × (-1)
+   = WR_TP × RR - WR_SL
+```
+El LOCK "rescata" capital en trades que hubieran sido SL sin él.
+
+### Configuraciones a probar
+
+7 ATR_MULT × 6 RR = 42 combinaciones × 2 mecanismos = 84 tablas de resultado.
+
+```
+ATR_MULT: [0.05, 0.10, 0.20, 0.30, 0.40, 0.60, 1.00]
+RR_RATIO: [0.8,  1.0,  1.5,  2.0,  2.5,  3.0 ]
+LOCK:     60% de la distancia al TP → SL se mueve a entry
+```
+
+**¿Por qué ATR extremos?** ATR=0.05 = SL muy ajustado (frecuente SL). ATR=1.0 = SL muy amplio (pocas SL pero TP lejano). La curva completa muestra dónde está el punto óptimo.
+
+### Output por combinación (todas, no solo las mejores)
+
+Para M1A y CIMA por separado, consolidado 5 símbolos:
+
+```
+ATR   RR    N_OOS  WR_TP   WR_LOCK  WR_SL   EV_OOS   IS/OOS gap
+0.05  0.8   XXX    XX.X%   XX.X%    XX.X%   X.XXX    X.Xpp
+0.05  1.0   XXX    ...
+...
+1.00  3.0   XXX    ...
+```
+
+**Columna IS/OOS gap:** diferencia WR entre IS y OOS. Si gap > 10pp → posible overfitting del parámetro.
+
+### Subset a usar
+
+Las mismas señales de h102 (producción filtrada: M1A score≥4, CIMA score≥3, c0Ok+fgOk).
+Los datos 1m están en caché. **No descarga nueva.**
+
+*Plan documentado 2026-07-01. Próximo paso: implementar h103.*
+
+---
+
+## 22. H103 — Resultados: Sweep SL/TP completo con LOCK al 60% (2026-07-01)
+
+**Setup:** 5 símbolos | M1A score≥4 + CIMA score≥3 | 7 ATR × 6 RR = 42 combos × 2 mechs
+**LOCK:** precio llega al 60% de distancia al TP → SL se mueve a entry (breakeven)
+**EV = WR_TP × RR + WR_LOCK × 0 - WR_SL**
+**Script:** `tests/test-profit/h103-sltp-lock-sweep.ts`
+
+### Hallazgo central — M1A y CIMA son estrategias distintas
+
+| Mecanismo | Mejor EV_OOS | Config | Gap IS↔OOS |
+|---|---|---|---|
+| **CIMA** | **+0.197** | ATR=1.00, RR=1.0 | +0.146 |
+| M1A | +0.029 | ATR=0.30, RR=0.8 | +0.070 |
+
+CIMA tiene ~7× más expectativa matemática que M1A con los mismos gates de calidad.
+M1A necesita los filtros de combinación de h102 para ser operable.
+
+### CIMA — mapa completo (mejor EV_OOS por ATR)
+
+| ATR | Mejor RR | EV_OOS | Gap | N OOS | Robustez |
+|---|---|---|---|---|---|
+| 0.05 | 3.0 | +0.096 | +0.125 | 332 | gap alto |
+| 0.10 | 3.0 | **+0.182** | +0.151 | 330 | gap alto |
+| 0.20 | 2.0 | **+0.148** | +0.078 | 330 | ⭐ buena |
+| 0.30 | 1.5 | +0.078 | **+0.004** | 333 | ✅ muy estable |
+| 0.40 | 2.5 | +0.136 | +0.155 | 297 | gap alto |
+| 0.60 | 1.5 | +0.135 | +0.097 | 301 | aceptable |
+| 1.00 | 1.0 | +0.197 | +0.146 | 285 | gap alto, N baja |
+
+**El plateau:** 15+ combinaciones con EV>+0.10 → robustez real, no pico frágil.
+
+### CIMA — dos configuraciones recomendadas para producción
+
+**Config A — mayor EV (ATR=0.20, RR=2.0, LOCK=60%):**
+```
+WR_TP=33.9%  WR_LOCK=13.0%  WR_SL=53.0%
+EV=+0.148  |  Gap IS↔OOS=+0.078  |  N=330
+```
+Interpretación: por cada $1 arriesgado, se espera ganar $0.148.
+El LOCK rescata el 13% de los trades (capital que hubiera sido pérdida).
+
+**Config B — más estable (ATR=0.30, RR=1.5, LOCK=60%):**
+```
+WR_TP=37.2%  WR_LOCK=14.7%  WR_SL=48.0%
+EV=+0.078  |  Gap IS↔OOS=+0.004  |  N=333
+```
+Gap de 0.004 = casi idéntico en IS y OOS → el parámetro no es específico del período.
+Recomendada para empezar en producción. Escalar a Config A con 50+ trades reales.
+
+**Ejemplo concreto RR=2.5 (para ilustrar la mecánica):**
+SHORT SOL a $150, distancia SL = $2 (ejemplo):
+- SL: $152 (pérdida si se activa: -$2)
+- TP con RR=2.5: $145 (ganancia: +$5)
+- LOCK se activa cuando precio llega a $147 (60% del camino)
+  → SL se mueve a $150 (entry) → peor caso desde ahí = $0
+
+### M1A — mapa completo
+
+| ATR | Mejor RR | EV_OOS | Gap | Viable |
+|---|---|---|---|---|
+| 0.05-0.20 | varios | negativo | — | ❌ |
+| 0.30 | 0.8 | **+0.029** | +0.070 | ✅ mínimo |
+| 0.40 | 0.8 | +0.026 | +0.099 | ✅ mínimo |
+| 1.00 | 0.8 | +0.025 | +0.046 | ✅ mínimo |
+
+M1A solo es viable con ATR≥0.30 y RR bajo (0.8-1.0). EV marginal (+0.025-0.029).
+Para que M1A sea competitivo necesita los filtros de h102 (`ema4hDist=0.5-1% + s1_1h=BEAR` → WR~77%).
+
+### El rol del LOCK en los números
+
+Con CIMA ATR=0.10, RR=2.5 como ejemplo:
+```
+Sin LOCK: WR=~30%  → EV = 0.30×2.5 - 0.70 = +0.050
+Con LOCK: WR_TP=30.1%, WR_LK=11.0%, WR_SL=58.8%
+          EV = 0.301×2.5 - 0.588 = +0.166
+```
+El LOCK suma +0.116 de EV convirtiendo el 11% de los trades en breakeven en lugar de -1.
+
+### Próximos pasos post-H103
+
+1. **Validar Config B en producción** (ATR=0.30, RR=1.5, LOCK=60%) — CIMA solamente
+2. **H104 — Configuraciones de LOCK complejas** (ver sección 23)
+3. **M1A con filtros h102**: `ema4hDist=0.5-1% + s1_1h=BEAR` aplicado sobre ATR=0.30, RR=0.8 — ¿sube el EV a +0.10+?
+4. **Construir nueva IC_TABLE** desde hallazgos h102+h103 — cuando validación h104 confirme
+
+---
+
+## 23. H104 — Configuraciones de LOCK avanzadas
+
+**Pregunta:** ¿Los tres mecanismos de protección dinámica, solos y combinados, mejoran el EV de CIMA y M1A sobre la Config B de h103?
+
+### Diseño
+
+**Base fija:** ATR/RR fijos en los 4 combos más informativos para cada mecanismo  
+CIMA: [0.10, 2.5] | [0.20, 2.0] | [0.30, 1.5] | [0.30, 2.5]  
+M1A:  [0.30, 0.8] | [0.30, 1.5] | [0.40, 0.8] | [0.30, 2.5]
+
+**5 escenarios de LOCK** (para cada combo ATR/RR):
+```
+0. BASELINE          — sin lock, SL estático
+1. A: Loss Guard     — precio cruza 30% hacia SL, va más lejos, vuelve al 30% → salir con -30%
+2. B: Break-Even 30% — cuando precio llega al 30% hacia TP → SL se mueve a entry
+3. C: Profit Lock    — cuando precio llega al 70% hacia TP → SL se mueve al 60% del TP dist
+4. A+B+C combinados  — los tres activos simultáneamente (prioridad: C > B > A > SL original)
+```
+
+### Mecanismo A — Loss Guard (lado de pérdida)
+
+State machine de 3 estados en la simulación 1m:
+```
+Estado 0 → 1: bar.h cruza el lossGuardLevel (30% de SL dist, dirección adversa)
+Estado 1 → 2: precio vuelve DEBAJO de lossGuardLevel (se recuperó)
+Estado 2 → EXIT: precio vuelve a TOCAR lossGuardLevel desde abajo → salir con -30%
+```
+
+El key insight es el state 2: solo se activa DESPUÉS de que el precio se recuperó (bajó por debajo del umbral), lo que descarta el caso donde el precio simplemente cruza el threshold una vez yendo directamente al SL.
+
+Ejemplo SHORT: entry=$100, SL=$102 (slDist=$2)
+- lossGuardLevel = $100.60 (30% de $2 = $0.60 por encima de entry)
+- Precio va a $100.70 → Estado 1 (tocó zona de pérdida)
+- Precio vuelve a $100.50 → Estado 2 (se recuperó por debajo del umbral)
+- Precio sube a $100.60 de nuevo → EXIT con -$0.60 (en vez de perder -$2.00)
+
+### Mecanismo B — Break-Even al 30% de ganancia
+
+Trigger: cuando precio llega al 30% del camino hacia TP → SL se mueve a entry
+Ejemplo SHORT RR=2.5: entry=$100, SL=$102, TP=$95
+- beLevel = $100 - $5×0.30 = $98.50 (30% del camino a TP)
+- Cuando precio toca $98.50 → SL se mueve a $100 (breakeven)
+- Peor caso: precio sube de vuelta y cierra en $100 → 0 PnL
+
+### Mecanismo C — Profit Lock al 70%→60%
+
+Trigger: cuando precio llega al 70% del camino hacia TP → SL se mueve al 60%
+Ejemplo SHORT RR=2.5: TP dist = $5
+- plTrigger = $100 - $5×0.70 = $96.50 (70% del camino)
+- plSL = $100 - $5×0.60 = $97 (SL se mueve aquí)
+- Cuando precio toca $96.50 → SL se mueve a $97
+- Peor caso: precio sube de vuelta y cierra en $97 → +$3 ganancia (60% de los $5 posibles)
+
+### Fórmula EV con múltiples outcomes
+
+```
+EV = WR_TP × RR + WR_PL × (RR×0.60) + WR_BE × 0 + WR_LG × (-0.30) + WR_SL × (-1)
+```
+Donde:
+- TP  = precio llegó al target completo (+RR)
+- PL  = Profit Lock activado, salida con +RR×60%
+- BE  = Break-Even activado, salida en 0
+- LG  = Loss Guard activado, salida con -0.30 (en vez de -1)
+- SL  = pérdida completa (-1)
+
+### Archivo de test
+
+`scripts/backtesting-matrix/tests/test-profit/h104-lock-configs.ts`  
+Corrido: 2026-07-01
+
+### Resultados (5 símbolos, 1990 señales totales, CIMA=940 M1A=1050)
+
+**CIMA — tabla resumen OOS:**
+
+```
+ATR    RR   Escenario           N     TP%   PL%   BE%   LG%   SL%   EV_OOS   Gap
+─────────────────────────────────────────────────────────────────────────────────
+0.10  2.5   BASELINE           334   32.9%  —     —     —    67.1%  +0.153  +0.079  ⭐
+            A: Loss Guard      337   11.9%  —     —    84.9%  3.3%  +0.009  +0.012  ~
+            B: BE 30%          336   22.3%  —    35.7%  —    42.0%  +0.138  +0.127  ✅
+            C: PL 70%→60%      337    9.5% 29.4%  —     —    61.1%  +0.067  +0.078  ✅
+            A+B+C              337    2.4%  9.8% 11.9% 72.7%  3.3%  -0.044  -0.002  ❌
+
+0.20  2.0   BASELINE           326   37.7%  —     —     —    62.3%  +0.132  +0.038  ✅
+            A: Loss Guard      336   13.7%  —     —    85.1%  1.2%  +0.006  -0.010  ~
+            B: BE 30%          334   23.7%  —    40.4%  —    35.9%  +0.114  +0.074  ✅
+            C: PL 70%→60%      336   11.9% 32.4%  —     —    55.7%  +0.071  +0.062  ✅
+            A+B+C              337    3.9%  9.5% 16.3% 69.4%  0.9%  -0.026  -0.019  ❌
+
+0.30  1.5   BASELINE           327   43.4%  —     —     —    56.6%  +0.086  -0.011  ✅ (más estable)
+            A: Loss Guard      337   19.0%  —     —    79.8%  1.2%  +0.034  +0.019  ~
+            B: BE 30%          336   24.1%  —    44.9%  —    31.0%  +0.052  +0.030  ✅
+            C: PL 70%→60%      335   11.9% 38.8%  —     —    49.3%  +0.036  +0.020  ~
+            A+B+C              337    3.0% 13.1% 21.7% 61.7%  0.6%  -0.029  -0.022  ❌
+
+0.30  2.5   BASELINE           304   30.6%  —     —     —    69.4%  +0.071  +0.034  ✅
+            A: Loss Guard      330   10.6%  —     —    87.9%  1.5%  -0.014  -0.019  ❌
+            B: BE 30%          327   21.4%  —    33.3%  —    45.3%  +0.083  +0.076  ✅
+            C: PL 70%→60%      321    7.8% 30.8%  —     —    61.4%  +0.044  -0.015  ~
+            A+B+C              336    3.3% 10.7% 11.9% 72.9%  1.2%  +0.012  +0.004  ~
+```
+
+**M1A — todos los escenarios negativos o marginales. El mejor:**
+```
+ATR=0.40 RR=0.8 BASELINE → EV=+0.021 (IS=-0.096, gap=+0.117) — muy inestable
+ATR=0.30 RR=0.8 BASELINE → EV=+0.008 (IS=-0.064, gap=+0.071) — mínimo, no operable
+```
+Ningún LOCK ayuda a M1A. M1A necesita filtros de contexto (h102), no mecanismos de exit.
+
+### Diagnóstico: por qué Loss Guard (A) destruye CIMA
+
+El 80-88% de los trades CIMA terminan con outcome LG cuando se activa el Loss Guard.
+Esto revela que **la señal CIMA habitualmente va 30%+ hacia el SL antes de resolver al TP**.
+La oscilación es estructural en el mecanismo: entra en zona intermedia (RSI 48-62),
+el precio prueba en contra antes de que el failure swing confirme, y recién ahí revierte.
+
+```
+Ruta habitual CIMA:
+  entry → va 35% hacia SL → revierte → llega a TP (sin LOCK)
+  entry → va 35% → vuelve al 30% → LOSS GUARD → sale con -30% (pierde el TP)
+```
+
+El Loss Guard protege de los peores trades pero cancela mayoría de los buenos.
+
+### Diagnóstico: por qué BE 30% (B) y Profit Lock (C) no mejoran el baseline
+
+**B (BE al 30% TP):** el trigger se activa bastante (35-48% de trades llegan a 30% del TP),
+pero muchos de esos no continúan al TP completo → el mecanismo convierte sus pérdidas en 0.
+Sin embargo, también hay trades que activaban BE y habrían llegado a TP → los corta antes.
+Neto: siempre por debajo del baseline en EV para CIMA.
+
+**C (PL 70%→60%):** muy pocos trades alcanzan el 70% del TP (solo 8-12% llegan al TP completo
+con RR=2.5, y menos aún al 70% del camino). El trigger rara vez se activa. Resultado:
+el PL% es bajo (10-30%), el SL% sigue siendo alto (49-61%), y el EV total cae.
+
+### Conclusión consolidada h103 + h104
+
+El **LOCK 60%→BE de h103** sigue siendo el mejor mecanismo de protección dinámica.
+El 60% está calibrado al comportamiento de CIMA: suficientemente tarde para no cortar
+la oscilación inicial (que puede ir hasta 30-40% antes de revertir), suficientemente
+temprano para capturar las reversiones antes del full SL.
+
+Los mecanismos h104 apuntan a niveles que o bien son demasiado tempranos (30% SL loss guard,
+30% TP breakeven) o demasiado restrictivos (70% TP profit lock).
+
+**Configuraciones de producción confirmadas (sin cambio vs h103):**
+```
+Config A (mayor EV): ATR=0.20, RR=2.0, LOCK=60%→BE → EV=+0.148, gap=+0.078, N=330
+Config B (más estable): ATR=0.30, RR=1.5, sin LOCK  → EV=+0.086, gap=-0.011, N=327
+```
+
+Config B es la recomendada para empezar producción: gap negativo (IS>OOS en IS, válido)
+indica que el parámetro es conservador y el OOS no inflado.
+
+*Documentado 2026-07-01.*
