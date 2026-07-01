@@ -27,23 +27,36 @@ import type { RawSignal } from './signal-scanner';
 const SLOT_15M = 900_000; // ms
 
 export interface SimParams {
-  cancelTolerance: number; // CIMA, pp (prod: 2.5)
-  entryBuffer:     number; // CIMA, pp (prod: 0.5)
-  atrMult:         number; // prod: 0.05
-  rrRatio:         number; // prod: 1.2
-  lockTriggerFrac: number; // prod: 0.70
-  lockFloorFrac:   number; // prod: 0.60
-  capMs:           number; // walk-forward post-entry, prod: 4h = 14_400_000
+  cancelTolerance:       number; // CIMA, pp (prod: 2.5)
+  entryBuffer:           number; // CIMA, pp (prod: 0.5)
+  m1aFreshDropThreshold: number; // M1A, pp — réplica de WATCHING_FRESH_DROP (prod: 5)
+  atrMult:               number; // prod: 0.05
+  rrRatio:               number; // prod: 1.2
+  lockTriggerFrac:       number; // prod: 0.70
+  lockFloorFrac:         number; // prod: 0.60
+  capMs:                 number; // walk-forward post-entry, prod: 4h = 14_400_000
+  /** Escala la distancia SL total (estructural + buffer ATR 4h). 1.0 = comportamiento actual. */
+  slMultiplier:          number;
+  /**
+   * Si true, el TP se calcula sobre la distancia BASE (slMultiplier=1), no
+   * sobre el SL ya ensanchado — desacopla TP de SL en vez de usar rrRatio
+   * sobre el SL final. Permite probar "TP fijo, SL variable" (relación
+   * inversa SL↔TP de la literatura, arXiv:1411.5062).
+   */
+  decoupleTp:            boolean;
 }
 
 export const DEFAULT_SIM_PARAMS: SimParams = {
-  cancelTolerance: 2.5,
-  entryBuffer:     0.5,
-  atrMult:         0.05,
-  rrRatio:         1.2,
-  lockTriggerFrac: 0.70,
-  lockFloorFrac:   0.60,
-  capMs:           4 * 3_600_000,
+  cancelTolerance:       2.5,
+  entryBuffer:           0.5,
+  m1aFreshDropThreshold: 5,
+  atrMult:               0.05,
+  rrRatio:               1.2,
+  lockTriggerFrac:       0.70,
+  lockFloorFrac:         0.60,
+  capMs:                 4 * 3_600_000,
+  slMultiplier:          1.0,
+  decoupleTp:            false,
 };
 
 export type Sim1mResult =
@@ -100,7 +113,7 @@ interface TickContext {
 }
 
 /** Cierres de velas 15m cerradas desde m1Ts (exclusive) hasta antes del slot de `ts`. */
-function closedClosesUntil(bars15m: Candle[], ts: number): number[] {
+export function closedClosesUntil(bars15m: Candle[], ts: number): number[] {
   const slotOpenTs = Math.floor(ts / SLOT_15M) * SLOT_15M;
   return bars15m.filter((b) => b.ts < slotOpenTs).map((b) => b.c);
 }
@@ -168,8 +181,20 @@ function evalTick(
     if (confirmed) return { type: 'ENTER', price: bar1m.c };
     return null;
   }
-  // M1A: ya cubierto el breach arriba (PRICE_BREACH_M1H); si no hay breach, entra.
-  return { type: 'ENTER', price: bar1m.c };
+  // M1A: réplica de WATCHING_FRESH_DROP (failure-swing-entry.service.ts:1149-1209)
+  // — el breach de precio ya se cubrió arriba; acá se exige el mismo
+  // freshDrop >= umbral que producción antes de permitir la entrada.
+  // Validado en vivo contra Binance (h93): freshRsi15m() reconstruye fielmente
+  // el RSI que produciría el polling real (diff 0.00-0.27pp en 3 símbolos).
+  {
+    const fresh = freshRsi15m(bar1m.ts, closedCloses, [bar1m]);
+    if (isNaN(fresh)) return null;
+    const freshDrop = dir === 'SHORT' ? m1Rsi - fresh : fresh - m1Rsi;
+    if (freshDrop >= params.m1aFreshDropThreshold) {
+      return { type: 'ENTER', price: bar1m.c };
+    }
+    return null;
+  }
 }
 
 /**
@@ -293,10 +318,19 @@ function buildEntryResult(
   // con el ATR del contexto 4h de la señal — GAP declarado.
   const atr4h = sig.ctx4h?.atrPct != null ? (sig.ctx4h.atrPct / 100) * fillPrice : 0;
   const refPrice = sig.mechanism === 'M1A' ? sig.m1Bar.c : fillPrice;
-  const slDistAbs = Math.abs(m1High - refPrice) + atr4h * params.atrMult;
+  const slDistAbsBase = Math.abs(m1High - refPrice) + atr4h * params.atrMult;
+  const slDistAbs = slDistAbsBase * params.slMultiplier;
   const atrBasedPct = (slDistAbs / fillPrice) * 100;
   const slPct = Math.max(atrBasedPct, 0.5);
-  const tpPct = slPct * params.rrRatio;
+
+  let tpPct: number;
+  if (params.decoupleTp) {
+    const baseAtrBasedPct = (slDistAbsBase / fillPrice) * 100;
+    const baseSlPct = Math.max(baseAtrBasedPct, 0.5);
+    tpPct = baseSlPct * params.rrRatio; // TP fijo: no se mueve aunque el SL se ensanche
+  } else {
+    tpPct = slPct * params.rrRatio;
+  }
 
   const slDist = (slPct / 100) * fillPrice;
   const tpDist = (tpPct / 100) * fillPrice;

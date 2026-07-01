@@ -27,7 +27,20 @@ export interface BarContext4h {
   rsi:          number;         // Wilder RSI 14
   s1:           ImpulseState;   // MACD impulse (EMA13 + hist)
   atr:          number;         // ATR Wilder 14
-  ema13:        number;         // EMA13 (tendencia)
+  ema13:        number;         // EMA13 (fast — tendencia corta)
+  ema26:        number;         // EMA26 (slow — nivel macro Elder, soporte/resistencia)
+  /**
+   * Distancia % del precio de cierre al EMA13: (close - ema13) / ema13 * 100.
+   * Positivo = precio sobre EMA (tendencia alcista). Negativo = precio bajo EMA.
+   * Gate Elder: SHORT óptimo cuando precio retrocede al EMA desde arriba (ema4hDistPct cerca de 0).
+   */
+  ema4hDistPct: number;
+  /**
+   * Slope del EMA13 en pp/barra: ema13[i] - ema13[i-1].
+   * Positivo = EMA subiendo. Negativo = EMA bajando.
+   * Permite detectar aceleración/desaceleración de la tendencia 4h.
+   */
+  ema4hSlope:   number;
   macdLine:     number;         // EMA12 - EMA26
   macdSignal:   number;         // EMA9 de macdLine
   macdHist:     number;         // macdLine - macdSignal
@@ -48,6 +61,32 @@ export interface BarContext1h {
   ci:           number;   // Choppiness Index 14 — <38.2 trending, >61.8 choppy
   adx:          number;   // ADX Wilder 14 — fuerza de tendencia (no discrimina mucho)
   rsi1hSlope4h: number;   // rsi[i] - rsi[i-4] — gate CIMA h39 (+7-11pp OOS), ver checkCimaGateBSlope en producción
+  ema13:        number;   // EMA13 1h (tendencia corta)
+  ema26:        number;   // EMA26 1h (slow — complemento EMA 4h para Elder)
+  /**
+   * Distancia % del precio de cierre al EMA13 1h: (close - ema13) / ema13 * 100.
+   * Refleja cuánto se alejó el precio de la EMA en la escala intermedia.
+   * Gate Elder: precio 1h acercándose al EMA 4h desde abajo (corto retroceso) → entrada ideal.
+   */
+  ema1hDistPct: number;
+  /** Slope del EMA13 1h: ema13[i] - ema13[i-1]. Positivo = sube, negativo = baja. */
+  ema1hSlope:   number;
+
+  /**
+   * Régimen CI — portado de getCiRegime() en ic-matrix.service.ts (producción).
+   * Usado para construir la clave IC_TABLES lookup: `${s1}+${ciRegime}+${rsiZone}`.
+   * null = zona ambigua (CI 62-50 con ADX ≥20 no encaja en ningún régimen definido,
+   * o CI en rango no clasificado) — igual que producción que devuelve null en ese caso.
+   */
+  ciRegime: string | null;
+
+  /**
+   * Zona RSI 1h — portado de getRsiZone() en ic-matrix.service.ts (producción).
+   * Valores: EXTREME_OB / EXTREME_OS / PLATEAU_OB / PLATEAU_OS /
+   *          OB_APPROACH / OS_APPROACH / NEUTRAL
+   * Crítico para detectar PLATEAU_OB (SHORT extremo) y PLATEAU_OS (LONG reversal).
+   */
+  rsiZone: string;
 
   // shape1h está AUSENTE intencionalmente: requiere una serie histórica de RSI
   // (últimas 20-60 barras), no el valor de una sola barra. No puede vivir en
@@ -61,6 +100,30 @@ export interface BarContext1h {
   //
   // drop1 (caída RSI 15m en primera vela post-pico) tampoco está aquí.
   // En backtesting: b15m[sigIdx + 1].rsi — requiere el array 15m del símbolo.
+}
+
+// ─── Helpers de régimen/zona (portados de ic-matrix.service.ts) ──────────────
+
+function getCiRegimeLocal(ci: number, adx: number): string | null {
+  if (ci > 62 && adx < 25)               return 'LATERAL';
+  if (ci >= 50 && ci <= 62 && adx < 20)  return 'GRIS_CLEAN';
+  if (ci >= 50 && ci <= 62 && adx >= 20) return 'GRIS_NOISY';
+  if (ci < 50)                            return 'TRENDING';
+  return null;
+}
+
+function getRsiZoneLocal(rsiArr: number[], idx: number): string {
+  const r = rsiArr[idx];
+  if (r > 75) return 'EXTREME_OB';
+  if (r < 25) return 'EXTREME_OS';
+  let obStreak = 0, osStreak = 0;
+  for (let j = idx; j >= 0 && rsiArr[j] >= 58 && rsiArr[j] <= 72; j--) obStreak++;
+  for (let j = idx; j >= 0 && rsiArr[j] >= 28 && rsiArr[j] <= 42; j--) osStreak++;
+  if (obStreak >= 3) return 'PLATEAU_OB';
+  if (osStreak >= 3) return 'PLATEAU_OS';
+  if (r > 60 && r <= 72) return 'OB_APPROACH';
+  if (r >= 28 && r < 40) return 'OS_APPROACH';
+  return 'NEUTRAL';
 }
 
 // ─── Build 4h context map ─────────────────────────────────────────────────────
@@ -83,6 +146,9 @@ export function build4hContextMap(candles4h: Candle[]): Map<number, BarContext4h
       s1:           s1Arr[i],
       atr:          atrArr[i],
       ema13:        macd.ema13[i],
+      ema26:        macd.ema26[i],
+      ema4hDistPct: macd.ema13[i] !== 0 ? (c.c - macd.ema13[i]) / macd.ema13[i] * 100 : NaN,
+      ema4hSlope:   i >= 1 ? macd.ema13[i] - macd.ema13[i - 1] : NaN,
       macdLine:     macd.macdLine[i],
       macdSignal:   macd.signal[i],
       macdHist:     macd.hist[i],
@@ -113,6 +179,9 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
       rsi:          rsiArr[i],
       s1:           s1Arr[i],
       ema13:        macd.ema13[i],
+      ema26:        macd.ema26[i],
+      ema1hDistPct: macd.ema13[i] !== 0 ? (c.c - macd.ema13[i]) / macd.ema13[i] * 100 : NaN,
+      ema1hSlope:   i >= 1 ? macd.ema13[i] - macd.ema13[i - 1] : NaN,
       macdLine:     macd.macdLine[i],
       macdSignal:   macd.signal[i],
       macdHist:     macd.hist[i],
@@ -120,6 +189,8 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
       ci:           ciArr[i],
       adx:          adxArr[i],
       rsi1hSlope4h: i >= 4 ? rsiArr[i] - rsiArr[i - 4] : NaN,
+      ciRegime:     getCiRegimeLocal(ciArr[i], adxArr[i]),
+      rsiZone:      getRsiZoneLocal(rsiArr, i),
     });
   }
   return map;

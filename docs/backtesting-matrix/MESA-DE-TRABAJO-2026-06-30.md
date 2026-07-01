@@ -1,0 +1,695 @@
+# Mesa de Trabajo — 2026-06-30
+## Revisión arquitectónica IC Matrix + Elder Triple Screen
+
+---
+
+## 1. Contexto: qué construimos y dónde estamos
+
+El IC Matrix nació como una implementación del Triple Screen de Elder adaptada a cripto 15m.
+La idea original era correcta: S1 (4h impulso) como filtro macro, S2 (régimen CI) como filtro
+intermedio, y la señal 15m Failure Swing como trigger. Sin embargo, en el camino nos desviamos:
+los filtros S1/S2 quedaron como "compuertas booleanas de acceso" en lugar de ser el núcleo
+directional de la estrategia. El Failure Swing RSI 15m tomó todo el protagonismo.
+
+### Lo que sabemos que funciona
+- Failure Swing RSI Wilder 15m detecta reversiones reales (señales M1A/CIMA)
+- Los gates de calidad (Score≥4, FreshGate, PRICE_BREACH, CHoCH, obDistPct) elevan WR
+- OOS validado: WR ~85-88% con todos los gates activos (serie h50-h75)
+- El mecanismo de SL/TP/LOCK funciona correctamente (auditado sesión anterior)
+
+### Lo que descubrimos hoy y cambia el cuadro
+
+**Hallazgo 1 — IC_TABLES gate no agrega calidad:**
+Al filtrar ETH por `icTableGateOk` (s1+ciRegime+rsiZone match en tabla):
+- Total trades: 566, WR=52.7%
+- Trades "PROD" (IC_TABLES match): 85 (15%), WR=52.9%
+
+El IC_TABLES gate reduce el volumen un 85% pero no mejora el WR en absoluto.
+Conclusión: **la tabla no discrimina calidad de señal, solo condición de mercado.**
+El edge real está en los gates de Failure Swing + Lupa, no en la tabla.
+
+**Hallazgo 2 — Los valores IC_TABLES vienen de retornos raw 4h, no de Failure Swing:**
+
+Se auditó el script original de generación: `scripts/backtesting/pilar2-direccional/ema-bb-compare/ic-matrix-eth-lifetime.cjs`.
+
+El cálculo exacto:
+```
+dirRate = fracción de velas 4h con retorno > +0.3% en la dirección
+ic4h    = (dirRate - 0.5) × 2
+sl_pct  = magLoss × 1.2
+tp_pct  = magWin  × 0.8
+kelly   = dirRate - (1 - dirRate) / (magWin / magLoss)
+```
+
+**Problema crítico:** ic4h mide si el precio de cierre de la vela 4h subió/bajó más de 0.3%.
+No mide si un trade Failure Swing RSI gateado (Score≥4, FreshGate, PRICE_BREACH, CHoCH) resultó
+en TP o SL. Son modelos completamente distintos. Los sl_pct/tp_pct de la tabla son derivados
+de magnitudes promedio de las velas 4h, no de los niveles M1 de RSI 15m.
+
+**Consecuencia:** El `icTableGateOk` que replica la lógica de producción usa valores que no
+tienen validez estadística para el sistema actual. Confirma el hallazgo 1: 566→85 trades sin
+mejora de WR porque la tabla no habla el idioma de la estrategia.
+
+**Hallazgo 3 — Framework y producción no estaban alineados:**
+El framework de backtesting no usaba IC_TABLES en absoluto — solo chequeaba `s1` (c0Ok).
+Recién en esta sesión se implementó el `icTableGateOk` que replica el lookup de producción.
+Todo el backtesting anterior (h01-h96) usó una aproximación de producción, no producción exacta.
+
+---
+
+## 1b. Hallazgo H97 — Gate Elder EMA 4h (test corrido 2026-06-30)
+
+**Hipótesis:** las señales que entran cuando el precio está cerca del EMA 4h (Elder S2) tienen mejor WR.
+
+**Setup:** 16 símbolos | IS 2024-06-01→2025-06-01 | OOS 2025-06-01→2026-06-30 | 26.347 trades
+Gates: c0Ok + fgOk + evaluateM1A (score≥4 ANCHOR) | ATR_MULT=0.05 | RR=1.2
+
+```
+BASELINE OOS — sin gate EMA 4h
+  SHORT: 44.9% (N=4.987)     LONG: 42.8% (N=4.700)
+
+BANDA ema4hDistPct (distancia absoluta % al EMA13 4h)
+  Banda      OOS SHORT           OOS LONG
+  ≤0.5%      48.3% (N=621)       44.0% (N=664)    +3.4pp / +1.2pp
+  0.5–1%     48.7% (N=552)       43.4% (N=583)    +3.8pp / +0.6pp
+  1–2%       44.4% (N=1.107)     44.4% (N=1.090)  similar
+  2–5%       42.8% (N=2.104)     40.9% (N=1.888)  -2.1pp / -1.9pp
+  5–10%      45.3% (N=552)       45.8% (N=417)    variable
+  
+SLOPE EMA 4h (OOS SHORT):
+  EMA bajando (slope<0): 44.7%    EMA subiendo (slope>0): 47.3%
+```
+
+**Lectura:**
+- Precio dentro del 1% del EMA 4h → SHORT da +3-4pp OOS vs baseline. Edge real pero contenido.
+- Precio alejado (2-5%) → WR baja a 42.8% (-2pp). Las señales "alejadas" son peores.
+- El efecto es asimétrico: SHORT se beneficia más que LONG del EMA como referencia.
+- N combinado ≤1% OOS SHORT = 1.173 trades con 48.5% WR promedio.
+
+**Conclusión H97:** `abs(ema4hDistPct) ≤ 1%` tiene edge estadístico pero no resuelve el WR bajo.
+El sistema base OOS (44.9%) no llega al 85-88% que mostraban h50-h75. El gap es estructural.
+→ Script: [h97-elder-ema4h-gate.ts](../../scripts/backtesting-matrix/tests/test-profit/h97-elder-ema4h-gate.ts)
+
+**Nueva variable disponible en framework:** `ema4hDistPct`, `ema4hSlope`, `ema26` (4h y 1h).
+Ahora también disponible en 1h: `ema1hDistPct`, `ema1hSlope`, `ciRegime`, `rsiZone`.
+Ver: [context-builder.ts](../../scripts/backtesting-matrix/framework/data/context-builder.ts)
+
+---
+
+## 2. La pregunta arquitectónica central
+
+### ¿Estamos usando Elder correctamente?
+
+Elder Triple Screen fue diseñado para operar en la dirección de la tendencia de la escala
+mayor, entrar en el retroceso de la escala intermedia, y ejecutar con la señal de la menor.
+
+**Cómo debería funcionar Elder puro:**
+```
+4h (tendencia macro)   → BTC/SOL en uptrend: solo LONG
+1h (ola de retroceso) → RSI 1h baja a sobreventa / precio retrocede al EMA
+15m (trigger)          → Failure swing RSI 15m como entrada exacta
+TP                     → A la altura del EMA 4h o nivel estructural mayor
+```
+
+**Cómo lo implementamos nosotros:**
+```
+4h (S1)    → Compuerta booleana: BEAR → permitir SHORT, BULL → permitir LONG
+1h (S2)    → Compuerta booleana: régimen CI define si hay señal
+15m (señal)→ Failure swing RSI = toda la lógica de la estrategia
+TP         → % fijo calculado desde el pico M1 (corto plazo, 15m-1h horizon)
+```
+
+**El problema:** tratamos S1 y S2 como filtros de permiso, no como componentes activos
+de la estrategia. El TP es micro (distancia al pico RSI) en lugar de macro (distancia al EMA 4h).
+Operamos corto plazo dentro de un sistema diseñado para mediano plazo.
+
+### La visión de Elder que aún no implementamos
+
+Diego plantea la entrada correcta según la teoría:
+
+```
+Condición setup Elder completo:
+  ✓ S1 (4h) BEAR: EMA 4h viene cayendo, DI- > DI+
+  ✓ S2 (1h): precio sube hasta el EMA 4h (resistencia dinámica)
+     → RSI 1h llega a 55-70 (zona OB approach/plateau)
+     → Precio "toca" o cruza el EMA 4h desde abajo y falla
+  ✓ Trigger 15m: RSI Failure Swing SHORT en ese punto de resistencia
+
+TP objetivo Elder: retorno al EMA 4h anterior (nivel macroestructural)
+vs
+TP actual: 1-2% desde entrada (micro)
+```
+
+Esta entrada es exactamente para lo que fue diseñada la arquitectura — pero no la estamos usando.
+Los trades actuales entran en cualquier Failure Swing 15m que pase los gates,
+no específicamente en el retroceso al EMA 4h.
+
+---
+
+## 3. Dudas pendientes de respuesta
+
+### Sobre las IC_TABLES
+
+- **¿Cómo se calcularon los valores ic4h, icir, n?**
+  Probablemente con `ic-matrix-[symbol]-lifetime.cjs` pero no está documentado el criterio
+  exacto de qué se estaba midiendo. ¿IC = tasa de éxito? ¿de qué tipo de señal?
+  
+- **¿Los sl_pct/tp_pct de la tabla son óptimos o arbitrarios?**
+  Tienen valores muy distintos por símbolo (ej. SOL BEAR+NEUTRAL: sl=2.6%, tp=1.3%).
+  ¿Vienen de un grid search de backtesting o fueron fijados manualmente?
+
+- **¿Tiene sentido la tabla hoy con los gates de h50+?**
+  La tabla fue construida con un modelo previo a los gates actuales. Con Score≥4+FreshGate+OB,
+  ¿sigue siendo válida la estratificación S1+S2+rsiZone?
+
+- **¿Es el WR de 85-88% OOS real o inflado por h3Ok siempre=true?**
+  El scanner tiene `h3Ok: true` hardcodeado (nunca niega H3). En producción H3 sí funciona.
+  No está claro cuánto afecta.
+
+### Sobre la estrategia
+
+- **¿Tiene más edge un sistema Elder completo (TP en EMA 4h) que el actual (TP micro)?**
+  La hipótesis es sí — el setup más limpio Elder tiene mayor probabilidad de ser respetado
+  por el mercado y el TP es más alcanzable porque se alinea con la estructura macro.
+  No backtestado.
+
+- **¿Los datos frescos de S1/S2 en tiempo real son un problema de lag?**
+  Diego menciona que las entradas llegaban demoradas por esperar cierres de vela.
+  Con S1 calculado sobre velas cerradas 4h y S2 sobre 1h cerradas, hay hasta 4h de lag
+  en la detección de una condición nueva. ¿Usar datos "frescos" (vela en formación)?
+
+- **¿El CIMA captura la entrada Elder en resistencia EMA?**
+  CIMA (RSI 15m en zona 48-62) fue diseñado para capturar reversiones más tempranas.
+  ¿Es esto el mismo concepto que "RSI 1h llega a OB approach y falla"? Hay overlap.
+
+---
+
+## 4. Hipótesis de trabajo para la mesa
+
+### Hipótesis A — Mejorar las tablas con el framework actual
+
+La solución más conservadora: mantener el Failure Swing 15m pero recalcular los valores
+ic4h/icir/sl_pct/tp_pct de IC_TABLES usando el backtesting con los gates actuales.
+
+**Pasos:**
+1. Para cada símbolo, correr el backtesting con todos los gates (Score≥4, FreshGate, OB)
+2. Segmentar por combinaciones S1+S2+rsiZone
+3. Calcular WR por segmento → reemplazar valores de IC_TABLES con métricas reales
+4. Validar que `icTableGateOk` ahora sí discrimine calidad
+
+**Ventaja:** trabajo contenido, no cambia la arquitectura
+**Riesgo:** si el gap sigue siendo ≈0pp de WR, confirma que S2/rsiZone no aporta
+
+### Hipótesis B — Elder completo con EMA como target
+
+Implementar la estrategia Elder "pura" como un nuevo mecanismo paralelo al Failure Swing:
+
+```
+Gate Elder completo:
+  1. S1 4h: BEAR (o BULL para LONG)
+  2. "Ola 1h": RSI 1h ≥ 60 (SHORT) — precio en resistencia EMA 4h
+  3. Distancia al EMA 4h ≤ 0.5%: precio tocando el EMA
+  4. Trigger: Failure Swing RSI 15m en ese punto
+
+TP: EMA 4h anterior (o nivel Fibonacci) — horizonte horas, no minutos
+SL: sobre el EMA 4h (si rompe hacia arriba, invalidación)
+```
+
+**Ventaja:** alineado con la teoría, TP mayor, ratio riesgo/beneficio más atractivo
+**Riesgo:** mucho menos frecuente (N bajo), requiere nuevo backtesting de 0
+
+### Hipótesis C — Mantener 15m pero limitar a solo señales en contexto EMA
+
+Híbrido: mantener el Failure Swing 15m como trigger pero agregar como gate adicional
+que el precio esté cerca del EMA 4h (ej. dentro del 1% de la EMA).
+
+**Pasos:**
+1. Agregar `ema4hDist: number` a `BarContext4h` (% distancia precio → EMA13 4h)
+2. Gate: `ema4hDist ≤ 1.0%` (precio en la "zona de resistencia/soporte EMA")
+3. Backtestear: ¿las señales cerca del EMA 4h tienen mejor WR?
+
+**Ventaja:** cambio incremental, backtesteable rápido con el framework actual
+**Señal esperada:** si WR sube significativamente con este gate → Elder tiene razón
+
+---
+
+## 5. Próximos pasos sugeridos
+
+**Prioridad 1 — RESUELTA: Las IC_TABLES no son válidas para la estrategia actual:**
+Auditado `ic-matrix-eth-lifetime.cjs`. Los valores vienen de retornos raw de velas 4h (>0.3%
+umbral), no de Failure Swing RSI gateado. Los sl_pct/tp_pct son magnitudes promedio de velas 4h.
+La tabla es irrelevante para el sistema actual. **Acción pendiente:** decidir si reconstruirla
+con backtesting real (Hipótesis A) o dejarla de lado (Hipótesis B/C).
+
+**Prioridad 2 — Test Hipótesis C (más rápido):**
+Agregar `ema4hDist` como variable al framework (ya está EMA13 en BarContext4h).
+Correr h97 para ETH/SOL: ¿señales con precio cerca del EMA 4h tienen mejor WR?
+Este test responde rápido si el componente Elder es relevante.
+
+**Prioridad 3 — Documentar Elder completo como objetivo a mediano plazo:**
+No implementar aún, pero escribir la especificación técnica de la Hipótesis B
+para tenerla lista cuando se decida atacarla.
+
+---
+
+## 6. Estado del sistema al 2026-06-30
+
+| Componente | Estado | Confianza |
+|---|---|---|
+| Failure Swing RSI 15m (M1A) | Validado OOS h50-h75 | ✅ Alta |
+| CIMA gate | Validado OOS h70-h75 | ✅ Alta |
+| Score Lupa ≥4 | Validado OOS | ✅ Alta |
+| FreshGate | Validado OOS | ✅ Alta |
+| OB distance gate | Validado h40 | ✅ Alta |
+| PRICE_BREACH + CHoCH | Integrados en export | ✅ Activos |
+| IC_TABLES valores (ic4h/icir) | **Calculados con retornos raw 4h, no con Failure Swing** | ❌ Inválidos |
+| IC_TABLES gate (s1+s2+rsiZone) | 566→85 trades, WR idéntico (52.7%→52.9%) | ❌ No discrimina |
+| Elder completo (EMA 4h target) | **No implementado** | 🔲 Pendiente |
+| SL/TP/LOCK mecanismo | Auditado y correcto | ✅ Alta |
+| h3Ok en framework | Siempre true (delta) | ⚠️ Delta vs prod |
+| Dirección implícita 4h | Documentado sección 14 | ✅ Documentado |
+| icTableGateOk en framework | Implementado hoy | ✅ Nuevo |
+| RSI panel en UI (15m + 1m) | Implementado | ✅ Activo |
+
+---
+
+## 7. Cita de referencia
+
+> "The three-screen system filters out the noise of daily market fluctuations and
+> identifies the true trend... The first screen defines the direction, the second screen
+> finds the opportunity within a pullback, and the third screen provides the precise entry."
+> — Alexander Elder, *Trading for a Living*
+
+La arquitectura que construimos tiene el "primer screen" (S1 4h) y el "tercer screen"
+(Failure Swing 15m). El **segundo screen** (la ola de retroceso en 1h que encuentra
+resistencia/soporte en el EMA 4h) está ausente como componente activo.
+Lo usamos como gate estático, no como parte dinámica del setup.
+
+---
+
+---
+
+## 8. Investigación de literatura — hallazgos 2026-06-30
+
+Fuentes consultadas: Elder *Trading for a Living*, Wilder *New Concepts in Technical Trading Systems*,
+Cardwell (via GT Lackey), QuantifiedStrategies, LuxAlgo, StockCharts, Alchemy Markets, DayTradingToolkit.
+
+---
+
+### 8.1 Elder S2 — lo que realmente diseñó (y no implementamos)
+
+**El S2 de Elder usa Force Index, no RSI.**
+Force Index = cambio de precio × volumen. Mide la "fuerza" detrás del movimiento,
+no solo la velocidad del precio. Elder lo propuso específicamente porque un movimiento
+sin volumen no tiene fuerza real — el precio puede subir pero sin participación.
+
+```
+Force Index (2 períodos) = EMA2 de (close - close_prev) × volume
+Señal S2 SHORT: Force Index(2) sube sobre cero → retroceso en progreso → esperar que vuelva a cero
+Señal S2 LONG:  Force Index(2) cae bajo cero → rebote en progreso → esperar que vuelva a cero
+```
+
+**Nuestro S2 actual** usa CI + ADX como clasificador de régimen. Eso mide el contexto del mercado
+pero no detecta el "momento exacto del retroceso" que Elder diseñó para S2.
+Son dos conceptos distintos:
+- **Régimen (CI+ADX):** ¿el mercado está en condiciones para operar?
+- **S2 Elder (Force Index):** ¿el precio está ahora mismo en el punto de retroceso óptimo?
+
+**El precio NO necesita tocar el EMA para activar S2.** El oscillador llegando a extremo
+(Force Index cruzando cero, o Stochastic en zona 20/80) es el gate de S2 — no el precio.
+La EMA es el contexto de tendencia (S1), no el trigger de S2.
+
+**Implicación:** Tenemos S1 (MACD impulso 4h) y S3 (Failure Swing RSI 15m) pero S2
+sigue siendo solo un filtro de régimen, no el mecanismo de entrada que Elder diseñó.
+Para ser Elder completo necesitaríamos Force Index 1h como señal de retroceso completo.
+
+**Variable faltante en el framework:** `forceIndex1h` — no está implementado.
+Requiere datos de volumen en futuros 1h (disponibles en Binance).
+
+---
+
+### 8.2 Cardwell — range rules y reversiones (distinción crítica)
+
+**Cardwell documentó los rangos de RSI por régimen de mercado:**
+
+| Régimen | RSI mínimo esperado | RSI máximo esperado |
+|---|---|---|
+| Bull market | 40 (nuevo sobrevendido) | 80 |
+| Super Bull | 60 | 80 |
+| Bear market | 20 | 60-65 |
+| Super Bear | 20 | 40 |
+| Lateral | 40 | 60-65 |
+
+**Implicación directa para el sistema:**
+- En régimen BULL (S1=BULL), el RSI 1h no debería bajar de 40 en correcciones normales
+- Si RSI 1h llega a 30 con S1=BULL, es una caída inusual — señal LONG más fuerte
+- En régimen BEAR (S1=BEAR), RSI 1h no debería superar 60 en rebotes normales
+- Si RSI 1h llega a 65+ con S1=BEAR, es un rebote inusual — señal SHORT más fuerte
+
+**Reversiones positivas/negativas de Cardwell (distinción importante):**
+- **Positive Reversal:** RSI hace mínimo más alto, precio hace mínimo más bajo → señal de CONTINUACIÓN del trend alcista, no reversión
+- **Negative Reversal:** RSI hace máximo más bajo, precio hace máximo más alto → señal de CONTINUACIÓN del trend bajista
+- **No son señales de reversión de tendencia — son señales de continuación del trend dominante**
+
+Esto valida nuestro `rsiZone = PLATEAU_OB` como señal SHORT en régimen BEAR:
+cuando el RSI 1h llega a 60-65 en contexto BEAR y no puede superar ese nivel, Cardwell
+lo interpreta como el mercado confirmando la tendencia bajista — ideal para SHORT.
+
+---
+
+### 8.3 CI + ADX — thresholds validados por literatura
+
+| Umbral | Fuente | Alineación con nuestro sistema |
+|---|---|---|
+| CI > 61.8 = choppy | LuxAlgo, Fibonacci | ✅ Nuestra LATERAL usa CI > 62 |
+| CI < 38.2 = trending | LuxAlgo, Fibonacci | ✅ Nuestra TRENDING usa CI < 50 (más conservador) |
+| CI 38-62 = transición | LuxAlgo | ✅ Nuestra zona GRIS |
+| ADX > 25 = trend confirmado | Wilder + consenso | ✅ Nuestra GRIS_NOISY usa ADX ≥ 20 |
+
+**Hallazgo:** Nuestros umbrales son ligeramente más conservadores que los de Fibonacci
+(CI < 50 para TRENDING vs CI < 38.2 en la literatura). Esto podría significar que
+clasificamos como TRENDING situaciones que todavía son transición. A validar.
+
+**Patrón documentado:** en alta choppiness (CI > 62) las estrategias de mean-reversion
+funcionan mejor. Con CI bajo (CI < 38) las estrategias de tendencia son superiores.
+Nuestro Failure Swing es una estrategia de reversión → **debería funcionar mejor en
+contexto LATERAL (CI alto) que en TRENDING (CI bajo)**. H98 debería confirmar esto.
+
+---
+
+### 8.4 Contexto temporal — "de dónde venía el precio"
+
+La literatura NO cuantifica formalmente el efecto de "cuántas barras lleva el régimen actual"
+ni "cuánto cayó el precio desde el pico antes de la señal". Sin embargo:
+
+- **RSI divergencia en niveles altos** (RSI estaba en 70-80, hace pico más bajo, S1 flipea BEAR)
+  está documentado como setup de alta calidad en StockCharts y Alchemy Markets.
+  Nombre formal: **bearish divergence + regime change** = señal de agotamiento de tendencia.
+
+- **Velocidad del movimiento previo** importa: Wilder y fuentes secundarias mencionan que
+  el RSI en sobrecompra por movimiento rápido (pendiente alta) es más fuerte que por acumulación lenta.
+
+**Variables originales (sin backing en literatura — investigación propia):**
+- `barsInS1`: cuántas velas 4h consecutivas en el régimen actual
+- `rsi4hDelta`: cambio del RSI 4h en las últimas 3 barras (momentum del RSI macro)
+- `s1_prev`: qué era S1 antes del actual (¿acaba de flipear?)
+
+Estas variables no están validadas externamente pero son teóricamente sólidas.
+H98 será la primera evidencia estadística sobre su utilidad.
+
+---
+
+### 8.5 EMA13 vs EMA20 — posición en la literatura
+
+- **Elder usa EMA13** (equivalente a ~2.5 semanas de trading en 4h)
+- **La industria usa EMA20** como estándar de pullback
+- **No existe comparación publicada** de EMA13 vs EMA20 para este tipo de setup
+
+Nuestra implementación usa EMA13 porque seguimos a Elder. El H97 mostró que
+`abs(ema4hDistPct) ≤ 1%` da +3.4pp OOS SHORT — evidencia empírica de que el
+concepto funciona aunque no podamos comparar directamente con EMA20.
+
+**Pendiente:** correr H97 con EMA26 en lugar de EMA13 para ver si la distancia
+al EMA "lento" (Elder macro) tiene mejor discriminación que el EMA13.
+
+---
+
+### 8.6 RSI Plateau — estado del conocimiento
+
+**No existe backing académico formal para el patrón PLATEAU.**
+La detección de que el RSI permanezca en zona 58-72 por 3+ barras como señal de
+agotamiento es una hipótesis original del sistema, no documentada en la literatura.
+
+**Es compatible con Cardwell:** si en régimen BEAR el RSI no puede superar 60-65,
+quedarse en zona 58-65 por 3 barras es consistente con la "resistencia del régimen".
+Pero Cardwell lo describe cualitativamente — no da umbrales numéricos ni N de barras.
+
+**Conclusión:** PLATEAU_OB/OS son variables originales del sistema. H98 generará
+la primera evidencia estadística sobre su valor predictivo real.
+
+---
+
+### 8.7 Gaps a cubrir — lista consolidada
+
+| Gap | Descripción | Prioridad |
+|---|---|---|
+| Force Index 1h | S2 Elder real — volumen × precio. No implementado | Alta |
+| `s1_prev` | S1 de la vela 4h previa — ¿flipeó recientemente? | Alta |
+| `barsInS1` | Duración del régimen actual en barras 4h | Media |
+| `rsi4hDelta` | Momentum RSI 4h (últimas 3 barras) | Media |
+| CI threshold | Validar si CI < 38 es mejor que CI < 50 para TRENDING | Media |
+| EMA26 distancia | H97 con EMA lenta de Elder en lugar de EMA13 | Baja |
+| `forceIndex1h` | Requiere datos de volumen — nueva descarga | Baja (futuro) |
+
+---
+
+*Investigación completada 2026-06-30. Próxima acción: integrar variables faltantes en h98 y correr.*
+
+---
+
+## 9. H98 — Regime Table Builder (resultados 2026-06-30)
+
+→ Documento completo: [h98-resultados-solusdt.md](h98-resultados-solusdt.md)
+
+**Setup:** SOLUSDT | IS 2024-06 → 2025-06 | OOS 2025-06 → 2026-06 | Gates: c0Ok + fgOk
+**Señales:** 6.966 detectadas → 2.918 gateadas → 2.910 resueltas (1m sim, 24h MAX)
+**Baseline OOS:** 43.6%
+
+### Hallazgo central — el régimen LATERAL es el PEOR, no el mejor
+
+Contra la predicción de la literatura (mean-reversion funciona mejor en mercados choppy):
+
+```
+ciRegime = LATERAL     → 31.4% OOS (-12.2pp) ❌  ← PEOR
+ciRegime = null        → 30.9% OOS (-12.7pp) ❌
+ciRegime = GRIS_CLEAN  → 51.9% OOS (+8.3pp)  ✅  ← MEJOR
+```
+
+**Interpretación:** LATERAL puro (CI>62) significa que el precio oscila sin dirección.
+El Failure Swing RSI captura reversiones pero en LATERAL el precio vuelve a oscilar —
+no hay "siguiente movimiento" claro. GRIS_CLEAN (zona tranquila, CI 50-62, ADX<20) tiene
+justo el contexto para que la reversión tenga seguimiento.
+
+### Top variables individuales OOS
+
+| Variable | WR OOS | N | Δ |
+|---|---|---|---|
+| `rsi1h ≥ 70` | 55.6% | 18 | +11.9pp |
+| `ciRegime = GRIS_CLEAN` | 51.9% | 181 | +8.3pp |
+| `peakCount ≥ 3` | 50.3% | 185 | +6.7pp |
+| `rsi4h ≥ 70` | 49.1% | 53 | +5.4pp |
+| `ema4hDistPct ≤ 1%` | ~49% | 368 | +5-6pp |
+
+### Top combinaciones 2 variables OOS (N≥15)
+
+| Combinación | WR OOS | N | Δ |
+|---|---|---|---|
+| GRIS_CLEAN + peakCount≥3 | **66.7%** | 42 | +23.1pp |
+| score≥4 + peakCount≥3 | **62.5%** | 32 | +18.9pp |
+| s1=BULL + macdHist4h<0 | **61.2%** | 67 | +17.6pp |
+| peakCount≥3 + adx1h<20 | **60.0%** | 55 | +16.4pp |
+
+### Top combinaciones 3 variables OOS (N≥12)
+
+| Combinación | WR OOS | N | Δ |
+|---|---|---|---|
+| GRIS_CLEAN + peakCount≥3 + adx<20 | **66.7%** | 42 | +23.0pp |
+| GRIS_CLEAN + peakCount≥3 + SHORT | **68.4%** | 19 | +24.8pp |
+| s1=BULL + macdHist4h<0 + GRIS_CLEAN | **68.4%** | 19 | +24.8pp |
+| s1=BULL + macdHist4h<0 + LONG | **60.6%** | 66 | +17.0pp (mayor N) |
+
+### Patrón emergente — "la fórmula"
+
+```
+Régimen tranquilo sin fuerza (GRIS_CLEAN / adx<20)
++ Agotamiento acumulado (peakCount≥3 / macdHist4h<0)
++ Precio en nivel estructural (ema4hDistPct ≤ 1%)
+= Elder Triple Screen funcionando
+```
+
+### Peores combinaciones (BLOQUEAR en producción)
+
+| Combinación | WR OOS | N | Δ |
+|---|---|---|---|
+| rsi4h<40 + ci1h>62 | **13.3%** | 15 | -30.3pp |
+| LATERAL + score<3 | **18.8%** | 32 | -24.8pp |
+| LATERAL + SHORT | **20.8%** | 24 | -22.8pp |
+| LATERAL + ci1h>62 + SHORT | **20.8%** | 24 | -22.8pp |
+
+**CSV generado:** `.cache/h98-solusdt-trades.csv` (2.910 filas, 32 variables S1/S2/S3)
+→ Script: `tests/test-profit/h98-regime-table-builder.ts`
+
+---
+
+## 10. H99 — SL/TP Parameter Sweep (resultados 2026-06-30)
+
+→ Script: `tests/test-profit/h99-sltp-sweep.ts`
+→ CSV: `.cache/h99-sltp-sweep-results.csv`
+
+**Setup:** Re-simula señales h98 con 16 combinaciones ATR_MULT × RR_RATIO | MAX=72h (4320 barras 1m)
+**Grupos testados:** CONTROL / GRIS_CLEAN+peakCount≥3 / peakCount≥3+adx<20 / s1=BULL+macdHist<0
+
+### Hallazgo central — RR alto maximiza EV aunque baje el WR
+
+La **expectativa matemática (EV = WR×RR - (1-WR))** es el número real.
+Con RR=3.0 el break-even es WR=25%. A WR=45% el EV es 0.81 por trade.
+
+```
+GRUPO: GRIS_CLEAN + peakCount≥3
+
+ATR=0.05  RR=3.0  → WR_OOS=45.2% (N=42)  EV_OOS=+0.810 ⭐
+ATR=0.60  RR=2.0  → WR_OOS=54.8% (N=42)  EV_OOS=+0.643 ⭐
+ATR=0.30  RR=1.5  → WR_OOS=59.5% (N=42)  EV_OOS=+0.488 ✅
+ATR=0.05  RR=1.0  → WR_OOS=69.0% (N=42)  EV_OOS=+0.381 ✅
+
+CONTROL (baseline):
+ATR=0.30  RR=1.5  → WR_OOS=43.0% (N=1052) EV_OOS=+0.074  ← sin filtro
+```
+
+### Top 5 combinaciones por EV OOS (N≥10)
+
+| Grupo | ATR | RR | WR OOS | N | EV OOS |
+|---|---|---|---|---|---|
+| GRIS_CLEAN + peakCount≥3 | 0.05 | 3.0 | 45.2% | 42 | **0.810** ⭐ |
+| GRIS_CLEAN + peakCount≥3 | 0.60 | 2.0 | 54.8% | 42 | **0.643** ⭐ |
+| GRIS_CLEAN + peakCount≥3 | 1.00 | 3.0 | 39.4% | 33 | **0.576** ⭐ |
+| s1=BULL + macdHist<0 | 0.05 | 3.0 | 37.3% | 67 | **0.493** ✅ |
+| GRIS_CLEAN + peakCount≥3 | 0.30 | 1.5 | 59.5% | 42 | **0.488** ✅ |
+
+### La bandera roja — IS vs OOS diverge
+
+Para GRIS_CLEAN + peakCount≥3 con RR=3.0:
+- IS: WR=15.8% → EV=-0.368  (período Jun24-Jun25)
+- OOS: WR=45.2% → EV=+0.810  (período Jun25-Jun26)
+
+Divergencia de 30pp. Tres hipótesis:
+1. **N=42 es insuficiente** — fluctuación estadística (más probable)
+2. **El mercado cambió**: Jun25-Jun26 tuvo más estructura que Jun24-Jun25
+3. **Sesgo de diseño**: los filtros fueron elegidos mirando el OOS
+
+**Resolución:** H100 (multi-símbolo) confirma o descarta. Si GRIS_CLEAN domina en
+5+ símbolos distintos → es real. Si no → fue ruido del N chico de SOL.
+
+### Conclusión práctica
+
+El parámetro ATR_MULT actual de producción (0.05, SL ~0.3-0.5%) no es el óptimo en EV.
+Con ATR_MULT=0.60 (SL ~2%) + RR=2.0 la expectativa sube de 0.074 (CONTROL) a 0.643
+en el mejor grupo. Pero la IS/OOS gap requiere validación multi-símbolo antes de implementar.
+
+---
+
+## 11. Estado del sistema al 2026-06-30 (actualizado)
+
+| Componente | Estado |
+|---|---|
+| h98 CSV (2.910 trades, 32 vars) | ✅ Generado y analizado |
+| Hallazgo LATERAL = peor régimen | ✅ Documentado |
+| Mejor celda: GRIS_CLEAN + peakCount≥3 | ✅ 66.7% OOS (N=42) |
+| h99 SL/TP sweep (16 combinaciones × 5 grupos) | ✅ Corrido (72h MAX) |
+| Mejor EV: ATR=0.05, RR=3.0, GRIS_CLEAN+peakCount≥3 | ✅ EV=0.810 |
+| Bandera roja IS/OOS gap +30pp | ⚠️ Pendiente validación |
+| **H100 multi-símbolo** | 🔲 Próximo paso crítico |
+| Force Index en h98 | ❌ No capturado (falta en context-builder) |
+| Stochastic en h98 | ❌ No capturado (en framework pero no en extracción) |
+
+---
+
+## 12. Próximos pasos — orden de prioridad
+
+1. **H100 — multi-símbolo** (crítico): replicar h98 en 5 símbolos representativos.
+   Confirma si GRIS_CLEAN + peakCount≥3 es universal o específico de SOL/período.
+
+2. **Force Index en context-builder.ts**: agregar `fi2_1h` y `fi13_1h` como variables
+   S2 Elder reales. Requiere volumen en velas 1h (disponible en Binance).
+   Luego agregar al CSV de h98 para evaluar su poder discriminante.
+
+3. **Nueva IC_TABLE** desde h98: para cada celda (s1|ciRegime|rsiZone|dir) con N≥20,
+   usar WR OOS como `ic4h`, y los ATR/RR óptimos de h99 como parámetros de trade.
+
+4. **H101 — Elder S2 completo**: testear si `fi2_1h cruzando cero` (Force Index 2 barras)
+   agrega discriminación más allá de GRIS_CLEAN.
+
+*Actualizado 2026-06-30 tras h98 + h99.*
+
+---
+
+## 13. H100 — Multi-Symbol Regime Validation (resultados 2026-07-01)
+
+**Setup:** 5 símbolos | IS 2024-06 → 2025-06 | OOS 2025-06 → 2026-06 | Gates: c0Ok+fgOk
+**Parámetros:** ATR_MULT=0.05 | RR=1.2 | MAX=24h | Sim 1m
+
+### Baseline cross-símbolo — el mecanismo es estable
+
+| Símbolo | N gated | N OOS resueltos | WR OOS | EV OOS (RR=1.2) |
+|---|---|---|---|---|
+| ETHUSDT | 2.851 | ~977 | 41.4% | -0.109 |
+| LINKUSDT | 2.956 | ~1.086 | 41.0% | -0.118 |
+| AVAXUSDT | 2.940 | ~1.035 | 43.2% | -0.082 |
+| ATOMUSDT | 3.771 | ~1.868 | 41.5% | -0.107 |
+| NEARUSDT | 2.841 | ~1.046 | 39.3% | -0.140 |
+| SOL (h98) | 2.918 | 1.050 | 43.6% | -0.075 |
+
+**Lectura:** El piso de ~41% WR con c0+fg es consistente cross-símbolo. Con RR=1.2 todos son EV negativo — el baseline sin filtro no es operable. Se necesita RR≥2.5 para break-even a este WR, o filtros que eleven WR a 55%+.
+
+### GRIS_CLEAN + peakCount≥3 — NO es universal
+
+| Símbolo | N OOS | WR OOS | EV (RR=1.2) | Δ vs baseline |
+|---|---|---|---|---|
+| SOL (h98) | 42 | 66.7% | +0.400 | +23pp ✅ |
+| ETH | 21 | 61.9% | +0.343 | +21pp ✅ |
+| AVAX | 30 | 46.7% | -0.040 | +3pp ~ |
+| ATOM | 45 | 40.0% | -0.120 | -2pp ❌ |
+| LINK | 38 | 36.8% | -0.178 | -4pp ❌ |
+| NEAR | 30 | 36.7% | -0.180 | -3pp ❌ |
+
+**Veredicto: 2/5 — NO CONSISTENTE.** Solo funciona en SOL y ETH (ambos grandes caps, alta liquidez, alta correlación BTC). El hallazgo SOL de h98 era parcialmente real pero no generalizable.
+
+### Hallazgo inesperado — LATERAL tampoco es consistently malo
+
+En SOL, LATERAL daba -12.2pp. En el resto:
+
+| Símbolo | WR OOS LATERAL | Δ vs baseline |
+|---|---|---|
+| LINK | 48.7% | +7.7pp |
+| ATOM | 43.4% | +1.8pp |
+| ETH | 42.0% | +0.7pp |
+| AVAX | 40.6% | -2.6pp |
+| NEAR | 33.3% | -6.0pp |
+
+El "LATERAL = evitar" también era específico de SOL.
+
+### s1=BULL + macdHist<0 — el más consistente (3/5)
+
+| Símbolo | N OOS | WR OOS | EV (RR=1.2) | Δ |
+|---|---|---|---|---|
+| AVAX | 62 | 51.6% | +0.019 | +8pp ✅ |
+| NEAR | 57 | 45.6% | -0.067 | +6pp ✅ |
+| LINK | 78 | 44.9% | -0.079 | +4pp ✅ |
+| ETH | 74 | 40.5% | -0.114 | -1pp ❌ |
+| ATOM | 116 | 35.3% | -0.188 | -6pp ❌ |
+
+### Conclusión H100
+
+**No existe un filtro de régimen universal con las variables actuales (CI, ADX, MACD, peakCount).** Cada categoría de token responde diferente:
+- SOL + ETH (large-cap, alta liquidez) → GRIS_CLEAN tiene edge
+- AVAX + NEAR + LINK (mid-cap, L1) → responden diferente, sin patrón claro
+
+**Implicación arquitectónica:** Las IC_TABLES originales tenían razón en ser por símbolo individual. La falla estaba en los valores (calculados con retornos raw), no en el concepto de tablas distintas por símbolo.
+
+**Problema de N:** Los filtros con N OOS de 21-45 son estadísticamente débiles. Para construir tablas por símbolo se necesitan más señales — lo que lleva a necesitar más variables discriminantes o más historia.
+
+### Próxima dirección acordada (2026-07-01)
+
+1. **Investigar indicadores S2 para cripto 2026** antes de implementar Force Index
+   - Volume en crypto es ruidoso (liquidaciones, wash trading) — validado en sesiones previas
+   - Buscar alternativas al Force Index que sean más robustas en futuros perpetuos
+   - Candidatos: CVD, OI-delta, funding rate como S2, MFI
+   - Diego valida desde PineScript antes de implementar
+
+2. **Multiestrategia:** M1A y CIMA probablemente tienen SL/TP óptimos distintos.
+   El sweep h99 se hizo sobre señales mixtas — repetirlo separado por mecanismo.
+
+3. **Variables de entrada** (además de contexto): retomar el análisis de features M1
+   (wick, velocidad RSI, posición en estructura) para discriminar dentro de cada mecanismo.
+
+→ Script: `tests/test-profit/h100-multi-symbol.ts`

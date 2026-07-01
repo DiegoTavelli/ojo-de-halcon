@@ -67,6 +67,7 @@ export function calcImpulseArray(closes: number[]): ImpulseState[] {
 
 export interface MacdData {
   ema13:    number[];
+  ema26:    number[];  // EMA26 — "slow" EMA de Elder, nivel de soporte/resistencia macro
   macdLine: number[];  // EMA12 - EMA26
   signal:   number[];  // EMA9 of macdLine
   hist:     number[];  // macdLine - signal
@@ -79,7 +80,7 @@ export function calcMacd(closes: number[]): MacdData {
   const macdLine = ml12.map((v, i) => v - ml26[i]);
   const signal   = ema(macdLine, 9);
   const hist     = macdLine.map((v, i) => v - signal[i]);
-  return { ema13: e13, macdLine, signal, hist };
+  return { ema13: e13, ema26: ml26, macdLine, signal, hist };
 }
 
 // ─── ATR (Wilder, period 14) ──────────────────────────────────────────────────
@@ -184,6 +185,76 @@ export function hourIn4hWindow(ts: number): number {
   const SLOT_4H = 14_400_000;
   const floor4h = Math.floor(ts / SLOT_4H) * SLOT_4H;
   return Math.floor((ts - floor4h) / 3_600_000);
+}
+
+// ─── Force Index (Elder S2 real) ─────────────────────────────────────────────
+// Force Index = (close - close_prev) × volume.
+// Suavizado con EMA(2) para timing preciso y EMA(13) para dirección intermedia.
+// En Triple Screen: FI(2) → detecta cuándo el retroceso (ola S2) ha terminado.
+//   SHORT: FI(2) sube sobre cero (rebote activo), esperar que vuelva a cero → entrar.
+//   LONG:  FI(2) cae bajo cero (retroceso activo), esperar que vuelva a cero → entrar.
+// Requiere campo `v` (volumen) en las velas — disponible en Binance Futures klines.
+// Documentación: docs/arquitectura/ic-matrix/teoria/indicadores/force-index.md
+
+export interface ForceIndexData {
+  raw:  number[];  // (close - close_prev) × volume, no suavizado
+  fi2:  number[];  // EMA(2) — timing S2 de Elder
+  fi13: number[];  // EMA(13) — dirección intermedia
+}
+
+export function calcForceIndex(candles: Candle[]): ForceIndexData {
+  const n   = candles.length;
+  const raw = new Array<number>(n).fill(NaN);
+  for (let i = 1; i < n; i++) {
+    raw[i] = (candles[i].c - candles[i - 1].c) * candles[i].v;
+  }
+  const fi2  = ema(raw.map((v, i) => isNaN(v) ? 0 : v), 2);
+  const fi13 = ema(raw.map((v, i) => isNaN(v) ? 0 : v), 13);
+  // Restaurar NaN en el warm-up
+  fi2[0]  = NaN;
+  fi13[0] = NaN;
+  return { raw, fi2, fi13 };
+}
+
+// ─── Stochastic Oscillator (Lane) ─────────────────────────────────────────────
+// %K mide la posición del cierre relativa al rango (HH - LL) del período.
+// Complementa RSI: RSI mide velocidad del momentum; Stochastic mide posición en rango.
+// En Triple Screen (S2 alternativo): %K > 80 en 1h = rebote en sobrecompra → SHORT.
+//   %K < 20 en 1h = retroceso en sobreventa → LONG.
+// Documentación: docs/arquitectura/ic-matrix/teoria/indicadores/stochastic.md
+
+export interface StochasticData {
+  k: number[];  // %K = (close - LL_n) / (HH_n - LL_n) × 100
+  d: number[];  // %D = SMA(dPeriod) de %K — línea de señal
+}
+
+export function calcStochastic(
+  candles:  Candle[],
+  kPeriod = 14,
+  dPeriod = 3,
+): StochasticData {
+  const n = candles.length;
+  const k = new Array<number>(n).fill(NaN);
+  const d = new Array<number>(n).fill(NaN);
+
+  for (let i = kPeriod - 1; i < n; i++) {
+    const slice = candles.slice(i - kPeriod + 1, i + 1);
+    const hh = Math.max(...slice.map(c => c.h));
+    const ll = Math.min(...slice.map(c => c.l));
+    k[i] = hh !== ll ? (candles[i].c - ll) / (hh - ll) * 100 : 50;
+  }
+
+  for (let i = kPeriod + dPeriod - 2; i < n; i++) {
+    const slice: number[] = [];
+    for (let j = i - dPeriod + 1; j <= i; j++) {
+      if (!isNaN(k[j])) slice.push(k[j]);
+    }
+    if (slice.length === dPeriod) {
+      d[i] = slice.reduce((a, b) => a + b, 0) / dPeriod;
+    }
+  }
+
+  return { k, d };
 }
 
 // ─── Choppiness Index (period 14) ─────────────────────────────────────────────

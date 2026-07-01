@@ -20,12 +20,14 @@ import * as fs   from 'fs';
 import * as path from 'path';
 
 import { fetchCandles }                  from './framework/data/fetcher';
+import { fetch1mWindow }                   from './framework/data/fetcher-1m';
 import { build4hContextMap, build1hContextMap } from './framework/data/context-builder';
 import { scanSignals }                      from './framework/engine/signal-scanner';
-import { simulateTrade }                   from './framework/engine/trade-simulator';
+import { runTrigger, walkForward1m, DEFAULT_SIM_PARAMS, freshRsi15m, closedClosesUntil } from './framework/engine/sim-1m';
 import { evaluateCIMA, evaluateM1A, M1A_CAPITAL_RATIO } from './framework/engine/gates';
 import { calcWilderRsi }                   from './framework/indicators/index';
 import { calcSmc }                         from './framework/engine/smc-engine';
+import { IC_TABLES }                        from '../motor/src/ic-matrix/ic-matrix.config';
 
 /** Prev local peak/trough en RSI 1h antes del timestamp de señal — usado por evaluateCIMA */
 function findPrevPeakRsi1h(
@@ -62,6 +64,75 @@ const CTX    = 60 * 86_400_000;
 const IS_END = new Date('2024-06-01T00:00:00Z').getTime() + 365 * 86_400_000; // 2025-06-01
 
 
+// ── Sim 1m por trade ─────────────────────────────────────────────────────────
+
+type RsiPoint = { time: number; value: number };
+
+type Sim1mExport = {
+  fillPrice: number; fillTs: number;
+  slPrice: number;   tpPrice: number;
+  exitPrice: number; exitTs: number;
+  outcome: string;
+  candles: [number, number, number, number, number][];
+  /** RSI-14 Wilder calculado sobre cierres 1m puros (lo que vería el trader en TradingView 1m) */
+  rsi1mRaw: RsiPoint[];
+  /** RSI 15m "fresco": igual al que chequea el Trigger en producción tick a tick */
+  rsi15mFresh: RsiPoint[];
+} | undefined;
+
+function buildSim1m(
+  sig: ReturnType<typeof scanSignals>[number],
+  bars15m: { ts: number; o: number; h: number; l: number; c: number; v: number }[],
+  bars1m:  { ts: number; o: number; h: number; l: number; c: number; v: number }[],
+  rsi1mByTs: Map<number, number>,
+): Sim1mExport {
+  if (!bars1m.length) return undefined;
+
+  const result = runTrigger(sig, bars15m, bars1m, DEFAULT_SIM_PARAMS);
+  if (result.result !== 'ENTERED') return undefined;
+
+  const wf = walkForward1m(
+    sig.dir, result.fillPrice, result.fillTs, result.slPrice, result.tpPrice,
+    bars1m, DEFAULT_SIM_PARAMS,
+  );
+
+  // Ventana 1m: desde 30min antes del pico M1 hasta el exit (o fill+4h) + 5min buffer
+  const winFrom = sig.m1Bar.ts - 30 * 60_000;
+  const winTo   = (wf.exitTs ?? (result.fillTs + DEFAULT_SIM_PARAMS.capMs)) + 5 * 60_000;
+  const windowBars = bars1m.filter(b => b.ts >= winFrom && b.ts <= winTo);
+  const candles = windowBars.map(b => [b.ts, b.o, b.h, b.l, b.c] as [number, number, number, number, number]);
+
+  // ── RSI series para la UI ─────────────────────────────────────────────────
+  // rsi1mRaw   : RSI-14 sobre cierres 1m puros (lookup en mapa precomputado sobre bars1m global)
+  // rsi15mFresh: el RSI que el Trigger chequea tick a tick — reconstruye la vela 15m en formación
+  const rsi1mRaw: RsiPoint[] = [];
+  const rsi15mFresh: RsiPoint[] = [];
+
+  for (const bar of windowBars) {
+    const timeS = Math.floor(bar.ts / 1000);
+
+    const raw = rsi1mByTs.get(bar.ts);
+    if (raw !== undefined && !isNaN(raw)) rsi1mRaw.push({ time: timeS, value: +raw.toFixed(2) });
+
+    const closed15m = closedClosesUntil(bars15m as any, bar.ts);
+    const fresh = freshRsi15m(bar.ts, closed15m, [bar as any]);
+    if (!isNaN(fresh)) rsi15mFresh.push({ time: timeS, value: +fresh.toFixed(2) });
+  }
+
+  return {
+    fillPrice: result.fillPrice,
+    fillTs:    result.fillTs,
+    slPrice:   result.slPrice,
+    tpPrice:   result.tpPrice,
+    exitPrice: wf.exitPrice ?? result.fillPrice,
+    exitTs:    wf.exitTs    ?? (result.fillTs + DEFAULT_SIM_PARAMS.capMs),
+    outcome:   wf.outcome,
+    candles,
+    rsi1mRaw,
+    rsi15mFresh,
+  };
+}
+
 // ── Main ─────────────────────────────────────────────────────────────────────
 
 async function main() {
@@ -71,14 +142,21 @@ async function main() {
   const bars1h  = await fetchCandles(SYMBOL, '1h',  FROM - CTX, TO, false);
   const bars15m = await fetchCandles(SYMBOL, '15m', FROM - 8*3600_000, TO, false);
 
+  // Velas 1m desde caché mensual — sin red si ya están descargadas
+  console.log(`  Cargando velas 1m desde caché...`);
+  const bars1m = await fetch1mWindow(SYMBOL, FROM, TO);
+
   const map4h = build4hContextMap(bars4h);
   const map1h = build1hContextMap(bars1h);
 
-  const rsi1hArr = calcWilderRsi(bars1h.map(b => b.c), 14);
+  const rsi1hArr  = calcWilderRsi(bars1h.map(b => b.c), 14);
+  const rsi1mArr  = calcWilderRsi(bars1m.map(b => b.c), 14);
+  const rsi1mByTs = new Map<number, number>(bars1m.map((b, i) => [b.ts, rsi1mArr[i]]));
 
   const signals = scanSignals(bars15m, map4h, map1h, {
     from: FROM, to: TO,
     thresholdShort: 60, thresholdLong: 40,
+    symbol: SYMBOL, icTables: IC_TABLES as any,
   });
 
   interface TradeExport {
@@ -86,6 +164,8 @@ async function main() {
     isOos: 'IS' | 'OOS';
     direction: 'SHORT' | 'LONG';
     mechanism: 'M1A' | 'CIMA';
+    /** true = hay entrada en IC_TABLES[symbol] con s1+ciRegime+rsiZone que coincide con direction. Replica gate de producción. */
+    icTableGateOk?: boolean;
     entryTs: number;   // ms
     exitTs: number;
     entryPrice: number;
@@ -117,6 +197,17 @@ async function main() {
       m1Rsi: number;
       m1Price: number;
       m1Ts: number;
+    };
+    // Simulación granular 1m (runTrigger + walkForward1m) — precio real de fill
+    sim1m?: {
+      fillPrice: number; fillTs: number;
+      slPrice: number;   tpPrice: number;
+      exitPrice: number; exitTs: number;
+      outcome: string;
+      // Velas 1m de la ventana del trade: [ts_ms, open, high, low, close]
+      candles: [number, number, number, number, number][];
+      rsi1mRaw:    RsiPoint[];
+      rsi15mFresh: RsiPoint[];
     };
   }
 
@@ -152,17 +243,24 @@ async function main() {
       ) continue;
     }
 
-    const sim = simulateTrade(sig, bars15m, { lockTriggerFrac: 0.70, lockFloorFrac: 0.60 });
-    if (sim.result === 'OPEN') continue;
+    // ── Fuente de verdad: simulación granular 1m ──────────────────────────
+    // Si el trigger nunca llenó (CANCELLED/TIMEOUT) o el walk-forward no
+    // resolvió dentro de la ventana (OPEN), la señal nunca fue un trade real.
+    const sim1m = buildSim1m(sig, bars15m, bars1m, rsi1mByTs);
+    if (!sim1m) continue;
+    if (sim1m.outcome !== 'TP' && sim1m.outcome !== 'SL' && sim1m.outcome !== 'LOCK') continue;
 
-    const entryIdx = bars15m.findIndex(b => b.ts >= sig.ts);
-    const exitIdx  = Math.min(entryIdx + sim.bars, bars15m.length - 1);
-    const exitTs   = bars15m[exitIdx]?.ts ?? sig.ts + sim.bars * 15 * 60_000;
-    const pnlPct   = sim.result === 'TP'
-      ? Math.abs(sim.tpPrice - sim.entryPrice) / sim.entryPrice * 100
-      : sim.result === 'LOCK'
-        ? Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100
-        : -Math.abs(sim.slPrice - sim.entryPrice) / sim.entryPrice * 100;
+    const entryTs    = sim1m.fillTs;
+    const exitTs     = sim1m.exitTs;
+    const entryPrice = sim1m.fillPrice;
+    const exitPrice  = sim1m.exitPrice;
+    const tpPrice    = sim1m.tpPrice;
+    const slPrice    = sim1m.slPrice;
+    const result     = sim1m.outcome as 'TP' | 'SL' | 'LOCK';
+    const bars       = (exitTs - entryTs) / (15 * 60_000); // equivalente en barras de 15m, solo para fmtDuration
+    const pnlPct     = (result === 'TP' || result === 'LOCK')
+      ? Math.abs(exitPrice - entryPrice) / entryPrice * 100
+      : -Math.abs(exitPrice - entryPrice) / entryPrice * 100;
 
     if (sig.mechanism === 'CIMA') {
       // ── CIMA: gate hermético del core (ANCHOR + Lupa score≥3) ────────────
@@ -175,11 +273,11 @@ async function main() {
         isOos:      sig.ts >= IS_END ? 'OOS' : 'IS',
         direction:  sig.dir,
         mechanism:  'CIMA',
-        entryTs:    sig.ts, exitTs,
-        entryPrice: sim.entryPrice, tpPrice: sim.tpPrice, slPrice: sim.slPrice,
-        exitPrice:  sim.result === 'TP' ? sim.tpPrice : sim.slPrice,
-        result:     sim.result as 'TP' | 'SL' | 'LOCK',
-        bars: sim.bars, pnlPct,
+        icTableGateOk: sig.icTableGateOk,
+        entryTs, exitTs,
+        entryPrice, tpPrice, slPrice, exitPrice,
+        result,
+        bars, pnlPct,
         icSignal: { s1: sig.ctx4h.s1, ic4h: 0, icir: 0, n: 0, rsi1hAtSignal: sig.ctx1h.rsi, capital: 0 },
         lupa: {
           score: cimaEval.score, threshold: 3, boosted: cimaEval.tier === 'PREMIUM', rsi1h: sig.ctx1h.rsi,
@@ -188,7 +286,8 @@ async function main() {
           macdComboA: 0, peakFlipPenalty: 0,
           breakdown: cimaEval.breakdown,
         },
-        failureSwing: { m1Rsi: sig.m1Rsi, m1Price: sim.entryPrice, m1Ts: sig.ts },
+        failureSwing: { m1Rsi: sig.m1Rsi, m1Price: sig.m1Bar.c, m1Ts: sig.ts },
+        sim1m,
       });
       continue;
     }
@@ -207,11 +306,11 @@ async function main() {
       isOos:      sig.ts >= IS_END ? 'OOS' : 'IS',
       direction:  dir,
       mechanism:  'M1A',
-      entryTs:    sig.ts, exitTs,
-      entryPrice: sim.entryPrice, tpPrice: sim.tpPrice, slPrice: sim.slPrice,
-      exitPrice:  sim.result === 'TP' ? sim.tpPrice : sim.slPrice,
-      result:     sim.result as 'TP' | 'SL' | 'LOCK',
-      bars: sim.bars, pnlPct,
+      icTableGateOk: sig.icTableGateOk,
+      entryTs, exitTs,
+      entryPrice, tpPrice, slPrice, exitPrice,
+      result,
+      bars, pnlPct,
       icSignal: {
         s1: sig.ctx4h.s1, ic4h: sig.ctx4h.macdHist ?? 0,
         icir: 0, n: 0, rsi1hAtSignal: rsi1h, capital: 0,
@@ -223,7 +322,8 @@ async function main() {
         macdComboA: 0, peakFlipPenalty: 0,
         anchorFired: m1aEval.anchorFired, tierLabel, capitalRatio, rsi1hNorm: m1aEval.rsi1hNorm,
       },
-      failureSwing: { m1Rsi: sig.m1Rsi, m1Price: sim.entryPrice, m1Ts: sig.ts },
+      failureSwing: { m1Rsi: sig.m1Rsi, m1Price: sig.m1Bar.c, m1Ts: sig.ts },
+      sim1m,
     });
   }
 
@@ -263,7 +363,13 @@ async function main() {
   const nLOCK = trades.filter(t => t.result === 'LOCK').length;
   const nSL   = trades.filter(t => t.result === 'SL').length;
   const wr    = trades.length ? ((nTP + nLOCK) / trades.length * 100).toFixed(1) : '0';
+  const prodTrades = trades.filter(t => t.icTableGateOk === true);
+  const prodTP   = prodTrades.filter(t => t.result === 'TP').length;
+  const prodLOCK = prodTrades.filter(t => t.result === 'LOCK').length;
+  const prodSL   = prodTrades.filter(t => t.result === 'SL').length;
+  const prodWr   = prodTrades.length ? ((prodTP + prodLOCK) / prodTrades.length * 100).toFixed(1) : '0';
   console.log(`  ✅ ${SYMBOL}: ${trades.length} trades | WR=${wr}% (TP=${nTP} LOCK=${nLOCK} SL=${nSL}) | IS_END=${new Date(IS_END).toISOString().slice(0,10)}`);
+  console.log(`  📋 PROD (icTableGateOk): ${prodTrades.length} trades | WR=${prodWr}% (TP=${prodTP} LOCK=${prodLOCK} SL=${prodSL})`);
   console.log(`  → ${tradesPath}`);
   console.log(`  → ${candlesPath}\n`);
 }
