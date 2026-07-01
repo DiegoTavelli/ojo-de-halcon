@@ -257,6 +257,86 @@ export function calcStochastic(
   return { k, d };
 }
 
+// ─── Trend Strength Analysis (TSA) — Pearson correlation(close, bar_index, n) ──
+// Mide qué tan lineal fue el movimiento de precio en las últimas n barras.
+// +1 = subida perfectamente lineal | 0 = sin tendencia | -1 = bajada perfectamente lineal
+//
+// Para S2 (timing de pullback):
+//   SHORT: TSA 1h sube hacia +1 (pullback alcista en progreso) → cuando empieza a caer → entrar
+//   LONG:  TSA 1h baja hacia -1 (retroceso bajista en progreso) → cuando empieza a subir → entrar
+//
+// Ventaja vs Force Index: puro precio, sin volumen, rango siempre [-1, +1].
+// Equivale al R de una regresión lineal sobre las últimas n velas.
+// Documentación: docs/arquitectura/ic-matrix/teoria/indicadores/tsa.md
+
+export function calcTsa(candles: Candle[], period = 14): number[] {
+  const n = candles.length;
+  const result = new Array<number>(n).fill(NaN);
+  const meanX = (period - 1) / 2;  // media de [0,1,...,period-1] = (n-1)/2
+
+  for (let i = period - 1; i < n; i++) {
+    const closes = candles.slice(i - period + 1, i + 1).map(c => c.c);
+    const meanY = closes.reduce((s, v) => s + v, 0) / period;
+
+    let num = 0, denX = 0, denY = 0;
+    for (let j = 0; j < period; j++) {
+      const dx = j - meanX;
+      const dy = closes[j] - meanY;
+      num  += dx * dy;
+      denX += dx * dx;
+      denY += dy * dy;
+    }
+    const den = Math.sqrt(denX * denY);
+    result[i] = den > 0 ? num / den : 0;
+  }
+  return result;
+}
+
+// ─── True Strength Index (TSI) — William Blau ─────────────────────────────────
+// Normaliza el momentum de precio (cambio) por su magnitud absoluta, doble suavizado.
+// TSI = 100 × DS(Δclose) / DS(|Δclose|)  donde DS = EMA(EMA(x, long), short)
+//
+// Signal = EMA(TSI, signalPeriod) — línea de señal (como MACD).
+// Cruce TSI sobre signal = cambio de momentum.
+// Divergencia TSI/precio = señal de agotamiento.
+//
+// Configuración para S2 1H en cripto: (13, 7, 7) — menos lag que los defaults (25,13,13).
+// Documentación: docs/arquitectura/ic-matrix/teoria/indicadores/tsi.md
+
+export interface TsiData {
+  tsi:    number[];
+  signal: number[];
+}
+
+export function calcTsiBlau(
+  candles: Candle[],
+  long = 13,
+  short = 7,
+  signalPeriod = 7,
+): TsiData {
+  const closes = candles.map(c => c.c);
+  const n = closes.length;
+
+  const pc  = new Array<number>(n).fill(0);
+  const apc = new Array<number>(n).fill(0);
+  for (let i = 1; i < n; i++) {
+    pc[i]  = closes[i] - closes[i - 1];
+    apc[i] = Math.abs(pc[i]);
+  }
+
+  const dsPC  = ema(ema(pc,  long), short);
+  const dsAPC = ema(ema(apc, long), short);
+
+  const tsiArr = dsPC.map((v, i) => dsAPC[i] !== 0 ? 100 * v / dsAPC[i] : 0);
+  const sigArr = ema(tsiArr, signalPeriod);
+
+  // Marcar warm-up como NaN
+  const warmup = long + short - 1;
+  for (let i = 0; i < warmup; i++) { tsiArr[i] = NaN; sigArr[i] = NaN; }
+
+  return { tsi: tsiArr, signal: sigArr };
+}
+
 // ─── Choppiness Index (period 14) ─────────────────────────────────────────────
 // CI = 100 × log10(ΣTR_n / (HH_n - LL_n)) / log10(n)
 // Rango teórico: 0–100. Bandas Fibonacci: <38.2 trending, >61.8 choppy.

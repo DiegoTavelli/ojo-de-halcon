@@ -693,3 +693,152 @@ El "LATERAL = evitar" también era específico de SOL.
    (wick, velocidad RSI, posición en estructura) para discriminar dentro de cada mecanismo.
 
 → Script: `tests/test-profit/h100-multi-symbol.ts`
+
+---
+
+## 14. Investigación indicadores S2 — alternativas al Force Index (2026-07-01)
+
+Contexto: El Force Index de Elder fue rechazado por razones fundadas en cripto perpetuos:
+el volumen está contaminado por liquidaciones en cascada, wash trading y arbitraje de bots.
+Un spike de volumen en futuros no necesariamente refleja la "fuerza" real del movimiento.
+Diego lo confirmó de experiencia directa en sesiones anteriores.
+
+### Candidatos evaluados como reemplazo S2
+
+**Open Interest Delta (rechazado):**
+Teóricamente útil — OI subiendo = nuevas posiciones, OI bajando = cierres.
+Pero en perpetuos de Binance el OI data requiere un endpoint separado (`/fapi/v1/openInterest`),
+no está embebido en las velas. El framework tendría que hacer un download paralelo por símbolo
+y sintetizarlo por barra 1h. Trabajo de nivel alto — diferido para etapa productiva, no backtesting.
+
+**Funding Rate (posible — investigación en curso):**
+Cada 8h en la mayoría de tokens (algunas meme coins en 4h).
+Negativo = sesgo bajista del mercado (shorts pagan). Positivo = sesgo alcista.
+Disponible en Binance: `/fapi/v1/fundingRate`. El dato se da por timestap, no por vela.
+Para integrarlo como variable S2 se necesitaría el valor en vigencia al momento de la señal.
+Planeado: integrar el funding rate en el próximo CSV (valor puntual, sin "curva" por ahora).
+
+### Indicadores seleccionados — TSA y TSI (PineScript validados por Diego)
+
+Diego trajo dos indicadores desde su entorno PineScript en XRP/USDT (1H y 4H):
+
+**TSA — Trend Strength Analysis (Pearson correlation):**
+```pine
+tsi = ta.correlation(close, bar_index, period)  // period=14
+// Rango: -1 a +1. Muy visual y limpio.
+```
+No usa volumen — correlaciona precio con el índice de barra (el tiempo).
+Rango siempre -1 a +1. +1 = precio sube linealmente en las últimas 14 barras.
+Para S2: valor alto (+0.7) = pullback activo en progreso. `tsaSlope` negativo = pullback cediendo → SHORT inminente.
+
+**TSI — True Strength Index (Blau, double-EMA):**
+```pine
+double_smooth(src, long, short) => ta.ema(ta.ema(src, long), short)
+pc = ta.change(price)
+tsi_value = 100 * (double_smooth(pc, 25, 13) / double_smooth(math.abs(pc), 25, 13))
+signal = ta.ema(tsi_value, 13)
+```
+No usa volumen — doble-suavizado de momentum. Similar a MACD pero normalizado.
+Para S2: cruce de TSI sobre signal = cambio de momentum 1h. `tsiSlope` negativo = momentum cediendo.
+
+Parámetros elegidos para framework: TSI(13, 7, 7) — más reactivo que el default Pine(25,13,13),
+calibrado para timeframe 1H cripto donde los movimientos son más rápidos.
+
+### Concepto de Slope — aprendizaje clave de esta sesión
+
+Diego identificó que capturar solo el valor absoluto del indicador es insuficiente.
+Lo que importa para detectar el timing S2 es la **dirección del cambio** (pendiente).
+
+Ejemplo: TSA = 0.8 subiendo → pullback activo y escalando (no es el momento de entrar).
+TSA = 0.8 cayendo → pullback cediendo → la corrección 1h está agotándose → trigger 15m próximo.
+
+Por eso se capturan slopes de 3 barras 1h para cada indicador nuevo:
+`tsaSlope = tsa[i] - tsa[i-3]` — negativo indica que el pullback está cediendo.
+Ya se hacía con RSI: `rsi1hSlope4h = rsiArr[i] - rsiArr[i-4]` (gate CIMA h39).
+
+### Stochastic RSI — diferido
+
+Candidato natural como S2 oscillador. Decisión: no incorporar hasta validar separadamente
+en formato "investigación antes de implementación" (como se hizo con TSA/TSI).
+No queremos saturar el CSV con variables no validadas.
+
+### Funding rate — diferido la curva, incluir valor puntual
+
+El valor puntual del funding rate al momento de la señal sí se puede integrar.
+Lo que se deja para después: la "curva" (últimos 3-4 períodos de funding) — requiere más trabajo
+de sincronización temporal y no es la prioridad del h101.
+
+---
+
+## 15. Implementación TSA + TSI en el framework (2026-07-01)
+
+### Cambios al framework (BASE — no modificar sin nueva validación)
+
+**`framework/indicators/index.ts`** — EXTENDIDO con dos funciones nuevas:
+
+```typescript
+// Trend Strength Analysis = correlación Pearson(close, bar_index)
+calcTsa(candles: Candle[], period = 14): number[]
+// Rango -1 a +1. Período 14 barras 1h.
+
+// True Strength Index Blau — double EMA de cambios de precio
+interface TsiData { tsi: number[]; signal: number[]; }
+calcTsiBlau(candles: Candle[], long = 13, short = 7, signalPeriod = 7): TsiData
+// Parámetros: (13, 7, 7) para 1H cripto — más reactivo que default Pine (25, 13, 13)
+```
+
+**`framework/data/context-builder.ts`** — EXTENDIDO:
+
+`BarContext1h` ahora incluye 6 campos nuevos:
+```
+tsa              — Pearson correlation, rango -1 a +1
+tsaSlope         — tsa[i] - tsa[i-3] → negativo = pullback cediendo
+tsi              — True Strength Index Blau (13/7/7)
+tsiSignal        — EMA señal del TSI (7 períodos)
+tsiAboveSignal   — boolean: TSI > signal (momentum alcista, tipo cruce MACD)
+tsiSlope         — tsi[i] - tsi[i-3] → negativo = momentum cediendo
+```
+
+También se corrigió un bug latente: `ema13` estaba declarado dos veces en la interfaz.
+
+`build1hContextMap()` computa TSA y TSI para todas las barras y los incluye en el Map.
+Los campos están disponibles en todas las señales vía `sig.ctx1h.tsa`, `sig.ctx1h.tsi`, etc.
+
+### Verificado
+```
+ts-node --transpile-only -e "import { build1hContextMap } from './framework/data/context-builder'; console.log('OK')"
+→ OK
+```
+
+---
+
+## 16. H101 — Extended Multi-Symbol: TSA + TSI (corriendo 2026-07-01)
+
+**Setup:** 5 símbolos — SOL, ETH, LINK, AVAX, NEAR | IS 2024-06 → 2025-06 | OOS 2025-06 → 2026-06
+**Gates:** c0Ok + fgOk (mismo que h98/h100) | ATR=0.05 | RR=1.2 | MAX=24h
+
+**Variables nuevas en el CSV vs h98:**
+```
+tsa1h, tsaSlope, tsi1h, tsiSignal, tsiAbove, tsiSlope
+```
+
+**Output:**
+- CSV individual por símbolo: `.cache/h101-<sym>-trades.csv`
+- Análisis marginal OOS consolidado (5 símbolos) con buckets TSA/TSI/slopes
+- Comparación de discriminación por variable nueva vs baseline
+
+**Preguntas que responde H101:**
+1. ¿El TSA tiene poder discriminante? → Señales con TSA negativo (precio cayendo linealmente) = mejores SHORT?
+2. ¿El slope del TSA identifica el "momento exacto" del retroceso cediendo?
+3. ¿TSI above/below signal agrega información más allá del ciRegime?
+4. ¿Los slopes (momentum decreciente) son predictivos del TP?
+5. ¿Los patrones son consistentes en ≥3/5 símbolos?
+
+**Script:** `tests/test-profit/h101-extended-multi-symbol.ts`
+**Estado:** Corriendo en background — ETH descargando al momento de documentar.
+
+**Nota sobre el scope:** El h101 no reemplaza a h100 — complementa.
+H100 buscaba si el RÉGIMEN (GRIS_CLEAN etc.) discrimina cross-símbolo → respuesta: no universalmente.
+H101 pregunta si los INDICADORES S2 (TSA, TSI) discriminan cross-símbolo → primera evidencia.
+
+*Documentado 2026-07-01 durante corrida de h101.*

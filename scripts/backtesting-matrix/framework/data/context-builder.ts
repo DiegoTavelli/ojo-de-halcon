@@ -16,6 +16,8 @@ import {
   calcAtr,
   calcChoppiness,
   calcAdx,
+  calcTsa,
+  calcTsiBlau,
   hourIn4hWindow,
 } from '../indicators/index';
 
@@ -53,7 +55,8 @@ export interface BarContext1h {
   o: number; h: number; l: number; c: number; v: number;
   rsi:          number;
   s1:           ImpulseState;
-  ema13:        number;
+  ema13:        number;   // EMA13 1h (tendencia corta)
+  ema26:        number;   // EMA26 1h (slow — complemento EMA 4h para Elder)
   macdLine:     number;
   macdSignal:   number;
   macdHist:     number;
@@ -61,8 +64,6 @@ export interface BarContext1h {
   ci:           number;   // Choppiness Index 14 — <38.2 trending, >61.8 choppy
   adx:          number;   // ADX Wilder 14 — fuerza de tendencia (no discrimina mucho)
   rsi1hSlope4h: number;   // rsi[i] - rsi[i-4] — gate CIMA h39 (+7-11pp OOS), ver checkCimaGateBSlope en producción
-  ema13:        number;   // EMA13 1h (tendencia corta)
-  ema26:        number;   // EMA26 1h (slow — complemento EMA 4h para Elder)
   /**
    * Distancia % del precio de cierre al EMA13 1h: (close - ema13) / ema13 * 100.
    * Refleja cuánto se alejó el precio de la EMA en la escala intermedia.
@@ -87,6 +88,27 @@ export interface BarContext1h {
    * Crítico para detectar PLATEAU_OB (SHORT extremo) y PLATEAU_OS (LONG reversal).
    */
   rsiZone: string;
+
+  /**
+   * TSA — Trend Strength Analysis (Pearson correlation close vs bar_index, period=14).
+   * Rango: -1 a +1. +1 = últimas 14 barras subieron linealmente, -1 = bajaron linealmente.
+   * Para S2: valor alto (+0.7) indica pullback activo. tsaSlope negativo = pullback terminando.
+   */
+  tsa:          number;
+  /** Cambio del TSA en las últimas 3 barras 1h. Negativo = pullback cediendo → SHORT inminente. */
+  tsaSlope:     number;
+
+  /**
+   * TSI — True Strength Index (Blau, params 13,7,7 para 1H cripto).
+   * Momentum normalizado, rango aproximado ±100. Positivo = momentum alcista.
+   */
+  tsi:          number;
+  /** Signal line del TSI = EMA(TSI, 7). Cruce TSI sobre signal = cambio de momentum. */
+  tsiSignal:    number;
+  /** true si TSI > tsiSignal (momentum positivo, como cruce MACD). */
+  tsiAboveSignal: boolean;
+  /** Cambio del TSI en las últimas 3 barras. Negativo = momentum cediendo. */
+  tsiSlope:     number;
 
   // shape1h está AUSENTE intencionalmente: requiere una serie histórica de RSI
   // (últimas 20-60 barras), no el valor de una sola barra. No puede vivir en
@@ -168,11 +190,18 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
   const macd    = calcMacd(closes);
   const ciArr   = calcChoppiness(candles1h);
   const adxArr  = calcAdx(candles1h);
+  const tsaArr  = calcTsa(candles1h, 14);
+  const tsiData = calcTsiBlau(candles1h, 13, 7, 7);
 
   const map = new Map<number, BarContext1h>();
   for (let i = 1; i < candles1h.length; i++) {
     if (isNaN(rsiArr[i])) continue;
     const c = candles1h[i];
+    const tsaCur = tsaArr[i] ?? NaN;
+    const tsaPrev = i >= 3 ? (tsaArr[i - 3] ?? NaN) : NaN;
+    const tsiCur = tsiData.tsi[i] ?? NaN;
+    const tsiSig = tsiData.signal[i] ?? NaN;
+    const tsiPrev = i >= 3 ? (tsiData.tsi[i - 3] ?? NaN) : NaN;
     map.set(c.ts, {
       ts:           c.ts,
       o: c.o, h: c.h, l: c.l, c: c.c, v: c.v,
@@ -191,6 +220,12 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
       rsi1hSlope4h: i >= 4 ? rsiArr[i] - rsiArr[i - 4] : NaN,
       ciRegime:     getCiRegimeLocal(ciArr[i], adxArr[i]),
       rsiZone:      getRsiZoneLocal(rsiArr, i),
+      tsa:          tsaCur,
+      tsaSlope:     isNaN(tsaPrev) ? NaN : tsaCur - tsaPrev,
+      tsi:          tsiCur,
+      tsiSignal:    tsiSig,
+      tsiAboveSignal: !isNaN(tsiCur) && !isNaN(tsiSig) ? tsiCur > tsiSig : false,
+      tsiSlope:     isNaN(tsiPrev) ? NaN : tsiCur - tsiPrev,
     });
   }
   return map;
