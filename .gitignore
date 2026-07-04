@@ -107,6 +107,7 @@ logs/
 
 # Backtesting cache — datos descargados de Binance, regenerables
 scripts/backtesting-matrix/.cache/
+scripts/backtesting-matrix/data/cache/
 
 # Artefacto de git filter-branch fallido
 .git-rewrite/
