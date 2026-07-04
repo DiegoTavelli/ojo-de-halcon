@@ -25,6 +25,8 @@ import { scanSignals }                      from './framework/engine/signal-scan
 import { runTrigger, walkForward1m, DEFAULT_SIM_PARAMS, freshRsi15m, closedClosesUntil } from './framework/engine/sim-1m';
 import { calcWilderRsi }                   from './framework/indicators/index';
 import { IC_TABLES }                        from '../motor/src/ic-matrix/ic-matrix.config';
+import { buildS2Windows, findActiveS2Window } from './framework/engine/s2-fs-1h';
+import type { S2Window }                     from './framework/engine/s2-fs-1h';
 
 // ── CLI args ─────────────────────────────────────────────────────────────────
 
@@ -117,6 +119,11 @@ async function main() {
   const map4h = build4hContextMap(bars4h);
   const map1h = build1hContextMap(bars1h);
 
+  // ── S2 — ventanas Failure Swing 1h (Sistema ONDA) ────────────────────────
+  const rsi1hArr   = calcWilderRsi(bars1h.map(b => b.c), 14);
+  const s2Windows  = buildS2Windows(bars1h, rsi1hArr, map1h);
+  console.log(`  S2 ventanas detectadas: ${s2Windows.filter(w=>w.dir==='SHORT').length} SHORT, ${s2Windows.filter(w=>w.dir==='LONG').length} LONG`);
+
   const rsi1mArr  = calcWilderRsi(bars1m.map(b => b.c), 14);
   const rsi1mByTs = new Map<number, number>(bars1m.map((b, i) => [b.ts, rsi1mArr[i]]));
 
@@ -156,6 +163,16 @@ async function main() {
     };
     failureSwing: { m1Rsi: number; m1Price: number; m1Ts: number; };
     sim1m?: ReturnType<typeof buildSim1m> extends infer T ? Exclude<T, undefined> : never;
+    s2?: {
+      active:       boolean;
+      dropPp:       number;
+      m1Rsi1h:      number;
+      horasActiva:  number;
+      ciRegime:     string;
+      ciDelta:      number;
+      ciDirection:  string;
+      tsiAbove:     boolean;
+    };
   }
 
   const trades: TradeExport[] = [];
@@ -190,6 +207,42 @@ async function main() {
       ? Math.abs(exitPrice - entryPrice) / entryPrice * 100
       : -Math.abs(exitPrice - entryPrice) / entryPrice * 100;
 
+    // ── Contexto S2 para este trade ──────────────────────────────────────────
+    const s2Win = findActiveS2Window(s2Windows, sig.ts, sig.dir);
+    const s2 = s2Win ? {
+      active:          true,
+      dropPp:          s2Win.dropPp,
+      m1Rsi1h:         s2Win.m1Rsi1h,
+      horasActiva:     (sig.ts - s2Win.breachTs) / 3_600_000,
+      shape:           s2Win.shape,
+      shapeQuality:    s2Win.shapeQuality,
+      rsiSlope:        s2Win.rsiSlope,
+      rsiVsLastPeak:   s2Win.rsiVsLastPeak,
+      barsFromPeak:    s2Win.barsFromPeak,
+      priceDivergence: s2Win.priceDivergence,
+      ciRegime:        s2Win.ciRegime,
+      ciDelta:         s2Win.ciDelta,
+      ciDirection:     s2Win.ciDirection,
+      tsiAbove:        s2Win.tsiAbove,
+      tsiSlope:        s2Win.tsiSlope,
+    } : {
+      active:          false,
+      dropPp:          0,
+      m1Rsi1h:         0,
+      horasActiva:     0,
+      shape:           'UNDEFINED',
+      shapeQuality:    'LOW',
+      rsiSlope:        0,
+      rsiVsLastPeak:   0,
+      barsFromPeak:    0,
+      priceDivergence: 0,
+      ciRegime:        'N/A',
+      ciDelta:         0,
+      ciDirection:     'N/A',
+      tsiAbove:        false,
+      tsiSlope:        0,
+    };
+
     if (sig.mechanism === 'CIMA') {
       openUntilTs = exitTs;
       trades.push({
@@ -210,6 +263,7 @@ async function main() {
         },
         failureSwing: { m1Rsi: sig.m1Rsi, m1Price: sig.m1Bar.c, m1Ts: sig.ts },
         sim1m,
+        s2,
       });
       continue;
     }
@@ -240,6 +294,7 @@ async function main() {
       },
       failureSwing: { m1Rsi: sig.m1Rsi, m1Price: sig.m1Bar.c, m1Ts: sig.ts },
       sim1m,
+      s2,
     });
   }
 
@@ -262,6 +317,35 @@ async function main() {
   const tradesPath  = path.join(outDir, `matrix-backtest-${SYMBOL}.json`);
   const candlesPath = path.join(outDir, `matrix-candles-${SYMBOL}.csv`);
 
+  // ── Velas 1h y RSI 1h para la vista Wave ─────────────────────────────────
+  const candles1h = bars1h
+    .filter(b => b.ts >= FROM)
+    .map(b => [b.ts, b.o, b.h, b.l, b.c] as [number, number, number, number, number]);
+
+  const rsi1hForUi = bars1h
+    .filter(b => b.ts >= FROM)
+    .map((b, _, arr) => {
+      const idx = bars1h.indexOf(b);
+      const v = rsi1hArr[idx];
+      return isNaN(v) ? null : { time: Math.floor(b.ts / 1000), value: +v.toFixed(2) };
+    })
+    .filter((x): x is { time: number; value: number } => x !== null);
+
+  // S2 windows para la vista Wave (solo las del período FROM..TO)
+  const s2WindowsForUi = s2Windows
+    .filter(w => w.invalidTs >= FROM && w.breachTs <= TO)
+    .map(w => ({
+      breachTs:     w.breachTs,
+      invalidTs:    w.invalidTs,
+      dir:          w.dir,
+      m1Rsi1h:      w.m1Rsi1h,
+      dropPp:       +w.dropPp.toFixed(1),
+      shape:        w.shape,
+      shapeQuality: w.shapeQuality,
+      ciRegime:     w.ciRegime,
+      ciDirection:  w.ciDirection,
+    }));
+
   const output = {
     symbol: SYMBOL,
     generatedAt: Date.now(),
@@ -269,6 +353,9 @@ async function main() {
     toTs: TO,
     isEndTs: IS_END,
     trades,
+    candles1h,
+    rsi1h: rsi1hForUi,
+    s2Windows: s2WindowsForUi,
   };
 
   fs.writeFileSync(tradesPath,  JSON.stringify(output, null, 2));

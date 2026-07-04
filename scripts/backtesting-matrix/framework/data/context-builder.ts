@@ -18,6 +18,7 @@ import {
   calcAdx,
   calcTsa,
   calcTsiBlau,
+  calcKER,
   hourIn4hWindow,
 } from '../indicators/index';
 
@@ -110,6 +111,20 @@ export interface BarContext1h {
   /** Cambio del TSI en las últimas 3 barras. Negativo = momentum cediendo. */
   tsiSlope:     number;
 
+  /**
+   * KER — Kaufman Efficiency Ratio (Directional), período 10.
+   * Rango -1 a +1. Positivo = uptrend eficiente. Negativo = downtrend eficiente.
+   * Cerca de 0 = chop (precio zigzaguea sin avanzar).
+   * Ortogonal a MACD/EMA: mide eficiencia del desplazamiento, no cruce de medias.
+   */
+  ker:          number;
+  /**
+   * Cambio del KER en las últimas 3 barras (kerSlope).
+   * Negativo en SHORT: eficiencia upward cediendo → confirmación de techo (divergencia).
+   * Positivo en LONG: eficiencia downward cediendo → confirmación de suelo.
+   */
+  kerSlope:     number;
+
   // shape1h está AUSENTE intencionalmente: requiere una serie histórica de RSI
   // (últimas 20-60 barras), no el valor de una sola barra. No puede vivir en
   // un contexto de barra única. En backtesting debe computarse externamente con
@@ -192,6 +207,7 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
   const adxArr  = calcAdx(candles1h);
   const tsaArr  = calcTsa(candles1h, 14);
   const tsiData = calcTsiBlau(candles1h, 13, 7, 7);
+  const kerData = calcKER(candles1h, 10, 3);
 
   const map = new Map<number, BarContext1h>();
   for (let i = 1; i < candles1h.length; i++) {
@@ -226,6 +242,8 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
       tsiSignal:    tsiSig,
       tsiAboveSignal: !isNaN(tsiCur) && !isNaN(tsiSig) ? tsiCur > tsiSig : false,
       tsiSlope:     isNaN(tsiPrev) ? NaN : tsiCur - tsiPrev,
+      ker:          kerData.ker[i] ?? NaN,
+      kerSlope:     kerData.kerSlope[i] ?? NaN,
     });
   }
   return map;
