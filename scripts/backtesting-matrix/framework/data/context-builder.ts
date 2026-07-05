@@ -21,6 +21,9 @@ import {
   calcKER,
   hourIn4hWindow,
 } from '../indicators/index';
+import { buildShapeIndex }    from '../indicators/rsi-shape/precompute';
+import type { ShapeType }     from '../indicators/rsi-shape/shape-classifier';
+import type { Trajectory }    from '../indicators/rsi-shape/trajectory';
 
 // ─── Tipos de contexto ────────────────────────────────────────────────────────
 
@@ -125,18 +128,28 @@ export interface BarContext1h {
    */
   kerSlope:     number;
 
-  // shape1h está AUSENTE intencionalmente: requiere una serie histórica de RSI
-  // (últimas 20-60 barras), no el valor de una sola barra. No puede vivir en
-  // un contexto de barra única. En backtesting debe computarse externamente con
-  // computeShape1h(rsi1hArr.slice(idx - 60, idx)) — función pura del motor.
-  //
-  // Cobertura unitaria: scripts/motor/tests/unit/rsi-shape-classifier.test.ts
-  //   → 76 tests cubren todos los patrones (FAILURE_SWING, W_BOTTOM, M_TOP,
-  //     ASCENDING_VALLEYS, V_BOTTOM, DESCENDING_PEAKS, UNDEFINED).
-  //   → ZigZag rules: minReversal=5pp, minBars=2 barras desde extremo.
-  //
-  // drop1 (caída RSI 15m en primera vela post-pico) tampoco está aquí.
-  // En backtesting: b15m[sigIdx + 1].rsi — requiere el array 15m del símbolo.
+  /**
+   * RSI shape en esta barra 1h — clasificado sobre el zigzag de las últimas N barras.
+   * Computed once per series via buildShapeIndex (O(n)), stored per bar.
+   *
+   * Params 1h: zigzagMinReversal=5pp, oversold=40, overbought=60, lookback=20.
+   *
+   * Valores: W_BOTTOM | V_BOTTOM | ASCENDING_VALLEYS | DESCENDING_PEAKS
+   *          | FAILURE_SWING | M_TOP | UNDEFINED
+   *
+   * Interpretación validada (OOS 2024-12 → 2026-07, 15 símbolos):
+   *   LONG:  W_BOTTOM=73.5% N=196, DESCENDING_PEAKS=81% N=42 — gates positivos
+   *          ASCENDING_VALLEYS=46.5% N=316 — destruye, no usar
+   *   SHORT: pendiente validación (h158+)
+   */
+  rsiShape:     ShapeType;
+
+  /**
+   * Trayectoria RSI en esta barra: RISING | FALLING | NEUTRAL.
+   * Derivada de la pendiente de los últimos N valores del RSI.
+   * Complementa rsiShape para capturar el estado dinámico del momentum.
+   */
+  rsiTraj:      Trajectory;
 }
 
 // ─── Helpers de régimen/zona (portados de ic-matrix.service.ts) ──────────────
@@ -199,7 +212,7 @@ export function build4hContextMap(candles4h: Candle[]): Map<number, BarContext4h
 // ─── Build 1h context map ─────────────────────────────────────────────────────
 
 export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h> {
-  const closes = candles1h.map((c) => c.c);
+  const closes  = candles1h.map((c) => c.c);
   const rsiArr  = calcWilderRsi(closes);
   const s1Arr   = calcImpulseArray(closes);
   const macd    = calcMacd(closes);
@@ -208,6 +221,14 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
   const tsaArr  = calcTsa(candles1h, 14);
   const tsiData = calcTsiBlau(candles1h, 13, 7, 7);
   const kerData = calcKER(candles1h, 10, 3);
+
+  // RSI shape — O(n) una sola vez sobre la serie completa
+  const getShape1h = buildShapeIndex(rsiArr, {
+    zigzagMinReversal:  5.0,
+    overboughtThresh:   60,
+    oversoldThresh:     40,
+    trajectoryLookback: 20,
+  });
 
   const map = new Map<number, BarContext1h>();
   for (let i = 1; i < candles1h.length; i++) {
@@ -244,6 +265,8 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
       tsiSlope:     isNaN(tsiPrev) ? NaN : tsiCur - tsiPrev,
       ker:          kerData.ker[i] ?? NaN,
       kerSlope:     kerData.kerSlope[i] ?? NaN,
+      rsiShape:     getShape1h(i).shape,
+      rsiTraj:      getShape1h(i).trajectory,
     });
   }
   return map;

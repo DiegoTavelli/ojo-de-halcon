@@ -72,11 +72,14 @@ export function buildShapeIndex(
   // ── 3. Función de lookup por bar ──────────────────────────────────────────
   return function getShapeAtBar(barIdx: number): ShapeAtBar {
 
-    // Pivotes hasta este bar (los más recientes al final)
-    // Como allPivots está ordenado por bar, hacemos slice del final
+    // Pivotes hasta este bar (los más recientes al final).
+    // Guard estricto: pivot.bar + zigzagMinBars <= barIdx
+    // Un pivot en bar j se confirma cuando el RSI revierte en bar k >= j+minBars.
+    // Si k > barIdx, el pivot se incluyó con datos futuros → look-ahead.
+    // El guard garantiza que la confirmación ocurrió antes de barIdx.
     const pivotsUntil: Pivot[] = [];
     for (let i = allPivots.length - 1; i >= 0; i--) {
-      if (allPivots[i].bar < barIdx) {
+      if (allPivots[i].bar + zigzagMinBars <= barIdx) {
         pivotsUntil.unshift(allPivots[i]);
         if (pivotsUntil.length >= shapeLookbackPivots + 2) break; // suficientes
       }

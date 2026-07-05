@@ -1032,3 +1032,317 @@ instrumentos SHORT. La única señal positiva de LONG encontrada es:
 El clasificador SHORT está listo para validación con más símbolos (actualmente 5).
 El clasificador LONG necesita su propia etapa de investigación, separada y sin suponer
 que los instrumentos SHORT aplican en espejo.
+
+---
+
+## Experimento 11 — h154: Exploración independiente de instrumentos LONG (2026-07-06)
+
+**Objetivo:** mapear qué instrumentos tienen discriminación individual para LONG.
+Base: S1 LONG (regime≥3 + consec=2). Un instrumento a la vez, sin combinar.
+
+**Hallazgo crítico:** S2 FS 1h LONG dio N=0. Razón: el umbral `trough≤45` nunca
+se alcanza en régimen BULL — los pullbacks son más superficiales. El instrumento
+existe y está bien construido; necesita recalibración de umbral para contexto alcista.
+
+**Resto de instrumentos (N=526 base):**
+
+| Instrumento | WR | N | EV |
+|---|---|---|---|
+| baseline S1 LONG | 54.6% | 526 | 0.200 |
+| + S2 FS 1h activa | N=0 | — | — |
+| + mrmContra LONG ≥2 | 54.4% | 195 | 0.196 |
+| + rsiZone=OS/OS_APPROACH | 58.8% | 17 | 0.294 |
+| + tsiAboveSignal | 55.4% | 240 | 0.219 |
+| + rsiSlope 1h pos. | 56.3% | 126 | 0.240 |
+| + h0 en ventana 4h | 57.4% | 122 | 0.262 |
+
+Ningún instrumento supera 60% con N significativo. El discriminador más potente
+aparecerá en el siguiente experimento con RSI shape.
+
+---
+
+## Experimento 12 — h155: Calibración gradiente de instrumentos LONG (2026-07-06)
+
+**Objetivo:** encontrar el punto óptimo de cada instrumento individualmente.
+Instrumento nuevo agregado: RSI shape 1h (único instrumento no testado antes).
+
+**Baseline:** S1 LONG regime≥3 + consec=2 → 53.7% N=551 EV=0.182
+
+### Instrumento A — mrmContra LONG
+
+| Umbral | WR | N |
+|---|---|---|
+| ≥1 | 53.7% | 395 |
+| ≥2 | 54.5% | 200 |
+| ≥3 | 48.1% | 52 |
+
+**Conclusión A:** sin discriminación. El instrumento que funcionó para LONG en h152 (63% N=54)
+estaba en un contexto diferente (dentro de ventana SHORT). Con S1 LONG puro, mrmContra no discrimina.
+
+### Instrumento B — rpr 1h rangos
+
+| Rango | WR | N | EV |
+|---|---|---|---|
+| rpr < 30 | 53.2% | 190 | — |
+| rpr < 40 | 56.1% | 221 | 0.234 |
+| rpr 30-60 | 56.7% | 97 | 0.247 |
+| rpr 40-70 | **45.8%** | 144 | 0.008 |
+| rpr 50-80 | 47.6% | 185 | 0.046 |
+| rpr > 50 | 51.8% | 301 | — |
+
+**Conclusión B:** zona funcional para LONG = rpr < 40 (RSI 1h en parte baja de su rango reciente).
+La zona 40-70 destruye consistentemente — confirmado en múltiples experimentos.
+El "pullback moderado" no funciona para LONG; funciona el "RSI bajo pero no en piso extremo".
+
+### Instrumento C — rsiDiv LONG
+
+| Umbral | WR | N |
+|---|---|---|
+| div > 0 | 54.0% | 274 |
+| div > 1 | 54.4% | 239 |
+| div > 3 | 52.3% | 199 |
+| div > 5 | 53.2% | 154 |
+| div < 0 | 53.4% | 277 |
+| div < -3 | 49.8% | 231 |
+
+**Conclusión C:** completamente plano. Ningún umbral discrimina. La divergencia RSI 1h/4h
+no tiene señal para LONG en este contexto. Instrumento descartado para LONG.
+
+### RSI shape 1h — el hallazgo principal
+
+| Shape | WR | N | EV | Interpretación |
+|---|---|---|---|---|
+| W_BOTTOM | **71.8%** | 71 | 0.580 | doble mínimo = acumulación confirmada |
+| DESCENDING_PEAKS | 89.5% | 19 | 0.968 | N muy pequeño, no confiable |
+| FAILURE_SWING | 51.9% | 108 | — | sin edge |
+| M_TOP | 51.9% | 79 | — | sin edge |
+| UNDEFINED | 48.5% | 163 | — | ruido |
+| ASCENDING_VALLEYS | **46.8%** | 111 | 0.031 | **destruye** |
+
+**W_BOTTOM = 71.8% N=71 EV=0.580** — el número más sólido encontrado para LONG hasta ahora.
+
+### El hallazgo contraintuitivo que NO lo es
+
+`ASCENDING_VALLEYS` da 46.8% — peor que el baseline aunque teóricamente es un patrón alcista.
+Esto no es contraintuitivo para scalping: cuando el patrón de valles ascendentes está **confirmado**,
+el movimiento YA OCURRIÓ. Estamos llegando tarde. El mismo problema aplica a todo patrón detectado
+post-confirmación: la señal es real pero la entrada ya no tiene ventaja temporal.
+
+Esto define el próximo problema de investigación: **pre-detección de patrones en formación.**
+
+---
+
+## Estado al 2026-07-06 — Cierre de Etapa G
+
+### Lo que tenemos
+
+**SHORT (sólido):**
+- S1: regime_score≥3 SHORT + consecImpulse=2 (impulso recién cambiado)
+- S2 gate: rpr<30 (RSI 1h en piso) AND rsi_div<-5 (4h domina sobre 1h)
+- S3: Failure Swing 15m con Lupa score
+- Resultado: 68.6% N=86 (gate B+C), 72.5% N=51 (A+B+C)
+- Gate activo: 28.8% del tiempo cualificado — genuino, no artefacto
+
+**LONG — instrumentos con señal encontrada:**
+- RSI shape W_BOTTOM en 1h: 71.8% N=71 — robusto
+- rpr < 40: 56.1% N=221 — modesto pero consistente
+- h0 de la ventana 4h: 57.4% N=122 — confirmado en múltiples experimentos
+
+**LONG — instrumentos descartados para este contexto:**
+- rsi_div (C): completamente plano, no discrimina
+- mrmContra (A): sin discriminación con S1 LONG puro
+- rpr 40-70: destruye en todos los experimentos
+
+### Pregunta abierta para investigación
+
+Si detectar W_BOTTOM después de que se completa es llegar tarde (problema de scalping),
+¿en qué punto espacial del precio/RSI podemos anticipar que un W_BOTTOM está en formación?
+
+La respuesta requiere entender la estructura temporal del patrón:
+- En qué estado del precio/RSI se encuentran los patrones ANTES de completarse
+- Qué indicadores previos se pueden observar DURANTE la formación
+- Cómo distinguir un W_BOTTOM en formación de un LL (lower low) sin recuperación
+
+→ Siguiente paso: investigación en literatura (Wyckoff, TA clásico, cripto aplicado)
+sobre pre-detección de patrones RSI y de precio.
+
+---
+
+## h156 — W_BOTTOM freshness: ¿decae el edge con la edad del patrón? (2026-07-06)
+
+**Pregunta:** El W_BOTTOM se confirma cuando valley2 cierra en la 1h. Si la señal 15m
+llega mucho después, ¿el movimiento ya pasó y el edge decae?
+
+**Base:** S1 LONG (regime≥3 + consec=2). Gate: W_BOTTOM en ctx1h.
+**Universo:** 15 símbolos. OOS: 2024-12-01 → presente.
+**Variable nueva:** `barsFromWBottom` = barIdx1h − valley2.bar en el zigzag 1h.
+
+### Resultados
+
+```
+BASELINE — S1 LONG puro
+  52.8%  N=1560  EV= 0.161
+
+W_BOTTOM vs Non-W_BOTTOM
+  W_BOTTOM total     73.5%  N= 196  EV= 0.616
+  Non-W_BOTTOM       49.8%  N=1364  EV= 0.095
+
+W_BOTTOM por freshness (barras 1h desde valley2)
+  Fresh  ≤2 barras   73.3%  N=  60  EV= 0.613
+  Mid    3-5 barras  68.4%  N=  38  EV= 0.505
+  Stale  ≥6 barras   75.5%  N=  98  EV= 0.661
+```
+
+Distribución numérica (bars → WR / N):
+```
+  1    78.0%  N=41     9    73.3%  N=15
+  2    63.2%  N=19    10    85.7%  N=7
+  3    69.0%  N=29    11    57.1%  N=7
+  4    83.3%  N=6     12    83.3%  N=6
+  5    33.3%  N=3     13    80.0%  N=5
+  6    50.0%  N=6     14    71.4%  N=7
+  7    70.0%  N=10    15   100.0%  N=6
+  8    87.5%  N=8    16+    76.2%  N=21
+```
+
+### Conclusión
+
+**La hipótesis de freshness quedó refutada.** El edge NO decae con la edad del W_BOTTOM.
+El Stale (75.5%) supera al Fresh (73.3%). La distribución barra a barra no muestra tendencia.
+
+**Interpretación:** El W_BOTTOM no es un indicador de timing sino un **clasificador de régimen**.
+Cuando la 1h muestra ese patrón (incluso si completó hace 10 horas), el sistema está en fase de
+recuperación donde los LONG tienen 73%+ de WR. El gate puede usarse sin restricción de frescura.
+
+**Contraste:** Non-W_BOTTOM = 49.8% ≈ baseline (52.8%). El W_BOTTOM hace todo el trabajo.
+Sin este patrón en 1h, no hay señal LONG distinguible del azar.
+
+**N disponible:** 196 trades sobre 15 símbolos. Sólido para investigación, conservador para
+producción. El objetivo de la siguiente etapa es evaluar si otros shapes RSI pueden ampliar
+el universo de señales válidas manteniendo WR alta.
+
+Por símbolo (ALL / FRESH≤2 / STALE≥6):
+```
+  SOLUSDT    ALL: 61.5% N=13    FRESH: 66.7% N=6    STALE: 50.0% N=6
+  ETHUSDT    ALL: 81.3% N=16    FRESH: (n<5)  N=3   STALE: 75.0% N=8
+  BTCUSDT    ALL: 70.0% N=10    FRESH: (n<5)  N=1   STALE: (n<5)  N=4
+  ADAUSDT    ALL: 70.6% N=17    FRESH: 83.3% N=6    STALE: 62.5% N=8
+  XRPUSDT    ALL: 73.3% N=15    FRESH: 83.3% N=6    STALE: 71.4% N=7
+  BNBUSDT    ALL: 78.6% N=14    FRESH: (n<5)  N=4   STALE: 70.0% N=10
+  DOGEUSDT   ALL: 76.9% N=13    FRESH: (n<5)  N=2   STALE: 100.0% N=9
+  AVAXUSDT   ALL: 64.3% N=14    FRESH: 60.0% N=5    STALE: 85.7% N=7
+  LINKUSDT   ALL: 75.0% N=12    FRESH: (n<5)  N=4   STALE: (n<5)  N=4
+  DOTUSDT    ALL: 80.0% N=10    FRESH: (n<5)  N=4   STALE: (n<5)  N=4
+  LTCUSDT    ALL: 85.0% N=20    FRESH: 100.0% N=5   STALE: 90.0% N=10
+  UNIUSDT    ALL: 66.7% N=9     FRESH: 40.0% N=5    STALE: (n<5)  N=3
+  MATICUSDT  ALL: sin señales
+  NEARUSDT   ALL: 60.0% N=10    FRESH: (n<5)  N=1   STALE: 33.3% N=6
+  ATOMUSDT   ALL: 73.9% N=23    FRESH: 62.5% N=8    STALE: 83.3% N=12
+```
+
+**Outliers a investigar:** NEARUSDT STALE 33.3% y UNIUSDT FRESH 40.0% — ambos con N bajo,
+probablemente ruido, pero a monitorear si persisten en tests con más datos.
+
+---
+
+---
+
+## h159 — S2 LONG: DESCENDING_PEAKS AND rpr gradiente
+**Fecha:** 2026-07-06 | **OOS:** 2024-12-01 → hoy | **Símbolos:** 15
+
+**Pregunta:** DESCENDING_PEAKS (71.6% N=74) Y rpr<40 juntos — ¿sube WR sin destruir N?
+Fundamento Cardwell: DP = bears fallando en rebotes + rpr<40 = RSI en piso de rango = confluencia pre-reversal.
+
+**Baseline:** 52.8% N=1560
+
+**Cross-checks (confirman consistencia con h158):**
+```
+DESCENDING_PEAKS solo:  71.6%  N=74   (h158: 71.6% ✓)
+rpr<40 solo:            52.2%  N=634  (h155 en 5 syms: 56.1% — dilución al expandir a 15 syms)
+```
+
+**Gradiente rpr dentro de DESCENDING_PEAKS:**
+```
+DP AND rpr<50:  81.3%  N=16  EV=0.787
+DP AND rpr<40:  76.9%  N=13  EV=0.692  ← gate propuesto
+DP AND rpr<30:  70.0%  N=10  EV=0.540
+```
+
+**Por símbolo — DP AND rpr<40:**
+```
+SOLUSDT   N=1   AVAXUSDT  N=3   LINKUSDT  N=2   UNIUSDT  N=2
+ADAUSDT   N=1   LTCUSDT   N=1   NEARUSDT  N=1   ATOMUSDT N=2
+(resto: sin señales)
+```
+
+### Conclusión h159
+
+**WR excelente — N inutilizable para producción.**
+
+76.9% en 19 meses sobre 15 símbolos = 13 trades totales ≈ 0.87 trades/símbolo.
+Combinar AND de dos filtros escasos multiplicó la escasez. 8/15 símbolos sin señal.
+
+rpr<40 no es universal: funciona en algunos símbolos específicos y no en la mayoría.
+El gate AND destruye el N sin aportar suficiente WR extra sobre DP solo (76.9% vs 71.6%).
+
+**Insight de Cardwell confirmado:** rpr<40 en contexto LONG (S1 LONG) sí discrimina
+positivamente — pero solo cuando ya hay DESCENDING_PEAKS, y ese universo es demasiado
+pequeño para que la combinación sea viable.
+
+**Insight sobre rpr<40 solo:** 52.2% en 15 símbolos vs 56.1% en 5 símbolos — la señal
+no generaliza. Los 10 nuevos símbolos diluyeron el edge. rpr como gate universal LONG
+no existe — es símbolo-específico.
+
+---
+
+## Estado al 2026-07-06 — Cierre de Etapa H (actualizado post-fix zigzag)
+
+### Lo sólido — números honestos (post corrección look-ahead)
+
+| Dirección | Gate S2 | WR | N | Símbolos | Nota |
+|---|---|---|---|---|---|
+| SHORT | rpr<30 AND rsiDiv<-5 | 68.6% | 86 | 5 | Sin cambios — no usa zigzag |
+| LONG | DESCENDING_PEAKS | 71.6% | 74 | 15 | Honesto post-fix h158 |
+| LONG | W_BOTTOM | 57.3% | 365 | 15 | Honesto post-fix h158 — degradado significativo |
+| LONG | DP AND rpr<40 | 76.9% | 13 | 8/15 | N inutilizable |
+
+**Corrección crítica aplicada (h158 → h159):**
+W_BOTTOM bajó de 73.5% → 57.3% después de corregir look-ahead en zigzag.
+El pivot más reciente del zigzag se incluía usando datos hasta 2 barras futuras.
+Fix: `pivot.bar + zigzagMinBars <= barIdx`.
+
+Ambos gates son clasificadores de **régimen**, no de timing.
+El 15m FS actúa dentro del régimen detectado — la frescura del patrón no importa.
+
+### El problema real — N LONG
+
+El mejor gate LONG honesto (DESCENDING_PEAKS, 71.6%) genera:
+- 74 trades en 19 meses sobre 15 símbolos
+- ≈ 5 trades/símbolo en todo el período OOS
+- ≈ 1 trade cada 3-4 meses por símbolo
+
+Esto es estadísticamente válido para investigación, pero insuficiente para una
+estrategia de producción que necesita señales regulares.
+
+### Conclusión de la Etapa H — LONG
+
+W_BOTTOM como gate es débil con datos honestos (57.3% = sólo +4.5pp sobre baseline).
+DESCENDING_PEAKS es sólido (71.6% = +18.8pp sobre baseline) pero escaso.
+La combinación AND destruye el N sin mejora suficiente.
+
+**La hipótesis de shapes RSI como gates de producción LONG queda cerrada:**
+ninguno de los 7 shapes es gate universal. DESCENDING_PEAKS es válido pero raro.
+
+### Próxima dirección — pre-patrones
+
+En lugar de esperar el PATRÓN COMPLETO, detectar la CONDICIÓN que lo precede:
+- DESCENDING_PEAKS requiere 2+ peaks decrecientes confirmados
+- Pre-detección: después del PRIMER peak decreciente + RSI en zona 38-50 (Cardwell bull floor)
+- Abrir ventana de 8 barras donde el 15m FS puede disparar
+
+Fundamento teórico completo: `docs/arquitectura/ic-matrix/teoria/pre-patrones-s2-long.md`
+
+Candidatos h160+:
+- h160: `rsiTraj=FALLING + rsi 38-50 + S1 LONG`
+- h161: `tsiSlope > 0 + tsi < 0 + rsi < 50`
+- h162: DESCENDING_PEAKS con `shapeLookbackPivots=3` (1 peak confirmado en lugar de 2)

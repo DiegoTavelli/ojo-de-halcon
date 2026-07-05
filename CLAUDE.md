@@ -196,6 +196,24 @@ cd scripts/backtesting-matrix
 **Regla fundamental:** el framework no se toca. Solo se crean archivos nuevos en `tests/`.
 Si una feature falta en el extractor, es una decisión de arquitectura separada con su propia validación.
 
+**⚠️ PROTOCOLO OBLIGATORIO ANTES DE CUALQUIER TEST — leer siempre:**
+
+→ `docs/backtesting-matrix/INTEGRIDAD-DATOS.md`
+
+Antes de escribir o proponer cualquier test de backtesting, Claude debe:
+
+1. **Presentar la ficha pre-prueba** con variables, fuentes (cerrada/fresca) y N esperado
+2. **Verificar el checklist** de causalidad — cada variable señalada en el documento
+3. **Identificar explícitamente** cualquier dato que no sea de vela cerrada antes de correr
+
+Sesgos ya detectados que se repiten si no se lee primero:
+- Vela 4h en formación en S1 → infla WR ~5-12pp
+- Slot 1h en formación → infla WR ~8-15pp
+- Zigzag look-ahead en confirmación de pivots → infla WR ~10-16pp
+
+El equipo pagó semanas de trabajo por no aplicar esto. Un resultado falso positivo
+que llega a producción es más caro que una semana de tests extra.
+
 ---
 
 ## Arquitectura del motor — mapa rápido

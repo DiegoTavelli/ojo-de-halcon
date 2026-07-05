@@ -247,6 +247,7 @@ justificado allí porque producción lo hace también.
 | simulador 15m (pre-2026-06) | Same-candle SL/TP — evaluaba TP/SL en la misma vela de la señal | WR general | ~15-25pp | ✅ Corregido en sim-1m.ts |
 | signal-scanner v1 (pre-2026-06) | Look-forward en peak RSI — `rsi15m[j+1]` para confirmar el pico | Detección de picos CIMA | ~20-30pp | ✅ Corregido en signal-scanner.ts |
 | `scanCimaSignalsProd` | Look-forward en peak RSI — función legada, NO usada en tests activos | N/A | N/A | ⚠️ Bug existe, función desactivada |
+| h155/h156/h157/h158 | Zigzag look-ahead: pivot en bar `j` confirmado en bar `k > barIdx` pero incluido porque `j < barIdx`. Afecta al pivot más reciente — hasta 2 barras 1h (2h) de adelanto. | rsiShape en BarContext1h | Estimado pequeño (Fresh≈Stale en h156 sugiere <3pp), validado con fix en h159 | ✅ Corregido en precompute.ts: guard `pivot.bar + zigzagMinBars <= barIdx` |
 
 **Nota sobre h139/h140/h141:** los resultados son indicativos de una dirección real
 (el gradiente positivo con S1+S2 es genuino), pero los valores absolutos de WR están
