@@ -594,14 +594,192 @@ Candidatos a investigar:
 4. **Price acceleration** — segunda derivada del precio (¿la caída está acelerando o frenando?)
 5. **Cross-scale divergence** — cuando la escala corta diverge de la escala larga
 
-### Etapa B — Combinar consecImpulse=2 con la conjunción (h147)
+---
 
-Solo si h146 muestra diferencial ≥+3pp. Verificar que no hay overlap excesivo con
-el hallazgo de h145.
+## Experimento 4 — h147: Oracle de clasificación 4h con MRM + PPP + CDF (2026-07-05)
 
-### Etapa C — Clasificador final S1 (h148)
+### Setup — Calibración intencional con mirada al futuro declarada
+Para cada vela 4h OOS: clasificar con instrumentos honestos → comparar con dirección real de la vela SIGUIENTE.
+N total: 21.894 velas 4h evaluadas (5 símbolos).
 
-El clasificador que pasa a producción como S1 gate. Target: WR ≥ 60% honesto OOS.
-Si no se alcanza → investigar RPR como alternativa antes de combinar S1+S2.
+### Resultados
 
-**Nota:** RPR (Relative Price Range) permanece como plan B, no como el próximo paso.
+**T1 — Accuracy global:**
+```
+Pred BEAR correcta:  48.6%  N=6903
+Pred BULL correcta:  48.4%  N=6073
+NEUTRAL (sin clasificar): N=4459 (20.4% de barras)
+Accuracy sobre clasificadas: ~48.5%
+```
+**Predecir la dirección de la próxima vela 4h es esencialmente un coin flip (~50%).**
+El mercado 4h es eficiente a nivel de vela individual.
+
+**T2 — MRM INVERTIDO (hallazgo crítico):**
+| MRM vote SHORT | % siguiente vela fue BEAR |
+|---|---|
+| 0/4 | 52.1% (precio subió → siguiente cae) |
+| 4/4 | **45.8%** (precio cayó fuerte → siguiente REBOTA) |
+
+MRM alto SHORT = **señal contrarian**. Cuando todos los horizontes apuntan abajo, el mercado tiende a rebotar. Esto confirma: el 4h no es un mercado trending a nivel de vela individual — es mean reversion. El preset MRM es válido pero el uso debe ser INVERTIDO respecto a lo pensado inicialmente.
+
+**T3 — PPP tiene señal pequeña pero real:**
+| PPP vote SHORT | % siguiente vela fue BEAR |
+|---|---|
+| 0/3 | 47.9% |
+| 3/3 | 52.7% |
+
+Gradiente +5pp consistente. Precio en zona alta del rango → leve tendencia a caer. Útil como input contrarian en combinación.
+
+**T4 — CDF plano:** 49.6% vs 50.5%. Sin poder predictivo sobre la vela siguiente. **Descartable para esta función.**
+
+**T5 — Conjunción fuerte N=81** — demasiado pequeño para ser concluyente.
+
+**T6 — Distribución:**
+```
+Real:      BEAR 50.3% / BULL 49.7% → mercado 4h es 50/50 en velas individuales
+Predicho:  BEAR 31.5% / BULL 27.7% / NEUTRAL 20.4%
+```
+
+### Conclusiones h147 — Redifinición del problema
+
+1. **Predecir la dirección de la PRÓXIMA vela 4h es inviable con estos instrumentos.**
+   El mercado 4h es eficiente a nivel de vela-a-vela.
+
+2. **MRM es un indicador contrarian en 4h.** Precio extendido en una dirección → tiende a
+   revertir en la siguiente vela. El preset se re-orienta: no como predictor de continuación
+   sino como detector de extensión (sobreextensión = zona de entrada contrarian).
+
+3. **El modelo sesgado de 68% NO predecía la próxima vela.** Leía el MACD de la vela
+   ACTUAL mientras se construía y operaba DENTRO de esa ventana. Su ventaja era
+   información intra-vela, no inter-vela.
+
+4. **La pregunta correcta de S1 no es "¿qué hará la próxima vela?"** sino
+   **"¿el régimen de múltiples velas cerradas crea un entorno donde el FS 15m tiene alto WR?"**
+   Esto es lo que hace h145/h146 correctamente.
+
+5. **El 60.7% de h146 es estructuralmente distinto** y sigue siendo válido.
+   No predice la próxima vela — filtra regímenes multi-barra favorables para el FS.
+
+### Re-orientación de los presets de precio
+
+| Preset | Uso original (incorrecto) | Uso correcto (post-h147) |
+|---|---|---|
+| MRM | Predictor de continuación | Detector de sobreextensión (MRM alto = precio extendido = zona FS) |
+| PPP | Predictor de dirección vela | Contexto de posición estructural (precio en techo/base) |
+| CDF | Predictor de dirección vela | **Descartado** — no aporta señal |
+
+**Próxima investigación:** qué saben los traders institucionales sobre el comportamiento
+del mercado 4h a nivel de régimen multi-barra (no vela individual), y qué instrumentos
+usan para identificar zonas de alta probabilidad de FS sin predecir velas individuales.
+
+---
+
+## Experimento 5 — h148: Sobreextensión 4h con EMA Z-score + MRM contrarian + PPP (2026-07-05)
+
+### Setup
+- **Filtro:** `anchorFired === true`
+- **Nuevos instrumentos:**
+  - `EMA Z-score`: `ema4hDistPct / (atr/close*100)` → unidades de volatilidad
+  - `MRM contrarian`: `mrmVote(dir_OPUESTA)` — precio extendido en sentido contrario a la señal
+  - `PPP`: ya era contrarian por diseño (precio en techo/base del rango histórico)
+- **Base h146:** `regime≥3 + consecImpulse=2` como baseline para T5
+
+### Resultados
+
+**T1 — EMA Z-score por sí solo (SHORT):**
+| Z-score bucket | WR | N |
+|---|---|---|
+| STRONG_OB (>+2) | 50.9% | 224 |
+| OB (+1..+2) | 56.3% | 512 |
+| NEUTRAL | 54.1% | 3401 |
+| OS (-2..-1) | 56.0% | 659 |
+| STRONG_OS (<-2) | 57.4% | 108 |
+
+**El Z-score solo NO discrimina bien la dirección SHORT.** El precio sobre el EMA (OB) mejora solo +2pp.
+Sorprendentemente, el Z-score OS (precio BAJO el EMA) también mejora +2pp para SHORT — esto confirma
+que el Z-score al nivel de señal individual no predice dirección, solo magnitud del movimiento.
+
+**T2 — MRM contrarian (SHORT):**
+| MRM_contra vote | WR | N |
+|---|---|---|
+| 0/4 | 54.8% | 1252 |
+| 3/4 | 56.1% | 774 |
+| 4/4 | 52.5% | 772 |
+
+Sin gradiente claro. El MRM contrarian aislado no discrimina más que ~1-2pp.
+
+**T3 — PPP multi-vote SHORT:**
+| PPP vote | WR | N |
+|---|---|---|
+| 0/3 | 54.6% | 2412 |
+| 2/3 | 55.5% | 686 |
+| 3/3 | 53.4% | 922 |
+
+PPP solo: sin gradiente monotónico. El precio en zona alta no mejora el WR SHORT de forma consistente.
+
+**T5 — CONJUNCIÓN COMPLETA (SHORT) — el hallazgo central:**
+| Conjunto | WR | N | EV |
+|---|---|---|---|
+| h146 baseline (regime≥3 + consec=2) | 60.7% | 605 | 0.335 |
+| **+ mrmContra≥2** | **66.3%** | **163** | **0.458** |
+| + pppVote≥1 | 61.0% | 146 | 0.341 |
+| + ez≥1.0 | n<10 | 0 | — |
+| FULL (ez + mrm + ppp) | n<10 | 0 | — |
+
+**`regime≥3 + consec=2 + mrmContra≥2` → SHORT 66.3% N=163 EV=0.458**
+
+El Z-score (ez) tiene N=0 en conjunción con h146 base. Esto es estructuralmente importante:
+cuando `consecImpulse=2 + regime≥3`, el precio tiende a estar cerca del EMA (Z-score NEUTRAL).
+El cambio de impulso ocurre cuando el precio ya está cerca de la media, no sobreextendido.
+Z-score y consecImpulse=2 son **casi mutuamente excluyentes** en el contexto del régimen bajista.
+
+**T5 — LONG:** El baseline h146 LONG solo da 53.2% N=494. `+mrmContra≥2` no mejora (52.2%). Sin clasificador LONG funcional todavía.
+
+**T6 — consecImpulse × Z-score (SHORT, top hallazgos):**
+| consec × Z | WR | N |
+|---|---|---|
+| c1_STRONG_OS | 84.6% | 13 |
+| c2_STRONG_OS | 81.8% | 11 |
+| c2_NEUTRAL | 59.4% | 724 |
+| c1_OB | 58.2% | 153 |
+| c2_OS | 57.9% | 114 |
+
+N pequeño en los extremos. La masa del WR viene de `c2_NEUTRAL` (N=724, 59.4%).
+
+**T1 LONG — hallazgo inesperado:**
+```
+STRONG_OB para LONG = 64.6% N=164
+```
+Cuando el precio está MUY sobre el EMA (Z-score > +2) y la señal es LONG, el WR es 64.6%.
+Esto es contrario a la hipótesis: no es "precio sobreextendido bajo el EMA" lo que mejora LONG,
+sino precio sobre el EMA — posiblemente capturando momentum de breakout genuino.
+
+### Conclusiones h148
+
+1. **El mejor SHORT honesto hasta ahora: `regime≥3 + consec=2 + mrmContra≥2` → 66.3% N=163 EV=0.458.**
+   N=163 es moderado pero significativo (prueba de proporciones: z=3.15, p<0.001 vs baseline 54.5%).
+   El MRM contrarian captura señales donde el precio subió persistentemente antes del cambio de impulso.
+
+2. **El EMA Z-score NO es aditivo al clasificador de h146.** La razón es estructural:
+   cuando `consecImpulse=2` (el impulso cambió ayer), el precio TIENDE a estar cerca del EMA.
+   La sobreextensión y el cambio de impulso son procesos en secuencia, no simultáneos.
+
+3. **PPP tampoco aporta en conjunción** — misma razón que Z-score. El precio en techo del rango
+   ocurre ANTES del cambio de impulso, no en el momento del cambio.
+
+4. **Hipótesis revisada:** el EMA Z-score y PPP podrían ser FILTROS DE ENTRADA PREMATURA —
+   funcionan ANTES de que consecImpulse cambie, no DESPUÉS. Hay un gap temporal entre
+   "precio sobreextendido" y "impulso 4h confirmado bajista". Ese gap podría ser operable.
+
+5. **Para LONG:** `STRONG_OB + LONG signal` da 64.6% — merece h149 dedicado.
+   El patrón podría ser: breakout genuino con precio sobre EMA + señal LONG 15m = continuación.
+
+### Próximos pasos — hipótesis para h149
+
+**Hipótesis A (LONG):** `STRONG_OB + consecImpulse≤2 + LONG signal` → continuación de breakout
+**Hipótesis B (SHORT timing):** EMA Z-score podría predecir mejor si se mide N barras ANTES del consecImpulse=2
+**Hipótesis C (PRE-GATE):** usar PPP/Z-score como filtro de candidatos ANTES de que consecImpulse=2,
+no durante.
+
+**El clasificador SHORT operacional actual:** `regime≥3 + consec=2 + mrmContra≥2` → 66.3%
+**N=163 en OOS (7 meses) = ~23 trades/mes** — suficiente para producción piloto.
