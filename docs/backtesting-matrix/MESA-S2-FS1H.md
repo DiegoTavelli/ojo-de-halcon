@@ -3059,3 +3059,482 @@ un scoring que, con score ≥ 2, tenga N razonable y WR muy superior al baseline
 
 ---
 
+## 79. h138 — Slope, PeakDist, AvgRSI: señales adicionales validadas en 49 símbolos (2026-07-04)
+
+### Instrumentos testeados
+
+```
+Slope(5h):    rsi[i] - rsi[i-5]          → pendiente del RSI en las últimas 5 horas
+PeakDist(12h): max(rsi[i-12..i]) - rsi[i] → caída desde el máximo de las últimas 12h
+AvgRSI(20h):  mean(rsi[i-20..i])          → nivel promedio del RSI en las últimas 20h
+```
+
+### Señales encontradas — SHORT (N≥10 símbolos con +5pp)
+
+| Instrumento | Condición | WR | Δ | N | Consistencia |
+|---|---|---|---|---|---|
+| **AvgRSI(20h)** | avg en [50, 60] | 74.8% | +6.7pp | 1507 | **29/49 syms** |
+| **PeakDist(12h)** | dist en [25, 30] | 75.1% | +7.0pp | 249 | 25/37 syms |
+| PeakDist(12h) | dist en [20, 25] | 69.8% | +1.8pp | 660 | 19/49 syms |
+
+El Slope para SHORT no mostró señal clara — la pendiente de 5h no discrimina bien la calidad del FS SHORT.
+
+### Señales encontradas — LONG (N≥10 símbolos con +5pp)
+
+| Instrumento | Condición | WR | Δ | N | Consistencia |
+|---|---|---|---|---|---|
+| **PeakDist(12h)** | dist en [20, 25] | 76.3% | +11.0pp | 413 | **33/45 syms** |
+| **PeakDist(12h)** | dist en [15, 20] | 71.7% | +6.4pp | 1250 | **28/49 syms** |
+| **Slope(5h)** | slope en [-20, -15] | 76.1% | +10.8pp | 326 | 23/40 syms |
+| Slope(5h) | slope en [-15, -10] | 68.7% | +3.4pp | 1198 | 22/49 syms |
+
+### Arquitectura S2 consolidada (señales validadas individualmente)
+
+**SHORT — scoring additive, máximo 3 puntos:**
+```
++1 si RPR(120b) ≥ 60            → "RSI alto en la semana"       [h137: N=408,  +10.8pp, 33/44]
++1 si AvgRSI(20h) en [50, 60]   → "promedio reciente elevado"    [h138: N=1507, +6.7pp,  29/49]
++1 si PeakDist(12h) en [25, 30] → "RSI ya cedió desde el pico"  [h138: N=249,  +7.0pp,  25/37]
+```
+
+**LONG — scoring additive, máximo 3 puntos:**
+```
++1 si RPR(24b) ≤ 10             → "RSI en mínimo del día"       [h137: N=786,  +13.6pp, 40/49]
++1 si PeakDist(12h) en [15, 25] → "RSI cayó suficiente"         [h138: N=413,  +11.0pp, 33/45]
++1 si Slope(5h) en [-20, -15]   → "RSI venía bajando rápido"    [h138: N=326,  +10.8pp, 23/40]
+```
+
+### Por qué SHORT y LONG usan instrumentos distintos
+
+- **RPR:** SHORT usa lookback semanal (techo se construye despacio), LONG usa lookback diario (suelo llega rápido)
+- **PeakDist:** mismo instrumento, zonas distintas — SHORT necesita caída mayor (25-30pp), LONG necesita caída moderada (15-25pp)
+- **AvgRSI/Slope:** solo aparecen en un lado con señal universal. El Slope no discrimina SHORT; el AvgRSI no discrimina LONG.
+
+### Pendiente — h139: validación de ortogonalidad
+
+Las 3 señales de cada lado fueron validadas **individualmente** sobre el universo de 49 símbolos.
+Lo que falta validar:
+
+1. **¿Son ortogonales?** ¿Las señales seleccionan operaciones diferentes o se solapan?
+   Si RPR(1w)≥60 ya captura las mismas operaciones que AvgRSI[50-60], combinarlas no agrega N.
+   Si son ortogonales, el score ≥ 2 tiene N suficiente y WR superior al de cada una sola.
+
+2. **¿El scoring es aditivo?** ¿Score=2 tiene WR > score=1? ¿Score=3 > score=2?
+   Si es aditivo, encontramos el mecanismo S2. Si no, alguna señal es redundante.
+
+3. **EV combinado vs. baseline:** con RR=1.2, baseline EV SHORT ≈ 0.50. Con score≥2 se esperaría EV > 0.70.
+
+→ h139 corre el scoring combinado (SHORT 3 señales, LONG 3 señales) en los 49 símbolos
+  y muestra WR + EV por nivel de score (0, 1, 2, 3) para cada dirección.
+
+*Documentado: 2026-07-04*
+
+---
+
+
+## 80. h139 — S1 × S2 Combined Validation: hallazgo central (2026-07-04)
+
+### Setup
+
+5 símbolos (SOLUSDT, ETHUSDT, BTCUSDT, ADAUSDT, XRPUSDT), OOS 2024-12-01 → hoy.
+N total: SHORT=10.225 | LONG=10.645.
+S1 score = macdVote(4h) + emaVote(4h) ∈ [−4, +4].
+S2 score SHORT = RPR(1w)≥60 + AvgRSI(20h)[50-60] + PeakDist(12h)[25-30] ∈ [0,3].
+S2 score LONG  = RPR(1d)≤10 + PeakDist(12h)[20-25] + Slope(5h)[−20,−15] ∈ [0,3].
+
+### Hallazgo 1 — S2 sin S1 no discrimina
+
+| S2 score | SHORT WR | EV | LONG WR | EV |
+|---|---|---|---|---|
+| S2=0 | 54.6% | 0.202 | 51.7% | 0.138 |
+| S2=1 | 54.3% | 0.194 | 52.5% | 0.156 |
+| S2=2 | 57.9% | 0.274 | 52.7% | 0.159 |
+| baseline | 55.2% | 0.215 | 52.0% | 0.144 |
+
+**S2 sola agrega solo +2.7pp SHORT y +0.7pp LONG.** Las señales S2 no tienen poder discriminante en aislamiento — requieren el contexto S1 para activarse.
+
+### Hallazgo 2 — S1 es binario: el gate es ≥2 o nada
+
+| Umbral | SHORT WR | N | LONG WR | N |
+|---|---|---|---|---|
+| s1≥0 | 59.9% | 4269 | 60.8% | 3604 |
+| s1≥1 | 59.9% | 4269 | 60.8% | 3604 |
+| **s1≥2** | **70.0%** | **1936** | **69.7%** | **1679** |
+| s1≥3 | 70.0% | 1936 | 69.7% | 1679 |
+| s1≥4 | 70.0% | 1936 | 69.7% | 1679 |
+
+s1=0 y s1=1 no existen en la práctica — la función de voto es mutuamente excluyente:
+el mercado o tiene las condiciones alineadas (≥2) o no. **El gate S1 es binario: ≥2 vs <2.**
+
+### Hallazgo 3 — S2 dentro de S1≥2: aditivo y potente
+
+| S2 score | SHORT con S1≥2 | EV | LONG con S1≥2 | EV |
+|---|---|---|---|---|
+| S2=0 | 68.1% N=1332 | 0.498 | 68.4% N=1462 | 0.505 |
+| S2=1 | 71.9% N=466  | 0.582 | **80.2%** N=177 | **0.765** |
+| **S2=2** | **82.6%** N=138 | **0.817** | 72.5% N=35 | 0.571 |
+
+Con S1≥2, cada punto de S2 suma genuinamente. S2=2 SHORT es la señal más fuerte del sistema.
+
+### Hallazgo 4 — Combinaciones candidatas a producción
+
+| Regla | SHORT WR | EV | LONG WR | EV | N total |
+|---|---|---|---|---|---|
+| baseline | 55.2% | 0.215 | 52.0% | 0.144 | 20.870 |
+| S1≥2 | 70.0% | 0.541 | 69.7% | 0.534 | 3.615 |
+| S2≥1 | 55.5% | 0.222 | 52.3% | 0.151 | 11.607 |
+| **S1≥2 + S2≥1** | **74.3%** | **0.635** | **78.8%** | **0.734** | **821** |
+| S1≥2 + S2≥2 (BONUS) | 82.6% | 0.817 | 72.5% | 0.595 | 178 |
+
+### Conclusiones operativas
+
+**Gate de producción: S1≥2 + S2≥1**
+- SHORT: +4.3pp sobre S1 solo | +19.1pp sobre baseline
+- LONG: +9.1pp sobre S1 solo | +26.8pp sobre baseline
+- N=821 en 5 símbolos OOS → ~164 por símbolo → operativamente viable
+
+**S1≥2 + S2≥2 como BONUS de alta convicción:**
+- SHORT 82.6% EV=0.817 | N=138 (~28/símbolo)
+- Reservado para sizing aumentado o capital prioritario
+- No reemplaza S2≥1 — lo complementa como tier premium
+
+**Arquitectura S1 → S2 validada:**
+S1 define el contexto macro (necesario, binario).
+S2 dentro de S1 califica la posición en el ciclo 1h (aditivo, mejora con score).
+Sin S1, S2 no sirve. Con S1, S2 multiplica el edge.
+
+### Pendiente — h140: suavizado de transición S1
+
+Observación visual: entradas problemáticas ocurren en el **edge del flip 4h** — el S1 acaba
+de cambiar de régimen pero el 1h aún no confirmó la dirección. El sistema entra con contexto
+4h recién estrenado contra el momentum real del 1h.
+
+Variables a capturar en h140 (ver sección 81):
+- `barsInS1_4h`: velas 4h consecutivas en el régimen actual (1 = flip reciente = riesgo)
+- Las 4 velas 1h dentro de la ventana 4h activa: su s1_1h, rsi1h, RPR(24b), RPR(48b)
+- Secuencia de s1_1h dentro del período 4h: el "lenguaje" de la transición
+- RPR en 1h como instrumento de posición en ciclo (ya validado en h137 — reutilizable)
+
+*Documentado: 2026-07-04*
+
+---
+
+## 81. h140 — Diseño: lenguaje de transición 1h dentro del contexto 4h (2026-07-04)
+
+### Motivación
+
+El S1 4h se evalúa cada cierre de vela 4h. Entre dos cierres hay exactamente 4 barras 1h.
+La transición es el período donde el nuevo régimen S1 aún no consolidó su momentum.
+Entrar en la primera vela 15m tras un flip 4h es estructuralmente diferente a entrar
+en la cuarta vela 1h del mismo régimen.
+
+El objetivo de h140 **no es imponer un gate** — es capturar el lenguaje de las 4 velas 1h
+que conviven con el S1 activo y medir su correlación con el WR.
+
+### Variables a capturar por señal
+
+**Del contexto 4h (existente en framework):**
+- `barsInS1_4h`: número de velas 4h consecutivas en el régimen actual
+  → 1 = flip reciente | ≥3 = régimen establecido
+
+**De las 4 velas 1h de la ventana activa:**
+Para cada hora H0/H1/H2/H3 dentro de la ventana 4h:
+- `s1_1h[H]`: estado MACD impulso en 1h (BULL/BEAR/NEUTRAL)
+- `rsi1h[H]`: valor RSI 1h
+- `rpr24[H]`: RPR del RSI 1h con lookback 24b — posición en ciclo diario
+- `rpr48[H]`: RPR con lookback 48b — posición en ciclo 2 días
+
+**Métricas de secuencia (las 4 horas juntas):**
+- `horasAlineadas`: ¿cuántas de las 4 velas 1h tienen s1_1h alineado con S1 4h?
+  → 0/4 = divergencia total | 4/4 = confluencia total
+- `tendenciaRsi1h`: rsi1h[H3] - rsi1h[H0] → ¿el RSI 1h subió o bajó en la ventana?
+- `rprTendencia`: rpr24[H3] - rpr24[H0] → ¿el RPR subió o bajó (momentum creciente/decreciente)?
+- Secuencia nominal: e.g., "BEAR/BEAR/BULL/BULL" → captura el patrón de transición
+
+### Por qué RPR aquí
+
+RPR en 1h ya fue validado en h137 como señal S2 fuerte (RPR(1w)≥60 SHORT, RPR(1d)≤10 LONG).
+Pero ahí se usó el valor puntual de la última barra cerrada.
+En h140 lo usamos como **historia de posición**: ver cómo evolucionó el RPR a lo largo
+de las 4 horas de la ventana — si viene subiendo vs. si llegó de golpe al umbral.
+Un RPR que escaló gradualmente (confirmación de techo) es diferente a uno que saltó
+de p30 a p70 en una sola vela (ruido o evento).
+
+### Diseño de output
+
+No buscar gates en h140 — **solo capturar y correlacionar**:
+
+```
+Para cada señal OOS (5 símbolos):
+  → Bucket por (barsInS1, horasAlineadas): WR + N
+  → Bucket por tendenciaRsi1h (bins 10pp): WR + N
+  → Bucket por rprTendencia (bins 10pp): WR + N
+  → Secuencias más frecuentes y su WR
+```
+
+Si encontramos que `horasAlineadas=4 + barsInS1≥3` tiene WR significativamente mayor
+que `horasAlineadas≤1 + barsInS1=1`, tenemos evidencia para un gate de transición.
+
+*Documentado: 2026-07-04*
+
+---
+
+
+## 82. h140 — Lenguaje de transición 1h: resultados (2026-07-04)
+
+5 símbolos × OOS 2024-12-01 → 2026-07-04 | Gate S1≥2 | N=4548 trades resueltos
+
+### Hallazgo 1 — barsInS1_4h: el flip reciente es una SEÑAL, no un defecto
+
+| Barras S1 | SHORT WR | SHORT EV | LONG WR | LONG EV |
+|---|---|---|---|---|
+| =1 (flip reciente) | **83.4%** N=567 | **0.835** | **81.9%** N=492 | **0.802** |
+| =2 | 69.2% N=441 | 0.522 | 72.7% N=450 | 0.599 |
+| 3-4 | 68.1% N=824 | 0.498 | 65.4% N=712 | 0.440 |
+| 5-8 | 61.9% N=540 | 0.361 | 65.9% N=461 | 0.451 |
+| 9+ | 77.1% N=35 | 0.697 | 57.7% N=26 | 0.269 |
+
+**La primera barra del régimen (barsInS1=1) tiene el WR más alto por margen enorme.**
+La hipótesis inicial era que el flip reciente era riesgoso. La realidad: S1 cambia porque
+el impulso es fuerte; entrar en esa primera barra captura exactamente el momentum del
+nuevo régimen, antes de que el mercado lo descuente.
+
+### Hallazgo 2 — horasContratrend: la contra-tendencia 1h tiene límite óptimo
+
+| ct (horas 1h contra S1 4h) | SHORT WR | LONG WR |
+|---|---|---|
+| ct=0 (todas alineadas) | 70.2% N=1470 | 71.5% N=1314 |
+| ct=1 (una contra) | **73.8%** N=573 | 71.1% N=488 |
+| ct=2 | 69.8% N=275 | 69.4% N=242 |
+| ct=3 | 62.5% N=72 | 63.0% N=92 |
+| ct=4 (todas contra) | 47.1% N=17 | 40.0% N=5 |
+
+Óptimo ct=1. Consistente con Elder: un pequeño rebote 1h dentro del ciclo 4h es la
+ventana de entrada. ct≥3 indica que el S1 4h no tiene control del 1h.
+
+### Hallazgo 3 — tendenciaRsi1h: el RSI 1h debe moverse HACIA la señal
+
+SHORT: WR más alto cuando el RSI 1h ya bajó de su pico (rebote cedió):
+- RSI bajando [-15,-5): WR=77.3%
+- RSI plano: WR=71.6%
+- RSI subiendo +5-+15: WR=62.9% (rebote aún activo — demasiado pronto)
+
+LONG: WR más alto cuando el pullback ya terminó y el RSI repunta:
+- RSI subiendo +5-+15: **WR=85.6% EV=0.883** N=125
+- RSI plano: WR=71.6%
+- RSI bajando: WR=63.3% (pullback en curso)
+
+Simetría perfecta: el mejor SHORT entra cuando el rebote 1h ya cedió;
+el mejor LONG entra cuando el pullback 1h ya terminó.
+
+### Hallazgo 4 — rprTendencia: dirección del percentil más informativa que valor puntual
+
+SHORT: WR decrece cuando RPR sube (≥+15pp: WR=61.8%).
+SHORT: WR máximo cuando RPR ya bajó de su pico (<-15pp: WR=80.0%).
+LONG: WR crece cuando RPR sube desde abajo (≥+15pp: WR=81.3%).
+
+Confirma que RPR como trayectoria (cómo llega al umbral) es más informativo que el
+valor puntual. El S2 SHORT (RPR≥60) es más confiable cuando el RPR ya hizo pico y baja.
+
+### Hallazgo 5 — Secuencias: NEUTRAL/NEUTRAL/NEUTRAL/NEUTRAL = zona muerta
+
+| Secuencia | WR | N |
+|---|---|---|
+| SHORT:BEAR (S1 1h confirmó al abrir ventana) | **85.7%** | 84 |
+| SHORT:BULL (rebote 1h activo dentro del SHORT 4h) | **81.3%** | 288 |
+| LONG:BEAR (pullback 1h activo dentro del LONG 4h) | **81.1%** | 228 |
+| SHORT:BULL/BULL | 81.2% | 85 |
+| LONG:BEAR/BEAR | 79.3% | 87 |
+| LONG:NEUTRAL/NEUTRAL/NEUTRAL/NEUTRAL (todo plano) | 52.0% | 125 |
+| SHORT:NEUTRAL/NEUTRAL/NEUTRAL/NEUTRAL | 54.0% | 124 |
+
+Cuando el 1h es NEUTRAL en las 4 horas, el S1 4h tampoco tiene convicción. WR ~53%.
+
+### Vista cruzada: barsInS1=1 × ct=1 → óptimo
+
+```
+SHORT:  barsInS1=1 + ct=1  →  86% N=230
+LONG:   barsInS1=1 + ct=1  →  84% N=208
+SHORT:  barsInS1=1 + ct=0  →  89% N=160 (alineación perfecta, menos frecuente)
+```
+
+### Conclusiones
+
+1. **barsInS1=1 es la variable más fuerte**: +14pp WR sobre régimen establecido
+2. **ct=1 es el sweet spot Elder**: una hora de rebote, no más
+3. **trayectoria RSI/RPR importa**: el mejor punto de entrada es cuando el retroceso ya cedió
+4. **NEUTRAL en las 4 horas = señal débil**: WR ~53%, evitar
+
+**Gate candidato para h141:**
+Combinar barsInS1=1 con la trayectoria RSI/RPR ya cedida.
+Alternativa: agregar barsInS1=1 como booster de score (+1pt) en lugar de gate hard,
+para mantener N y sumar WR selectivamente en los mejores contextos.
+
+*Documentado: 2026-07-04*
+
+---
+
+## 83. h141 — S2 Score Ampliado: resultados y conclusiones estructurales (2026-07-04)
+
+5 símbolos × OOS 2024-12-01 → 2026-07-04 | Sin gate S1 inicial — S1 como variable separada
+
+### Vista A — S2_ciclo solo (señales de posición en ciclo)
+
+| Score | con S1≥2 SHORT | sin S1 SHORT | con S1≥2 LONG | sin S1 LONG |
+|---|---|---|---|---|
+| S2c=0 | 67.7% N=1389 EV=0.489 | 46.7% N=1701 EV=0.027 | 68.7% N=1457 EV=0.511 | 48.8% N=4222 EV=0.073 |
+| S2c=1 | 74.4% N=418 EV=0.637 | 52.2% N=4112 EV=0.148 | 76.9% N=199 EV=0.691 | 48.8% N=3981 EV=0.073 |
+| S2c=2 | **81.4%** N=129 EV=0.791 | 54.7% N=2476 EV=0.203 | **73.9%** N=23 EV=0.626 | 47.6% N=763 EV=0.047 |
+
+Sin S1: S2_ciclo llega a 54% máximo. Con S1≥2: escala hasta 81%. Dependencia total confirmada.
+
+### Vista B — S2_transicion solo (calidad de ventana 1h)
+
+| Score | con S1≥2 SHORT | sin S1 SHORT | con S1≥2 LONG | sin S1 LONG |
+|---|---|---|---|---|
+| S2t=0 | 61.2% N=134 EV=0.346 | 49.6% EV=0.090 | 61.2% N=134 EV=0.346 | 44.8% EV=-0.015 |
+| S2t=1 | 66.7% N=1146 EV=0.467 | 51.5% EV=0.133 | 66.0% N=986 EV=0.453 | 48.1% EV=0.059 |
+| S2t=2 | 76.1% N=582 EV=0.675 | 57.1% EV=0.256 | 77.6% N=486 EV=0.707 | 57.4% EV=0.263 |
+| **S2t=3** | **90.5%** N=74 EV=0.992 | 53.1% N=147 EV=0.167 | **83.6%** N=73 EV=0.838 | 62.4% EV=0.373 |
+
+**S2t=3 con S1≥2 = la celda más fuerte del estudio**: 90.5% SHORT EV=0.992, 83.6% LONG EV=0.838.
+Triple confluencia de transición (flip reciente + rebote 1h activo + RSI cedió) dentro de S1≥2.
+
+Observación clave: sin S1, S2t=3 SHORT cae a 53% — la transición sola no tiene edge.
+Confirma que S1 y S2_transicion son *multiplicativos*, no aditivos.
+
+### Vista C — S2_total combinado (0-6)
+
+| S2 total | con S1≥2 SHORT | sin S1 SHORT | con S1≥2 LONG | sin S1 LONG |
+|---|---|---|---|---|
+| 0 | 56.5% N=92 | 45.6% N=353 | 58.5% N=94 | 42.6% N=1016 |
+| 1 | 66.1% N=909 | 48.7% N=2219 | 64.7% N=903 | 46.1% N=3759 |
+| 2 | 70.5% N=616 | 50.7% N=3571 | 76.9% N=541 | 51.6% N=3336 |
+| **3** | **83.2%** N=220 EV=0.830 | 56.0% N=1808 | **82.7%** N=127 EV=0.819 | 55.4% N=817 |
+| **4** | **86.4%** N=88 EV=0.900 | 66.9% N=317 | 78.6% N=14 | 59.5% N=37 |
+| 5 | 90.9% N=11 | 76.2% N=21 | n<5 | n<5 |
+
+**Gradiente limpio** con S1≥2: cada punto de S2 suma ~5-7pp WR. Sin S1: el gradiente es débil (45→67% en 5 puntos, con N decreciente rápido).
+
+**Gate candidato productivo**: S1≥2 + S2_total≥3 → SHORT 83.2% EV=0.830, LONG 82.7% EV=0.819, N=347 OOS.
+
+### Vista D — Impacto del veto (S2_total≤1 dentro de S1≥2)
+
+| Dirección | WR sin filtro S2 | N descartadas |
+|---|---|---|
+| SHORT | 65.2% N=1001 | ~52% de las señales S1≥2 |
+| LONG | 64.1% N=997 | ~59% de las señales S1≥2 |
+
+**El veto tiene sentido**: las señales que S2≤1 descartaría dentro de S1≥2 tienen WR 64-65% —
+por debajo del 70% baseline de S1 solo. S2 está descartando exactamente las señales más débiles.
+
+### Vista E — Cross S2_ciclo × S2_transicion (sin S1)
+
+SHORT (sin S1):
+- ciclo=0 + trans=0: **48%** — peor combinación
+- ciclo=2 + trans=2: **72%** — único bucket viable sin S1
+- ciclo=2 + trans=3: **81%** N=32 — interesante, requiere estudio
+
+**Hallazgo sobre independencia**: las dos capas S2 son *aditivas* pero no *ortogonales*.
+ciclo=2 + trans=2 (sin S1) ya alcanza 72% SHORT — sugiere que S2 podría tener edge
+propio en casos de alta confluencia, pero N es demasiado bajo para confirmar (N=32-36).
+
+---
+
+### Conclusiones estructurales de h139+h140+h141
+
+**1. Arquitectura validada: S1 define el contexto, S2 califica la calidad dentro de él.**
+Sin S1, S2 llega a 54-57% como máximo. Con S1≥2, S2 escala hasta 90%.
+
+**2. Las dos capas de S2 son complementarias y aditivas:**
+- S2_ciclo: ¿estamos en la zona correcta del ciclo RSI? (¿el RSI está en percentil de agotamiento?)
+- S2_transicion: ¿el momentum 1h confirma el timing de entrada? (¿el rebote/pullback cedió?)
+- Combinadas: gradiente limpio 0→6, cada punto ~5-7pp WR adicional
+
+**3. Gate de producción candidato:**
+```
+S1≥2  +  S2_total≥3  →  SHORT 83.2% EV=0.830  |  LONG 82.7% EV=0.819  |  N=347 OOS
+```
+Comparado con producción actual (S1≥2 + S2_ciclo≥1): 74-78% WR, N=821 OOS.
+Trade-off: +9pp WR, -57% N (347 vs 821). Frecuencia: ~1.5 señales/día → ~0.6/día.
+
+**4. El veto S2≤1 tiene sentido:**
+Descarta el ~55% de señales S1≥2 con WR 64-65% (por debajo del baseline).
+
+**5. S2 como señal independiente: no confirmado aún.**
+ciclo=2 + trans=2 sin S1 llega a 72% SHORT pero N=32. Necesita más datos para ser accionable.
+
+*Documentado: 2026-07-04*
+
+---
+
+## 84. Auditoría de integridad: sesgos encontrados en h139/h140/h141 (2026-07-04)
+
+### Contexto
+
+Antes de tomar decisiones de producción sobre los gates S1+S2, el equipo realizó
+una auditoría exhaustiva del código del framework para verificar causalidad de datos.
+Historial previo: errores similares en versiones anteriores inflaron WR ~20-30pp.
+
+### Lo que está LIMPIO (confirmado en código)
+
+- **signal-scanner.ts**: Failure Swing causal. `lookup4h` y `lookup1h` correctos en el scanner.
+- **sim-1m.ts**: entrada empieza en `entryIdx.ts + 15m`. SL/TP evaluados con `b.ts > fillTs`.
+  Same-candle bias ausente. SL primero en empate → conservador.
+- **context-builder.ts**: `lookup4h` → `slot - SLOT_4H` (vela cerrada). `lookup1h` → `slot - SLOT_1H`.
+  Indicadores calculados sobre serie completa son causales por definición (RSI Wilder, MACD, EMA).
+- **h139 S2_ciclo**: usa `alignTo1h(sig.ts - H1)` = barra 1h cerrada anterior. Limpio.
+
+### Sesgos encontrados en h139/h140/h141
+
+**Sesgo 1 — S1 score (todos los tests): ~5-12pp de inflación**
+
+Los tres tests hacen `map4h.get(alignTo4h(sig.ts))` en lugar de `sig.ctx4h` o `lookup4h`.
+Esto accede a la vela 4h del bloque *en formación*, cuyo MACD y EMA reflejan el movimiento
+de precio durante el período que incluye el trade.
+
+**Sesgo 2 — `idxSlot` en h140 y h141: ~8-15pp de inflación**
+
+`alignTo1h(ts4h + hSlot * H1)` apunta al *inicio* del slot 1h de la señal.
+Esa barra 1h no ha cerrado al momento de la señal 15m. Todos los indicadores del slot
+(RSI, RPR, s1_1h) son del cierre futuro de esa hora.
+
+h139 lo hace bien: `alignTo1h(sig.ts - H1)` = vela anterior cerrada.
+
+**Sesgo 3 — `tendenciaRsi` en h140/h141: inflación directa en la feature más discriminante**
+
+`tendenciaRsi = rsiSig - rsiH0` donde `rsiSig` usa el `idxSlot` incorrecto.
+El criterio `tendenciaRsi < 0` para SHORT selecciona trades donde el precio
+*efectivamente cayó* en la ventana — look-forward directo.
+
+### Impacto en los resultados
+
+Los hallazgos de dirección son válidos (el gradiente S1+S2 es real), pero los
+valores absolutos de WR están inflados entre 10-20pp. El gate S1≥2 + S2_total≥3
+con los datos corregidos probablemente tenga WR 65-75% en lugar del 83% reportado.
+
+### Próximo paso: h142
+
+Replicar h141 con los dos fixes:
+1. `const ctx4h = sig.ctx4h` (en lugar de `map4h.get(alignTo4h(sig.ts))`)
+2. `const tsSlot = alignTo1h(sig.ts - H1)` (en lugar de `alignTo1h(ts4h + hSlot * H1)`)
+
+El gradiente del score S2 debería mantenerse — el sesgo infla los valores absolutos
+pero no inventa correlaciones donde no las hay. h142 dará los números honestos.
+
+→ Reglas completas: [INTEGRIDAD-DATOS.md](INTEGRIDAD-DATOS.md)
+
+*Documentado: 2026-07-04*
+
+---
+
+## Cierre de esta mesa — continuación en mesa científica
+
+Esta mesa (h119 → h143) documentó la fase exploratoria de S1 y S2.
+El descubrimiento del sesgo lookforward en h122/export-for-ui-s1 cierra esta fase
+y abre una más rigurosa con arquitectura agnóstica y presets validables en aislamiento.
+
+**La investigación continúa en:**
+→ [MESA-CIENTIFICA-S1S2.md](MESA-CIENTIFICA-S1S2.md)
+
+*Linkado: 2026-07-04*

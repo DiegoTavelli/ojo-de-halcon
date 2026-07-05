@@ -6,13 +6,13 @@ Antes de diseñar un test o interpretar resultados, entender la base intelectual
 
 | Documento | Contenido |
 |---|---|
-| [Elder Triple Screen aplicado](../../docs/arquitectura/ic-matrix/teoria/elder-triple-screen-aplicado.md) | S1/S2/S3 en nuestro sistema + gaps identificados |
+| [Elder Triple Screen aplicado](../../docs/arquitectura/ic-matrix/teoria/elder-triple-screen-aplicado.md) | S1/S2/S3 — implementación actual + S1 scoring + S2 scoring validados jul-2026 |
+| [Variables por capa](../../docs/arquitectura/ic-matrix/teoria/variables-por-capa.md) | Lista completa S1/S2/S3 — implementado, scoring validado, pendientes |
 | [Clasificador de régimen](../../docs/arquitectura/ic-matrix/teoria/regime-classifier.md) | CI + ADX + Cardwell range rules |
-| [Variables por capa](../../docs/arquitectura/ic-matrix/teoria/variables-por-capa.md) | Lista completa S1/S2/S3 — qué está implementado y qué falta |
 | [Force Index](../../docs/arquitectura/ic-matrix/teoria/indicadores/force-index.md) | S2 Elder real — pendiente de integrar |
-| [Stochastic](../../docs/arquitectura/ic-matrix/teoria/indicadores/stochastic.md) | Alternativa S2 — implementado en framework |
-| [MESA-DE-TRABAJO-2026-06-30](MESA-DE-TRABAJO-2026-06-30.md) | Estado actual, hallazgos, hipótesis pendientes |
+| [MESA-S2-FS1H](MESA-S2-FS1H.md) | ⭐ Mesa de trabajo activa — h82→h138 — estado al 2026-07-04 |
 | [AUDITORÍA GATES](AUDITORIA-GATES-PRODUCCION-VS-FRAMEWORK.md) | Delta producción vs framework, sección 14 = IC_TABLES gap |
+| ⚠️ [INTEGRIDAD DE DATOS](INTEGRIDAD-DATOS.md) | **Leer antes de escribir cualquier test.** Reglas de causalidad, checklist anti-sesgo, historial de sesgos detectados |
 
 ---
 

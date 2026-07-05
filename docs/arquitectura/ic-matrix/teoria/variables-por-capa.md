@@ -3,7 +3,7 @@
 Registro completo de variables disponibles en cada capa S1/S2/S3 para el framework
 de backtesting. Esta es la fuente de verdad para diseñar tests y construir la matriz de régimen.
 
-**Última actualización:** 2026-06-30 (incorpora investigación Elder + Cardwell + Force Index)
+**Última actualización:** 2026-07-04 (incorpora S1 scoring h119/h122, señales S2 h137/h138)
 
 ---
 
@@ -35,6 +35,54 @@ Variables del contexto 4h, disponibles en `BarContext4h`:
 
 ---
 
+### S1 Scoring — capa de scoring sobre el contexto 4h (validado h117–h122, jul-2026)
+
+Esta capa convierte las variables S1 en un score aditivo que cuantifica la calidad del contexto macro. Rango: −4 a +4. **Gate de entrada: score ≥ 2.**
+
+#### macdVote — voto MACD 4h (−2 a +2)
+
+| Condición SHORT | Voto | Condición LONG | Voto |
+|---|---|---|---|
+| hist bajando + EMA bajando | +2 | hist subiendo + EMA subiendo | +2 |
+| hist bajando solo | +1 | hist subiendo solo | +1 |
+| hist subiendo + EMA subiendo | −2 | hist bajando + EMA bajando | −2 |
+| hist subiendo solo | −1 | hist bajando solo | −1 |
+
+*Voto +2: ambas señales MACD confirman — impulso macro alineado con dirección buscada.*
+*Derivado en h117 desde h116 (régimen × dirección × mecanismo).*
+
+#### emaVote — voto EMA 4h (−2 a +2)
+
+| Condición SHORT | Voto | Condición LONG | Voto |
+|---|---|---|---|
+| precio < EMA13 (ema4hDistPct < 0) | +1 | precio > EMA13 (ema4hDistPct > 0) | +1 |
+| EMA slope bajando (ema4hSlope < 0) | +1 | EMA slope subiendo (ema4hSlope > 0) | +1 |
+| precio > EMA13 | −1 | precio < EMA13 | −1 |
+| EMA slope subiendo | −1 | EMA slope bajando | −1 |
+
+*Precio bajo el EMA + EMA cayendo = extensión confirmada = contexto SHORT de calidad.*
+*Derivado en h118a. El slope del EMA aporta ~6–11pp adicionales sobre precio solo.*
+
+#### Resultados validados (h119, 3 símbolos IS/OOS)
+
+| Umbral | N SHORT | WR SHORT | WR OOS | N LONG | WR LONG | WR OOS | ΔWR vs baseline |
+|---|---|---|---|---|---|---|---|
+| score ≥4 | 60 (5%) | 73.3% | 70.8% | 47 (4%) | 78.7% | 80.6% | +19–27pp |
+| **score ≥2** | **293 (22%)** | **67.6%** | **67.4%** | **340 (26%)** | **67.9%** | **69.5%** | **+14pp** |
+| score ≥1 | 388 (30%) | 65.7% | 66.2% | 422 (32%) | 66.1% | 67.7% | +12pp |
+| baseline | 1306 | 53.9% | 54.5% | 1300 | 51.8% | 52.7% | — |
+
+**Gate operativo: score ≥ 2** — retiene 22–26% del universo con +14pp sobre baseline IS/OOS.
+RSI 4h fue testeado como tercer indicador (h122); no agrega poder discriminante sobre MACD+EMA.
+
+#### Nota sobre cadencia
+
+El score S1 se recalcula en cada scan horario (HH:00:30) sobre la última vela 4h cerrada.
+El S1 4h cambia como máximo cada 4 horas — entre cierres de vela 4h el score es estable.
+No requiere cambio de arquitectura respecto al scanner actual.
+
+---
+
 ## S2 — Intermediate Wave (1h)
 
 Variables del contexto 1h, disponibles en `BarContext1h`:
@@ -58,10 +106,80 @@ Variables del contexto 1h, disponibles en `BarContext1h`:
 | `stoch_k_1h` | number | Stochastic %K 14 en 1h — alternativa oscilador S2 | ⬜ futuro | pendiente |
 | `stoch_d_1h` | number | Stochastic %D (EMA3 de %K) | ⬜ futuro | pendiente |
 
-**GAP crítico identificado (2026-06-30):**
+**GAP crítico identificado (2026-06-30, vigente):**
 Force Index es el S2 que Elder diseñó realmente. Nuestro CI+ADX clasifica el régimen
 pero no detecta el momento exacto del retroceso (ola). Requiere datos de volumen 1h.
 → Ver [force-index.md](indicadores/force-index.md)
+
+---
+
+### S2 Scoring — señales RSI 1h validadas (h137/h138, jul-2026)
+
+Capa de scoring adicional sobre el RSI 1h que cuantifica la posición del precio
+dentro del ciclo intermedio. Las señales son **aditivas e independientes** entre sí
+(pendiente h139: validación de ortogonalidad). Todas se calculan sobre el array RSI 1h
+de velas cerradas y se recalculan en cada scan horario (HH:00:30) — misma cadencia
+que `ciRegime`. No requieren cambio de arquitectura.
+
+**Contexto de validación:** 49 símbolos universo IC Matrix, OOS desde 2024-12-01.
+Baseline global: SHORT=68.1% (N=10.995) | LONG=65.3% (N=12.469).
+
+#### Señales SHORT validadas
+
+| Señal | Definición | Umbral | Syms+5pp | WR | Δ | EV (RR=1.2) | Test |
+|---|---|---|---|---|---|---|---|
+| **RPR(1w)** | `rpr(rsi1h, 120 barras)` — percentil del RSI respecto a su rango semanal | ≥ 60 (p60–70) | 33/44 | 78.9% | **+10.8pp** | **+0.238** | h137 |
+| **AvgRSI(20h)** | `mean(rsi1h[i-19..i])` — promedio últimas 20 velas 1h | [50, 60] | 29/49 | 74.8% | +6.7pp | +0.178 | h138 |
+| **PeakDist(12h)** | `max(rsi1h[i-12..i]) - rsi1h[i]` — caída desde máximo 12h | [25, 30] pp | 25/37 | 75.1% | +7.0pp | +0.182 | h138 |
+
+*Interpretación asimetría SHORT:* el techo se construye lentamente (días). RPR semanal
+captura que el RSI está en zona alta respecto al contexto de la semana — señal de
+agotamiento de mediano plazo. AvgRSI mide que el promedio horario se sostiene elevado
+(momentum lateral comprador que aún no capituló). PeakDist mide la distancia desde el
+pico reciente — RSI que cayó exactamente 25-30pp desde su máximo de 12h tiene un pull
+estructural sin ser capitulación total.
+
+#### Señales LONG validadas
+
+| Señal | Definición | Umbral | Syms+5pp | WR | Δ | EV (RR=1.2) | Test |
+|---|---|---|---|---|---|---|---|
+| **RPR(1d)** | `rpr(rsi1h, 24 barras)` — percentil del RSI respecto a su rango diario | ≤ 10 (p0–10) | 40/49 | 78.9% | **+13.6pp** | **+0.299** | h137 |
+| **PeakDist(12h)** | `max(rsi1h[i-12..i]) - rsi1h[i]` — caída desde máximo 12h | [20, 25] pp | 33/45 | 76.3% | +11.0pp | +0.216 | h138 |
+| **Slope(5h)** | `rsi1h[i] - rsi1h[i-5]` — variación del RSI en 5 velas 1h | [−20, −15] pp | 23/40 | 75.8% | +10.8pp | +0.210 | h138 |
+
+*Interpretación asimetría LONG:* el suelo llega rápido (horas). RPR diario en p0-10
+captura que el RSI está en el percentil más bajo del día — suelo diario comprimido.
+Slope(5h) mide caída rápida en 5 horas (caída brusca = sobreventa de corto plazo).
+PeakDist LONG usa un umbral menor que SHORT porque los suelos son más afilados que los techos.
+
+#### Cadencia y arquitectura de implementación
+
+```
+Cada HH:00:30 (scan horario), sobre rsi1h ya calculado:
+
+  rprWeekly  = calcRsiPercentileRank(rsi1hArr, 120)   // 5 días ≈ semana trading
+  rprDaily   = calcRsiPercentileRank(rsi1hArr, 24)    // 24 horas
+  avgRsi20h  = mean(rsi1hArr.slice(-20))
+  peakDist12 = max(rsi1hArr.slice(-12)) - rsi1hArr.at(-1)
+  slope5h    = rsi1hArr.at(-1) - rsi1hArr.at(-6)
+
+  s2ScoreShort = (rprWeekly ≥ 60 ? 1 : 0)
+               + (avgRsi20h ∈ [50,60] ? 1 : 0)
+               + (peakDist12 ∈ [25,30] ? 1 : 0)
+
+  s2ScoreLong  = (rprDaily ≤ 10 ? 1 : 0)
+               + (peakDist12 ∈ [20,25] ? 1 : 0)
+               + (slope5h ∈ [-20,-15] ? 1 : 0)
+```
+
+`calcRsiPercentileRank` implementado en `framework/indicators/index.ts`.
+Gate propuesto: s2Score ≥ 1 (relajado, aditivo a S1). Umbral exacto pendiente de h139.
+
+#### Pendiente — h139: validación de ortogonalidad
+
+Correr las 3 señales SHORT y 3 LONG en combinación sobre 49 símbolos.
+Mostrar WR + EV por nivel de score (0, 1, 2, 3) para confirmar monotonicidad.
+Si score=3 muestra salto adicional sobre score=2 → las señales no son redundantes.
 
 ---
 

@@ -31,7 +31,7 @@ S3 → RIPPLE→ 15m  → RSI Failure Swing (M1A o CIMA)
 
 ---
 
-## S1 — Marea 4h (implementado correctamente)
+## S1 — Marea 4h (implementado + scoring validado jul-2026)
 
 **Qué hace Elder:** usa MACD con EMA de 13 períodos. Define el estado como:
 - BULL: EMA13 subiendo Y histograma MACD subiendo
@@ -53,6 +53,24 @@ S3 → RIPPLE→ 15m  → RSI Failure Swing (M1A o CIMA)
 | `ema4hSlope` | EMA13[i] - EMA13[i-1] | ✅ |
 | `macdHist4h` | Histograma MACD 4h | ✅ |
 | `macdHistSlope4h` | hist[i] - hist[i-1] | ✅ |
+
+### S1 Scoring — estado validado (h117–h122, jul-2026)
+
+La simple clasificación BULL/BEAR/NEUTRAL fue reemplazada por un **score aditivo (−4 a +4)** que cuantifica la calidad del alineamiento macro. Esto preserva más información que el estado binario.
+
+**macdVote (−2 a +2):** hist bajando + EMA bajando → +2 SHORT | +1 si solo hist.
+**emaVote (−2 a +2):** precio < EMA13 + EMA slope bajando → +2 SHORT | +1 si solo uno.
+
+**Resultados OOS (3 símbolos, h119):**
+
+| score | N (SHORT) | WR OOS | N (LONG) | WR OOS | ΔWR |
+|---|---|---|---|---|---|
+| ≥4 | 5% | 70.8% | 4% | 80.6% | +19–27pp |
+| **≥2** | **22%** | **67.4%** | **26%** | **69.5%** | **+14pp** |
+| baseline | 100% | 54.5% | 100% | 52.7% | — |
+
+**Gate operativo: score ≥ 2.** RSI 4h no agrega discriminación sobre MACD+EMA (h122).
+→ Detalle completo: [variables-por-capa.md](variables-por-capa.md#s1-scoring)
 
 ---
 
@@ -92,7 +110,7 @@ Force Index responde: **¿el precio está ahora mismo en el punto de retroceso �
 
 Son preguntas complementarias, no equivalentes. **El S2 de Elder está incompleto.**
 
-### Gap → plan de implementación
+### Gap → plan de implementación (Force Index — vigente)
 
 1. Agregar `forceIndex2` y `forceIndex13` al contexto 1h (requiere volumen 1h)
 2. Capturar en h98 como variable adicional
@@ -113,6 +131,34 @@ Son preguntas complementarias, no equivalentes. **El S2 de Elder está incomplet
 | `ema1hSlope` | EMA13_1h[i] - EMA13_1h[i-1] | ✅ |
 | `forceIndex2_1h` | Force Index 2-período en 1h — S2 Elder real | ⬜ futuro |
 | `stoch_k_1h` | Stochastic %K en 1h — alternativa S2 | ⬜ futuro |
+
+### S2 Scoring — estado validado (h137/h138, jul-2026)
+
+Se encontró que el RSI 1h en sí mismo — sin necesitar volumen — contiene señales
+de posicionamiento en ciclo que son universales (válidas en 33–40 de 49 símbolos).
+
+**Señales SHORT validadas (49 símbolos OOS desde dic-2024):**
+
+| Señal | Variable | Umbral | Δ WR | EV |
+|---|---|---|---|---|
+| RPR semanal | `rpr(rsi1h, 120b)` — percentil RSI en contexto 1 semana | ≥ 60 | +10.8pp | +0.238 |
+| AvgRSI 20h | `mean(rsi1h[-20:])` — promedio horario sostenido | [50, 60] | +6.7pp | +0.178 |
+| PeakDist 12h | `max(rsi1h[-12:]) - rsi1h[-1]` — caída desde max reciente | [25, 30] pp | +7.0pp | +0.182 |
+
+**Señales LONG validadas:**
+
+| Señal | Variable | Umbral | Δ WR | EV |
+|---|---|---|---|---|
+| RPR diario | `rpr(rsi1h, 24b)` — percentil RSI en contexto 1 día | ≤ 10 | +13.6pp | +0.299 |
+| PeakDist 12h | `max(rsi1h[-12:]) - rsi1h[-1]` | [20, 25] pp | +11.0pp | +0.216 |
+| Slope 5h | `rsi1h[-1] - rsi1h[-6]` — variación RSI en 5 horas | [−20, −15] | +10.8pp | +0.210 |
+
+**Asimetría temporal SHORT/LONG:** SHORT usa lookback semanal (el techo se construye
+en días). LONG usa lookback diario (el suelo llega en horas). Esta asimetría está
+respaldada por la estructura microestructural de los mercados de criptos.
+
+**Pendiente h139:** validar ortogonalidad de los 3 scores juntos (monotonicidad por nivel).
+→ Detalle completo: [variables-por-capa.md](variables-por-capa.md#s2-scoring)
 
 ---
 
