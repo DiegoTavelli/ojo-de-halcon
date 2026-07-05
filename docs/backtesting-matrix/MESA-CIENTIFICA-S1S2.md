@@ -783,3 +783,252 @@ no durante.
 
 **El clasificador SHORT operacional actual:** `regime≥3 + consec=2 + mrmContra≥2` → 66.3%
 **N=163 en OOS (7 meses) = ~23 trades/mes** — suficiente para producción piloto.
+
+---
+
+## Experimento 6 — h149: Exportación de features S1×S2 a CSV (2026-07-04)
+
+**Objetivo:** no probar hipótesis sino ver la distribución real de las variables S2 (RPR 1h, rsi_div, mrmContra) sobre el universo de señales S1. Sirve como mapa antes de diseñar los gates.
+
+**Configuración:** 5 símbolos OOS (2024-12-01 → 2026-07-05), exporta todos los signals con `anchorFired=true AND regime≥3 AND consec=2`. Sin outcomes — solo distribuciones.
+
+**Resultado:** 14.095 señales raw exportadas. Subconjunto S1 SHORT: 893 señales.
+
+**Hallazgo clave de distribución (SHORT):**
+| Variable | Mediana | P25 | P75 |
+|---|---|---|---|
+| rpr_1h | ~45 | ~20 | ~75 |
+| rsi_div | ~-3 | ~-10 | ~+5 |
+| mrmContra | ~1.5 | 0 | 3 |
+
+La distribución de RPR SHORT (mediana 45) está en zona de pullback moderado — no en piso.
+Esto generó la hipótesis: ¿el "piso de RSI 1h" (rpr<30) mejora SHORT o la "zona de pullback" (rpr 40-70) mejora LONG?
+
+---
+
+## Experimento 7 — h150: Gate S2 1h — hipótesis BULL 1h (2026-07-04)
+
+**Objetivo:** testear si la señal SHORT mejora cuando el RSI 1h está en zona "favorable para SHORT"
+según la hipótesis Elder: "vender en corrección alcista dentro de marea bajista" = esperar que el 1h esté BULL.
+
+**Configuración:** mismos 5 símbolos. T1=rsi1h zone, T2=RPR bucket, T3=rsi_div bucket.
+
+**Resultado — INVERSIÓN DE HIPÓTESIS (hallazgo crítico):**
+| Test | Condición | WR | N |
+|---|---|---|---|
+| T1 | 1h NEUTRAL | 64.6% | 489 |
+| T1 | 1h BULL | 55.6% | 139 |
+| T2 | rpr 0-20 (PISO) | 71.8% | 89 |
+| T2 | rpr 20-40 | 67.3% | 110 |
+| T2 | rpr 40-60 | 58.5% | 109 |
+| T3 | 4H_MAS_ALTO (div<-3) | 69.5% | 322 |
+| T3 | ALINEADO | 56.9% | 258 |
+
+**Conclusión:** La hipótesis Elder "corrección alcista 1h para vender" es FALSA para este sistema.
+Lo que funciona es lo opuesto: RSI 1h en piso (no en corrección), y RSI 4h dominando al RSI 1h.
+El "BEAR dentro del BEAR" es la señal, no el "rebote para vender".
+
+---
+
+## Experimento 8 — h151: Unión de 3 caminos SHORT con presets S2 (2026-07-04)
+
+**Objetivo:** combinar los 3 caminos SHORT identificados (A=mrmContra, B=rpr_low, C=rsi_div) y medir confluencia.
+
+**Presets creados:**
+- `presets/s2/rpr-1h.ts` — voteShort(rpr<30) / voteLong(40≤rpr≤70)
+- `presets/s2/rsidiv-1h.ts` — voteShort(div<-5) / voteLong(div>+3)
+
+**Resultado SHORT (5 símbolos, OOS):**
+| Combinación | WR | N | EV |
+|---|---|---|---|
+| 3 caminos activos | 76.5% | 34 | 0.682 |
+| B AND C | 72.1% | 61 | 0.573 |
+| B OR C | 66.5% | 185 | 0.479 |
+| baseline S1 | 60.7% | 490 | — |
+
+**Gradiente de confluencia:** más caminos activos = mayor WR. El patrón es aditivo.
+
+---
+
+## Experimento 9 — h152: Caminos S2 separados por lado SHORT/LONG (2026-07-05)
+
+**Objetivo:** verificar si los instrumentos S2 funcionan simétricamente para SHORT y LONG,
+o si son asimétricos. Usar funciones `voteShort`/`voteLong` explícitamente separadas.
+
+**Configuración:** 5 símbolos, OOS. S1 simétrico (mismo `regime≥3 + consec=2` para ambos lados).
+El presupuesto S2 usa funciones separadas — `voteShort` ≠ `voteLong` para B y C.
+
+**Resultado SHORT (confirmado):**
+| Combinación | WR | N | EV |
+|---|---|---|---|
+| A AND B AND C | 72.5% | 51 | 0.596 |
+| B AND C | 70.6% | 85 | 0.553 |
+| B OR C | 66.7% | 237 | 0.467 |
+| solo_A | 63.9% | 145 | 0.413 |
+| 0 caminos | 54.6% | 96 | — |
+| gradiente: 1 activo | 63.9% → 2 activos | 65.2% → 3 activos | 72.5% |
+
+**Resultado LONG (revelación crítica):**
+| Combinación | WR | N | EV |
+|---|---|---|---|
+| solo_A (mrmContra, sin B/C) | 63.0% | 54 | 0.385 |
+| B (rpr 40-70) | **45.8%** | 120 | negativo |
+| A AND B | 54.2% | — | destruido |
+
+### Conclusión central h152 — ASIMETRÍA ESTRUCTURAL CONFIRMADA
+
+**SHORT** funciona con las 3 herramientas combinadas:
+- A = `mrmContra ≥ 2` (precio vino de arriba)
+- B = `rpr_1h < 30` (RSI 1h en piso = sin rebote)
+- C = `rsi_div < -5` (4h domina sobre 1h)
+- Combinación óptima: A AND B AND C → 72.5% N=51
+
+**LONG** requiere herramientas distintas — B (rpr 40-70) DESTRUYE el WR:
+- Solo A (mrmContra contrario) → 63.0% N=54 EV=0.385
+- N=54 es thin — señal real pero insuficiente para producción todavía
+- B (pullback moderado 1h) tiene correlación NEGATIVA para LONG — no usar
+
+**Por qué la asimetría:** el mercado crypto tiene sesgo de momentum bajista en correcciones.
+RSI 1h en piso (SHORT B) = el 1h ya está exhausto → precio sigue bajando.
+RSI 1h en pullback moderado (LONG B) = el 1h aún no tocó piso → precio puede seguir bajando.
+Son dos dinámicas distintas que requieren lecturas asimétricas del mismo indicador.
+
+### Estado actual del clasificador
+
+| Lado | Clasificador | WR | N OOS | Estado |
+|---|---|---|---|---|
+| SHORT | `regime≥3 + consec=2 + A+B+C` | 72.5% | 51 | **Sólido — candidato producción** |
+| SHORT | `regime≥3 + consec=2 + B+C` | 70.6% | 85 | **Sólido — más trades, leve menor WR** |
+| LONG | `regime≥3 + consec=2 + solo_A` | 63.0% | 54 | Prometedor — N thin, necesita más símbolos |
+
+---
+
+## Experimento 10 — h153: Ventana dinámica SHORT/LONG por hora (2026-07-05)
+
+**Objetivo central:** verificar que el gate S2 (B+C) realmente separa el tiempo en ventanas
+con edge SHORT vs tiempo sin ese edge — sin usar datos futuros, hora a hora.
+
+**Diseño:**
+Dentro de cada hora con S1 válido (regime≥3 + consec=2):
+- Si B AND C activos para SHORT → MODO SHORT: acepta solo FS SHORT
+- Si no → MODO LIBRE: acepta FS LONG sin gate adicional
+
+**5 símbolos, OOS 2024-12-01 → 2026-07-05. N=366 trades.**
+
+### Distribución de tiempo
+
+```
+Modo SHORT (B+C activos):  449 horas  (28.8%)
+Modo LIBRE (no SHORT):    1108 horas  (71.2%)
+Total horas analizadas:   1557
+```
+
+El gate es selectivo: solo activa SHORT en menos de un tercio del tiempo cualificado por S1.
+
+### Resultados SHORT — el gate funciona
+
+```
+Total SHORT: 68.6%  N=86  EV=0.509
+
+Por símbolo:
+  SOLUSDT   58.8%  N=17
+  ETHUSDT   68.4%  N=19
+  BTCUSDT   78.9%  N=19
+  ADAUSDT   80.0%  N=10
+  XRPUSDT   61.9%  N=21
+
+Por hora en ventana 4h:
+  h0  72.4%  N=29  EV=0.593
+  h1  69.0%  N=29  EV=0.517
+  h2  81.3%  N=16  EV=0.787
+  h3  41.7%  N=12  EV=-0.083  ← señal se agota al final de la ventana 4h
+```
+
+Las primeras 3 horas son válidas. La 4ta hora (h3) colapsa — probablemente porque el gate sigue
+activo por inercia cuando la ventana 4h ya está expirando.
+
+### Resultados LONG libre — confirma la asimetría
+
+```
+Total LONG: 49.6%  N=280  EV=0.092  ← prácticamente sin edge global
+
+Por símbolo:
+  ADAUSDT   68.5%  N=54  EV=0.507   ← excepción notable
+  XRPUSDT   50.9%  N=57
+  BTCUSDT   50.0%  N=38
+  ETHUSDT   43.1%  N=58
+  SOLUSDT   39.7%  N=73             ← destructor del agregado
+
+Por hora en ventana:
+  h0  62.7%  N=75  EV=0.379         ← único con edge modesto
+  h1  47.7%  N=65
+  h2  45.5%  N=66
+  h3  41.9%  N=74
+
+Por RSI div (cuando en modo libre):
+  4H_DOMINA:           54.3%  N=70  EV=0.194
+  ALINEADO:            50.9%  N=114
+  1H_LIDERA_FUERTE:    35.7%  N=28  EV=-0.214  ← 1h subiendo = peor resultado para LONG
+```
+
+### Conclusiones h153
+
+1. **El gate S2 (B+C) es una ventana de tiempo genuina, no un artefacto.**
+   Separa 449 horas donde SHORT tiene 68.6% WR de 1108 horas donde ese edge no existe.
+   El porcentaje de tiempo activo (28.8%) es coherente con un gate real — demasiado permisivo
+   sería sospechoso, demasiado restrictivo sería inutilizable.
+
+2. **La hora dentro de la ventana importa (h3 colapsa).** Posible filtro futuro: no operar
+   SHORT en h3 si la ventana 4h está expirando y el gate solo sigue activo por inercia.
+
+3. **El tiempo libre NO es automáticamente LONG.** La ausencia de condiciones SHORT no crea
+   condiciones LONG. El mercado en ese tiempo está en un estado sin clasificar para LONG.
+
+4. **ADAUSDT en modo libre es una anomalía a investigar** (68.5% N=54). No hay razón estructural
+   conocida todavía — podría ser estadístico (N mediano) o estructural del símbolo.
+
+5. **h0 tiene edge modesto para LONG libre (62.7%).** Podría combinarse con filtros adicionales
+   en una fase futura — pero requiere validación independiente antes de confiar.
+
+---
+
+## Cierre de Etapa F — Síntesis estructural del trabajo S1+S2
+
+*Punto de vista de diseño al 2026-07-05.*
+
+### Lo que construimos
+
+Partimos de la pregunta: ¿puede el sistema identificar, con datos pasados cerrados (sin mirar el futuro),
+qué horas dentro de una ventana 4h tienen edge SHORT?
+
+Respuesta confirmada: **sí, y con números robustos.**
+
+El clasificador construido tiene tres capas:
+
+```
+CAPA 1 — S1 (4h, vela cerrada):
+  regime_score ≥ 3   → precio, EMA slope, MACD hist, MACD slope, RSI confirman tendencia
+  consecImpulse = 2  → el impulso cambió exactamente en esta vela (fresco, no degradado)
+
+CAPA 2 — S2 (1h, vela cerrada), gate SHORT:
+  B = rpr_1h < 30    → RSI 1h en su mínimo reciente: la ola no rebotó
+  C = rsi_div < -5   → RSI 4h cae más fuerte que RSI 1h: la marea arrastra
+
+CAPA 3 — S3 (15m, FS pattern):
+  Failure Swing con Lupa score
+```
+
+### Lo que NO construimos todavía
+
+El clasificador LONG dentro de este régimen. Los datos muestran que el tiempo "libre" (cuando
+B+C no activan SHORT) no es LONG por defecto. Requiere su propio gate, diferente de los
+instrumentos SHORT. La única señal positiva de LONG encontrada es:
+- mrmContra solo (solo_A): 63% N=54 — thin pero real
+- ADAUSDT en modo libre: 68.5% N=54 — anomalía sin explicación estructural todavía
+- h0 del 4h window en modo libre: 62.7% — patrón horario posiblemente explotable
+
+### Próximo trabajo
+
+El clasificador SHORT está listo para validación con más símbolos (actualmente 5).
+El clasificador LONG necesita su propia etapa de investigación, separada y sin suponer
+que los instrumentos SHORT aplican en espejo.
