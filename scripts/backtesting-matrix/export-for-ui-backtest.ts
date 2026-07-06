@@ -162,6 +162,10 @@ async function main() {
       capitalRatio?: number; rsi1hNorm?: number;
     };
     failureSwing: { m1Rsi: number; m1Price: number; m1Ts: number; };
+    /** Forma del RSI 1h en el momento de la señal. Solo presente si no es UNDEFINED. */
+    rsiShape1h?: string;
+    /** Pivotes del patrón RSI 1h (ts en ms, rsi, type). Vacío si no hay patrón. */
+    shapePivots1h?: { ts: number; rsi: number; type: string }[];
     sim1m?: ReturnType<typeof buildSim1m> extends infer T ? Exclude<T, undefined> : never;
     s2?: {
       active:       boolean;
@@ -262,6 +266,10 @@ async function main() {
           breakdown: `effectiveDrop=${(sig.effectiveDrop ?? 0).toFixed(1)}pp`,
         },
         failureSwing: { m1Rsi: sig.m1Rsi, m1Price: sig.m1Bar.c, m1Ts: sig.ts },
+        rsiShape1h: sig.ctx1h.rsiShape && sig.ctx1h.rsiShape !== 'UNDEFINED' ? sig.ctx1h.rsiShape : undefined,
+        shapePivots1h: sig.ctx1h.shapePivots1h?.length
+          ? sig.ctx1h.shapePivots1h.map(p => ({ ts: bars1h[p.barIdx]?.ts ?? 0, rsi: p.rsi, type: p.type })).filter(p => p.ts > 0)
+          : undefined,
         sim1m,
         s2,
       });
@@ -293,6 +301,10 @@ async function main() {
         rsi1hNorm: undefined,
       },
       failureSwing: { m1Rsi: sig.m1Rsi, m1Price: sig.m1Bar.c, m1Ts: sig.ts },
+      rsiShape1h: sig.ctx1h.rsiShape && sig.ctx1h.rsiShape !== 'UNDEFINED' ? sig.ctx1h.rsiShape : undefined,
+      shapePivots1h: sig.ctx1h.shapePivots1h?.length
+        ? sig.ctx1h.shapePivots1h.map(p => ({ ts: bars1h[p.barIdx]?.ts ?? 0, rsi: p.rsi, type: p.type })).filter(p => p.ts > 0)
+        : undefined,
       sim1m,
       s2,
     });

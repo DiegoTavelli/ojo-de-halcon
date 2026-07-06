@@ -1346,3 +1346,196 @@ Candidatos h160+:
 - h160: `rsiTraj=FALLING + rsi 38-50 + S1 LONG`
 - h161: `tsiSlope > 0 + tsi < 0 + rsi < 50`
 - h162: DESCENDING_PEAKS con `shapeLookbackPivots=3` (1 peak confirmado en lugar de 2)
+
+---
+
+## Etapa I — Consolidación SHORT en 48 símbolos (h160-h163)
+
+*Período: 2026-07-06 → 2026-07-07*
+*Universo: 48 símbolos IC Matrix. OOS: 2024-12-01 → hoy.*
+*Objetivo: validar gate SHORT sobre universo completo y explorar capa S2 estructural.*
+
+---
+
+## h160 — LONG S2: rsiTraj=FALLING como pre-patrón (2026-07-06)
+
+**Pregunta:** ¿rsiTraj=FALLING en 1h (RSI en descenso) más rsi actual en zona 38-50 mejora LONG sobre S1?
+**Fundamento teórico:** pre-captura del W_BOTTOM antes de que complete — si el RSI cae dentro de la zona
+bull floor (Cardwell), podría anticipar un rebote antes de que el zigzag lo confirme.
+
+**Resultado:**
+- rsiTraj=FALLING solo: ≈52% — sin discriminación
+- rsiTraj=FALLING AND rsi 38-50: ≈52% — sin discriminación
+- Gradiente de zona (38-44, 44-50): todo plano, ≈52%
+
+**Conclusión:** trayectoria direccional sin estructura confirmada = ruido.
+La dirección del RSI (cayendo) sin la evidencia del pivot cerrado no tiene poder predictivo.
+El mercado no distingue entre "RSI cayendo hacia piso" y "RSI cayendo sin suelo".
+
+---
+
+## h161 — SHORT consolidado en 48 símbolos (2026-07-06)
+
+**Pregunta:** ¿El gate S2 SHORT (rpr<30 AND rsiDiv<-5) valida en el universo completo de 48 símbolos?
+**Corrección de error:** los primeros intentos usaron símbolos genéricos (SOL, ETH, BTC, DOGE, MATIC)
+que NO pertenecen al IC Matrix. Se corrigió usando el universo productivo real.
+
+**Setup:** S1 SHORT = regime_score≥3 (5 condiciones: ema4hDistPct<0, ema4hSlope<0, macdHist<0,
+macdHistSlope<0, rsi>35) AND consecImpulse=2. S2 gate = rpr<30 AND rsiDiv<-5.
+FROM=2023-01-01, OOS=2024-12-01.
+
+**Resultados:**
+
+```
+BASELINE — S1 SHORT (48 syms):        56.0%  N=5990  EV=0.232
+GATE BASE (rpr<30 AND rsiDiv<-5):     59.7%  N= 812  EV=0.314  (+3.7pp)
+regime=5 + gate:                      62.5%  N= 549  EV=0.374  (+6.5pp)
+```
+
+**Destroyers estructurales identificados:**
+- WIF: 16.7% N=12 EV=-0.633
+- FIL: 28.6% N=14 EV=-0.371
+- CRV: 30.8% N=13 EV=-0.323
+
+**Mejores performers (≥73%):** PENDLE, ADA, AAVE, AXS, ETC
+
+**Conclusión:** el gate valida en 48 símbolos. El gate S2 fue diseñado en 5 símbolos
+y generaliza sin degradación. WIF, FIL, CRV son destroyers estructurales del
+símbolo, no artefactos de datos.
+
+---
+
+## h161b — Verificación de períodos OOS (2026-07-06)
+
+**Pregunta:** ¿Los símbolos débiles tienen períodos OOS más cortos que expliquen el bajo WR?
+
+**Resultado:** todos los 48 símbolos tienen exactamente el mismo período:
+2024-06-01 → 2026-07-05 (≈25.5 meses OOS). Sin variación.
+
+**Conclusión:** WIF, FIL, CRV son destroyers conductuales, no de datos.
+La hipótesis de período corto queda descartada.
+
+---
+
+## h162 — rsiShape sobre gate SHORT consolidado (2026-07-07)
+
+**Pregunta:** ¿Qué shapes RSI 1h mejoran o destruyen el gate SHORT (59.7%) sobre 48 símbolos?
+
+**Contexto:** los shapes se detectan DESPUÉS de que el patrón completa (2+ pivotes confirmados,
+guard estricto: `pivot.bar + zigzagMinBars <= barIdx`). No hay look-ahead.
+La pregunta no es de timing sino de régimen: ¿qué régimen RSI 1h coexiste mejor con el gate SHORT?
+
+**Resultados:**
+```
+GATE BASE:             59.7%  N=812
+M_TOP:                 55.4%  N= 83  EV=0.219  (-4.3pp) 🔴
+DESCENDING_PEAKS:      55.2%  N=165  EV=0.213  (-4.6pp) 🔴
+FAILURE_SWING:         60.7%  N=247  EV=0.336  (+1.0pp) ✓
+W_BOTTOM:              64.4%  N= 59  EV=0.417  (+4.7pp) ✓
+V_BOTTOM:              (n<5)  N=  2
+ASCENDING_VALLEYS:     52.7%  N= 55  EV=0.160  (-7.0pp) 🔴
+UNDEFINED:             64.2%  N=201  EV=0.412  (+4.5pp)  [rechazado como mecanismo]
+```
+
+**Cobertura del gate por shape:**
+FAILURE_SWING 30.4%, UNDEFINED 24.8%, DESCENDING_PEAKS 20.3%, M_TOP 10.2%, W_BOTTOM 7.3%
+
+**Conclusión — hallazgo central:**
+
+Los shapes BEARISH (M_TOP, DESCENDING_PEAKS) DESTRUYEN sobre el gate, a pesar de ser
+"más bajistas". La razón estructural: cuando el zigzag clasifica estos patrones, ya confirmó
+2+ peaks, el movimiento bajista está avanzado y el FS 15m llega tarde.
+
+Los shapes ALCISTAS (W_BOTTOM) MEJORAN el gate (+4.7pp). Razón contraintuitiva: W_BOTTOM
+en contexto SHORT = el 1h hizo un doble mínimo (rebotó brevemente), pero el 4h sigue bajista.
+Estamos vendiendo una corrección alcista dentro de una marea bajista — exactamente la tesis Elder.
+
+**Hipótesis de M1A/CIMA (anotada para validación futura):**
+El gate rpr<30 probablemente suprime el RSI 15m por debajo de la zona M1A (≥60).
+Con RSI 1h en piso y 4h bajista, es esperable que el 15m esté en zona baja — donde opera CIMA
+(48-62) no M1A (≥60). Implicación: el gate actual podría estar seleccionando naturalmente
+señales CIMA sobre M1A. **No validado — hipótesis para futura investigación.**
+
+---
+
+## h163 — SHORT: pre-patrón peak decreciente sobre gate S1+S2 (2026-07-07)
+
+**Pregunta:** ¿Detectar UN peak decreciente confirmado en 1h (sin esperar el DESCENDING_PEAKS
+completo) mejora el gate?
+
+**Fundamento:** DESCENDING_PEAKS requiere 2+ peaks. Si capturamos el estado después del
+primer peak bajista (closed candle), evitamos la tardanza del patrón completo.
+
+**Framework extendido:** `precompute.ts` y `context-builder.ts` ahora exponen
+`lastPeakRsi1h` y `prevPeakRsi1h` — últimos dos peaks confirmados del zigzag 1h
+(closed, con guard estricto). Verificado: 18323/18342 barras con ambos peaks en SOL.
+
+**Variables testeadas (todas vela cerrada pura, sin look-ahead):**
+- A: lastPeak < prevPeak - 2pp (declive mínimo)
+- B: lastPeak < prevPeak - 5pp (declive moderado)
+- C: A + rsi < lastPeak (RSI ya descendió del peak)
+- D: B + rsi < lastPeak
+
+**Resultados:**
+```
+BASELINE S1:              56.0%  N=5990
+GATE BASE:                59.7%  N= 812  EV=0.314
+A (declive ≥2pp):         58.6%  N= 437  EV=0.289  (-1.1pp) 🔴
+B (declive ≥5pp):         58.5%  N= 357  EV=0.288  (-1.2pp) 🔴
+C (A + rsi<lastPeak):     58.7%  N= 436  EV=0.292  (-1.0pp) 🔴
+D (B + rsi<lastPeak):     58.7%  N= 356  EV=0.292  (-1.0pp) 🔴
+C solo (sin gate rpr/div): 56.4%  N=2025  EV=0.242  (+0.4pp)
+```
+
+**Cobertura del gate:** A/C cubren 53.8%, B/D cubren 44%.
+
+**Conclusión:**
+
+El pre-patrón no discrimina — baja -1pp sobre el gate base y reduce N a la mitad.
+La magnitud del declive (2pp vs 5pp) es irrelevante. La condición "RSI ya bajó del peak"
+tampoco suma. El pre-patrón solo (sin gate) es ruido (+0.4pp sobre baseline de 5990).
+
+**Interpretación:** el peak decreciente en 1h es una condición demasiado frecuente
+(54% del gate) para discriminar. La información ya está contenida en `rsiDiv<-5`:
+si el 1h está más débil que el 4h en RSI, el historial de peaks no agrega nada.
+La estructura del peak solo aporta cuando el patrón COMPLETO se confirma (DESCENDING_PEAKS),
+y en ese punto ya llega tarde.
+
+---
+
+## Estado al 2026-07-07 — Cierre de Etapa I
+
+### Números definitivos SHORT (48 símbolos, datos honestos)
+
+| Gate | WR | N | EV | Estado |
+|---|---|---|---|---|
+| S1 solo (baseline) | 56.0% | 5990 | 0.232 | Baseline real |
+| S1 + rpr<30 AND rsiDiv<-5 | 59.7% | 812 | 0.314 | Gate validado |
+| S1 + regime=5 + gate | 62.5% | 549 | 0.374 | Variante más restrictiva |
+
+### Lo que no funcionó como S2 estructural SHORT
+
+- rsiTraj=FALLING: ruido (+0pp)
+- Shapes bearish (M_TOP, DESCENDING_PEAKS): destruyen (-4 a -5pp) — llegan tarde
+- Pre-patrón peak decreciente (lastPeak < prevPeak): baja -1pp, reduce N a la mitad
+- rsiShape UNDEFINED como mecanismo: descartado (no es detectable operacionalmente)
+
+### La pregunta de diseño que el equipo debe resolver
+
+El gate actual (59.7% N=812) tiene +3.7pp sobre baseline con N=812.
+El baseline sin gate (56% N=5990) tiene 7x más trades con menos WR.
+
+**Decisión pendiente (no técnica — estratégica):**
+¿Qué importa más: calidad (59.7%, menos señales) o frecuencia (56%, 7x más señales)?
+Kelly dice que ambas son viables con sizing correcto. El gate de 59.7% permite sizing mayor
+por trade con el mismo presupuesto de riesgo. El baseline requiere sizing menor pero más compounding.
+
+**Métricas que faltan para comparar ambas opciones objetivamente:**
+- EV ajustado por sizing (no solo WR)
+- Distribución de drawdowns (¿cuántos SL consecutivos en cada configuración?)
+- Frecuencia mensual real de señales en cada configuración
+
+**Próximo experimento sugerido (h164):**
+Antes de explorar más S2, validar formalmente S1+S2 SHORT en los 48 símbolos
+con un reporte de frecuencia mensual y distribución de rachas (consecutive SL).
+Esto responde la pregunta de diseño con datos, no con intuición.

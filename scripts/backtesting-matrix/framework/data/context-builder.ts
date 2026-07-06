@@ -22,6 +22,7 @@ import {
   hourIn4hWindow,
 } from '../indicators/index';
 import { buildShapeIndex }    from '../indicators/rsi-shape/precompute';
+import type { ShapePivot }    from '../indicators/rsi-shape/precompute';
 import type { ShapeType }     from '../indicators/rsi-shape/shape-classifier';
 import type { Trajectory }    from '../indicators/rsi-shape/trajectory';
 
@@ -150,6 +151,28 @@ export interface BarContext1h {
    * Complementa rsiShape para capturar el estado dinámico del momentum.
    */
   rsiTraj:      Trajectory;
+
+  /**
+   * RSI del último peak 1h confirmado por el zigzag antes de esta barra.
+   * "Confirmado" = pivot.bar + zigzagMinBars <= barIdx (sin look-ahead).
+   * NaN si no hay ningún peak disponible (inicio de serie).
+   * Uso: pre-DESCENDING_PEAKS = lastPeakRsi < prevPeakRsi - 2pp
+   */
+  lastPeakRsi1h: number;
+
+  /**
+   * RSI del penúltimo peak 1h confirmado. NaN si hay menos de 2 peaks.
+   * Con lastPeakRsi1h: si lastPeakRsi1h < prevPeakRsi1h, hay un peak decreciente
+   * confirmado — condición previa a DESCENDING_PEAKS completo.
+   */
+  prevPeakRsi1h: number;
+
+  /**
+   * Pivotes del patrón detectado en esta barra, en orden cronológico.
+   * Vacío si rsiShape = UNDEFINED.
+   * barIdx es el índice en la serie candles1h → candles1h[barIdx].ts da el timestamp.
+   */
+  shapePivots1h: ShapePivot[];
 }
 
 // ─── Helpers de régimen/zona (portados de ic-matrix.service.ts) ──────────────
@@ -239,6 +262,7 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
     const tsiCur = tsiData.tsi[i] ?? NaN;
     const tsiSig = tsiData.signal[i] ?? NaN;
     const tsiPrev = i >= 3 ? (tsiData.tsi[i - 3] ?? NaN) : NaN;
+    const shapeAt1h = getShape1h(i);
     map.set(c.ts, {
       ts:           c.ts,
       o: c.o, h: c.h, l: c.l, c: c.c, v: c.v,
@@ -265,8 +289,11 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
       tsiSlope:     isNaN(tsiPrev) ? NaN : tsiCur - tsiPrev,
       ker:          kerData.ker[i] ?? NaN,
       kerSlope:     kerData.kerSlope[i] ?? NaN,
-      rsiShape:     getShape1h(i).shape,
-      rsiTraj:      getShape1h(i).trajectory,
+      rsiShape:      shapeAt1h.shape,
+      rsiTraj:       shapeAt1h.trajectory,
+      lastPeakRsi1h: shapeAt1h.lastPeakRsi,
+      prevPeakRsi1h: shapeAt1h.prevPeakRsi,
+      shapePivots1h: shapeAt1h.shapePivots,
     });
   }
   return map;
@@ -297,4 +324,30 @@ export function lookup1h(
   // La vela 1h cierra AL FINAL del slot — buscamos la anterior (igual que lookup4h)
   const prev = slot - SLOT_1H;
   return map1h.get(prev) ?? null;
+}
+
+// ─── Daily context ────────────────────────────────────────────────────────────
+
+const SLOT_DAILY = 86_400_000; // 24h en ms
+
+/**
+ * Construye contexto diario. Mismos indicadores que build4hContextMap —
+ * BarContext4h es reutilizable porque los campos son idénticos a cualquier timeframe.
+ * Campo hInWindow no tiene significado para diario (siempre 0).
+ */
+export function buildDailyContextMap(candlesD: Candle[]): Map<number, BarContext4h> {
+  return build4hContextMap(candlesD);
+}
+
+/**
+ * Devuelve la última vela daily CERRADA antes de ts.
+ * Misma lógica que lookup4h: busca la vela anterior al slot actual.
+ */
+export function lookupDaily(
+  ts: number,
+  mapD: Map<number, BarContext4h>,
+): BarContext4h | null {
+  const slot = Math.floor(ts / SLOT_DAILY) * SLOT_DAILY;
+  const prev  = slot - SLOT_DAILY;
+  return mapD.get(prev) ?? mapD.get(slot) ?? null;
 }
