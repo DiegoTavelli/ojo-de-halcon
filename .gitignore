@@ -111,3 +111,7 @@ scripts/backtesting-matrix/data/cache/
 
 # Artefacto de git filter-branch fallido
 .git-rewrite/
+
+# ── Datos personales y estado en vivo, fuera del repo público ───────────────
+privado/
+scripts/scanner/node_modules/

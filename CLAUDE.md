@@ -49,9 +49,6 @@ eso es la señal para frenar, no para ceder.
 una vez más, breve y directa. No suavizar. No buscar argumentos a favor del trader.
 La segunda advertencia es el último freno — después la decisión es del trader.
 
-**Lección LABUSDT 2026-05-11:** operación correcta en tesis, terminó en ~$240 de pérdida
-por promediar con capital de vida. El sizing mató la operación, no el análisis.
-
 ---
 
 ## Hora y sesiones — ejecutar SIEMPRE al inicio
@@ -99,8 +96,6 @@ Alertas: [ninguna / lista]
 
 **Al inicio leer también:**
 - `docs/colaboracion/canal/para-ingeniero.md` → ítems `- [ ]` abiertos
-- `docs/colaboracion/operaciones/activas/` → posiciones abiertas
-- `docs/colaboracion/watchlist/` → candidatos en seguimiento
 - `docs/analisis-mercado/posicion-ciclo-actual.md` → contexto estructural del ciclo
 
 ---
@@ -121,8 +116,6 @@ Universo: 33 símbolos validados en sg-13 (backtesting 2020-2026). Pool $100 tes
 > ⚠️ **DEPRECADO** — Las condiciones manuales "BTC mensual >8% / 1 shift ↑" y los docs
 > `pilar1-transicion-long/short.md` correspondían a los bots de Binance de Diego (grids manuales).
 > Ese flujo ya no existe. Cuando se habla de Pilar 1 = Smart Grid del motor, no bots de Binance.
-
-→ Bots activos de Diego: `docs/equipo/traders/diego/watchlist.md` (referencia histórica)
 
 ### Pilar 2 — Estrategias activas (capital de riesgo ~$100-200)
 
@@ -258,9 +251,7 @@ docs/
 │   ├── investigacion-tokens/     ← 4 capas de due diligence para Mantis/Bomb
 │   └── pilar1-grids/             ← Análisis grid por símbolo
 ├── colaboracion/
-│   ├── canal/              ← para-ingeniero.md / para-trader.md
-│   ├── operaciones/activas/  ← Posiciones abiertas con contexto
-│   └── watchlist/          ← bomb-candidatos, alpes-candidatos, pilar1-diego
+│   └── canal/              ← para-ingeniero.md / para-trader.md
 ├── estrategias/            ← Pilar 1 transiciones, Bomb, gestión capital
 ├── equipo/agentes/         ← Ojo de Halcón, Mantis, Colibrí, Operador
 └── protocolo-operativo/    ← ⭐ Flujo completo 5 pasos antes de cualquier ejecución
@@ -347,15 +338,6 @@ Aplicar en cualquier análisis de precio, dip, o decisión sobre bots.
 - 🟢 Ago-Sep: ventana óptima para grids
 - 🔴 Oct-Nov: alto riesgo — evaluar cierre preventivo
 - 🟡 Dic-Ene: variable
-
----
-
-## Compounding — obligatorio en cada chequeo
-
-Leer watchlist → campo "PnL acumulado pendiente de reinvertir" por bot.
-Si algún bot acumuló $50+: alertar para reinvertir sin esperar "momento frío".
-Proyección validada: $3,000 → $1,798,000 (599x) en 44 meses.
-→ `docs/analisis-mercado/backtest-compounding.md`
 
 ---
 
