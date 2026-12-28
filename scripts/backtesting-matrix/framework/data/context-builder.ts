@@ -18,8 +18,13 @@ import {
   calcAdx,
   calcTsa,
   calcTsiBlau,
+  calcKER,
   hourIn4hWindow,
 } from '../indicators/index';
+import { buildShapeIndex }    from '../indicators/rsi-shape/precompute';
+import type { ShapePivot }    from '../indicators/rsi-shape/precompute';
+import type { ShapeType }     from '../indicators/rsi-shape/shape-classifier';
+import type { Trajectory }    from '../indicators/rsi-shape/trajectory';
 
 // ─── Tipos de contexto ────────────────────────────────────────────────────────
 
@@ -110,18 +115,64 @@ export interface BarContext1h {
   /** Cambio del TSI en las últimas 3 barras. Negativo = momentum cediendo. */
   tsiSlope:     number;
 
-  // shape1h está AUSENTE intencionalmente: requiere una serie histórica de RSI
-  // (últimas 20-60 barras), no el valor de una sola barra. No puede vivir en
-  // un contexto de barra única. En backtesting debe computarse externamente con
-  // computeShape1h(rsi1hArr.slice(idx - 60, idx)) — función pura del motor.
-  //
-  // Cobertura unitaria: scripts/motor/tests/unit/rsi-shape-classifier.test.ts
-  //   → 76 tests cubren todos los patrones (FAILURE_SWING, W_BOTTOM, M_TOP,
-  //     ASCENDING_VALLEYS, V_BOTTOM, DESCENDING_PEAKS, UNDEFINED).
-  //   → ZigZag rules: minReversal=5pp, minBars=2 barras desde extremo.
-  //
-  // drop1 (caída RSI 15m en primera vela post-pico) tampoco está aquí.
-  // En backtesting: b15m[sigIdx + 1].rsi — requiere el array 15m del símbolo.
+  /**
+   * KER — Kaufman Efficiency Ratio (Directional), período 10.
+   * Rango -1 a +1. Positivo = uptrend eficiente. Negativo = downtrend eficiente.
+   * Cerca de 0 = chop (precio zigzaguea sin avanzar).
+   * Ortogonal a MACD/EMA: mide eficiencia del desplazamiento, no cruce de medias.
+   */
+  ker:          number;
+  /**
+   * Cambio del KER en las últimas 3 barras (kerSlope).
+   * Negativo en SHORT: eficiencia upward cediendo → confirmación de techo (divergencia).
+   * Positivo en LONG: eficiencia downward cediendo → confirmación de suelo.
+   */
+  kerSlope:     number;
+
+  /**
+   * RSI shape en esta barra 1h — clasificado sobre el zigzag de las últimas N barras.
+   * Computed once per series via buildShapeIndex (O(n)), stored per bar.
+   *
+   * Params 1h: zigzagMinReversal=5pp, oversold=40, overbought=60, lookback=20.
+   *
+   * Valores: W_BOTTOM | V_BOTTOM | ASCENDING_VALLEYS | DESCENDING_PEAKS
+   *          | FAILURE_SWING | M_TOP | UNDEFINED
+   *
+   * Interpretación validada (OOS 2024-12 → 2026-07, 15 símbolos):
+   *   LONG:  W_BOTTOM=73.5% N=196, DESCENDING_PEAKS=81% N=42 — gates positivos
+   *          ASCENDING_VALLEYS=46.5% N=316 — destruye, no usar
+   *   SHORT: pendiente validación (h158+)
+   */
+  rsiShape:     ShapeType;
+
+  /**
+   * Trayectoria RSI en esta barra: RISING | FALLING | NEUTRAL.
+   * Derivada de la pendiente de los últimos N valores del RSI.
+   * Complementa rsiShape para capturar el estado dinámico del momentum.
+   */
+  rsiTraj:      Trajectory;
+
+  /**
+   * RSI del último peak 1h confirmado por el zigzag antes de esta barra.
+   * "Confirmado" = pivot.bar + zigzagMinBars <= barIdx (sin look-ahead).
+   * NaN si no hay ningún peak disponible (inicio de serie).
+   * Uso: pre-DESCENDING_PEAKS = lastPeakRsi < prevPeakRsi - 2pp
+   */
+  lastPeakRsi1h: number;
+
+  /**
+   * RSI del penúltimo peak 1h confirmado. NaN si hay menos de 2 peaks.
+   * Con lastPeakRsi1h: si lastPeakRsi1h < prevPeakRsi1h, hay un peak decreciente
+   * confirmado — condición previa a DESCENDING_PEAKS completo.
+   */
+  prevPeakRsi1h: number;
+
+  /**
+   * Pivotes del patrón detectado en esta barra, en orden cronológico.
+   * Vacío si rsiShape = UNDEFINED.
+   * barIdx es el índice en la serie candles1h → candles1h[barIdx].ts da el timestamp.
+   */
+  shapePivots1h: ShapePivot[];
 }
 
 // ─── Helpers de régimen/zona (portados de ic-matrix.service.ts) ──────────────
@@ -184,7 +235,7 @@ export function build4hContextMap(candles4h: Candle[]): Map<number, BarContext4h
 // ─── Build 1h context map ─────────────────────────────────────────────────────
 
 export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h> {
-  const closes = candles1h.map((c) => c.c);
+  const closes  = candles1h.map((c) => c.c);
   const rsiArr  = calcWilderRsi(closes);
   const s1Arr   = calcImpulseArray(closes);
   const macd    = calcMacd(closes);
@@ -192,6 +243,15 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
   const adxArr  = calcAdx(candles1h);
   const tsaArr  = calcTsa(candles1h, 14);
   const tsiData = calcTsiBlau(candles1h, 13, 7, 7);
+  const kerData = calcKER(candles1h, 10, 3);
+
+  // RSI shape — O(n) una sola vez sobre la serie completa
+  const getShape1h = buildShapeIndex(rsiArr, {
+    zigzagMinReversal:  5.0,
+    overboughtThresh:   60,
+    oversoldThresh:     40,
+    trajectoryLookback: 20,
+  });
 
   const map = new Map<number, BarContext1h>();
   for (let i = 1; i < candles1h.length; i++) {
@@ -202,6 +262,7 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
     const tsiCur = tsiData.tsi[i] ?? NaN;
     const tsiSig = tsiData.signal[i] ?? NaN;
     const tsiPrev = i >= 3 ? (tsiData.tsi[i - 3] ?? NaN) : NaN;
+    const shapeAt1h = getShape1h(i);
     map.set(c.ts, {
       ts:           c.ts,
       o: c.o, h: c.h, l: c.l, c: c.c, v: c.v,
@@ -226,6 +287,13 @@ export function build1hContextMap(candles1h: Candle[]): Map<number, BarContext1h
       tsiSignal:    tsiSig,
       tsiAboveSignal: !isNaN(tsiCur) && !isNaN(tsiSig) ? tsiCur > tsiSig : false,
       tsiSlope:     isNaN(tsiPrev) ? NaN : tsiCur - tsiPrev,
+      ker:          kerData.ker[i] ?? NaN,
+      kerSlope:     kerData.kerSlope[i] ?? NaN,
+      rsiShape:      shapeAt1h.shape,
+      rsiTraj:       shapeAt1h.trajectory,
+      lastPeakRsi1h: shapeAt1h.lastPeakRsi,
+      prevPeakRsi1h: shapeAt1h.prevPeakRsi,
+      shapePivots1h: shapeAt1h.shapePivots,
     });
   }
   return map;
@@ -256,4 +324,30 @@ export function lookup1h(
   // La vela 1h cierra AL FINAL del slot — buscamos la anterior (igual que lookup4h)
   const prev = slot - SLOT_1H;
   return map1h.get(prev) ?? null;
+}
+
+// ─── Daily context ────────────────────────────────────────────────────────────
+
+const SLOT_DAILY = 86_400_000; // 24h en ms
+
+/**
+ * Construye contexto diario. Mismos indicadores que build4hContextMap —
+ * BarContext4h es reutilizable porque los campos son idénticos a cualquier timeframe.
+ * Campo hInWindow no tiene significado para diario (siempre 0).
+ */
+export function buildDailyContextMap(candlesD: Candle[]): Map<number, BarContext4h> {
+  return build4hContextMap(candlesD);
+}
+
+/**
+ * Devuelve la última vela daily CERRADA antes de ts.
+ * Misma lógica que lookup4h: busca la vela anterior al slot actual.
+ */
+export function lookupDaily(
+  ts: number,
+  mapD: Map<number, BarContext4h>,
+): BarContext4h | null {
+  const slot = Math.floor(ts / SLOT_DAILY) * SLOT_DAILY;
+  const prev  = slot - SLOT_DAILY;
+  return mapD.get(prev) ?? mapD.get(slot) ?? null;
 }

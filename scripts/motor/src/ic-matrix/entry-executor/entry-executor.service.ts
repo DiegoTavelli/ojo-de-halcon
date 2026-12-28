@@ -289,8 +289,17 @@ export class EntryExecutorService implements OnModuleInit {
 
     const { signal } = window;
 
-    // S1_FLIP y FRESH_GATE removidos: validado en backtesting OOS que el FS 15m
-    // es suficiente criterio de contexto. Vetos post-apertura reducen señales sin mejorar WR.
+    // Veto por símbolo: si el propio símbolo viró en dirección opuesta a la señal, invalidar.
+    if (signal.direction === 'SHORT' && currentS1 === 'BULL') {
+      this.logger.log(`[${symbol}] Ventana SHORT invalidada — símbolo S1 viró a BULL`);
+      this.invalidate(symbol, 'S1_FLIP');
+      return;
+    }
+    if (signal.direction === 'LONG' && currentS1 === 'BEAR') {
+      this.logger.log(`[${symbol}] Ventana LONG invalidada — símbolo S1 viró a BEAR`);
+      this.invalidate(symbol, 'S1_FLIP');
+      return;
+    }
 
     const now = Date.now();
     // Cap duro: máximo 3 velas 4h (12h) desde la señal original

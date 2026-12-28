@@ -416,3 +416,62 @@ export function calcAdx(candles: Candle[], period = 14): number[] {
   }
   return adx;
 }
+
+// ─── Kaufman Efficiency Ratio (Directional) ───────────────────────────────────
+// Mide eficiencia del movimiento de precio. Rango -1 a +1.
+// +1 = precio subió perfectamente recto (uptrend eficiente)
+// -1 = precio bajó perfectamente recto (downtrend eficiente)
+//  0 = precio zigzagueó sin avanzar (chop)
+//
+// kerSlope = KER[i] - KER[i-slopePeriod]: captura si la eficiencia está
+// creciendo (señal en formación) o declinando (momentum cediendo — divergencia).
+
+/**
+ * RSI Percentile Rank (RPR) — normalización ordinal del RSI dentro de su propia
+ * distribución reciente. Alternativa robusta a StochRSI (usa rank ordinal en lugar
+ * de min/max, por lo que no es sensible a outliers extremos en la ventana).
+ *
+ * Resultado: 0-100 donde 70 = "el RSI actual supera al 70% de los valores recientes".
+ * Permite comparar señales entre símbolos con regímenes distintos (bull/bear) sin
+ * requerir umbrales absolutos por símbolo. Fundamento teórico: Constance Brown (1999).
+ *
+ * @param rsiArr   Array de valores RSI pre-calculados (output de calcWilderRsi)
+ * @param period   Lookback en barras. Recomendado: 200 (8d), 500 (21d), 1000 (42d)
+ */
+export function calcRsiPercentileRank(rsiArr: number[], period = 500): number[] {
+  const n   = rsiArr.length;
+  const out = new Array<number>(n).fill(NaN);
+  for (let i = period; i < n; i++) {
+    const cur = rsiArr[i];
+    if (isNaN(cur)) continue;
+    let below = 0;
+    for (let j = i - period; j < i; j++) {
+      if (!isNaN(rsiArr[j]) && rsiArr[j] < cur) below++;
+    }
+    out[i] = (below / period) * 100;
+  }
+  return out;
+}
+
+export function calcKER(candles: Candle[], period = 10, slopePeriod = 3): { ker: number[]; kerSlope: number[] } {
+  const n        = candles.length;
+  const ker      = new Array<number>(n).fill(NaN);
+  const kerSlope = new Array<number>(n).fill(NaN);
+
+  for (let i = period; i < n; i++) {
+    const netChange  = candles[i].c - candles[i - period].c;
+    let   totalTravel = 0;
+    for (let j = i - period + 1; j <= i; j++) {
+      totalTravel += Math.abs(candles[j].c - candles[j - 1].c);
+    }
+    ker[i] = totalTravel > 0 ? netChange / totalTravel : 0;
+  }
+
+  for (let i = period + slopePeriod; i < n; i++) {
+    if (!isNaN(ker[i]) && !isNaN(ker[i - slopePeriod])) {
+      kerSlope[i] = ker[i] - ker[i - slopePeriod];
+    }
+  }
+
+  return { ker, kerSlope };
+}

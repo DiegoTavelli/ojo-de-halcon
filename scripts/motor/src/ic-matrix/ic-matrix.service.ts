@@ -545,6 +545,11 @@ export class IcMatrixService implements OnModuleInit {
       // Fresh Gate removido — backtest OOS (N=7802, 4 símbolos) confirmó que no agrega edge:
       // WR sin FG = 85.3% vs con FG = 84.8%. Failure Swing + Lupa score discriminan sin necesitarlo.
 
+      // Veto por símbolo: si el propio símbolo tiene impulso 4h opuesto a la señal, no emitir.
+      // Cada activo puede comportarse distinto al mercado macro.
+      if (entry.direction === 'SHORT' && s1 === 'BULL') continue;
+      if (entry.direction === 'LONG'  && s1 === 'BEAR') continue;
+
       const maxCapital = this.getMaxCapital(symbol);
       const resolvedCapital =
         Math.round(maxCapital * entry.kelly_fraction * 100) / 100;
