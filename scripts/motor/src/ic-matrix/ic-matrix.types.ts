@@ -54,7 +54,12 @@ export interface IcContext {
 export type IcSignalType = 'LPSY' | 'FAILURE_SWING';
 
 /** Mecanismo que encontró el punto exacto de entrada */
-export type IcEntryMechanism = 'LPSY' | 'FAILURE_SWING' | 'TRIGGER_1M';
+export type IcEntryMechanism =
+  | 'LPSY'
+  | 'FAILURE_SWING'
+  | 'TRIGGER_1M'
+  | 'WEAK_RECOVERY'
+  | 'PPCO_RESCUE';
 
 export interface IcLookupEntry {
   /** Clave: "S1+S2+RSI" — e.g. "BEAR+GRIS_CLEAN+NEUTRAL" */
@@ -106,6 +111,13 @@ export interface IcSignal {
    * Si S1 no cambió en ese cierre → el Entry Executor extiende automáticamente.
    */
   expiresAt: number;
+  /**
+   * Fuente del scanner que abrió esta ventana.
+   * 'A' = scanner 1h + tabla IC (cierre de vela 4h).
+   * 'B' = scanner 15m, pico simultáneo live RSI 1h + RSI 15m.
+   * undefined = señal legacy sin campo.
+   */
+  scannerSource?: 'A' | 'B';
 }
 
 // ─── Señal de invalidación ────────────────────────────────────────────────────
@@ -116,17 +128,26 @@ export type InvalidationReason =
   | 'OPPOSITE_SIGNAL' // llegó señal en dirección contraria
   | 'EXTENDED' // S1 igual al próximo 4h → ventana extendida (no es invalidación real)
   | 'TIMEOUT' // se agotaron todos los cierres 4h sin entrada
-  | 'H3_EXPIRED'; // la vela 4h entró en H3 — ventana consumida, esperar próxima
+  | 'H3_EXPIRED' // la vela 4h entró en H3 — ventana consumida, esperar próxima
+  | 'FRESH_GATE'; // 2+ velas 1h consecutivas con S1 opuesto — transición estructural detectada post-apertura
 
 // ─── Señal que emite el Entry Executor cuando encontró entrada ────────────────
 
 export interface EntryReadySignal {
+  /** ID único de la operación — formato MTX-{YYYYMMDD}-{SYMBOL}-{DIR}-{HHmmss}-{4rand} */
+  tradeId: string;
   symbol: string;
   direction: 'SHORT' | 'LONG';
   entryPrice: number;
-  /** SL como % de distancia desde entryPrice (ATR-based, ≥0) */
+  /**
+   * Distancia absoluta SL en unidades de precio: |m1High - refPrice| + ATR_4h × atr_mult.
+   * El IcMatrixExecutorService la convierte a % usando el fill price real y aplica rr_ratio.
+   * Si está presente (>0), sl_pct y tp_pct son ignorados por el executor.
+   */
+  slDistAbs?: number;
+  /** SL como % de distancia desde entryPrice — calculado por el executor desde slDistAbs */
   sl_pct: number;
-  /** TP como % de distancia desde entryPrice (1:1 R:R = sl_pct) */
+  /** TP como % de distancia desde entryPrice — calculado por el executor desde slDistAbs × rr_ratio */
   tp_pct: number;
   /**
    * Ratio Lupa del capital: 0.5 / 0.75 / 1.0.
@@ -146,8 +167,24 @@ export interface EntryReadySignal {
   leverage: number;
   /** Mecanismo que encontró la entrada (puede ser distinto al signalType original) */
   mechanism: IcEntryMechanism;
-  /** Score del Trigger 1m (solo presente si mechanism=TRIGGER_1M) */
+  /** Scores del Trigger 1m (solo presentes si mechanism=TRIGGER_1M) */
   triggerScore?: number;
+  triggerScoreA?: number;
+  triggerScoreB?: number;
+  /** Multiplicador de capital aplicado por el Trigger (1.0 si score≥7, 0.75 si 5-6) */
+  triggerCapitalMultiplier?: number;
+  /** Mecanismo Lupa que clasificó el M1: 'A' = M1A (≥60), 'CIMA' = zona media */
+  lupaMechanism?: 'A' | 'CIMA';
+  /** Capital ratio pre-trigger (solo lupa, antes del multiplicador del trigger) */
+  lupaCapitalRatio?: number;
+  /** RSI del pico M1 que activó el Trigger */
+  m1Rsi?: number;
+  /** Timestamp de la vela M1 (ms) */
+  m1Ts?: number;
+  /** true = pico detectado via dropAnchor acumulado, no drop directo */
+  anchorFired?: boolean;
+  /** # picos RSI previos en las últimas 20 velas al momento del M1 */
+  m1PeakCount?: number;
   /** Contexto original de la señal IC */
   icContext: IcContext;
   /** Timestamp de la señal original */

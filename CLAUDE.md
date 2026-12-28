@@ -107,16 +107,22 @@ Alertas: [ninguna / lista]
 
 ## El sistema — Tres pilares
 
-### Pilar 1 — Grids conservadores (capital principal)
-Grid neutral USD-M, ~60 niveles, ~1% entre niveles, 3x leverage, margen aislado, rango 30-40%.
-Principio validado: mover lo menos posible, compounding cada $50, los shifts son costosos.
+### Pilar 1 — Smart Grid autónomo (capital principal)
+Motor NestJS en `scripts/motor/src/smart-grid/`. Detecta régimen diario (00:05 ART) con ADX(14)/DI+/DI-/Choppiness/SMA50 y abre grids automáticamente:
+- **NEUTRAL** (LATERAL / GRIS_CLEAN / GRIS_NOISY): 8 BUYs abajo + 8 SELLs arriba, 2% spacing, 5x leverage
+- **TRENDING LONG**: solo BUYs por debajo del precio (DI+ > DI-)
+- **TRENDING SHORT**: solo SELLs por encima del precio (DI- > DI+)
 
-**Extensión direccional:**
-- LONG: 1 shift ↑ + BTC mensual >8% → `docs/estrategias/pilar1-transicion-long.md`
-- SHORT: dos shifts ↓ + BTC mensual <-10% → `docs/estrategias/pilar1-transicion-short.md`
-- Modelo integrado validado: `scripts/backtesting/pilar1-integrado/consolidated/pilar1-integrado-v1-2026-04.cjs`
+Sin intervención manual. El motor detecta, abre, monitorea y re-ancla solo.
+Universo: 33 símbolos validados en sg-13 (backtesting 2020-2026). Pool $100 testnet actual.
+→ Config: `scripts/motor/src/smart-grid/smart-grid.config.ts`
+→ Modelo: `scripts/motor/src/smart-grid/MODELO.md`
 
-→ Bots activos de Diego: `docs/equipo/traders/diego/watchlist.md`
+> ⚠️ **DEPRECADO** — Las condiciones manuales "BTC mensual >8% / 1 shift ↑" y los docs
+> `pilar1-transicion-long/short.md` correspondían a los bots de Binance de Diego (grids manuales).
+> Ese flujo ya no existe. Cuando se habla de Pilar 1 = Smart Grid del motor, no bots de Binance.
+
+→ Bots activos de Diego: `docs/equipo/traders/diego/watchlist.md` (referencia histórica)
 
 ### Pilar 2 — Estrategias activas (capital de riesgo ~$100-200)
 
@@ -150,6 +156,63 @@ Capital separado, acepta perder entero. Sin SL, gestión 100% pasiva.
 **Bomb** — SHORT de convicción máxima desde ATH de token pump/dump con perfil de colapso.
 Señal primaria: ZachXBT Nivel 2-3. Investigación 4 capas obligatoria.
 → `docs/estrategias/conviction/bomb.md`
+
+---
+
+## IC Matrix — incorporar un símbolo nuevo
+
+Cuando se agrega un símbolo al IC Matrix hay exactamente **dos archivos** que tocar.
+Si falta cualquiera de los dos, el motor scanea y detecta señal pero explota al ejecutar.
+
+**Paso 1 — `scripts/motor/src/ic-matrix/ic-matrix.config.ts`**
+- Agregar la tabla estadística del símbolo (`XXX_IC_TABLE`)
+- Registrarlo en `IC_TABLES` al final del archivo
+
+**Paso 2 — `scripts/motor/data/matrix-params.json`**
+- Agregar entrada en `symbols`: `"XXXUSDT": { "enabled": true, "max_capital_usd": 50 }`
+- Si se omite este paso el executor lanza un Error y la orden no se ejecuta
+
+No hay más lugares. El motor deriva el universo activo directamente de `Object.keys(IC_TABLES)`.
+
+---
+
+## Testing — Framework de backtesting IC Matrix
+
+→ Documentación completa: `docs/backtesting-matrix/README.md`
+
+**Dónde están los tests:**
+```
+scripts/backtesting-matrix/
+├── framework/    ← BASE SÓLIDA — nunca modificar en un experimento
+└── tests/        ← aquí va cada experimento (un archivo por prueba)
+```
+
+**Cómo correr:**
+```bash
+cd scripts/backtesting-matrix
+../motor/node_modules/.bin/ts-node --transpile-only tests/<nombre-del-test>.ts
+```
+
+**Regla fundamental:** el framework no se toca. Solo se crean archivos nuevos en `tests/`.
+Si una feature falta en el extractor, es una decisión de arquitectura separada con su propia validación.
+
+**⚠️ PROTOCOLO OBLIGATORIO ANTES DE CUALQUIER TEST — leer siempre:**
+
+→ `docs/backtesting-matrix/INTEGRIDAD-DATOS.md`
+
+Antes de escribir o proponer cualquier test de backtesting, Claude debe:
+
+1. **Presentar la ficha pre-prueba** con variables, fuentes (cerrada/fresca) y N esperado
+2. **Verificar el checklist** de causalidad — cada variable señalada en el documento
+3. **Identificar explícitamente** cualquier dato que no sea de vela cerrada antes de correr
+
+Sesgos ya detectados que se repiten si no se lee primero:
+- Vela 4h en formación en S1 → infla WR ~5-12pp
+- Slot 1h en formación → infla WR ~8-15pp
+- Zigzag look-ahead en confirmación de pivots → infla WR ~10-16pp
+
+El equipo pagó semanas de trabajo por no aplicar esto. Un resultado falso positivo
+que llega a producción es más caro que una semana de tests extra.
 
 ---
 

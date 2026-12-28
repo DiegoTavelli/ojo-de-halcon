@@ -180,7 +180,7 @@ export class ColibriGuardService implements OnModuleInit {
         });
       }
 
-      this.logger.log(
+      this.logger.debug(
         `Restaurados ${states.length} colibri-guard(s) desde estado persistido`,
       );
     } catch (e: unknown) {

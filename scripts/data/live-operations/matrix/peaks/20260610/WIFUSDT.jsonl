@@ -1,0 +1,2 @@
+{"ts":1781100058308,"event":"PEAK_RECORDED","symbol":"WIFUSDT","dir":"SHORT","data":{"peakRsi":70.84145040074468,"peakTs":1781098200000,"expiresAt":1781112600000}}
+{"ts":1781112679840,"event":"PEAK_EXPIRED","symbol":"WIFUSDT","dir":"SHORT","data":{"peakRsi":70.84145040074468,"dropMin":51.890125379380066}}

@@ -5,6 +5,7 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { ExecutorService } from '../executor/executor.service';
+import { IcMatrixExecutorService } from '../ic-matrix/executor/ic-matrix-executor.service';
 import { CapitalStateService, CapitalOperation } from './capital-state.service';
 import { TradeLogService } from './trade-log.service';
 
@@ -19,6 +20,7 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
     private readonly executor: ExecutorService,
     private readonly capital: CapitalStateService,
     private readonly tradeLog: TradeLogService,
+    private readonly icMatrixExecutor: IcMatrixExecutorService,
   ) {}
 
   onModuleInit(): void {
@@ -52,6 +54,10 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
       );
       const binanceKeys = new Set(
         positions.map((p) => `${p.symbol}:${p.positionSide}`),
+      );
+      // Map para lookup O(1) al actualizar PnL de IC Matrix
+      const binancePosByKey = new Map(
+        positions.map((p) => [`${p.symbol}:${p.positionSide}`, p]),
       );
 
       // 1. Posiciones en Binance pero NO en el JSON → orphaned
@@ -146,6 +152,49 @@ export class CapitalReconcilerService implements OnModuleInit, OnModuleDestroy {
             `Reconciler: ${op.symbol} [${strategy}] cerrada en Binance pero seguía en JSON — removida`,
           );
         }
+      }
+
+      // 3b. IC Matrix — posiciones en positions/active.json vs Binance
+      const icOpen = this.icMatrixExecutor.getOpenPositions();
+      for (const [symbol, pos] of Object.entries(icOpen)) {
+        // positionSide en Binance Hedge Mode es 'SHORT' o 'LONG' (uppercase)
+        const key = `${symbol}:${pos.direction}`;
+        if (binanceKeys.has(key)) {
+          // Sigue abierta en Binance → actualizar PnL no realizado
+          const bPos = binancePosByKey.get(key);
+          if (bPos) {
+            this.icMatrixExecutor.updatePositionPnl(
+              symbol,
+              bPos.unrealizedProfit,
+            );
+          }
+          continue;
+        }
+
+        const openedTs = new Date(pos.ts_open).getTime() - 60_000;
+        const [fillPrice, tradeResult] = await Promise.all([
+          this.executor.getLastFillPrice(symbol),
+          this.executor.getTradeResult(symbol, openedTs).catch(() => null),
+        ]);
+
+        const exitPrice = tradeResult?.exitPrice ?? fillPrice ?? pos.tp_price;
+        const feesUsd = tradeResult?.fees ?? null;
+
+        const toTp = Math.abs(exitPrice - pos.tp_price) / pos.entry_price;
+        const toSl = Math.abs(exitPrice - pos.sl_price) / pos.entry_price;
+        const outcome: 'TP_HIT' | 'SL_HIT' | 'MANUAL' = fillPrice
+          ? toTp < toSl
+            ? 'TP_HIT'
+            : 'SL_HIT'
+          : 'MANUAL';
+
+        this.icMatrixExecutor.closePosition(
+          symbol,
+          exitPrice,
+          outcome,
+          'reconciler',
+          feesUsd,
+        );
       }
 
       // 3. Actualizar balance DESPUÉS de reconciliar posiciones para que hadReconcilerClose

@@ -4,7 +4,10 @@ import * as path from 'path';
 import * as fs from 'fs';
 
 // Carga .env base y luego el específico del entorno (testnet sobreescribe producción)
-for (const file of ['../../../../build/.env', `../../../../build/.env.${process.env.BINANCE_ENV || 'production'}`]) {
+for (const file of [
+  '../../../../build/.env',
+  `../../../../build/.env.${process.env.BINANCE_ENV || 'production'}`,
+]) {
   const p = path.resolve(__dirname, file);
   if (fs.existsSync(p)) {
     const lines = fs.readFileSync(p, 'utf-8').split('\n');
@@ -15,15 +18,23 @@ for (const file of ['../../../../build/.env', `../../../../build/.env.${process.
   }
 }
 
-const BASE_FAPI = process.env.BINANCE_ENV === 'testnet'
-  ? 'https://testnet.binancefuture.com'
-  : 'https://fapi.binance.com';
+const BASE_FAPI =
+  process.env.BINANCE_ENV === 'testnet'
+    ? 'https://testnet.binancefuture.com'
+    : 'https://fapi.binance.com';
+
+// ─── Token bucket compartido con Smart Grid (binance-token-bucket.ts) ────────
+// Singleton de módulo — ambos sistemas usan el mismo contador de tokens.
+import { acquireBinanceToken as acquireToken } from '../common/binance-token-bucket';
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 @Injectable()
 export class FetcherService {
   private readonly logger = new Logger(FetcherService.name);
 
-  private get<T>(url: string): Promise<T> {
+  private async get<T>(url: string): Promise<T> {
+    await acquireToken();
     return new Promise((resolve, reject) => {
       https
         .get(url, (res) => {
@@ -82,9 +93,9 @@ export class FetcherService {
     symbol: string,
     limit = 3,
   ): Promise<{ fundingRate: number; fundingTime: number }[]> {
-    const data = await this.get<
-      { fundingRate: string; fundingTime: number }[]
-    >(`${BASE_FAPI}/fapi/v1/fundingRate?symbol=${symbol}&limit=${limit}`);
+    const data = await this.get<{ fundingRate: string; fundingTime: number }[]>(
+      `${BASE_FAPI}/fapi/v1/fundingRate?symbol=${symbol}&limit=${limit}`,
+    );
     return data.map((d) => ({
       fundingRate: parseFloat(d.fundingRate) * 100,
       fundingTime: d.fundingTime,
@@ -125,12 +136,14 @@ export class FetcherService {
     interval: '1h' | '4h' | '1d',
     limit: number,
   ): Promise<object[]> {
-    const raw = await this.get<
-      [number, string, string, string, string, string][]
-    >(
+    const raw = await this.get<unknown>(
       `${BASE_FAPI}/fapi/v1/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`,
     );
-    return raw.map(([ts, o, h, l, c, v]) => ({
+    if (!Array.isArray(raw)) {
+      this.logger.warn(`btcKlines(${interval}): respuesta inesperada → ${JSON.stringify(raw).slice(0, 120)}`);
+      return [];
+    }
+    return (raw as [number, string, string, string, string, string][]).map(([ts, o, h, l, c, v]) => ({
       ts: Math.floor(ts / 1000),
       o: parseFloat(o),
       h: parseFloat(h),
@@ -144,11 +157,25 @@ export class FetcherService {
     symbol: string,
     interval: string,
     limit: number,
-  ): Promise<{ ts: number; o: number; h: number; l: number; c: number; vol: number; takerBuyVol: number }[]> {
-    const raw = await this.get<unknown[][]>(
+  ): Promise<
+    {
+      ts: number;
+      o: number;
+      h: number;
+      l: number;
+      c: number;
+      vol: number;
+      takerBuyVol: number;
+    }[]
+  > {
+    const raw = await this.get<unknown>(
       `${BASE_FAPI}/fapi/v1/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`,
     );
-    return raw.map((k) => ({
+    if (!Array.isArray(raw)) {
+      this.logger.warn(`symKlines(${symbol},${interval}): respuesta inesperada → ${JSON.stringify(raw).slice(0, 120)}`);
+      return [];
+    }
+    return (raw as unknown[][]).map((k) => ({
       ts: Math.floor((k[0] as number) / 1000),
       o: parseFloat(k[1] as string),
       h: parseFloat(k[2] as string),

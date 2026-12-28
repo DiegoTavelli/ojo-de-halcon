@@ -5,6 +5,184 @@
 
 ---
 
+## 2026-06-11 — Sesión IC Matrix — Mec C (Recuperación débil) validado e iniciado
+
+### Contexto de la sesión
+
+Sesión completa de investigación + inicio de implementación de Mec C.
+
+---
+
+### Validación Mec C — resultados definitivos
+
+**Patrón:** Peak1 real (RSI ≥60) → caída ≤48 → Peak2 débil en [52,60) dentro de 4h → SHORT entry.
+
+| Modelo | N | WR | EV |
+|---|---|---|---|
+| Mec A+lupa (producción) | 24,611 | 71.6% | +0.366% |
+| Mec C real (sin overlap) | 3,403 | 79.9% | +0.501% |
+| Mec C últimos 3 meses | 514 | 77.8% | +0.395% |
+
+- Overlap con Mec A: solo 6.6% de señales coinciden. El 93.4% es genuinamente nuevo.
+- El patrón funciona también en el mercado comprimido de 2026.
+- Lupa score NO mejora el filtrado (el patrón geométrico solo ya discrimina bien).
+- Backtest en `scripts/backtesting-matrix/tests/test-profit/h6-weak-recovery.ts`
+
+---
+
+### Implementación iniciada
+
+**Completado:**
+- `PeakMemoryService` — `scripts/motor/src/ic-matrix/peak-memory/peak-memory.service.ts`
+  - Persistencia dual: `state/peaks.json` (estado vivo) + `peaks/YYYYMMDD/{symbol}.jsonl` (log diario)
+  - API: `recordPeak`, `updateDrop`, `getMemory`, `isWeakRecovery`, `consumePeak`, `clearPeak`
+  - Expira automáticamente peaks de más de 4h
+- Registrado en `ic-matrix.module.ts`
+- `WEAK_RECOVERY` agregado a `IcEntryMechanism` en `ic-matrix.types.ts`
+- Directorio `data/live-operations/matrix/peaks/` creado
+
+### ⏳ PENDIENTE PARA PRÓXIMA SESIÓN
+
+**Conectar Mec C al motor (en orden):**
+
+1. **`failure-swing-entry.service.ts`**
+   - Inyectar `PeakMemoryService`
+   - Al confirmar M1-A (estado `WAITING_M1_CONFIRMATION`): llamar `peakMemory.recordPeak()`
+   - Agregar `checkWeakRecovery()` en el polling 1m: detectar Peak2 débil y disparar entrada
+   - Al entrar posición Mec A/B: llamar `peakMemory.clearPeak()` para evitar doble entrada
+
+2. **`entry-executor.service.ts`**
+   - Al cerrar posición: no hace falta limpiar (ya se consume al entrar)
+
+3. **Frontend** — badge `WEAK_RECOVERY` (color distinto al de A/B) en card Live Operations
+
+4. **Tests unitarios** `PeakMemoryService` — expiración, consume, updateDrop edge cases
+
+---
+
+## 2026-06-10 — Sesión IC Matrix — investigación SL/TP, literatura crypto y sesiones
+
+### Contexto de la sesión
+
+Sesión larga de dos días (09-10 junio). Arrancó con bugs de trazabilidad en DOT, derivó en análisis
+profundo del modelo SL/TP y terminó en investigación de literatura crypto + hallazgo de edge por sesión horaria.
+
+---
+
+### Fixes aplicados en producción (2026-06-09)
+
+**Bug entry_price=0 (DOT trade invisible):**
+- `result.fill.price || signal.entryPrice` usaba chequeo falsy → si fill.price=0, caía al entryPrice que también era 0
+- Fix: chequeo explícito `> 0` + fallback a `getLastFillPrice()` desde Binance API
+- Archivo: `ic-matrix-executor.service.ts`
+
+**Bug pnl_usd=null (NaN silencioso):**
+- División por cero cuando entry_price=0 generaba NaN almacenado como null
+- Fix: guard explícito que retorna null con log de error cuando entry_price irrecuperable
+- Archivo: `ic-matrix-executor.service.ts`, `matrix-history.ts` (tipo `number | null`)
+
+**Modelo SL/TP — validación y floor:**
+- ATR mult: confirmado en 0.20 (se probó 0.50 → WR caía 13pp → revertido)
+- Floor simétrico: `slPct = tpPct = max(atrBased, 0.5%)` — protege el 15% más extremo
+- WR backtest final confirmado: **72.8% combinado (A+B), N=24,611 OOS 2024-06 → hoy**
+- Archivos: `failure-swing-entry.service.ts`, `ic-matrix-trigger.service.ts`
+
+---
+
+### Investigación SL/TP — qué probamos y qué descartamos
+
+Experimentos corridos en `scripts/backtesting-matrix/tests/test-profit/`:
+
+| Experimento | Resultado | Veredicto |
+|---|---|---|
+| ATR mult 0.50 | WR -13pp | ❌ descartado |
+| Floors asimétricos SL≠TP | WR -10pp | ❌ descartado |
+| H1: TP × 1.3 si lupaScore ≥ 7 | ΔEV -0.012% | ❌ no compensa |
+| H1: TP × 1.5 si lupaScore ≥ 9 | ΔEV +0.020% | ⚠️ N muy bajo (13% trades) |
+| H2: TP dinámico por régimen ATR | ΔEV +0.014% | ⚠️ N muy bajo (1.7% trades) |
+| H3: parcial 50%+50% con BE (sim independiente) | ΔEV +0.098% | ❌ simulación incorrecta |
+| H3: parcial con máquina de estados real | ΔEV -0.236% | ❌ BE_REVERSED destruye el modelo |
+
+**Conclusión:** el modelo 1:1 simétrico con ATR×0.20 y floor 0.5% es el óptimo para IC Matrix.
+El parcial con BE no funciona porque ATR-based stops no tienen soporte estructural de precio —
+cuando el BE se activa, el precio revierte al entry el 35-47% de las veces antes de tocar TP1.
+(En Colibrí funciona porque el TP es relativo al rango BB, que sí tiene estructura.)
+
+**Nuevo en el framework:** `framework/engine/partial-exit-simulator.ts` — máquina de estados
+reutilizable para futuros experimentos o para Colibrí si se necesita backtest con BE.
+
+---
+
+### Investigación literatura crypto — hallazgos clave
+
+Contrastamos Wilder/Tharp/Kaufman con evidencia empírica crypto 2024-2026:
+
+- **RSI 14 en 15m** → validado. En timeframe corto no tiene la distorsión de drift que hay en daily.
+- **ATR×0.20** → agresivo pero sostenible con WR>70%. Wilder usaba 3×ATR pero para trend-following, no mean reversion.
+- **WR 72.8% con R:R 1:1** → es exactamente el perfil que la evidencia empírica dice que es óptimo para mean reversion en altcoins. No cambiar.
+- **Partial exit con BE** → no aplica a IC Matrix. Aplica a estrategias con TP estructural (Colibrí).
+
+---
+
+### Hallazgo nuevo con edge real: sesiones horarias
+
+Test `h4-session-analysis.ts` reveló diferencia estadísticamente significativa (CIs no se superponen):
+
+```
+EEUU    (13-20h ART / 16-24h UTC)  WR=73.9%  EV=+0.431%   ← mejor
+EUROPA  (05-12h ART / 08-16h UTC)  WR=72.3%  EV=+0.388%
+ASIA    (21-04h ART / 00-08h UTC)  WR=69.0%  EV=+0.314%   ← peor
+Diferencia EEUU vs ASIA: 4.9pp — SIGNIFICATIVA al 95%
+```
+
+**Horas granulares (top y bottom):**
+```
+MEJOR:  16:00h UTC (13h ART)  WR=78.3%  EV=+0.533%
+        20:00h UTC (17h ART)  WR=77.7%  EV=+0.503%
+        14:00h UTC (11h ART)  WR=75.0%  EV=+0.455%
+
+PEOR:   04:00h UTC (01h ART)  WR=67.1%  EV=+0.280%
+        05:00h UTC (02h ART)  WR=67.6%  EV=+0.286%
+        02:00h UTC (23h ART)  WR=67.9%  EV=+0.308%
+```
+
+Confirma evidencia de literatura: crypto sigue sesiones EEUU/Europa, no Asia.
+
+---
+
+### Estado del sistema al cierre
+
+```
+Motor IC Matrix:    online, producción
+Modelo SL/TP:       ATR×0.20, floor 0.5% simétrico, WR=72.8%
+Tests disponibles:  scripts/backtesting-matrix/tests/test-profit/h1..h4
+Framework nuevo:    framework/engine/partial-exit-simulator.ts
+Posiciones:         verificar al abrir
+```
+
+---
+
+### ⏳ PENDIENTE PARA PRÓXIMA SESIÓN
+
+**Filtro de sesión horaria — implementar y backtest impacto:**
+
+Tenemos edge estadístico real de sesiones. Dos opciones a validar:
+
+**Opción A — Filtro duro (no operar en sesión ASIA):**
+- No ejecutar señales entre 00:00-07:59 UTC (21:00-04:59 ART)
+- Impacto estimado: -35% del volumen de trades, WR sube ~+1.5pp, EV/trade +0.117%
+- Test a correr: replicar `validate-symbol.ts` con filtro de hora y medir WR resultante
+
+**Opción B — Feature de scoring (+1 punto si sesión EEUU):**
+- Suma 1 al lupaScoreV3 si señal cae entre 13:00-23:59 UTC (10:00-20:59 ART)
+- No filtra trades, pero en sesión EEUU el threshold baja 1 punto → más señales de calidad
+- Más suave que A, no sacrifica volumen de sesión EEUU
+
+**Recomendación:** probar Opción A primero (más limpia de medir). Si WR combinado sube por encima
+de 73.5% con N suficiente, aplicar en producción. Si sube <1pp, pasar a Opción B como feature.
+
+---
+
 ## 2026-05-22 — Sesión Colibrí — break-even + LONG fix
 
 ### Cambios aplicados en producción hoy

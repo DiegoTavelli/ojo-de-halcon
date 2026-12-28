@@ -48,6 +48,47 @@ yarn-error.log*
 # claude code runtime files
 .claude/scheduled_tasks.lock
 .claude/settings.local.json
+
+# ── Motor runtime data — estado en vivo, no versionar ────────────────────────
+# Config estática que SÍ se versiona: scripts/motor/data/matrix-params.json
+
+# Smart Grid
+# grids.json y pool.json ahora se versionan para recuperación ante bugs del reconciler
+# scripts/motor/data/smart-grid/grids.json
+# scripts/motor/data/smart-grid/pool.json
+scripts/motor/data/smart-grid/grids-*.jsonl
+
+# IC Matrix — estado en memoria
+scripts/motor/data/capital-state.json
+scripts/motor/data/ic-matrix-state.json
+scripts/motor/data/matrix-cooldowns.json
+scripts/motor/data/matrix-pending.json
+
+# IC Matrix — operaciones diarias
+scripts/motor/data/history/
+scripts/motor/data/live-operations/matrix/positions/
+scripts/motor/data/live-operations/matrix/state/
+scripts/motor/data/live-operations/matrix/trades/
+
+# Logs y estado efímero
+scripts/motor/data/live-operations/scanner-dedup-state.json
+scripts/motor/data/live-operations/signals.log
+scripts/motor/data/trade-error.log
+scripts/motor/data/trade-log.json
+
+# Colibrí y Halcón — sistemas deprecados
+scripts/motor/data/colibri-params.json
+scripts/motor/data/colibri-pending.json
+scripts/motor/data/colibri-state.json
+scripts/motor/data/ema-scanner-state.json
+scripts/motor/data/halcon-params.json
+scripts/motor/data/halcon-state.json
+scripts/motor/data/live-operations/colibri/
+scripts/motor/data/live-operations/halcon/
+
+# Backups diarios (generados por el motor, no versionar)
+scripts/motor/data/backups/
+
 yarn.lock
 
 .env*
@@ -63,3 +104,10 @@ src/tools/binance-spot/a.txt
 
 # PM2 logs — rotados automáticamente, sin valor en git
 logs/
+
+# Backtesting cache — datos descargados de Binance, regenerables
+scripts/backtesting-matrix/.cache/
+scripts/backtesting-matrix/data/cache/
+
+# Artefacto de git filter-branch fallido
+.git-rewrite/

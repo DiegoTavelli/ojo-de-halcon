@@ -1,0 +1,2 @@
+{"ts":1781100058302,"event":"PEAK_RECORDED","symbol":"AVAXUSDT","dir":"SHORT","data":{"peakRsi":71.4340975295444,"peakTs":1781098200000,"expiresAt":1781112600000}}
+{"ts":1781112679840,"event":"PEAK_EXPIRED","symbol":"AVAXUSDT","dir":"SHORT","data":{"peakRsi":71.4340975295444,"dropMin":51.57371132202305}}

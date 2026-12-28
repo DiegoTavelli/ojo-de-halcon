@@ -1,0 +1,2 @@
+{"ts":1781136035208,"event":"PEAK_EXPIRED","symbol":"LDOUSDT","dir":"SHORT","data":{"peakRsi":62.242826037834725,"dropMin":56.350876551015894}}
+{"ts":1781145014263,"event":"PEAK_RECORDED","symbol":"LDOUSDT","dir":"SHORT","data":{"peakRsi":64.3345992690679,"peakTs":1781143200000,"expiresAt":1781157600000}}

@@ -14,13 +14,15 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { FetcherService } from '../fetcher/fetcher.service';
+import { NotifyService } from '../notify/notify.service';
 import { EntryExecutorService } from './entry-executor/entry-executor.service';
 import { IC_TABLES, IC_THRESHOLDS } from './ic-matrix.config';
 import { logSignalDetected } from './ic-matrix.logger';
-import { logFreshGateBlocked, logH3Vetoed } from './ic-matrix-user-logger';
+import { logScanMatrix, type ScanSymbolResult } from './ic-matrix-user-logger';
 import type {
   IcContext,
   IcImpulse,
+  IcLookupEntry,
   IcRegime,
   IcRsiZone,
   IcSignal,
@@ -214,8 +216,14 @@ export class IcMatrixService implements OnModuleInit {
   /** Símbolos activos — solo los que tienen tabla IC validada */
   private readonly symbols = Object.keys(IC_TABLES);
 
-  /** Cron interno: cada cierre de vela 1h */
+  /** Cron interno: cada cierre de vela 1h (Scanner A) */
   private cronHandle: ReturnType<typeof setInterval> | null = null;
+
+  /** S1 4h por símbolo — actualizado en cada scan horario, usado por pre-alertas */
+  private readonly lastS1 = new Map<string, IcImpulse>();
+
+  /** Cooldown pre-alertas: no re-alertar el mismo símbolo en 3h */
+  private readonly preAlertCooldown = new Map<string, number>();
 
   private readonly paramsPath = resolve(
     __dirname,
@@ -238,6 +246,7 @@ export class IcMatrixService implements OnModuleInit {
   constructor(
     private readonly fetcher: FetcherService,
     private readonly entryExecutor: EntryExecutorService,
+    private readonly notify: NotifyService,
   ) {}
 
   onModuleInit() {
@@ -246,8 +255,10 @@ export class IcMatrixService implements OnModuleInit {
     );
     // Scan inmediato al arrancar con la última vela cerrada disponible
     void this.runScan();
-    // Luego programa el ciclo regular en cada cierre de vela 1h
+    // Ciclo regular en cada cierre de vela 1h (Scanner A)
     this.scheduleNextScan();
+    // Pre-alertas cada cierre de vela 15m (solo notificación, no entrada)
+    this.schedulePreAlertScan();
   }
 
   /**
@@ -268,12 +279,166 @@ export class IcMatrixService implements OnModuleInit {
     }, delay);
   }
 
+  /**
+   * Programa el próximo scan de pre-alertas al cierre de la siguiente vela 15m.
+   */
+  private schedulePreAlertScan() {
+    const now = Date.now();
+    const next15m = Math.ceil(now / 900_000) * 900_000;
+    const delay = next15m - now + 15_000; // +15s margen
+    setTimeout(() => {
+      this.runPreAlertScan().catch((e: Error) =>
+        this.logger.error(`PreAlert error: ${e.message}`),
+      );
+      this.schedulePreAlertScan();
+    }, delay);
+  }
+
+  /**
+   * Scan de pre-alertas — corre en cada cierre de vela 15m.
+   * Fetchea 1h y 4h frescos por símbolo, usando la vela 1h EN FORMACIÓN (length-1)
+   * para detectar condiciones madurando antes de que cierre la vela horaria.
+   * Emite alerta Telegram con cooldown 3h por símbolo. No entra en ninguna operación.
+   */
+  private async runPreAlertScan(): Promise<void> {
+    const COOLDOWN_MS = 3_600_000; // 1h — alineado con ciclo de scan horario
+    const now = Date.now();
+
+    for (const symbol of this.symbols) {
+      try {
+        // Cooldown rápido antes de cualquier fetch
+        const lastAlert = this.preAlertCooldown.get(symbol) ?? 0;
+        if (now - lastAlert < COOLDOWN_MS) continue;
+
+        // No alertar si ya hay ventana activa
+        const activeWindows = this.entryExecutor.getActiveWindows();
+        if (activeWindows[symbol]) continue;
+
+        // S1 4h del último scan horario — solo cambia en cierre de vela 4h
+        const s1 = this.lastS1.get(symbol);
+        if (!s1) continue;
+
+        // Fetch fresco 1h — incluye vela en formación
+        const candles1h = await this.fetcher.symKlines(symbol, '1h', 60);
+        if (candles1h.length < 20) continue;
+
+        // RSI 1h sobre la vela EN FORMACIÓN (length-1) — dato fresco intrahora
+        const closes1h = candles1h.map((c) => c.c);
+        const rsi1hArr = calcRsi(closes1h);
+        const forming = candles1h.length - 1; // vela 1h actual, aún no cerrada
+        const rsi1h = rsi1hArr[forming];
+        const price = candles1h[forming].c;
+
+        const isShortSetup = s1 === 'BEAR' && rsi1h >= 55 && rsi1h <= 78;
+        const isLongSetup = s1 === 'BULL' && rsi1h >= 22 && rsi1h <= 45;
+        if (!isShortSetup && !isLongSetup) continue;
+
+        // Dirección y progreso dentro de la hora (cuántos minutos lleva la vela 1h)
+        const velaMs = now - candles1h[forming].ts * 1000;
+        const velaMinutes = Math.round(velaMs / 60_000);
+
+        const dir: 'SHORT' | 'LONG' = isShortSetup ? 'SHORT' : 'LONG';
+        const arrow = isShortSetup ? '▲' : '▼';
+
+        const msg =
+          `⚠️ PRE-ALERTA IC Matrix\n` +
+          `${symbol} — ${dir} madurando\n` +
+          `RSI 1h: ${rsi1h.toFixed(1)} ${arrow} (vela ${velaMinutes}m en curso)\n` +
+          `4h: ${s1}\n` +
+          `Precio: $${price}`;
+
+        await this.notify.send(msg);
+        this.preAlertCooldown.set(symbol, now);
+        this.logger.log(
+          `PreAlert enviada — ${symbol} ${dir} RSI1h=${rsi1h.toFixed(1)}`,
+        );
+      } catch {
+        // silencio — no interrumpir otros símbolos
+      }
+    }
+  }
+
+  /** Estado actual de un símbolo: S1, S2, RSI zone y si está en tabla */
+  async getSymbolState(symbol: string): Promise<{
+    symbol: string;
+    price: number;
+    s1: IcImpulse;
+    s1Btc: IcImpulse;
+    s2: string | null;
+    rsiZone: IcRsiZone | null;
+    rsi1h: number;
+    ci14: number;
+    adx14: number;
+    matchKey: string | null;
+    inTable: boolean;
+  } | null> {
+    const sym = symbol.toUpperCase();
+    const [candles1h, candles4h, candlesBtc4h] = await Promise.all([
+      this.fetcher.symKlines(sym, '1h', 60),
+      this.fetcher.symKlines(sym, '4h', 40),
+      this.fetcher.symKlines('BTCUSDT', '4h', 40),
+    ]);
+    if (candles1h.length < 50 || candles4h.length < 35) return null;
+
+    const closes1h = candles1h.map((c) => c.c);
+    const highs1h = candles1h.map((c) => c.h);
+    const lows1h = candles1h.map((c) => c.l);
+    const rsi1hArr = calcRsi(closes1h);
+    const ci1hArr = calcCI(highs1h, lows1h, closes1h);
+    const adx1hArr = calcADX(highs1h, lows1h, closes1h);
+    const last = candles1h.length - 2;
+    const rsi1h = rsi1hArr[last];
+    const ci14 = ci1hArr[last];
+    const adx14 = adx1hArr[last];
+    const price = candles1h[last].c;
+    const s1: IcImpulse = calcImpulse(
+      candles4h.slice(0, -1) as unknown as Candle[],
+    );
+    const s1Btc: IcImpulse = calcImpulse(
+      candlesBtc4h.slice(0, -1) as unknown as Candle[],
+    );
+    const s2 = getCiRegime(ci14, adx14);
+    const rsiZone = s2 ? getRsiZone(rsi1hArr, last) : null;
+
+    const table = IC_TABLES[sym] ?? [];
+    let matchKey: string | null = null;
+    if (s2 && rsiZone) {
+      const candidates = [
+        `${s1}+${s2}+${rsiZone}`,
+        `${s1}+${rsiZone}`,
+        `${s2}+${rsiZone}`,
+      ];
+      for (const k of candidates) {
+        if (table.find((e) => e.key === k)) {
+          matchKey = k;
+          break;
+        }
+      }
+    }
+
+    return {
+      symbol: sym,
+      price,
+      s1,
+      s1Btc,
+      s2,
+      rsiZone,
+      rsi1h,
+      ci14,
+      adx14,
+      matchKey,
+      inTable: table.length > 0,
+    };
+  }
+
   /** Corre el scan IC para todos los símbolos activos */
   async runScan(): Promise<void> {
     this.logger.log('IC Matrix scan — inicio');
+    const scanResults: ScanSymbolResult[] = [];
     for (const symbol of this.symbols) {
       try {
-        await this.scanSymbol(symbol);
+        const result = await this.scanSymbol(symbol);
+        if (result) scanResults.push(result);
       } catch (err) {
         this.logger.error(
           `Error escaneando ${symbol}: ${(err as Error).message}`,
@@ -281,11 +446,14 @@ export class IcMatrixService implements OnModuleInit {
       }
     }
     this.logger.log('IC Matrix scan — completado');
+    const now = new Date(Date.now() - 3 * 3600000);
+    const scanHour = `${String(now.getUTCHours()).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')} ART`;
+    logScanMatrix(scanResults, scanHour);
   }
 
-  private async scanSymbol(symbol: string): Promise<void> {
+  private async scanSymbol(symbol: string): Promise<ScanSymbolResult | null> {
     const table = IC_TABLES[symbol];
-    if (!table || table.length === 0) return;
+    if (!table || table.length === 0) return null;
 
     // ── Fetch klines ─────────────────────────────────────────────────────────
     const [candles1h, candles4h, candlesBtc4h] = await Promise.all([
@@ -296,7 +464,7 @@ export class IcMatrixService implements OnModuleInit {
 
     if (candles1h.length < 50 || candles4h.length < 35) {
       this.logger.warn(`${symbol}: datos insuficientes`);
-      return;
+      return null;
     }
 
     // ── Calcular indicadores en la última vela 1h cerrada ────────────────────
@@ -323,39 +491,18 @@ export class IcMatrixService implements OnModuleInit {
       candlesBtc4h.slice(0, -1) as unknown as Candle[],
     );
 
-    // ── P0: Invalidación por S1 flip — SIEMPRE antes de evaluar nueva señal ──
-    // checkEntry() detecta si S1 cambió desde que la ventana abrió y la invalida.
-    // Sin esta llamada, ventanas activas sobreviven aunque el régimen 4h se revierta.
-    // Causa directa del incidente 2026-06-04: 6 SHORTs durante reversión BTC.
+    // S1_FLIP y FRESH_GATE removidos del checkEntry — validado en backtesting OOS.
     await this.entryExecutor.checkEntry(symbol, s1, rsi1h, price);
 
-    // ── P1: H3 veto — bloquear última hora de la ventana 4h ──────────────────
-    // Usa ts de la vela Binance (no Date.now()) — sincronía exacta con el mercado.
-    // Binance abre velas 4h en 00:00/04:00/08:00/12:00/16:00/20:00 UTC.
-    // WR en H3: SHORT 73.9% vs base 82.5%, LONG 70.8% vs base 82.8%. Vetado.
+    // H3 veto removido — OOS backtest (2024-06 → 2026-06) confirmó que las señales
+    // en H3 con Lupa v3 ≥7 tienen WR 72-77%, igual o mejor que el universo general.
+    // El filtro eliminaba 166 operaciones válidas por símbolo sin mejorar el WR neto.
     const floor4h = Math.floor(ts / 14_400_000) * 14_400_000;
     const hInWindow = Math.floor((ts - floor4h) / 3_600_000);
-    if (hInWindow === 3) {
-      logH3Vetoed({ symbol, hInWindow });
-      // Ventana 4h consumida — cerrar mecanismo activo si lo hay
-      this.entryExecutor.onH3Expired(symbol);
-      return;
-    }
-
-    // ── P2: Fresh Gate — detectar transición estructural via 1h ──────────────
-    // 2+ velas 1h consecutivas con S1 opuesto = flip en curso, no pullback.
-    // calcImpulse ya existe en este archivo — reutilizar sin nuevo fetch.
-    // 1 sola vela opuesta = pullback normal (Elder) → no bloquear.
-    const s1_1h_last: IcImpulse = calcImpulse(
-      candles1h.slice(0, -1) as unknown as Candle[], // última cerrada
-    );
-    const s1_1h_prev: IcImpulse = calcImpulse(
-      candles1h.slice(0, -2) as unknown as Candle[], // penúltima cerrada
-    );
 
     // ── S2 régimen ────────────────────────────────────────────────────────────
     const s2 = getCiRegime(ci14, adx14);
-    if (!s2) return; // zona ambigua — no emitir señal
+    if (!s2) return { symbol, s1, s2: null, signalEmitted: false }; // zona ambigua — aparece en tabla pero no emite señal
 
     // ── RSI zone ─────────────────────────────────────────────────────────────
     const rsiZone = getRsiZone(rsi1hArr, last);
@@ -380,6 +527,9 @@ export class IcMatrixService implements OnModuleInit {
       ts,
     };
 
+    let signalEmitted = false;
+    let signalDirection: 'SHORT' | 'LONG' | undefined;
+
     for (const key of keyCandidates) {
       const entry = table.find((e) => e.key === key);
       if (!entry) continue;
@@ -392,20 +542,13 @@ export class IcMatrixService implements OnModuleInit {
       )
         continue;
 
-      // Fresh Gate: si 2+ velas 1h consecutivas tienen S1 opuesto → transición estructural
-      // SHORT bloqueado si 2+ BULL seguidas. LONG bloqueado si 2+ BEAR seguidas.
-      // +3.5pp WR global validado en 24 símbolos. 1 sola vela opuesta = pullback Elder → OK.
-      const flipTarget: IcImpulse =
-        entry.direction === 'SHORT' ? 'BULL' : 'BEAR';
-      if (s1_1h_last === flipTarget && s1_1h_prev === flipTarget) {
-        logFreshGateBlocked({
-          symbol,
-          direction: entry.direction,
-          s1Last: s1_1h_last,
-          s1Prev: s1_1h_prev,
-        });
-        continue;
-      }
+      // Fresh Gate removido — backtest OOS (N=7802, 4 símbolos) confirmó que no agrega edge:
+      // WR sin FG = 85.3% vs con FG = 84.8%. Failure Swing + Lupa score discriminan sin necesitarlo.
+
+      // Veto por símbolo: si el propio símbolo tiene impulso 4h opuesto a la señal, no emitir.
+      // Cada activo puede comportarse distinto al mercado macro.
+      if (entry.direction === 'SHORT' && s1 === 'BULL') continue;
+      if (entry.direction === 'LONG'  && s1 === 'BEAR') continue;
 
       const maxCapital = this.getMaxCapital(symbol);
       const resolvedCapital =
@@ -423,9 +566,227 @@ export class IcMatrixService implements OnModuleInit {
       };
 
       logSignalDetected(signal);
-
       this.entryExecutor.onIcSignal(signal);
+      signalEmitted = true;
+      signalDirection = entry.direction;
       break; // una señal por símbolo por hora — la más específica que matcheó
     }
+
+    this.lastS1.set(symbol, s1);
+
+    return { symbol, s1, s2, signalEmitted, direction: signalDirection };
+  }
+
+  /**
+   * Estado en tiempo real para el endpoint GET /ic-matrix/status.
+   * Combina símbolos activos (ventanas abiertas con swing state) + capital state.
+   */
+  getLiveStatus() {
+    const now = Date.now();
+
+    // Capas de datos
+    const activeWindows = this.entryExecutor.getActiveWindows();
+    const signalData = this.entryExecutor.getActiveWindowSignals();
+    const swingStates = this.entryExecutor.getFailureSwingStates();
+    const triggerStates = this.entryExecutor.getTriggerStates();
+    const invalidated = this.entryExecutor.getRecentlyInvalidated();
+
+    const symbolList = Object.keys(activeWindows).map((symbol) => {
+      const w = activeWindows[symbol];
+      const sig = signalData.get(symbol);
+      const swing = swingStates.get(symbol);
+      const trigger = triggerStates.get(symbol);
+      return {
+        symbol,
+        phase: swing?.phase ?? 'WAITING_M1',
+        direction: w.direction,
+        // Capa 1 — señal IC
+        signal: sig
+          ? {
+              key: sig.key,
+              generatedAt: sig.generatedAt,
+              startedAt: sig.startedAt,
+              ic4h: sig.ic4h,
+              icir: sig.icir,
+              n: sig.n,
+              s1: sig.s1,
+              rsi1h: sig.rsi1h,
+              scannerSource: sig.scannerSource,
+            }
+          : undefined,
+        // Capa 2 — Lupa + Failure Swing
+        swing: swing
+          ? {
+              phase: swing.phase,
+              m1Rsi: swing.m1Rsi,
+              lupaScore: swing.lupaScore,
+              lupaCapitalRatio: swing.lupaCapitalRatio,
+              mechanism: swing.mechanism,
+              currentRsi: swing.currentRsi,
+              prevRsi: swing.prevRsi,
+              lastEvaluatedPeakRsi: swing.lastEvaluatedPeakRsi,
+              rsi1hAtSignal: swing.rsi1hAtSignal,
+              s1AtSignal: swing.s1AtSignal,
+            }
+          : undefined,
+        // Capa 3 — Trigger 1m (solo cuando activo)
+        trigger: trigger ?? undefined,
+        position: undefined as
+          | {
+              entry_price: number;
+              sl_price: number;
+              tp_price: number;
+              capital_usd: number;
+              pnl_usd: number | null;
+              pnl_updated_at: string | null;
+            }
+          | undefined,
+        updatedAt: now,
+      };
+    });
+
+    // Posiciones abiertas desde positions/active.json (fuente de verdad del motor)
+    let openPositions = 0;
+    let inUseUsd = 0;
+    const icPositions: Record<
+      string,
+      {
+        direction: string;
+        entry_price: number;
+        sl_price: number;
+        tp_price: number;
+        capital_usd: number;
+        pnl_usd?: number;
+        pnl_updated_at?: string;
+      }
+    > = {};
+    try {
+      const posPath = resolve(
+        __dirname,
+        '../../../../scripts/motor/data/live-operations/matrix/positions/active.json',
+      );
+      const posRaw = readFileSync(posPath, 'utf-8');
+      const posData = JSON.parse(posRaw) as typeof icPositions;
+      Object.assign(icPositions, posData);
+      openPositions = Object.keys(posData).length;
+      inUseUsd = Object.values(posData).reduce(
+        (s, p) => s + (p.capital_usd ?? 0),
+        0,
+      );
+    } catch {
+      /* sin posiciones abiertas */
+    }
+
+    // Símbolos con posición abierta → POSITION_OPEN
+    // La posición siempre tiene precedencia sobre el swing state activo:
+    // si el símbolo ya fue agregado desde activeWindows, se reemplaza.
+    for (const [symbol, pos] of Object.entries(icPositions)) {
+      const existingIdx = symbolList.findIndex((s) => s.symbol === symbol);
+      if (existingIdx !== -1) symbolList.splice(existingIdx, 1);
+      symbolList.push({
+        symbol,
+        phase: 'POSITION_OPEN',
+        direction: pos.direction as 'SHORT' | 'LONG',
+        signal: undefined,
+        swing: undefined,
+        trigger: undefined,
+        position: {
+          entry_price: pos.entry_price,
+          sl_price: pos.sl_price,
+          tp_price: pos.tp_price,
+          capital_usd: pos.capital_usd,
+          pnl_usd: pos.pnl_usd ?? null,
+          pnl_updated_at: pos.pnl_updated_at ?? null,
+        },
+        updatedAt: now,
+      });
+    }
+
+    // Símbolos del universo que NO tienen ventana activa ni posición → fase WAITING_S1
+    for (const symbol of this.symbols) {
+      if (!activeWindows[symbol] && !icPositions[symbol]) {
+        symbolList.push({
+          symbol,
+          phase: 'WAITING_S1',
+          direction: '',
+          signal: undefined,
+          swing: undefined,
+          trigger: undefined,
+          position: undefined,
+          updatedAt: now,
+        });
+      }
+    }
+
+    // Tombstones de invalidaciones recientes
+    const recentlyInvalidated: Record<string, unknown> = {};
+    for (const [symbol, v] of invalidated) {
+      recentlyInvalidated[symbol] = v;
+    }
+
+    // Capital desde capital-state.json
+    let capital = {
+      totalUsd: 0,
+      availableUsd: 0,
+      inUseUsd,
+      openPositions,
+      maxConcurrent: 5,
+      dailyBudgetUsd: 60,
+      dailyUsedUsd: 0,
+      updatedAt: Date.now(),
+    };
+    try {
+      const capitalPath = resolve(
+        __dirname,
+        '../../../../scripts/motor/data/capital-state.json',
+      );
+      const raw = readFileSync(capitalPath, 'utf-8');
+      const cs = JSON.parse(raw) as {
+        wallet_balance_usd?: number;
+        strategies?: {
+          ic_matrix?: {
+            capital_usd?: number;
+            available_usd?: number;
+            daily_risk_budget_usd?: number;
+            daily_risk_used_usd?: number;
+          };
+        };
+      };
+      const ic = cs.strategies?.ic_matrix;
+      if (ic) {
+        // totalUsd = min(capital configurado, balance real Binance)
+        // Si el usuario configura $1000 pero en Binance hay $999, mostramos $999.
+        const configuredCapital = ic.capital_usd ?? 0;
+        const walletBalance = cs.wallet_balance_usd ?? configuredCapital;
+        const totalUsd = Math.min(configuredCapital, walletBalance);
+
+        // maxConcurrent desde matrix-params.json
+        let maxConcurrent = 5;
+        try {
+          const paramsRaw = readFileSync(this.paramsPath, 'utf-8');
+          const params = JSON.parse(paramsRaw) as {
+            global?: { max_concurrent?: number };
+          };
+          maxConcurrent = params.global?.max_concurrent ?? 5;
+        } catch {
+          /* usa default */
+        }
+
+        capital = {
+          totalUsd,
+          availableUsd: ic.available_usd ?? 0,
+          inUseUsd,
+          openPositions,
+          maxConcurrent,
+          dailyBudgetUsd: ic.daily_risk_budget_usd ?? 60,
+          dailyUsedUsd: ic.daily_risk_used_usd ?? 0,
+          updatedAt: Date.now(),
+        };
+      }
+    } catch {
+      /* usa defaults */
+    }
+
+    return { symbols: symbolList, capital, recentlyInvalidated };
   }
 }

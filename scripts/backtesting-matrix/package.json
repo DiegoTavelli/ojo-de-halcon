@@ -1,0 +1,9 @@
+{
+  "name": "backtesting-matrix",
+  "version": "1.0.0",
+  "type": "commonjs",
+  "private": true,
+  "scripts": {
+    "feature-research": "ts-node --transpile-only tests/ic-matrix-feature-research.ts"
+  }
+}

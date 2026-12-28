@@ -1,1 +1,0 @@
-{"ts":"2026-06-02T14:30:11.386Z","trade_id":"COL-20260602-DOTUSDT-SHORT-3327","event":"PENDING_ABORTED","symbol":"DOTUSDT","direction":"SHORT","reason":"stale","filter":"RsiPattern15m","detail":"rsiPattern: stale favorable — precio derivó 2.37% desde BB original (setup caducado)"}
